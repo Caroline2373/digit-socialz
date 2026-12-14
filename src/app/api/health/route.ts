@@ -1,0 +1,85 @@
+import { NextResponse } from "next/server";
+import {
+  cleanEnv, isSupabaseConfigured, sbSelect, supabaseDiagnostics, SupabaseError,
+} from "@/lib/supabase";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * GET /api/health — launch diagnostics. Booleans/shapes only: NEVER
+ * returns secret values, keys, passwords or full URLs, so it is safe to
+ * open publicly while setting up. Always HTTP 200 (even when Supabase
+ * is down) so the JSON itself is the report:
+ *
+ *  - adminConfigured false  -> ADMIN_PASSWORD missing in Netlify
+ *    (or saved for the wrong deploy context/scope) — redeploy after.
+ *  - supabaseConfigured false -> SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY
+ *    missing. urlLooksValid false -> SUPABASE_URL paste is wrong
+ *    (want https://<ref>.supabase.co, …/rest/v1 also accepted).
+ *    keyFormat "sb_publishable" -> wrong key pasted; need sb_secret_….
+ *  - supabaseOk false + supabaseError -> vars present but the live
+ *    probe failed: 401/403 = bad/revoked key, 404 / "relation … does
+ *    not exist" = supabase/schema.sql not run in this project,
+ *    fetch/timeout errors = SUPABASE_URL points at the wrong host.
+ *  - paystackConfigured / emailConfigured / siteUrlSet similarly flag
+ *    which launch vars are still missing.
+ */
+
+/** Strip anything secret-shaped or URL-like out of an error message. */
+function sanitise(msg: string): string {
+  return msg
+    .replace(/sb_(secret|publishable)_[A-Za-z0-9_-]+/g, "sb_$1_[redacted]")
+    .replace(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, "[jwt redacted]")
+    .replace(/https?:\/\/[^\s"']+/g, "[url redacted]")
+    .replace(/\b(sk|pk)_(test|live)_[A-Za-z0-9]+/g, "$1_$2_[redacted]")
+    .slice(0, 300);
+}
+
+export async function GET() {
+  const supabaseConfigured = isSupabaseConfigured();
+  let supabaseOk: boolean | null = null; // null = not configured
+  let supabaseError: { status?: number; code?: string; message: string } | undefined;
+
+  if (supabaseConfigured) {
+    try {
+      // Lightweight live probe; also proves schema.sql ran (store_meta).
+      await sbSelect("store_meta", { select: "key", limit: "1" });
+      supabaseOk = true;
+    } catch (e) {
+      supabaseOk = false;
+      if (e instanceof SupabaseError) {
+        supabaseError = { status: e.status, ...(e.code ? { code: e.code } : {}), message: sanitise(e.message) };
+      } else {
+        const cause = (e as { cause?: { code?: unknown } })?.cause;
+        supabaseError = {
+          ...(typeof cause?.code === "string" ? { code: cause.code } : {}),
+          message: sanitise(e instanceof Error ? `${e.name}: ${e.message}` : String(e)),
+        };
+      }
+    }
+  }
+
+  const emailProvider = cleanEnv(process.env.BREVO_API_KEY)
+    ? "brevo"
+    : cleanEnv(process.env.RESEND_API_KEY)
+      ? "resend"
+      : "none";
+
+  return NextResponse.json(
+    {
+      ok: supabaseOk !== false,
+      adminConfigured: Boolean(process.env.ADMIN_PASSWORD?.replace(/[\r\n]+$/, "")),
+      supabaseConfigured,
+      supabase: supabaseDiagnostics(),
+      supabaseOk,
+      ...(supabaseError ? { supabaseError } : {}),
+      paystackConfigured: Boolean(cleanEnv(process.env.PAYSTACK_SECRET_KEY)),
+      paystackPublicConfigured: Boolean(cleanEnv(process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY)),
+      emailConfigured: emailProvider !== "none",
+      emailProvider,
+      emailFromSet: Boolean(cleanEnv(process.env.EMAIL_FROM)),
+      siteUrlSet: Boolean(cleanEnv(process.env.NEXT_PUBLIC_SITE_URL)),
+    },
+    { headers: { "Cache-Control": "no-store" } }
+  );
+}

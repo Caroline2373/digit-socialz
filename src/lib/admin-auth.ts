@@ -12,8 +12,10 @@ import { cookies } from "next/headers";
  * so it can't be forged without knowing the password.
  * Production upgrade path: Supabase Auth with an admin role.
  */
+// Only a trailing newline from a dashboard paste is stripped — spaces
+// inside (or around) a password may be intentional, so leave them be.
 const adminPassword = (): string | null =>
-  process.env.ADMIN_PASSWORD ||
+  process.env.ADMIN_PASSWORD?.replace(/[\r\n]+$/, "") ||
   (process.env.NODE_ENV === "production" ? null : "change-me-admin");
 
 export const isAdminConfigured = (): boolean => adminPassword() !== null;

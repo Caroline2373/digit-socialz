@@ -18,14 +18,48 @@
  *    `apikey` and `Authorization: Bearer`, as before.
  */
 
+/**
+ * Clean an env value pasted into a hosting dashboard: strip surrounding
+ * whitespace/newlines and one pair of surrounding quotes — both are
+ * common copy-paste accidents that otherwise break auth silently.
+ */
+export const cleanEnv = (v: string | undefined): string => {
+  let s = (v ?? "").trim();
+  if (s.length >= 2 && ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))))
+    s = s.slice(1, -1).trim();
+  return s;
+};
+
 // Accept either the project URL (https://<ref>.supabase.co) or the Data API
 // URL shown in the dashboard (…/rest/v1) — normalise to the project URL.
 const url = () =>
-  (process.env.SUPABASE_URL || "").replace(/\/+$/, "").replace(/\/rest\/v1$/, "");
-const serviceKey = () => process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+  cleanEnv(process.env.SUPABASE_URL).replace(/\/+$/, "").replace(/\/rest\/v1$/, "");
+const serviceKey = () => cleanEnv(process.env.SUPABASE_SERVICE_ROLE_KEY);
 
 /** True when production persistence is configured. */
 export const isSupabaseConfigured = () => Boolean(url() && serviceKey());
+
+/** Diagnostics for /api/health — shape only, never the values. */
+export const supabaseDiagnostics = () => {
+  const key = serviceKey();
+  return {
+    urlSet: Boolean(url()),
+    // A real project URL is https://<ref>.supabase.co (…/rest/v1 also OK,
+    // it is stripped above). Anything else is almost certainly a bad paste.
+    urlLooksValid: /^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url()),
+    keySet: Boolean(key),
+    // "publishable" here means the wrong key was pasted (needs sb_secret_).
+    keyFormat: !key
+      ? "missing"
+      : key.startsWith("sb_secret_")
+        ? "sb_secret"
+        : key.startsWith("sb_publishable_")
+          ? "sb_publishable"
+          : key.startsWith("eyJ")
+            ? "legacy_jwt"
+            : "other",
+  } as const;
+};
 
 export class SupabaseError extends Error {
   status: number;

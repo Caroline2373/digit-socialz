@@ -272,8 +272,36 @@ async function sbOrderRow(filter: Record<string, string>): Promise<any | null> {
  * Public API (async; dispatches demo vs Supabase)
  * ============================================================ */
 
+/**
+ * Graceful degradation for STOREFRONT CATALOG READS ONLY: if Supabase is
+ * configured but unreachable/misconfigured (bad key, schema not run, …),
+ * home/shop/product pages must not 500 — serve the seed catalog with
+ * zero stock (nothing can be bought) and log the real error. Writes
+ * (admin edits, orders, fulfilment) still hit Supabase directly and
+ * fail loudly; nothing silently falls back to the demo store.
+ * Failures are negative-cached briefly so a dead DB doesn't add a
+ * 15s timeout to every page view; /api/health bypasses this and always
+ * probes Supabase live.
+ */
+let catalogDownUntil = 0;
+const catalogDown = () => Date.now() < catalogDownUntil;
+function markCatalogDown(where: string, e: unknown) {
+  catalogDownUntil = Date.now() + 30_000;
+  console.error(`[store] Supabase catalog read failed (${where}); serving seed catalog with zero stock.`, e);
+}
+const seedCatalog = (includeInactive: boolean): Product[] =>
+  structuredClone(includeInactive ? SEED_PRODUCTS : SEED_PRODUCTS.filter((p) => p.active));
+
 export async function listProducts(opts: { includeInactive?: boolean } = {}): Promise<Product[]> {
-  if (isSupabaseMode()) return sbCatalog(!!opts.includeInactive);
+  if (isSupabaseMode()) {
+    if (catalogDown()) return seedCatalog(!!opts.includeInactive);
+    try {
+      return await sbCatalog(!!opts.includeInactive);
+    } catch (e) {
+      markCatalogDown("listProducts", e);
+      return seedCatalog(!!opts.includeInactive);
+    }
+  }
   const list = opts.includeInactive ? demoDb.products : demoDb.products.filter((p) => p.active);
   return structuredClone(list);
 }
@@ -282,9 +310,17 @@ export async function getProduct(
   slug: string, opts: { includeInactive?: boolean } = {}
 ): Promise<Product | undefined> {
   if (isSupabaseMode()) {
-    const row = await sbProductRow(slug);
-    if (!row || (!opts.includeInactive && !row.active)) return undefined;
-    return rowToProduct(row);
+    if (!catalogDown()) {
+      try {
+        const row = await sbProductRow(slug);
+        if (!row || (!opts.includeInactive && !row.active)) return undefined;
+        return rowToProduct(row);
+      } catch (e) {
+        markCatalogDown("getProduct", e);
+      }
+    }
+    return seedCatalog(true).find(
+      (x) => x.slug === slug && (opts.includeInactive || x.active));
   }
   const p = demoDb.products.find((x) => x.slug === slug && (opts.includeInactive || x.active));
   return p ? structuredClone(p) : undefined;
@@ -379,9 +415,19 @@ export async function deleteProduct(slug: string): Promise<void> {
 
 export async function stockByVariant(): Promise<Record<string, number>> {
   if (isSupabaseMode()) {
-    await ensureSeeded();
-    const rows = await sbRpc<{ sku: string; available: number }[]>("stock_counts");
-    return Object.fromEntries(rows.map((r) => [r.sku, r.available]));
+    // Zero stock (not demo stock) while the DB is down: pages render,
+    // but nothing can be bought until Supabase is fixed. See above.
+    const zeroStock = () =>
+      Object.fromEntries(SEED_PRODUCTS.flatMap((p) => p.variants.map((v) => [v.id, 0])));
+    if (catalogDown()) return zeroStock();
+    try {
+      await ensureSeeded();
+      const rows = await sbRpc<{ sku: string; available: number }[]>("stock_counts");
+      return Object.fromEntries(rows.map((r) => [r.sku, r.available]));
+    } catch (e) {
+      markCatalogDown("stockByVariant", e);
+      return zeroStock();
+    }
   }
   const out: Record<string, number> = {};
   for (const p of demoDb.products) for (const v of p.variants) out[v.id] = demoStockCount(v.id);
