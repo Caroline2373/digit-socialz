@@ -1,0 +1,646 @@
+import { SEED_PRODUCTS, findVariantIn } from "./data";
+import {
+  isSupabaseConfigured, sbDelete, sbInsert, sbInsertIgnore, sbRpc,
+  sbSelect, sbUpdate, sbUpsert, SupabaseError,
+} from "./supabase";
+import type { Delivery, InventoryItem, Order, OrderItem, OrderStatus, Product, Variant } from "./types";
+
+/**
+ * DATA STORE — two modes, same async API
+ * --------------------------------------
+ * SUPABASE MODE (production): when SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY
+ * are set, everything persists in Supabase Postgres (see
+ * supabase/schema.sql): admin product/price edits, stock, orders and
+ * deliveries are permanent and shared across server instances.
+ * Fulfillment uses the atomic fulfill_order() RPC
+ * (SELECT ... FOR UPDATE SKIP LOCKED), so the same account can never be
+ * sold twice. The service-role key is used server-side only.
+ *
+ * DEMO MODE: without those env vars, the original in-memory store runs
+ * (seed catalog + clearly-fake demo stock; resets on restart) so local
+ * testing works with zero setup.
+ *
+ * The catalog lives in the store, not a static file, so the admin can
+ * create/edit/deactivate products and change prices in /admin anytime
+ * and the storefront reflects it immediately. SEED_PRODUCTS is only the
+ * initial example catalog (see ensureSeeded below).
+ */
+
+export const isSupabaseMode = isSupabaseConfigured;
+
+const rand = (n: number) =>
+  Array.from({ length: n }, () => "ABCDEFGHJKMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 31)]).join("");
+
+export const slugify = (s: string) =>
+  s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "product";
+
+const GRADIENTS = [
+  "from-violet-500 to-fuchsia-700", "from-emerald-400 to-teal-700",
+  "from-cyan-400 to-blue-700", "from-orange-400 to-rose-600",
+  "from-red-500 to-red-800", "from-green-400 to-emerald-700",
+  "from-blue-500 to-indigo-700", "from-amber-400 to-orange-600",
+  // Gradients used by seed products (kept valid so admin edits preserve them)
+  "from-fuchsia-500 to-violet-700", "from-rose-500 to-red-700",
+  "from-violet-500 to-purple-800",
+];
+
+function num(v: unknown, fallback: number, min = 0, max = Number.MAX_SAFE_INTEGER): number {
+  const n = typeof v === "number" ? v : Number(v);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(n)));
+}
+const str = (v: unknown, fallback = "") => (typeof v === "string" && v.trim() ? v.trim() : fallback);
+
+/** Validate + normalize admin product input against the current catalog. Throws Error with a friendly message. */
+export function sanitizeProduct(input: any, existingSlug: string | undefined, catalog: Product[]): Product {
+  const name = str(input?.name);
+  if (!name) throw new Error("Product name is required.");
+  const slug = existingSlug ?? slugify(str(input?.slug, name));
+  if (!existingSlug && catalog.some((p) => p.slug === slug))
+    throw new Error(`A product with slug "${slug}" already exists — pick a different name/slug.`);
+
+  const rawVariants: any[] = Array.isArray(input?.variants) ? input.variants : [];
+  if (rawVariants.length === 0) throw new Error("Add at least one plan (e.g. 1 Month) with a price.");
+
+  const usedIds = new Set<string>();
+  // Variant ids must be unique across the whole catalog (cart/stock key on them).
+  const otherIds = new Set(
+    catalog.filter((p) => p.slug !== slug).flatMap((p) => p.variants.map((v) => v.id))
+  );
+  const variants: Variant[] = rawVariants.map((rv, i) => {
+    const label = str(rv?.label, `Plan ${i + 1}`);
+    let id = str(rv?.id) || `${slug}-${slugify(label)}`;
+    if (usedIds.has(id) || otherIds.has(id)) id = `${id}-${rand(4).toLowerCase()}`;
+    usedIds.add(id);
+    const priceNgn = num(rv?.priceNgn, NaN);
+    if (!Number.isFinite(priceNgn) || priceNgn < 0)
+      throw new Error(`Plan "${label}": enter a valid price in ₦ (0 or more).`);
+    const compareAt = num(rv?.compareAtNgn, 0);
+    return {
+      id, label,
+      durationDays: num(rv?.durationDays, 30),
+      priceNgn,
+      ...(compareAt > priceNgn ? { compareAtNgn: compareAt } : {}),
+      active: rv?.active !== false,
+    };
+  });
+
+  const features = (Array.isArray(input?.features)
+    ? input.features
+    : String(input?.features ?? "").split("\n")
+  ).map((f: any) => String(f).trim()).filter(Boolean).slice(0, 12);
+
+  const gradient = GRADIENTS.includes(input?.gradient) ? input.gradient : GRADIENTS[0];
+  return {
+    slug, name,
+    category: str(input?.category, "AI Tools"),
+    tagline: str(input?.tagline, `${name} — delivered to your email instantly after payment.`),
+    description: str(input?.description, str(input?.tagline, name)),
+    features: features.length ? features : ["Delivered to your email instantly", "Replacement warranty included"],
+    emoji: str(input?.emoji, "🛍️").slice(0, 4),
+    gradient,
+    ...(str(input?.badge) ? { badge: str(input.badge).slice(0, 24) } : {}),
+    rating: Math.min(5, Math.max(0, Number(input?.rating) || 5)),
+    sales: num(input?.sales, 0),
+    warrantyDays: num(input?.warrantyDays, 30),
+    deliveryNote: str(input?.deliveryNote, "Delivered to your email instantly after payment."),
+    active: input?.active !== false,
+    featured: input?.featured === true,
+    variants,
+  };
+}
+
+/* ============================================================
+ * DEMO MODE (in-memory; unchanged behavior, resets on restart)
+ * ============================================================ */
+
+interface DemoDB {
+  products: Product[];
+  orders: Map<string, Order>;
+  inventory: InventoryItem[];
+  deliveries: Delivery[];
+}
+
+function seedDemo(): DemoDB {
+  const products = structuredClone(SEED_PRODUCTS);
+  const inventory: InventoryItem[] = [];
+  for (const p of products) {
+    for (const v of p.variants) {
+      for (let i = 1; i <= (v.demoStock ?? 0); i++) {
+        inventory.push({
+          id: `inv-${v.id}-${i}`,
+          variantId: v.id,
+          // Clearly-fake demo credentials. Real stock is added in /admin.
+          secret: `DEMO ACCOUNT — ${p.name} ${v.label}\nEmail: demo${i}@example.com\nPassword: demo-password-${i}\n(Placeholder only — add real stock in /admin)`,
+          status: "available",
+          createdAt: new Date().toISOString(),
+        });
+      }
+    }
+  }
+  return { products, orders: new Map(), inventory, deliveries: [] };
+}
+
+// Survive Next.js hot-reloads in dev; one instance per server process.
+const g = globalThis as unknown as { __storeDb?: DemoDB };
+const demoDb: DemoDB = (g.__storeDb ??= seedDemo());
+
+const demoStockCount = (variantId: string) =>
+  demoDb.inventory.filter((i) => i.variantId === variantId && i.status === "available").length;
+
+/* ============================================================
+ * SUPABASE MODE — row mapping
+ * Money: priceNgn <-> price_kobo (x100). Variant.id <-> variants.sku.
+ * Order.id <-> orders.order_code. Snapshots on order_items/deliveries
+ * keep order history readable after products/plans are edited/deleted.
+ * ============================================================ */
+
+const productRow = (p: Product, position: number) => ({
+  slug: p.slug, name: p.name, category: p.category, tagline: p.tagline,
+  description: p.description, features: p.features, emoji: p.emoji,
+  gradient: p.gradient, badge: p.badge ?? null, rating: p.rating,
+  sales_count: p.sales, warranty_days: p.warrantyDays,
+  delivery_note: p.deliveryNote, active: p.active, featured: p.featured,
+  position, updated_at: new Date().toISOString(),
+});
+
+const variantRow = (productId: string, v: Variant, position: number) => ({
+  product_id: productId, sku: v.id, label: v.label,
+  duration_days: v.durationDays, price_kobo: v.priceNgn * 100,
+  compare_at_kobo: v.compareAtNgn ? v.compareAtNgn * 100 : null,
+  active: v.active, position, updated_at: new Date().toISOString(),
+});
+
+const rowToVariant = (r: any): Variant => ({
+  id: r.sku, label: r.label, durationDays: r.duration_days,
+  priceNgn: Math.round(r.price_kobo / 100),
+  ...(r.compare_at_kobo ? { compareAtNgn: Math.round(r.compare_at_kobo / 100) } : {}),
+  active: r.active !== false,
+});
+
+const rowToProduct = (r: any): Product => ({
+  slug: r.slug, name: r.name, category: r.category,
+  tagline: r.tagline ?? "", description: r.description ?? "",
+  features: Array.isArray(r.features) ? r.features : [],
+  emoji: r.emoji ?? "🛍️", gradient: r.gradient ?? GRADIENTS[0],
+  ...(r.badge ? { badge: r.badge } : {}),
+  rating: Number(r.rating ?? 5), sales: r.sales_count ?? 0,
+  warrantyDays: r.warranty_days ?? 30,
+  deliveryNote: r.delivery_note ?? "Delivered to your email instantly after payment.",
+  active: r.active !== false, featured: r.featured === true,
+  variants: [...(r.variants ?? [])]
+    .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+    .map(rowToVariant),
+});
+
+const rowToOrder = (r: any): Order => ({
+  id: r.order_code, reference: r.reference,
+  customerName: r.customer_name, email: r.email, whatsapp: r.whatsapp,
+  items: [...(r.order_items ?? [])]
+    .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+    .map((i): OrderItem => ({
+      variantId: i.variant_sku ?? "", productSlug: i.product_slug ?? "",
+      productName: i.product_name ?? "", variantLabel: i.variant_label ?? "",
+      unitPriceNgn: Math.round(i.unit_price_kobo / 100), qty: i.qty,
+    })),
+  totalNgn: Math.round(r.total_kobo / 100),
+  status: r.status, createdAt: r.created_at,
+  ...(r.paid_at ? { paidAt: r.paid_at } : {}),
+});
+
+const rowToDelivery = (r: any, orderCode: string): Delivery => ({
+  id: r.id, orderId: orderCode, variantId: r.variant_sku ?? "",
+  inventoryItemId: r.inventory_item_id ?? "", secret: r.secret_snapshot,
+  deliveredAt: r.delivered_at, channel: r.channel === "whatsapp" ? "web" : (r.channel ?? "email"),
+});
+
+/**
+ * First-boot seeding (Supabase mode): if the catalog has never been
+ * seeded and is empty, insert the example products (NO stock — fake demo
+ * credentials must never be sellable; they show as out of stock until the
+ * admin loads real stock, edits prices, or deletes them). A marker row
+ * in store_meta makes this one-time: deleting every example product does
+ * NOT bring them back. Concurrent first requests are safe (inserts
+ * ignore conflicts).
+ */
+let seedPromise: Promise<void> | null = null;
+function ensureSeeded(): Promise<void> {
+  if (!isSupabaseMode()) return Promise.resolve();
+  seedPromise ??= (async () => {
+    const marker = await sbSelect("store_meta", { select: "key", key: "eq.catalog_seeded" });
+    if (marker.length > 0) return;
+    const existing = await sbSelect("products", { select: "slug", limit: "1" });
+    if (existing.length === 0) {
+      await sbInsertIgnore("products", SEED_PRODUCTS.map((p, i) => productRow(p, i)), "slug");
+      const rows = await sbSelect("products", {
+        select: "id,slug",
+        slug: `in.(${SEED_PRODUCTS.map((p) => p.slug).join(",")})`,
+      });
+      const idBySlug = new Map(rows.map((r: any) => [r.slug, r.id]));
+      const variants = SEED_PRODUCTS.flatMap((p) =>
+        p.variants.map((v, i) => variantRow(idBySlug.get(p.slug), v, i)));
+      await sbInsertIgnore("variants", variants, "sku");
+    }
+    await sbInsertIgnore("store_meta", [{ key: "catalog_seeded", value: new Date().toISOString() }], "key");
+  })().catch((e) => { seedPromise = null; throw e; });
+  return seedPromise;
+}
+
+async function sbCatalog(includeInactive: boolean): Promise<Product[]> {
+  await ensureSeeded();
+  const rows = await sbSelect("products", {
+    select: "*,variants(*)",
+    order: "position.asc,created_at.asc",
+    ...(includeInactive ? {} : { active: "eq.true" }),
+    limit: "1000",
+  });
+  return rows.map(rowToProduct);
+}
+
+async function sbProductRow(slug: string): Promise<any | null> {
+  await ensureSeeded();
+  const rows = await sbSelect("products", { select: "*,variants(*)", slug: `eq.${slug}`, limit: "1" });
+  return rows[0] ?? null;
+}
+
+async function sbOrderRow(filter: Record<string, string>): Promise<any | null> {
+  const rows = await sbSelect("orders", { select: "*,order_items(*)", ...filter, limit: "1" });
+  return rows[0] ?? null;
+}
+
+/* ============================================================
+ * Public API (async; dispatches demo vs Supabase)
+ * ============================================================ */
+
+export async function listProducts(opts: { includeInactive?: boolean } = {}): Promise<Product[]> {
+  if (isSupabaseMode()) return sbCatalog(!!opts.includeInactive);
+  const list = opts.includeInactive ? demoDb.products : demoDb.products.filter((p) => p.active);
+  return structuredClone(list);
+}
+
+export async function getProduct(
+  slug: string, opts: { includeInactive?: boolean } = {}
+): Promise<Product | undefined> {
+  if (isSupabaseMode()) {
+    const row = await sbProductRow(slug);
+    if (!row || (!opts.includeInactive && !row.active)) return undefined;
+    return rowToProduct(row);
+  }
+  const p = demoDb.products.find((x) => x.slug === slug && (opts.includeInactive || x.active));
+  return p ? structuredClone(p) : undefined;
+}
+
+/**
+ * Find a plan by id. By default only buyable plans (active product +
+ * active variant); pass includeInactive for order/delivery display.
+ */
+export async function findVariant(variantId: string, opts: { includeInactive?: boolean } = {}) {
+  const catalog = await listProducts({ includeInactive: true });
+  const found = findVariantIn(catalog, variantId);
+  if (!found) return null;
+  if (!opts.includeInactive && (!found.product.active || !found.variant.active)) return null;
+  return found;
+}
+
+export async function createProduct(input: any): Promise<Product> {
+  const catalog = await listProducts({ includeInactive: true });
+  const product = sanitizeProduct(input, undefined, catalog);
+  if (!isSupabaseMode()) {
+    demoDb.products.push(product);
+    return structuredClone(product);
+  }
+  const [row] = await sbInsert("products", [productRow(product, catalog.length)]);
+  try {
+    await sbInsert("variants", product.variants.map((v, i) => variantRow(row.id, v, i)));
+  } catch (e) {
+    await sbDelete("products", { id: `eq.${row.id}` }).catch(() => {});
+    throw e;
+  }
+  return product;
+}
+
+export async function updateProduct(slug: string, input: any): Promise<Product> {
+  const catalog = await listProducts({ includeInactive: true });
+  const before = catalog.find((p) => p.slug === slug);
+  if (!before) throw new Error("Product not found.");
+  const updated = sanitizeProduct({ ...before, ...input }, slug, catalog);
+  // Plans the admin removed: drop their unsold stock so counts stay true.
+  // Sold items/deliveries are kept for order history (snapshots).
+  const keptIds = new Set(updated.variants.map((v) => v.id));
+  const removedIds = before.variants.map((v) => v.id).filter((id) => !keptIds.has(id));
+
+  if (!isSupabaseMode()) {
+    if (removedIds.length)
+      demoDb.inventory = demoDb.inventory.filter(
+        (i) => !(removedIds.includes(i.variantId) && i.status === "available"));
+    demoDb.products[demoDb.products.findIndex((p) => p.slug === slug)] = updated;
+    return structuredClone(updated);
+  }
+
+  const row = await sbProductRow(slug);
+  if (!row) throw new Error("Product not found.");
+  await sbUpdate("products", { id: `eq.${row.id}` }, productRow(updated, row.position ?? 0));
+  await sbUpsert("variants", updated.variants.map((v, i) => variantRow(row.id, v, i)), "sku");
+  for (const sku of removedIds) {
+    const old = (row.variants ?? []).find((v: any) => v.sku === sku);
+    if (!old) continue;
+    await sbDelete("inventory_items", { variant_id: `eq.${old.id}`, status: "eq.available" });
+    // order_items/deliveries keep name/sku snapshots; their variant_id
+    // FK is ON DELETE SET NULL, so history survives this delete.
+    await sbDelete("variants", { id: `eq.${old.id}` });
+  }
+  return updated;
+}
+
+export async function deleteProduct(slug: string): Promise<void> {
+  if (!isSupabaseMode()) {
+    const idx = demoDb.products.findIndex((p) => p.slug === slug);
+    if (idx === -1) throw new Error("Product not found.");
+    const variantIds = new Set(demoDb.products[idx].variants.map((v) => v.id));
+    demoDb.products.splice(idx, 1);
+    // Remove unsold stock for the deleted product; sold records stay.
+    demoDb.inventory = demoDb.inventory.filter(
+      (i) => !(variantIds.has(i.variantId) && i.status === "available"));
+    return;
+  }
+  const row = await sbProductRow(slug);
+  if (!row) throw new Error("Product not found.");
+  const variantUuids = (row.variants ?? []).map((v: any) => v.id);
+  if (variantUuids.length)
+    await sbDelete("inventory_items", {
+      variant_id: `in.(${variantUuids.join(",")})`, status: "eq.available",
+    });
+  // Variants + remaining (sold) inventory cascade; deliveries/order
+  // items keep their snapshots with FKs set to NULL.
+  await sbDelete("products", { id: `eq.${row.id}` });
+}
+
+/* ================= Stock / orders ================= */
+
+export async function stockByVariant(): Promise<Record<string, number>> {
+  if (isSupabaseMode()) {
+    await ensureSeeded();
+    const rows = await sbRpc<{ sku: string; available: number }[]>("stock_counts");
+    return Object.fromEntries(rows.map((r) => [r.sku, r.available]));
+  }
+  const out: Record<string, number> = {};
+  for (const p of demoDb.products) for (const v of p.variants) out[v.id] = demoStockCount(v.id);
+  return out;
+}
+
+export async function stockCount(variantId: string): Promise<number> {
+  if (isSupabaseMode()) return (await stockByVariant())[variantId] ?? 0;
+  return demoStockCount(variantId);
+}
+
+export async function createOrder(input: {
+  customerName: string; email: string; whatsapp: string;
+  items: { variantId: string; qty: number }[];
+}): Promise<Order> {
+  // Prices/stock always come from the live admin-managed catalog.
+  const [catalog, stock] = await Promise.all([
+    listProducts({ includeInactive: true }), stockByVariant(),
+  ]);
+  const items: OrderItem[] = input.items.map(({ variantId, qty }) => {
+    const found = findVariantIn(catalog, variantId);
+    if (!found || !found.product.active || !found.variant.active)
+      throw new Error("One item in your cart is no longer available. Please refresh the shop.");
+    const q = Math.max(1, Math.min(20, Math.round(qty) || 1));
+    if ((stock[variantId] ?? 0) < q)
+      throw new Error(`Out of stock: ${found.product.name} ${found.variant.label}`);
+    return {
+      variantId, qty: q,
+      productSlug: found.product.slug,
+      productName: found.product.name,
+      variantLabel: found.variant.label,
+      unitPriceNgn: found.variant.priceNgn,
+    };
+  });
+  const order: Order = {
+    id: `ORD-${rand(6)}`,
+    reference: `ref_${Date.now()}_${rand(8).toLowerCase()}`,
+    customerName: input.customerName.trim(),
+    email: input.email.trim().toLowerCase(),
+    whatsapp: input.whatsapp.trim(),
+    items,
+    totalNgn: items.reduce((s, i) => s + i.unitPriceNgn * i.qty, 0),
+    status: "pending_payment",
+    createdAt: new Date().toISOString(),
+  };
+  if (!isSupabaseMode()) {
+    demoDb.orders.set(order.id, order);
+    return order;
+  }
+
+  const variantRows = await sbSelect("variants", {
+    select: "id,sku",
+    sku: `in.(${[...new Set(items.map((i) => i.variantId))].join(",")})`,
+  });
+  const uuidBySku = new Map(variantRows.map((r: any) => [r.sku, r.id]));
+  if (items.some((i) => !uuidBySku.has(i.variantId)))
+    throw new Error("One item in your cart is no longer available. Please refresh the shop.");
+
+  // Retry on the (rare) order_code collision.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const [row] = await sbInsert("orders", [{
+        order_code: order.id, reference: order.reference,
+        customer_name: order.customerName, email: order.email,
+        whatsapp: order.whatsapp, total_kobo: order.totalNgn * 100,
+        status: order.status,
+      }]);
+      try {
+        await sbInsert("order_items", items.map((i, idx) => ({
+          order_id: row.id, variant_id: uuidBySku.get(i.variantId),
+          variant_sku: i.variantId, product_slug: i.productSlug,
+          product_name: i.productName, variant_label: i.variantLabel,
+          qty: i.qty, unit_price_kobo: i.unitPriceNgn * 100, position: idx,
+        })));
+      } catch (e) {
+        await sbDelete("orders", { id: `eq.${row.id}` }).catch(() => {});
+        throw e;
+      }
+      order.createdAt = row.created_at ?? order.createdAt;
+      return order;
+    } catch (e) {
+      if (e instanceof SupabaseError && e.code === "23505" && attempt < 2) {
+        order.id = `ORD-${rand(6)}`;
+        continue;
+      }
+      throw e;
+    }
+  }
+}
+
+export async function getOrder(id: string): Promise<Order | undefined> {
+  if (isSupabaseMode()) {
+    await ensureSeeded();
+    const row = await sbOrderRow({ order_code: `eq.${id.trim().toUpperCase()}` });
+    return row ? rowToOrder(row) : undefined;
+  }
+  return demoDb.orders.get(id.toUpperCase());
+}
+
+export async function getOrderByReference(ref: string): Promise<Order | undefined> {
+  if (isSupabaseMode()) {
+    await ensureSeeded();
+    const row = await sbOrderRow({ reference: `eq.${ref}` });
+    return row ? rowToOrder(row) : undefined;
+  }
+  return [...demoDb.orders.values()].find((o) => o.reference === ref);
+}
+
+export async function listOrders(): Promise<Order[]> {
+  if (isSupabaseMode()) {
+    await ensureSeeded();
+    const rows = await sbSelect("orders", {
+      select: "*,order_items(*)", order: "created_at.desc", limit: "500",
+    });
+    return rows.map(rowToOrder);
+  }
+  return [...demoDb.orders.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function deliveriesForOrder(orderId: string): Promise<Delivery[]> {
+  if (isSupabaseMode()) {
+    const row = await sbOrderRow({ order_code: `eq.${orderId.trim().toUpperCase()}` });
+    if (!row) return [];
+    const rows = await sbSelect("deliveries", {
+      select: "*", order_id: `eq.${row.id}`, order: "delivered_at.asc",
+    });
+    return rows.map((r: any) => rowToDelivery(r, row.order_code));
+  }
+  return demoDb.deliveries.filter((d) => d.orderId === orderId);
+}
+
+/** Persist an order status change (paid/failed). Mutates the passed object too. */
+export async function setOrderStatus(order: Order, status: OrderStatus): Promise<void> {
+  order.status = status;
+  if (status === "paid") order.paidAt = new Date().toISOString();
+  if (!isSupabaseMode()) {
+    const stored = demoDb.orders.get(order.id);
+    if (stored && stored !== order) {
+      stored.status = status;
+      if (order.paidAt) stored.paidAt = order.paidAt;
+    }
+    return;
+  }
+  await sbUpdate("orders", { order_code: `eq.${order.id}` }, {
+    status, ...(status === "paid" ? { paid_at: order.paidAt } : {}),
+  });
+}
+
+/**
+ * ATOMIC ALLOCATION + DELIVERY. Idempotent: re-running for an
+ * already-delivered order returns the existing deliveries.
+ * Demo: synchronous in-process allocation (no awaits between check and
+ * grab, so simultaneous payments can't take the same item).
+ * Supabase: fulfill_order() RPC — locks the order row, then one
+ * available inventory row per unit with FOR UPDATE SKIP LOCKED, all in
+ * one transaction; also marks the order delivered.
+ */
+export async function fulfillOrder(order: Order): Promise<Delivery[]> {
+  if (isSupabaseMode()) {
+    const row = await sbOrderRow({ order_code: `eq.${order.id}` });
+    if (!row) throw new Error("Order not found.");
+    let rows: any[];
+    try {
+      rows = await sbRpc<any[]>("fulfill_order", { p_order_id: row.id });
+    } catch (e) {
+      if (e instanceof Error && e.message.includes("OUT_OF_STOCK"))
+        throw new Error("Out of stock during fulfillment — please contact support for a refund or replacement.");
+      throw e;
+    }
+    order.status = "delivered";
+    order.paidAt ??= new Date().toISOString();
+    return rows.map((r) => rowToDelivery(r, order.id));
+  }
+
+  const existing = demoDb.deliveries.filter((d) => d.orderId === order.id);
+  if (existing.length > 0) return existing;
+  const made: Delivery[] = [];
+  for (const item of order.items) {
+    for (let n = 0; n < item.qty; n++) {
+      const inv = demoDb.inventory.find((i) => i.variantId === item.variantId && i.status === "available");
+      if (!inv) throw new Error(`Out of stock during fulfillment: ${item.productName}`);
+      inv.status = "sold";
+      inv.orderId = order.id;
+      inv.soldAt = new Date().toISOString();
+      const delivery: Delivery = {
+        id: `dlv-${rand(8).toLowerCase()}`,
+        orderId: order.id,
+        variantId: item.variantId,
+        inventoryItemId: inv.id,
+        secret: inv.secret,
+        deliveredAt: new Date().toISOString(),
+        channel: "email",
+      };
+      demoDb.deliveries.push(delivery);
+      made.push(delivery);
+    }
+  }
+  order.status = "delivered";
+  order.paidAt ??= new Date().toISOString();
+  const stored = demoDb.orders.get(order.id);
+  if (stored && stored !== order) { stored.status = "delivered"; stored.paidAt ??= order.paidAt; }
+  return made;
+}
+
+export async function addStock(variantId: string, secrets: string[]): Promise<number> {
+  // Allow stocking inactive products too (prepare before activating).
+  const clean = secrets.map((s) => s.trim()).filter(Boolean);
+  if (!isSupabaseMode()) {
+    if (!findVariantIn(demoDb.products, variantId))
+      throw new Error("Unknown plan — refresh the admin page.");
+    for (const secret of clean) {
+      demoDb.inventory.push({
+        id: `inv-${variantId}-${rand(6).toLowerCase()}`,
+        variantId, secret, status: "available",
+        createdAt: new Date().toISOString(),
+      });
+    }
+    return clean.length;
+  }
+  await ensureSeeded();
+  const rows = await sbSelect("variants", { select: "id", sku: `eq.${variantId}`, limit: "1" });
+  if (!rows[0]) throw new Error("Unknown plan — refresh the admin page.");
+  for (let i = 0; i < clean.length; i += 500) {
+    await sbInsert("inventory_items",
+      clean.slice(i, i + 500).map((secret) => ({ variant_id: rows[0].id, secret, status: "available" })),
+      {}, "return=minimal");
+  }
+  return clean.length;
+}
+
+export interface AdminStats {
+  totalOrders: number; deliveredOrders: number; revenueNgn: number;
+  availableStock: number; soldStock: number;
+  totalProducts: number; activeProducts: number;
+}
+
+export async function adminStats(): Promise<AdminStats> {
+  if (isSupabaseMode()) {
+    await ensureSeeded();
+    const s = await sbRpc<any>("admin_stats");
+    return {
+      totalOrders: s.total_orders ?? 0,
+      deliveredOrders: s.delivered_orders ?? 0,
+      revenueNgn: Math.round((s.revenue_kobo ?? 0) / 100),
+      availableStock: s.available_stock ?? 0,
+      soldStock: s.sold_stock ?? 0,
+      totalProducts: s.total_products ?? 0,
+      activeProducts: s.active_products ?? 0,
+    };
+  }
+  const orders = [...demoDb.orders.values()];
+  const paid = orders.filter((o) => o.status === "paid" || o.status === "delivered");
+  return {
+    totalOrders: orders.length,
+    deliveredOrders: orders.filter((o) => o.status === "delivered").length,
+    revenueNgn: paid.reduce((sum, o) => sum + o.totalNgn, 0),
+    availableStock: demoDb.inventory.filter((i) => i.status === "available").length,
+    soldStock: demoDb.inventory.filter((i) => i.status === "sold").length,
+    totalProducts: demoDb.products.length,
+    activeProducts: demoDb.products.filter((p) => p.active).length,
+  };
+}

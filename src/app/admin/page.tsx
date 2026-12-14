@@ -1,0 +1,75 @@
+import { isAdmin } from "@/lib/admin-auth";
+import { SITE_NAME, formatNgn } from "@/lib/data";
+import { adminStats, isSupabaseMode, listOrders, listProducts, stockByVariant } from "@/lib/store";
+import { isDemoPayments } from "@/lib/payments";
+import { AddStockForm, AdminLogin } from "@/components/AdminClient";
+import ProductManager from "@/components/ProductManager";
+
+export const dynamic = "force-dynamic";
+
+export default async function AdminPage() {
+  if (!(await isAdmin())) return <AdminLogin />;
+  const [stats, orders, products, stock] = await Promise.all([
+    adminStats(), listOrders(), listProducts({ includeInactive: true }), stockByVariant(),
+  ]);
+
+  return (
+    <div className="py-10">
+      <h1 className="text-3xl font-extrabold">{SITE_NAME} — Admin dashboard</h1>
+      <p className="mt-1 text-white/60">
+        Payments: {isDemoPayments()
+          ? <span className="font-bold text-amber-300">DEMO MODE (set PAYSTACK_SECRET_KEY in Vercel for real payments)</span>
+          : <span className="font-bold text-emerald-300">LIVE via Paystack</span>}
+        {" · "}Data store: {isSupabaseMode()
+          ? <span className="font-bold text-emerald-300">Supabase — product edits, stock and orders are permanent</span>
+          : <span className="font-bold text-amber-300">in-memory demo — product edits/orders reset on restart until Supabase env vars are set</span>}
+        {" · "}Delivery: <span className="font-bold text-emerald-300">email + order page only</span>
+      </p>
+
+      <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-6">
+        {[
+          ["Total orders", stats.totalOrders],
+          ["Delivered", stats.deliveredOrders],
+          ["Revenue", formatNgn(stats.revenueNgn)],
+          ["Products live", `${stats.activeProducts}/${stats.totalProducts}`],
+          ["Stock available", stats.availableStock],
+          ["Stock sold", stats.soldStock],
+        ].map(([label, value]) => (
+          <div key={label as string} className="card p-4">
+            <p className="text-2xl font-extrabold">{value}</p>
+            <p className="text-xs text-white/55">{label}</p>
+          </div>
+        ))}
+      </div>
+
+      <ProductManager initialProducts={products} stock={stock} />
+
+      <div className="mt-6">
+        <AddStockForm products={products} />
+      </div>
+
+      <section className="card mt-6 overflow-x-auto p-6">
+        <h2 className="text-lg font-extrabold">🧾 Recent orders</h2>
+        {orders.length === 0 ? (
+          <p className="mt-3 text-white/55">No orders yet. Place a test order from the shop to see the automation work.</p>
+        ) : (
+          <table className="mt-4 w-full min-w-[640px] text-left text-sm">
+            <thead><tr className="text-white/45"><th className="pb-2">Order</th><th>Customer</th><th>Items</th><th>Total</th><th>Status</th><th>Date</th></tr></thead>
+            <tbody>
+              {orders.map((o) => (
+                <tr key={o.id} className="border-t border-white/10">
+                  <td className="py-2 pr-2 font-mono font-bold">{o.id}</td>
+                  <td className="pr-2">{o.customerName}<br /><span className="text-xs text-white/45">{o.email} · {o.whatsapp}</span></td>
+                  <td className="pr-2">{o.items.map((i) => `${i.productName} ${i.variantLabel} ×${i.qty}`).join(", ")}</td>
+                  <td className="pr-2">{formatNgn(o.totalNgn)}</td>
+                  <td className={o.status === "delivered" ? "font-bold text-emerald-300" : "font-bold text-amber-300"}>{o.status}</td>
+                  <td className="text-white/55">{new Date(o.createdAt).toLocaleString("en-NG")}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+    </div>
+  );
+}
