@@ -18,7 +18,10 @@
  *    `apikey` and `Authorization: Bearer`, as before.
  */
 
-const url = () => (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
+// Accept either the project URL (https://<ref>.supabase.co) or the Data API
+// URL shown in the dashboard (…/rest/v1) — normalise to the project URL.
+const url = () =>
+  (process.env.SUPABASE_URL || "").replace(/\/+$/, "").replace(/\/rest\/v1$/, "");
 const serviceKey = () => process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 
 /** True when production persistence is configured. */
