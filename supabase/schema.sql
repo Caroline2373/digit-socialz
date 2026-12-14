@@ -265,3 +265,16 @@ $$;
 revoke all on function fulfill_order(uuid) from public, anon, authenticated;
 revoke all on function stock_counts()      from public, anon, authenticated;
 revoke all on function admin_stats()       from public, anon, authenticated;
+
+-- Table/function privileges for the server role. Newer Supabase projects
+-- (sb_secret_ keys) do not always auto-grant these to service_role, which
+-- shows up as "permission denied for table ..." (42501) from PostgREST.
+-- RLS stays enabled; service_role bypasses RLS but still needs grants.
+grant usage on schema public to service_role;
+grant all privileges on all tables in schema public to service_role;
+grant all privileges on all sequences in schema public to service_role;
+grant execute on all functions in schema public to service_role;
+alter default privileges in schema public
+  grant all privileges on tables to service_role;
+alter default privileges in schema public
+  grant all privileges on sequences to service_role;
