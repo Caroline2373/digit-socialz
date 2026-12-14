@@ -4,16 +4,36 @@ import { SITE_NAME, WHATSAPP_DISPLAY, whatsappLink } from "./data";
 /**
  * Delivery notifications — EMAIL + ORDER PAGE ONLY.
  * WhatsApp (09017020999) is a support contact, never a delivery channel.
- * Email: real send via Resend when RESEND_API_KEY is set, otherwise
- * logs to the server console (demo mode). The buyer always also sees
- * the delivery on the order page / Track Order page.
- * NOTE: Resend can only email arbitrary customers from a VERIFIED
- * domain (EMAIL_FROM on that domain). The onboarding@resend.dev test
- * sender only delivers to the Resend account owner's own inbox —
- * see README "Email delivery" before launch.
+ * The buyer always also sees the delivery on the order page /
+ * Track Order page.
+ *
+ * Provider selection (first match wins):
+ *  1. BREVO_API_KEY set  -> Brevo transactional email API.
+ *     Brevo's free plan allows verifying a SINGLE sender email
+ *     address (confirmation link, no domain/DNS needed), so this
+ *     works before a custom domain exists. EMAIL_FROM must be
+ *     that verified sender address (plain email, or "Name <email>").
+ *  2. RESEND_API_KEY set -> Resend. NOTE: Resend can only email
+ *     arbitrary customers from a VERIFIED domain (EMAIL_FROM on
+ *     that domain). The onboarding@resend.dev test sender only
+ *     delivers to the Resend account owner's own inbox.
+ *  3. Neither set        -> logs to the server console (demo mode).
+ * See README "Email delivery" for the exact setup steps.
  */
 
+/** Parse EMAIL_FROM as "Name <email>" or a plain email address. */
+function parseSender(raw: string | undefined): { name: string; email: string } {
+  const value = (raw || "").trim();
+  const match = value.match(/^(.*?)\s*<\s*([^<>\s]+@[^<>\s]+)\s*>$/);
+  if (match) {
+    const name = match[1].trim().replace(/^"|"$/g, "").trim();
+    return { name: name || SITE_NAME, email: match[2] };
+  }
+  return { name: SITE_NAME, email: value };
+}
+
 export async function sendDeliveryEmail(order: Order, deliveries: Delivery[]) {
+  const subject = `Your ${SITE_NAME} order ${order.id} — delivered ✅`;
   const body = [
     `Hi ${order.customerName}, thanks for buying from ${SITE_NAME}!`,
     `Order ${order.id} is delivered:`,
@@ -24,9 +44,35 @@ export async function sendDeliveryEmail(order: Order, deliveries: Delivery[]) {
     `Need help? WhatsApp support: ${WHATSAPP_DISPLAY} (${whatsappLink(`Hi Digit Socialz! I need help with order ${order.id}.`)})`,
   ].join("\n");
 
+  if (process.env.BREVO_API_KEY) {
+    const sender = parseSender(process.env.EMAIL_FROM);
+    if (!sender.email) {
+      console.error(
+        "[email] Brevo error: EMAIL_FROM is not set — set it to the verified Brevo sender address."
+      );
+      return { sent: false, demo: false, provider: "brevo" as const };
+    }
+    const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: {
+        "api-key": process.env.BREVO_API_KEY,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        sender,
+        to: [{ email: order.email, name: order.customerName }],
+        subject,
+        textContent: body,
+      }),
+    });
+    if (!res.ok) console.error("[email] Brevo error", res.status, await res.text());
+    return { sent: res.ok, demo: false, provider: "brevo" as const };
+  }
+
   if (!process.env.RESEND_API_KEY) {
-    console.log(`[demo-email] To: ${order.email}\nSubject: Your ${SITE_NAME} order ${order.id}\n${body}`);
-    return { sent: false, demo: true };
+    console.log(`[demo-email] To: ${order.email}\nSubject: ${subject}\n${body}`);
+    return { sent: false, demo: true, provider: "demo" as const };
   }
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
@@ -37,10 +83,10 @@ export async function sendDeliveryEmail(order: Order, deliveries: Delivery[]) {
     body: JSON.stringify({
       from: process.env.EMAIL_FROM || "orders@example.com",
       to: [order.email],
-      subject: `Your ${SITE_NAME} order ${order.id} — delivered ✅`,
+      subject,
       text: body,
     }),
   });
   if (!res.ok) console.error("[email] Resend error", res.status, await res.text());
-  return { sent: res.ok, demo: false };
+  return { sent: res.ok, demo: false, provider: "resend" as const };
 }

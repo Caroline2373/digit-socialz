@@ -86,7 +86,9 @@ Key code:
   (service-role key; never reaches the browser)
 - `src/components/ProductManager.tsx` — admin product/price editor UI
 - `src/lib/payments.ts` — Paystack initialize/verify/webhook + demo mode
-- `src/lib/notify.ts` — **email delivery only** (Resend; no WhatsApp delivery)
+- `src/lib/notify.ts` — **email delivery only** (Brevo if
+  `BREVO_API_KEY` set, else Resend if `RESEND_API_KEY` set, else
+  console-log demo; no WhatsApp delivery)
 - `supabase/schema.sql` — production DB schema, RLS, atomic `fulfill_order()` RPC
 
 ## Managing products & prices (admin)
@@ -154,9 +156,9 @@ in demo mode they live in server memory and reset on restart. The
 ## Going live: Supabase (permanent database) — exact steps
 
 The code is already done. You only create the project, run one SQL
-file, and paste two values into Netlify. **Never paste the
-service_role key into chat, code, or GitHub — only into Netlify env
-vars (step 4).**
+file, and paste two values into Netlify. **Never paste the secret
+key into chat, code, or GitHub — only into Netlify env vars
+(step 4).**
 
 1. Create a free project at https://supabase.com (pick a region close
    to Nigeria, e.g. EU West). Wait for it to finish provisioning.
@@ -170,11 +172,19 @@ vars (step 4).**
    `fulfill_order()` function (`SELECT … FOR UPDATE SKIP LOCKED`, so
    the same account can never be sold twice, even with simultaneous
    payments).
-3. Go to **Settings → API** and copy two values: **Project URL** and
-   the **service_role** secret key. (The anon key is not needed.)
+3. Go to **Settings → API Keys** and copy two values: **Project URL**
+   and the **secret key**. New Supabase projects show it under
+   **Secret keys** as `sb_secret_...` — that is the one to use (the
+   code sends new-style keys in the `apikey` header only; they are
+   not JWTs). Older projects may instead show a legacy
+   **service_role** JWT (`eyJ...`) — that also works. Do **not** use
+   the publishable/anon key (`sb_publishable_...`): it cannot bypass
+   RLS, so stock/order writes would fail.
 4. In **Netlify → your site → Site configuration → Environment
    variables**, add `SUPABASE_URL` = Project URL and
-   `SUPABASE_SERVICE_ROLE_KEY` = service_role key.
+   `SUPABASE_SERVICE_ROLE_KEY` = the `sb_secret_...` secret key (or
+   legacy service_role JWT). The env var name stays
+   `SUPABASE_SERVICE_ROLE_KEY` either way.
 5. **Redeploy** (Deploys → Trigger deploy, or push a commit). Env
    vars only take effect on a new deployment.
 6. Open the site once. On first request the example catalog (9
@@ -192,27 +202,55 @@ env vars and redeploy.
 ## Email delivery (read before launch)
 
 Delivery is **email + order page**. The order page always works; the
-email needs a sender setup:
+email needs a sender setup. Both providers below are implemented in
+`src/lib/notify.ts` — pick one by setting its env vars in Netlify
+(**Site configuration → Environment variables**), then **redeploy**
+(Deploys → Trigger deploy; env changes only apply to new deploys).
+If both keys are set, **Brevo wins**. With neither set, emails are
+only logged to the server console (demo mode — customers get no
+email, order page still works).
 
-- **Resend (current code):** create an account at https://resend.com,
-  set `RESEND_API_KEY` in Netlify. ⚠️ **Without a verified domain,
-  Resend cannot email your customers.** The `onboarding@resend.dev`
-  test sender only delivers to the email address that owns the
-  Resend account — every customer email is refused (403). To email
-  arbitrary customers you must verify a domain you own (Resend →
-  Domains → add the DNS records shown) and set `EMAIL_FROM` to an
-  address on that domain, e.g. `orders@yourdomain.com`. A domain is
-  the recommended long-term setup (best deliverability, branded
-  sender). Until then, deliveries still show on the order page, but
-  no customer email is sent.
-- **No-domain alternative (option, not implemented):** Brevo
-  (https://brevo.com) free plan (300 emails/day) lets you verify a
-  **single sender email address** by clicking a confirmation link —
-  no domain/DNS needed — and then send to any customer. Caveats:
-  free-mail senders (e.g. Gmail) get rewritten to an `@brevosend.com`
-  From address, and deliverability is weaker than a verified domain.
-  Switching would be a small change in `src/lib/notify.ts`; ask
-  before switching providers.
+### Option A — Brevo, no domain needed (fastest launch)
+
+Brevo's free plan (300 emails/day) lets you verify a **single sender
+email address** — no domain/DNS needed — and then send to any
+customer:
+
+1. Create a free account at https://brevo.com.
+2. **Verify a single sender:** in Brevo, go to **Settings →
+   Senders & IP → Senders → Add a sender**, enter the email address
+   you want delivery emails sent from, and click the confirmation
+   link Brevo sends to that inbox. The sender must show as verified
+   before it can send.
+3. **Create an API key:** **Settings → SMTP & API → API Keys →
+   Generate a new API key**. Copy it now (it is shown once).
+4. In **Netlify → your site → Site configuration → Environment
+   variables**, add:
+   - `BREVO_API_KEY` = the API key from step 3 (paste it only into
+     Netlify — never into code, GitHub, or chat)
+   - `EMAIL_FROM` = the verified sender address from step 2, e.g.
+     `you@gmail.com` or `Digit Socialz <you@gmail.com>`
+5. **Redeploy** (Deploys → Trigger deploy → Deploy site), then run a
+   test purchase and confirm the delivery email arrives.
+
+Caveats: free-mail senders (e.g. Gmail) get rewritten to an
+`@brevosend.com` From address, and deliverability is weaker than a
+verified domain. It is a good launch stopgap; move to Option B when
+you have a domain.
+
+### Option B — Resend + verified domain (best long-term)
+
+Create an account at https://resend.com and set `RESEND_API_KEY` in
+Netlify. ⚠️ **Without a verified domain, Resend cannot email your
+customers.** The `onboarding@resend.dev` test sender only delivers
+to the email address that owns the Resend account — every customer
+email is refused (403). To email arbitrary customers you must verify
+a domain you own (Resend → Domains → add the DNS records shown) and
+set `EMAIL_FROM` to an address on that domain, e.g.
+`orders@yourdomain.com`, then redeploy. A verified domain gives the
+best deliverability and a branded sender. (If you switch from Brevo
+to Resend later, also remove `BREVO_API_KEY` from Netlify so Resend
+is actually used, then redeploy.)
 
 ## Deploy to Netlify (the host)
 
@@ -237,7 +275,9 @@ no publish directory to set).
    `NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY`, `PAYSTACK_SECRET_KEY`
    (**checkout stays closed until the secret key is set**),
    `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`,
-   `RESEND_API_KEY`, `EMAIL_FROM`.
+   and email: `BREVO_API_KEY` + `EMAIL_FROM` (verified Brevo
+   sender — no domain needed), or `RESEND_API_KEY` + `EMAIL_FROM`
+   (verified-domain address). See "Email delivery" above.
    (Supabase steps + order: see "Going live: Supabase" above.
    Do **not** set `ALLOW_DEMO_MODE` on the public site.)
 5. **Redeploy** after adding/changing env vars (Deploys → Trigger
@@ -264,8 +304,12 @@ are in place.
 - [ ] Supabase project created + `supabase/schema.sql` run + 2 env vars in Netlify + redeploy
 - [ ] Enter real products/plans/prices in `/admin` + load real stock
 - [ ] Paystack test keys in Netlify → test purchase → live keys + webhook (Netlify domain)
-- [ ] Email sender: Resend + verified domain (`RESEND_API_KEY`, `EMAIL_FROM`),
-      or Brevo single-sender as a no-domain stopgap (see "Email delivery")
+- [x] Email providers implemented in code: Brevo + Resend
+      (auto-selected by env vars; Brevo wins if both set)
+- [ ] Email sender live: Brevo single-sender verified +
+      `BREVO_API_KEY` + `EMAIL_FROM` in Netlify + redeploy
+      (no domain needed), or Resend + verified domain
+      (`RESEND_API_KEY`, `EMAIL_FROM`) — see "Email delivery"
 - [ ] Strong `ADMIN_PASSWORD` set in Netlify (admin is disabled until then)
 - [ ] Import `Caroline2373/digit-socialz` into Netlify + first deploy
 - [ ] Domain name (optional at first; free `*.netlify.app` works)

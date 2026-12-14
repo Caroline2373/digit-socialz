@@ -4,10 +4,18 @@
  * Why not @supabase/supabase-js? Everything this store needs is plain
  * REST + RPC over fetch, so a tiny client avoids a new dependency (and
  * its version churn) while keeping full control over caching/headers.
- * The service-role key bypasses RLS, so this module must ONLY ever be
- * imported by server code (API routes / server components). It is never
- * imported by client components, and the key has no NEXT_PUBLIC_ prefix,
- * so it cannot leak into the browser bundle.
+ * The secret/service-role key bypasses RLS, so this module must ONLY
+ * ever be imported by server code (API routes / server components).
+ * It is never imported by client components, and the key has no
+ * NEXT_PUBLIC_ prefix, so it cannot leak into the browser bundle.
+ *
+ * Key formats (both go in SUPABASE_SERVICE_ROLE_KEY):
+ *  - New Supabase API keys: secret key "sb_secret_..." (Settings ->
+ *    API Keys -> Secret keys). These are NOT JWTs: send them in the
+ *    `apikey` header ONLY. Sending one as `Authorization: Bearer`
+ *    makes PostgREST reject the request (Bearer expects a JWT).
+ *  - Legacy service_role key: a JWT ("eyJ..."). Send it in BOTH
+ *    `apikey` and `Authorization: Bearer`, as before.
  */
 
 const url = () => (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
@@ -45,11 +53,16 @@ export async function sb<T = any>(path: string, opts: SbOptions = {}): Promise<T
   if (!isSupabaseConfigured())
     throw new Error("Supabase is not configured (SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY missing).");
   const qs = opts.query ? `?${new URLSearchParams(opts.query).toString()}` : "";
+  const key = serviceKey();
+  // New-style keys (sb_secret_... / sb_publishable_...) are not JWTs:
+  // apikey header only, no Authorization. Legacy JWT keys (eyJ...)
+  // keep the classic apikey + Bearer pair.
+  const isNewStyleKey = key.startsWith("sb_secret_") || key.startsWith("sb_publishable_");
   const res = await fetch(`${url()}/rest/v1/${path}${qs}`, {
     method: opts.method ?? "GET",
     headers: {
-      apikey: serviceKey(),
-      Authorization: `Bearer ${serviceKey()}`,
+      apikey: key,
+      ...(isNewStyleKey ? {} : { Authorization: `Bearer ${key}` }),
       "Content-Type": "application/json",
       ...(opts.prefer ? { Prefer: opts.prefer } : {}),
     },
