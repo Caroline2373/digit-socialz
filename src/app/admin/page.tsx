@@ -1,7 +1,7 @@
 import { isAdmin } from "@/lib/admin-auth";
 import { SITE_NAME, formatNgn } from "@/lib/data";
 import { adminStats, isSupabaseMode, listOrders, listProducts, stockByVariant } from "@/lib/store";
-import { isDemoPayments } from "@/lib/payments";
+import { isDemoPayments, paymentsNotConfigured } from "@/lib/payments";
 import { AddStockForm, AdminLogin } from "@/components/AdminClient";
 import ProductManager from "@/components/ProductManager";
 
@@ -17,9 +17,11 @@ export default async function AdminPage() {
     <div className="py-10">
       <h1 className="text-3xl font-extrabold">{SITE_NAME} — Admin dashboard</h1>
       <p className="mt-1 text-white/60">
-        Payments: {isDemoPayments()
-          ? <span className="font-bold text-amber-300">DEMO MODE (set PAYSTACK_SECRET_KEY in Vercel for real payments)</span>
-          : <span className="font-bold text-emerald-300">LIVE via Paystack</span>}
+        Payments: {paymentsNotConfigured()
+          ? <span className="font-bold text-red-300">NOT CONFIGURED — checkout closed until PAYSTACK_SECRET_KEY is set in Netlify</span>
+          : isDemoPayments()
+            ? <span className="font-bold text-amber-300">DEMO MODE (set PAYSTACK_SECRET_KEY in Netlify for real payments)</span>
+            : <span className="font-bold text-emerald-300">LIVE via Paystack</span>}
         {" · "}Data store: {isSupabaseMode()
           ? <span className="font-bold text-emerald-300">Supabase — product edits, stock and orders are permanent</span>
           : <span className="font-bold text-amber-300">in-memory demo — product edits/orders reset on restart until Supabase env vars are set</span>}

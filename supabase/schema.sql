@@ -2,7 +2,7 @@
 -- Digit Socialz — production database schema (Supabase/Postgres)
 -- Run ONCE in: Supabase Dashboard -> SQL Editor -> New query -> Run
 -- (Safe to re-run; written for a fresh project.)
--- Then put SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY in Vercel env
+-- Then put SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY in Netlify env
 -- vars and redeploy — the app switches from demo to this database
 -- automatically, no code change needed. On first request it seeds
 -- the example catalog (products only, NO stock) exactly once; the

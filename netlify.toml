@@ -1,0 +1,9 @@
+# Digit Socialz on Netlify.
+# Netlify auto-detects Next.js and installs its Next.js Runtime, which
+# handles the publish directory and serverless/edge functions for API
+# routes — so do NOT set a publish directory here.
+[build]
+  command = "npm run build"
+
+[build.environment]
+  NODE_VERSION = "22"

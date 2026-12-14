@@ -16,10 +16,13 @@ export function AdminLogin() {
           body: JSON.stringify({ password }),
         });
         if (res.ok) router.refresh();
-        else setError("Wrong password.");
+        else {
+          const json = await res.json().catch(() => ({}));
+          setError(json.error || "Wrong password.");
+        }
       }}>
         <h1 className="text-2xl font-extrabold">🔐 Admin login</h1>
-        <p className="text-sm text-white/55">Demo password is <code className="rounded bg-white/10 px-1.5 py-0.5">change-me-admin</code> — set <code>ADMIN_PASSWORD</code> in your env before launch.</p>
+        <p className="text-sm text-white/55">Enter the admin password (<code>ADMIN_PASSWORD</code>). On the live site, admin stays disabled until that is set in Netlify environment variables.</p>
         <input type="password" required className="input" placeholder="Admin password" value={password} onChange={(e) => setPassword(e.target.value)} />
         {error && <p className="text-sm font-semibold text-red-300">{error}</p>}
         <button className="btn-primary w-full py-3">Log in</button>

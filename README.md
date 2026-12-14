@@ -5,7 +5,8 @@ accounts and other digital products in Nigeria, with **fully automated
 delivery**: customer pays → payment is verified → one stock item is allocated
 atomically → account details are **delivered to the customer's email and
 shown on their order page**. Built with Next.js (App Router, TypeScript) +
-Tailwind CSS, ready for Vercel.
+Tailwind CSS, hosted on **Netlify** (switched from Vercel on
+2026-12-14 after Vercel/GitHub account-linking problems).
 
 **Confirmed store details**
 - Store name: **Digit Socialz**
@@ -15,16 +16,22 @@ Tailwind CSS, ready for Vercel.
 - Payments: **Paystack** (owner already has an account)
 - Products & prices: **entered and changed anytime by the admin** in
   `/admin` — nothing is hardcoded
-- Hosting: **Vercel** (owner has Vercel + GitHub accounts)
+- Hosting: **Netlify** (import the GitHub repo
+  `Caroline2373/digit-socialz`; sign up to Netlify with GitHub)
 
 > **Current status: production code complete, not deployed.**
 > The Supabase data layer is implemented: set `SUPABASE_URL` +
 > `SUPABASE_SERVICE_ROLE_KEY` (after running `supabase/schema.sql`)
 > and the store switches from the in-memory demo to permanent
 > Supabase storage automatically — no code change. Until then it
-> runs as a demo (placeholder seed products/prices, demo payments,
-> data resets on restart). Remaining launch work is accounts/keys
-> only: Supabase project, Paystack keys, email sender, deploy.
+> runs with placeholder seed products/prices and data resets on
+> restart. **Public-deploy safety:** on Netlify (production) with no
+> env vars set, admin login is disabled until `ADMIN_PASSWORD` is
+> set, and checkout is closed ("payments not configured yet") until
+> `PAYSTACK_SECRET_KEY` is set — demo auto-delivery never runs
+> publicly unless `ALLOW_DEMO_MODE=true` is set explicitly (private
+> test deploys only). Remaining launch work is accounts/keys only:
+> Netlify import, Supabase project, Paystack keys, email sender.
 
 ---
 
@@ -127,16 +134,17 @@ in demo mode they live in server memory and reset on restart. The
    **Test**: copy the **Public Key** (`pk_test_…`) and **Secret Key**
    (`sk_test_…`). Later repeat with **Live** keys (`pk_live_…` /
    `sk_live_…`) — note live keys only appear after business activation.
-4. Paste them into **Vercel → your project → Settings → Environment
-   Variables** (never into code, chat, or GitHub):
+4. Paste them into **Netlify → your site → Site configuration →
+   Environment variables** (never into code, chat, or GitHub):
    - `NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY` = public key
    - `PAYSTACK_SECRET_KEY` = secret key
-   Apply to **Production** (and Preview if you want test deploys),
-   then **redeploy** so the new values take effect. The moment the
-   secret key exists, demo payment mode turns off automatically.
+   Then **redeploy** (Deploys → Trigger deploy → Deploy site) so
+   the new values take effect — Netlify env changes only apply to
+   new deploys. The moment the secret key exists, real Paystack
+   checkout turns on automatically.
 5. Back in Paystack **Settings → API Keys & Webhooks**, set the
    **Webhook URL** to `https://YOUR-DOMAIN/api/paystack/webhook`
-   (your `*.vercel.app` URL works). This guarantees email/order-page
+   (your `*.netlify.app` URL works). This guarantees email/order-page
    delivery even if the buyer closes the browser after paying.
 6. Test end-to-end with Paystack's test card `4084 0840 8408 4081`,
    any future expiry, CVV `408`, PIN `0000`, OTP `123456`. Confirm the
@@ -146,8 +154,8 @@ in demo mode they live in server memory and reset on restart. The
 ## Going live: Supabase (permanent database) — exact steps
 
 The code is already done. You only create the project, run one SQL
-file, and paste two values into Vercel. **Never paste the
-service_role key into chat, code, or GitHub — only into Vercel env
+file, and paste two values into Netlify. **Never paste the
+service_role key into chat, code, or GitHub — only into Netlify env
 vars (step 4).**
 
 1. Create a free project at https://supabase.com (pick a region close
@@ -164,10 +172,10 @@ vars (step 4).**
    payments).
 3. Go to **Settings → API** and copy two values: **Project URL** and
    the **service_role** secret key. (The anon key is not needed.)
-4. In **Vercel → your project → Settings → Environment Variables**,
-   add `SUPABASE_URL` = Project URL and `SUPABASE_SERVICE_ROLE_KEY` =
-   service_role key (Production; add Preview too if you want).
-5. **Redeploy** (Deployments → ⋯ → Redeploy, or push a commit). Env
+4. In **Netlify → your site → Site configuration → Environment
+   variables**, add `SUPABASE_URL` = Project URL and
+   `SUPABASE_SERVICE_ROLE_KEY` = service_role key.
+5. **Redeploy** (Deploys → Trigger deploy, or push a commit). Env
    vars only take effect on a new deployment.
 6. Open the site once. On first request the example catalog (9
    products, placeholder prices, **zero stock** — nothing fake is
@@ -187,7 +195,7 @@ Delivery is **email + order page**. The order page always works; the
 email needs a sender setup:
 
 - **Resend (current code):** create an account at https://resend.com,
-  set `RESEND_API_KEY` in Vercel. ⚠️ **Without a verified domain,
+  set `RESEND_API_KEY` in Netlify. ⚠️ **Without a verified domain,
   Resend cannot email your customers.** The `onboarding@resend.dev`
   test sender only delivers to the email address that owns the
   Resend account — every customer email is refused (403). To email
@@ -206,27 +214,44 @@ email needs a sender setup:
   Switching would be a small change in `src/lib/notify.ts`; ask
   before switching providers.
 
-## Deploy to Vercel (owner has Vercel + GitHub)
+## Deploy to Netlify (the host)
 
-1. Push this folder to a GitHub repo.
-2. https://vercel.com → **Add New → Project** → import the repo.
-   Framework preset: **Next.js** (auto-detected). No build changes.
-3. Add **Environment Variables** (from `.env.example`):
+The repo is `Caroline2373/digit-socialz` on GitHub and already
+contains `netlify.toml` (build command `npm run build`, Node 22;
+Netlify's Next.js Runtime handles publish/functions automatically —
+no publish directory to set).
+
+1. Sign up / log in at https://app.netlify.com **with GitHub**
+   (the Caroline2373 account, so the repo is visible).
+2. **Add new site → Import an existing project → GitHub** →
+   authorize Netlify if asked → pick **`digit-socialz`**.
+3. Build settings are read from `netlify.toml` — leave them as-is
+   and click **Deploy**. You get a free `*.netlify.app` URL. Every
+   future push to the repo's `main` branch auto-deploys.
+4. Add **Environment variables** (Site configuration → Environment
+   variables; full list in `.env.example`):
    `NEXT_PUBLIC_SITE_NAME=Digit Socialz`,
    `NEXT_PUBLIC_WHATSAPP_NUMBER=2349017020999`,
-   `NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY`, `PAYSTACK_SECRET_KEY`,
+   `ADMIN_PASSWORD` (a strong password — **admin login is disabled
+   on the live site until this is set**),
+   `NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY`, `PAYSTACK_SECRET_KEY`
+   (**checkout stays closed until the secret key is set**),
    `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`,
-   `ADMIN_PASSWORD` (a strong password!), `RESEND_API_KEY`, `EMAIL_FROM`.
-   (Supabase steps + order: see "Going live: Supabase" above.)
-4. Click **Deploy** → free `your-project.vercel.app` URL.
-5. Set the Paystack webhook to that domain, run a test purchase
-   end-to-end, add real products/prices/stock in `/admin`, then add a
-   custom domain under **Project → Settings → Domains** when ready.
+   `RESEND_API_KEY`, `EMAIL_FROM`.
+   (Supabase steps + order: see "Going live: Supabase" above.
+   Do **not** set `ALLOW_DEMO_MODE` on the public site.)
+5. **Redeploy** after adding/changing env vars (Deploys → Trigger
+   deploy) — changes only apply to new deploys.
+6. Set the Paystack webhook to
+   `https://YOUR-SITE.netlify.app/api/paystack/webhook`, run a test
+   purchase end-to-end, add real products/prices/stock in `/admin`,
+   then add a custom domain under **Domain management** when ready.
 
-⚠️ Do not announce Digit Socialz publicly until Paystack live keys,
-Supabase, Resend email, a strong `ADMIN_PASSWORD`, and real
-products/stock are in place — in demo mode payments are simulated
-and data resets.
+⚠️ The site is safe to deploy publicly before keys exist (admin
+disabled, checkout closed, placeholder catalog), but do not announce
+Digit Socialz for real sales until Paystack live keys, Supabase,
+email sender, a strong `ADMIN_PASSWORD`, and real products/stock
+are in place.
 
 ## Launch checklist
 
@@ -234,15 +259,15 @@ and data resets.
 - [x] WhatsApp support number: **09017020999** (support only)
 - [x] Delivery channel: **email + order page only**
 - [x] Products/prices admin-managed in `/admin` (not hardcoded)
-- [x] Paystack account exists; Vercel + GitHub accounts exist
+- [x] Paystack + GitHub accounts exist; hosting switched to Netlify (2026-12-14)
 - [x] Supabase data layer implemented in code (auto-switches on env vars)
-- [ ] Supabase project created + `supabase/schema.sql` run + 2 env vars in Vercel + redeploy
+- [ ] Supabase project created + `supabase/schema.sql` run + 2 env vars in Netlify + redeploy
 - [ ] Enter real products/plans/prices in `/admin` + load real stock
-- [ ] Paystack test keys in Vercel → test purchase → live keys + webhook
+- [ ] Paystack test keys in Netlify → test purchase → live keys + webhook (Netlify domain)
 - [ ] Email sender: Resend + verified domain (`RESEND_API_KEY`, `EMAIL_FROM`),
       or Brevo single-sender as a no-domain stopgap (see "Email delivery")
-- [ ] Strong `ADMIN_PASSWORD` set in Vercel
-- [ ] Deploy to Vercel (needs owner's go-ahead)
-- [ ] Domain name (optional at first; free `*.vercel.app` works)
+- [ ] Strong `ADMIN_PASSWORD` set in Netlify (admin is disabled until then)
+- [ ] Import `Caroline2373/digit-socialz` into Netlify + first deploy
+- [ ] Domain name (optional at first; free `*.netlify.app` works)
 - [ ] Warranty/replacement policy wording per product
 - [ ] Real customer reviews to replace the placeholder ones

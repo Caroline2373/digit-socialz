@@ -6,15 +6,25 @@ import { sendDeliveryEmail } from "./notify";
 /**
  * Paystack integration.
  * - With PAYSTACK_SECRET_KEY set: real initialize/verify/webhook flow.
- * - Without it: DEMO MODE — initialize returns a demo flag and the
- *   verify step "succeeds" so the full automated delivery can be
- *   tested with no real money. Never launch publicly in demo mode.
+ * - Without it, local dev: DEMO MODE — initialize returns a demo flag
+ *   and the verify step "succeeds" so the full automated delivery can
+ *   be tested with no real money.
+ * - Without it, PRODUCTION: demo auto-approve is OFF unless
+ *   ALLOW_DEMO_MODE=true is set explicitly. Otherwise initialize/
+ *   verify fail with "payments not configured yet" instead of
+ *   delivering stock for free on the public site.
  */
 
-export const isDemoPayments = () => !process.env.PAYSTACK_SECRET_KEY;
+export const allowDemoMode = () =>
+  process.env.NODE_ENV !== "production" || process.env.ALLOW_DEMO_MODE === "true";
+export const isDemoPayments = () => !process.env.PAYSTACK_SECRET_KEY && allowDemoMode();
+export const paymentsNotConfigured = () => !process.env.PAYSTACK_SECRET_KEY && !allowDemoMode();
+export const PAYMENTS_NOT_CONFIGURED_MSG =
+  "Payments are not configured yet — checkout is not open. Please try again later or contact support on WhatsApp.";
 const PAYSTACK_API = "https://api.paystack.co";
 
 export async function initializePayment(order: Order, callbackUrl: string) {
+  if (paymentsNotConfigured()) throw new Error(PAYMENTS_NOT_CONFIGURED_MSG);
   if (isDemoPayments()) {
     return { demo: true as const, reference: order.reference, authorizationUrl: null };
   }
@@ -40,6 +50,7 @@ export async function initializePayment(order: Order, callbackUrl: string) {
 /** Verify with Paystack (or auto-approve in demo), then auto-deliver. */
 export async function verifyAndFulfill(order: Order) {
   if (order.status === "delivered") return { alreadyDelivered: true };
+  if (paymentsNotConfigured()) throw new Error(PAYMENTS_NOT_CONFIGURED_MSG);
   if (!isDemoPayments()) {
     const res = await fetch(`${PAYSTACK_API}/transaction/verify/${encodeURIComponent(order.reference)}`, {
       headers: { Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}` },
