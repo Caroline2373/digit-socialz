@@ -21,7 +21,7 @@ import {
   WalletIcon,
   XIcon,
 } from "./icons";
-import LogoMark from "./LogoMark";
+import { LogoLockup } from "./LogoMark";
 import ThemeToggle from "./ThemeToggle";
 import BottomSheet from "./BottomSheet";
 import { BellIcon, LogoutIcon, MoreIcon, SlidersIcon } from "./icons";
@@ -35,10 +35,13 @@ function Logo({ onClick }: { onClick?: () => void }) {
       className="flex min-w-0 shrink-0 items-center gap-2"
       aria-label={`${SITE_NAME} home`}
     >
-      <LogoMark />
-      <span className="hidden truncate font-display text-[17px] font-bold tracking-tight text-cream min-[400px]:inline">
-        Digit<span className="text-accent">Socialz</span>
-      </span>
+      {/* Lockup always visible, even below 400px: mark 37px +
+          gap 6px + "Socialz" at 20px (~84px) ≈ 127px total, so
+          padding 24 + menu 44 + gaps 16 + lockup ≈127 +
+          account/bag 44×2 + gap 8 ≈ 307px at 320px (support icon
+          returns at ≥400px, where total ≈359px; support stays
+          reachable via drawer, quick actions and the chat float). */}
+      <LogoLockup />
     </Link>
   );
 }
@@ -261,7 +264,7 @@ export default function Header() {
               href={whatsappLink("Hi Digit Socialz! I need support.")}
               target="_blank"
               rel="noreferrer"
-              className="icon-btn"
+              className="icon-btn hidden min-[400px]:grid"
               aria-label="WhatsApp support"
             >
               <ChatIcon className="h-5 w-5" />

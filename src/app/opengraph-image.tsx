@@ -23,7 +23,7 @@ export default function OpenGraphImage() {
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
-        <svg width="96" height="72" viewBox="0 0 64 48">
+        <svg width="112" height="84" viewBox="0 0 64 48">
           <defs>
             <linearGradient id="lg" x1="0" y1="0" x2="64" y2="48" gradientUnits="userSpaceOnUse">
               <stop offset="0" stopColor="#FF8A00" />
@@ -37,12 +37,11 @@ export default function OpenGraphImage() {
         <div
           style={{
             display: "flex",
-            fontSize: 34,
+            fontSize: 52,
             fontWeight: 800,
             letterSpacing: -0.5,
           }}
         >
-          <span>Digit</span>
           <span style={{ color: "#F97316" }}>Socialz</span>
         </div>
       </div>

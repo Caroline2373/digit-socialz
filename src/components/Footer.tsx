@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SITE_NAME, WHATSAPP_DISPLAY, whatsappLink } from "@/lib/data";
 import { BoltIcon, ChatIcon, ShieldIcon } from "./icons";
-import LogoMark from "./LogoMark";
+import { LogoLockup } from "./LogoMark";
 
 /**
  * Fully themed footer (design tokens only, both themes): link
@@ -29,11 +29,8 @@ export default function Footer() {
     <footer className="mt-16 w-full max-w-full min-w-0 border-t border-line bg-surface text-cream">
       <div className="mx-auto grid w-full min-w-0 max-w-7xl gap-10 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-5">
         <div className="min-w-0">
-          <p className="flex min-w-0 items-center gap-2">
-            <LogoMark />
-            <span className="font-display text-[17px] font-bold tracking-tight">
-              Digit<span className="text-accent">Socialz</span>
-            </span>
+          <p aria-label={SITE_NAME} className="flex min-w-0 items-center">
+            <LogoLockup markClassName="h-9 w-12" textClassName="text-[24px]" />
           </p>
           <p className="mt-3.5 max-w-xs text-sm leading-relaxed text-muted">
             A shelf for AI, editing, design and streaming accounts. Pay
@@ -178,13 +175,11 @@ export default function Footer() {
             aria-label={SITE_NAME}
             className="flex min-w-0 items-center gap-3 sm:gap-5"
           >
-            <LogoMark className="h-10 w-[54px] shrink-0 sm:h-16 sm:w-[86px]" />
-            <span
-              aria-hidden="true"
-              className="min-w-0 truncate font-display text-[clamp(2rem,9vw,6.25rem)] font-extrabold leading-none tracking-tight"
-            >
-              Digit<span className="text-accent">Socialz</span>
-            </span>
+            <LogoLockup
+              markClassName="h-12 w-16 shrink-0 sm:h-20 sm:w-[107px]"
+              textClassName="text-[clamp(2.75rem,12vw,6.25rem)]"
+              className="gap-3 sm:gap-5"
+            />
           </p>
           <p className="mt-6 text-xs leading-relaxed text-faint">
             © {new Date().getFullYear()} {SITE_NAME}. All product names and

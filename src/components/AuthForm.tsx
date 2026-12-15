@@ -11,7 +11,7 @@ import {
   LockIcon,
 } from "./icons";
 import { whatsappLink } from "@/lib/data";
-import LogoMark from "./LogoMark";
+import { LogoLockup } from "./LogoMark";
 import AsyncButton from "./AsyncButton";
 import { useToast } from "./Toast";
 
@@ -40,10 +40,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
             className="flex min-h-11 items-center gap-2"
             aria-label="Digit Socialz home"
           >
-            <LogoMark className="h-8 w-[43px]" />
-            <span className="text-[15px] font-extrabold tracking-tight text-cream">
-              Digit<span className="text-accent">Socialz</span>
-            </span>
+            <LogoLockup markClassName="h-8 w-[43px]" textClassName="text-[22px]" />
           </Link>
           <Link
             href="/"
