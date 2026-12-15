@@ -1,18 +1,22 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import type { Product } from "@/lib/types";
-import { minPrice } from "@/lib/data";
+import { minPrice, whatsappLink } from "@/lib/data";
 import ProductCard from "./ProductCard";
 import BottomSheet from "./BottomSheet";
+import { useToast } from "./Toast";
 import {
   BoltIcon,
   EyeIcon,
   GridIcon,
+  HeartIcon,
   PackageIcon,
   SearchIcon,
   SlidersIcon,
   SparklesIcon,
+  WalletIcon,
   XIcon,
 } from "./icons";
 
@@ -23,6 +27,22 @@ const CATEGORY_ICONS: Record<string, typeof SparklesIcon> = {
   Streaming: EyeIcon,
 };
 
+/** Wishlist lives on this device only: product slugs in localStorage. */
+const WISHLIST_KEY = "ds-wishlist";
+
+const readWishlist = (): string[] => {
+  try {
+    const parsed: unknown = JSON.parse(
+      localStorage.getItem(WISHLIST_KEY) || "[]",
+    );
+    return Array.isArray(parsed)
+      ? parsed.filter((x): x is string => typeof x === "string")
+      : [];
+  } catch {
+    return [];
+  }
+};
+
 export default function ShopClient({
   products,
   stockBySlug,
@@ -30,6 +50,7 @@ export default function ShopClient({
   products: Product[];
   stockBySlug: Record<string, number>;
 }) {
+  const toast = useToast();
   const categories = useMemo(
     () => ["All", ...new Set(products.map((p) => p.category))],
     [products],
@@ -42,17 +63,17 @@ export default function ShopClient({
   );
   const [q, setQ] = useState(paramQ);
   /* Filtering runs on a debounced copy so each keystroke does not
- re-render the whole product grid; the input itself stays
- immediate. Header/hero search are submit-only, so they need
- no debounce. */
+     re-render the whole product grid; the input itself stays
+     immediate. Header/hero search are submit-only, so they need
+     no debounce. */
   const [debouncedQ, setDebouncedQ] = useState(paramQ);
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQ(q), 150);
     return () => clearTimeout(t);
   }, [q]);
   /* A header search while already on /shop only changes the URL —
- sync state from it, or the new query would silently do nothing.
- (Typing does not change the URL, so this never fights the user.) */
+     sync state from it, or the new query would silently do nothing.
+     (Typing does not change the URL, so this never fights the user.) */
   useEffect(() => {
     setQ(paramQ);
     setDebouncedQ(paramQ);
@@ -70,10 +91,43 @@ export default function ShopClient({
   const [shown, setShown] = useState(PAGE_SIZE);
   const [sheetOpen, setSheetOpen] = useState(false);
 
+  /* Wishlist: loaded after mount (localStorage is client-only, so
+     first paint matches the server), kept in sync across tabs. */
+  const [savedSlugs, setSavedSlugs] = useState<string[]>([]);
+  const [savedOnly, setSavedOnly] = useState(false);
+  useEffect(() => {
+    setSavedSlugs(readWishlist());
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === WISHLIST_KEY) setSavedSlugs(readWishlist());
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+  const savedSet = useMemo(() => new Set(savedSlugs), [savedSlugs]);
+
+  const toggleSave = (product: Product) => {
+    const wasSaved = savedSet.has(product.slug);
+    const next = wasSaved
+      ? savedSlugs.filter((s) => s !== product.slug)
+      : [...savedSlugs, product.slug];
+    setSavedSlugs(next);
+    try {
+      localStorage.setItem(WISHLIST_KEY, JSON.stringify(next));
+    } catch {
+      /* storage full/blocked: the heart still reflects this session */
+    }
+    toast.success(
+      wasSaved
+        ? `${product.name} removed from your wishlist.`
+        : `${product.name} saved to your wishlist.`,
+    );
+  };
+
   const results = useMemo(() => {
     const list = products.filter(
       (p) =>
         (cat === "All" || p.category === cat) &&
+        (!savedOnly || savedSet.has(p.slug)) &&
         (!inStockOnly || (stockBySlug[p.slug] ?? 0) > 0) &&
         (p.name + " " + p.tagline + " " + p.category)
           .toLowerCase()
@@ -91,12 +145,22 @@ export default function ShopClient({
           Number((stockBySlug[a.slug] ?? 0) > 0) ||
         Number(b.featured) - Number(a.featured),
     );
-  }, [products, cat, debouncedQ, sort, inStockOnly, stockBySlug]);
+  }, [products, cat, savedOnly, savedSet, debouncedQ, sort, inStockOnly, stockBySlug]);
+
+  const hasActiveFilters =
+    Boolean(q) || cat !== "All" || inStockOnly || savedOnly || sort !== "featured";
+  const clearFilters = () => {
+    setQ("");
+    setCat("All");
+    setInStockOnly(false);
+    setSavedOnly(false);
+    setSort("featured");
+  };
 
   const filterControls = (
     <>
       <select
-        className="input h-11 w-full rounded-[14px] border-line bg-base py-0 text-cream shadow-none focus:border-accent focus:shadow-none sm:w-auto sm:max-w-[220px] sm:flex-1"
+        className="input h-11 w-full rounded-full border-line bg-base py-0 text-cream shadow-none focus:border-accent focus:shadow-none sm:w-auto sm:max-w-[220px] sm:flex-1"
         value={sort}
         onChange={(e) => setSort(e.target.value)}
         aria-label="Sort products"
@@ -110,20 +174,19 @@ export default function ShopClient({
         type="button"
         aria-pressed={inStockOnly}
         onClick={() => setInStockOnly((v) => !v)}
-        className={`chip gap-1.5 rounded-full py-2.5 shadow-none active:scale-[.98] ${inStockOnly ? "chip-active border-transparent text-on-accent bg-accent" : "border-line bg-raised text-muted hover:border-accent/60 hover:text-cream"}`}
+        className={`chip gap-1.5 rounded-full py-2.5 shadow-none active:scale-[.98] ${
+          inStockOnly
+            ? "border-transparent bg-inverse font-bold text-on-inverse hover:text-on-inverse"
+            : "border-line bg-raised text-muted hover:border-accent/60 hover:text-cream"
+        }`}
       >
         In stock only
       </button>
-      {(q || cat !== "All" || inStockOnly || sort !== "featured") && (
+      {hasActiveFilters && (
         <button
           type="button"
-          onClick={() => {
-            setQ("");
-            setCat("All");
-            setInStockOnly(false);
-            setSort("featured");
-          }}
-          className="inline-flex min-h-11 items-center px-2 text-sm font-bold text-accent hover:text-flame-300"
+          onClick={clearFilters}
+          className="inline-flex min-h-11 items-center px-2 text-sm font-bold text-accent hover:text-accent-strong"
         >
           Clear all
         </button>
@@ -133,11 +196,21 @@ export default function ShopClient({
 
   useEffect(() => {
     setShown(PAGE_SIZE);
-  }, [debouncedQ, cat, sort, inStockOnly]);
+  }, [debouncedQ, cat, sort, inStockOnly, savedOnly]);
 
+  // Count only saved slugs still in the catalogue (a deleted
+  // product may linger in localStorage).
+  const savedCount = products.filter((p) => savedSet.has(p.slug)).length;
   const inStockCount = products.filter(
     (p) => (stockBySlug[p.slug] ?? 0) > 0,
   ).length;
+
+  const chipCls = (active: boolean) =>
+    `chip shrink-0 snap-start gap-2 rounded-full shadow-none active:scale-[.98] ${
+      active
+        ? "border-transparent bg-inverse font-bold text-on-inverse hover:text-on-inverse"
+        : "border-line bg-surface text-muted hover:border-accent/60 hover:text-cream"
+    }`;
 
   return (
     <div className="pt-5 sm:pt-7">
@@ -146,7 +219,7 @@ export default function ShopClient({
           <p className="eyebrow text-[11px] font-bold uppercase tracking-[.2em] text-accent">
             Digit Socialz shop
           </p>
-          <h1 className="section-title mt-1 font-display text-[28px] font-bold tracking-tight text-cream sm:text-4xl">
+          <h1 className="mt-1 font-display text-[28px] font-bold tracking-tight text-cream sm:text-4xl">
             Browse products
           </h1>
           <p className="mt-1.5 flex items-center gap-1.5 text-[13px] font-medium text-muted">
@@ -155,17 +228,23 @@ export default function ShopClient({
             automatically after payment
           </p>
         </div>
+        <Link
+          href="/account/wallet"
+          className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface px-4 text-sm font-bold text-cream transition-colors duration-150 hover:border-accent/60 active:scale-[.98]"
+        >
+          <WalletIcon className="h-4 w-4 text-accent" /> Wallet
+        </Link>
       </div>
 
       {/* Pill search + filter */}
       <div className="mt-5 flex gap-2.5">
         <label className="relative min-w-0 flex-1">
-          <SearchIcon className="pointer-events-none absolute left-4 top-[13px] h-[18px] w-[18px] text-muted" />
+          <SearchIcon className="pointer-events-none absolute left-4 top-[15px] h-[18px] w-[18px] text-muted" />
           <input
             type="search"
             autoComplete="off"
             enterKeyHint="search"
-            className="input h-12 w-full rounded-[14px] border-line bg-surface pl-11 pr-12 text-base text-cream shadow-none placeholder:text-muted focus:border-accent focus:shadow-none"
+            className="input h-12 w-full rounded-full border-line bg-surface pl-11 pr-12 text-base text-cream shadow-none placeholder:text-faint focus:border-accent focus:shadow-none"
             placeholder="Search CapCut, ChatGPT, Netflix…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -176,7 +255,7 @@ export default function ShopClient({
               type="button"
               aria-label="Clear search"
               onClick={() => setQ("")}
-              className="absolute inset-y-0 right-1 my-auto grid h-11 w-11 place-items-center rounded-[14px] text-muted hover:bg-raised hover:text-cream active:scale-[.98]"
+              className="absolute inset-y-0 right-1 my-auto grid h-11 w-11 place-items-center rounded-full text-muted transition-colors duration-150 hover:bg-raised hover:text-cream active:scale-[.98]"
             >
               <XIcon className="h-4 w-4" />
             </button>
@@ -194,9 +273,9 @@ export default function ShopClient({
           aria-expanded={filtersOpen || sheetOpen}
           aria-haspopup="dialog"
           aria-controls="shop-filters"
-          className={`inline-flex h-12 shrink-0 items-center gap-2 rounded-[14px] border px-4 text-sm font-bold active:scale-[.98] ${
+          className={`inline-flex h-12 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-bold transition-colors duration-150 active:scale-[.98] ${
             filtersOpen || sheetOpen || inStockOnly || sort !== "featured"
-              ? "border-accent/60 bg-raised text-flame-300"
+              ? "border-accent/60 bg-raised text-accent"
               : "border-line bg-surface text-cream hover:border-accent/60"
           }`}
         >
@@ -208,13 +287,13 @@ export default function ShopClient({
       {filtersOpen && (
         <div
           id="shop-filters"
-          className="card mt-3 flex flex-wrap items-center gap-2.5 rounded-[20px] border-line bg-surface p-3.5 shadow-none"
+          className="mt-3 flex flex-wrap items-center gap-2.5 rounded-[20px] border border-line bg-surface p-3.5"
         >
           {filterControls}
         </div>
       )}
 
-      {/* Category chips */}
+      {/* Category chips + saved, snap-scrolling with icons */}
       <div
         className="no-scrollbar -mx-4 mt-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0"
         role="group"
@@ -223,65 +302,118 @@ export default function ShopClient({
         {categories.map((c) => {
           const Icon =
             c === "All" ? GridIcon : (CATEGORY_ICONS[c] ?? PackageIcon);
-          const active = cat === c;
+          const active = cat === c && !savedOnly;
           return (
             <button
               key={c}
-              onClick={() => setCat(c)}
+              onClick={() => {
+                setCat(c);
+                setSavedOnly(false);
+              }}
               aria-pressed={active}
-              className={`chip shrink-0 snap-start gap-2 rounded-full shadow-none active:scale-[.98] ${
-                active
-                  ? "chip-active border-transparent text-on-accent bg-accent"
-                  : "border-line bg-surface text-muted hover:border-accent/60 hover:text-cream"
-              }`}
+              className={chipCls(active)}
             >
               <Icon
-                className={`h-4 w-4 ${active ? "text-on-accent" : "text-accent"}`}
+                className={`h-4 w-4 ${active ? "text-accent-strong" : "text-accent"}`}
               />
               {c === "All" ? "All products" : c}
             </button>
           );
         })}
+        <button
+          type="button"
+          onClick={() => setSavedOnly((v) => !v)}
+          aria-pressed={savedOnly}
+          className={chipCls(savedOnly)}
+        >
+          <HeartIcon
+            className={`h-4 w-4 ${savedOnly ? "text-accent-strong [&_path]:fill-current" : "text-accent"}`}
+          />
+          Saved
+          {savedCount > 0 && (
+            <span
+              className={`money rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none ${
+                savedOnly
+                  ? "bg-on-inverse/15 text-on-inverse"
+                  : "bg-tile text-muted"
+              }`}
+            >
+              {savedCount}
+            </span>
+          )}
+        </button>
       </div>
 
-      <p
-        className="mt-4 text-[13px] font-medium text-muted"
-        aria-live="polite"
-      >
+      <p className="mt-4 text-[13px] font-medium text-muted" aria-live="polite">
         {results.length} product{results.length === 1 ? "" : "s"}
-        {cat !== "All" ? ` in ${cat}` : ""}
+        {savedOnly ? " saved" : ""}
+        {cat !== "All" && !savedOnly ? ` in ${cat}` : ""}
         {debouncedQ.trim() ? ` matching “${debouncedQ.trim()}”` : ""}
       </p>
 
-      {results.length === 0 ? (
-        <div className="card mt-4 rounded-[20px] border-line bg-surface px-6 py-14 text-center shadow-none">
-          <span className="mx-auto grid h-12 w-12 place-items-center rounded-[14px] border border-line bg-raised text-accent">
-            <SearchIcon className="h-5 w-5" />
+      {products.length === 0 ? (
+        <div className="mt-4 rounded-[20px] border border-line bg-surface px-6 py-14 text-center">
+          <span className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-line bg-tile text-accent">
+            <PackageIcon className="h-5 w-5" />
           </span>
           <p className="mt-4 font-display font-bold text-cream">
-            No products match your search
+            The shelf is empty for a moment
           </p>
-          <p className="mt-1 text-sm text-muted">
-            Try a different name or category.
+          <p className="mx-auto mt-1 max-w-sm text-sm leading-relaxed text-muted">
+            Restocking is under way. Message us on WhatsApp and we will tell
+            you what is coming back first.
+          </p>
+          <a
+            href={whatsappLink(
+              "Hello Digit Socialz, what is coming back in stock?",
+            )}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-5 inline-flex min-h-11 items-center rounded-full border border-line bg-raised px-6 text-sm font-bold text-cream transition-colors duration-150 hover:border-accent/60 active:scale-[.98]"
+          >
+            Ask on WhatsApp
+          </a>
+        </div>
+      ) : results.length === 0 ? (
+        <div className="mt-4 rounded-[20px] border border-line bg-surface px-6 py-14 text-center">
+          <span className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-line bg-tile text-accent">
+            {savedOnly && savedCount === 0 ? (
+              <HeartIcon className="h-5 w-5" />
+            ) : (
+              <SearchIcon className="h-5 w-5" />
+            )}
+          </span>
+          <p className="mt-4 font-display font-bold text-cream">
+            {savedOnly && savedCount === 0
+              ? "Nothing saved yet"
+              : savedOnly
+                ? "No saved products match"
+                : "No products match your search"}
+          </p>
+          <p className="mx-auto mt-1 max-w-sm text-sm leading-relaxed text-muted">
+            {savedOnly && savedCount === 0
+              ? "Tap the heart on any product and it will wait for you here, on this device."
+              : "Try a different name, category or filter."}
           </p>
           <button
-            className="btn-secondary btn-ghost mt-5 rounded-[14px] border-line bg-raised px-6 py-3 font-bold text-cream shadow-none hover:border-accent/60 active:scale-[.98]"
-            onClick={() => {
-              setQ("");
-              setCat("All");
-              setInStockOnly(false);
-            }}
+            type="button"
+            className="mt-5 inline-flex min-h-11 items-center rounded-full bg-inverse px-6 text-sm font-bold text-on-inverse transition-opacity duration-150 hover:opacity-90 active:scale-[.98]"
+            onClick={clearFilters}
           >
-            Clear filters
+            {savedOnly && savedCount === 0
+              ? "Browse all products"
+              : "Clear filters"}
           </button>
         </div>
       ) : (
-        <div className="mt-3 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
           {results.slice(0, shown).map((p, i) => (
             <ProductCard
               key={p.slug}
               product={p}
               stockCount={stockBySlug[p.slug] ?? 0}
+              saved={savedSet.has(p.slug)}
+              onToggleSave={toggleSave}
               className={i < 8 ? "stagger-item" : ""}
               style={
                 i < 8
@@ -296,7 +428,7 @@ export default function ShopClient({
         <div className="mt-6 text-center">
           <button
             type="button"
-            className="btn-ghost px-6 py-3"
+            className="inline-flex min-h-11 items-center rounded-full border border-line bg-surface px-6 text-sm font-bold text-cream transition-colors duration-150 hover:border-accent/60 active:scale-[.98]"
             onClick={() => setShown((n) => n + PAGE_SIZE)}
           >
             Show more products ({results.length - shown} more)
@@ -313,7 +445,7 @@ export default function ShopClient({
           {filterControls}
           <button
             type="button"
-            className="btn-primary mt-1 w-full"
+            className="mt-1 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-accent px-6 text-sm font-bold text-white transition-colors duration-150 hover:bg-accent-strong active:scale-[.98]"
             onClick={() => setSheetOpen(false)}
           >
             Show {results.length} product{results.length === 1 ? "" : "s"}

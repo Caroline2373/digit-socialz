@@ -53,7 +53,12 @@ export default function BalanceCountUp({
 
   return (
     <>
-      <span ref={ref} className="money" aria-hidden="true">
+      <span
+        ref={ref}
+        className="money"
+        style={{ fontVariantNumeric: "tabular-nums slashed-zero" }}
+        aria-hidden="true"
+      >
         {formatKobo(balanceKobo)}
       </span>
       <span className="sr-only">{formatKobo(balanceKobo)}</span>

@@ -26,11 +26,11 @@ const STATUS_LABEL: Record<OrderStatus, string> = {
 };
 
 const STATUS_CLASS: Record<OrderStatus, string> = {
-  pending_payment: "badge status-pending border border-pending/30 bg-pending/10 text-pending",
-  paid: "badge status-pending border border-pending/30 bg-pending/10 text-pending",
-  delivered: "badge status-success border border-success/30 bg-success/10 text-success",
-  failed: "badge status-error border border-error/30 bg-error/10 text-error",
-  refunded: "badge border border-line bg-raised text-muted",
+  pending_payment: "status-pill status-pending",
+  paid: "status-pill status-pending",
+  delivered: "status-pill status-success",
+  failed: "status-pill status-error",
+  refunded: "status-pill border-line bg-tile text-muted",
 };
 
 type Tab = "all" | "pending" | "completed" | "cancelled";
@@ -107,8 +107,8 @@ export default function PurchasesClient({
             <span
               className={`money ml-1.5 rounded-full px-1.5 py-px text-[10px] font-extrabold ${
                 tab === t.key
-                  ? "bg-base/70 text-cream"
-                  : "bg-raised text-muted"
+                  ? "bg-on-accent/20 text-on-accent"
+                  : "bg-tile text-muted"
               }`}
             >
               {counts[t.key] ?? 0}
@@ -119,19 +119,24 @@ export default function PurchasesClient({
 
       {visible.length === 0 ? (
         <div className="card mt-4 px-6 py-14 text-center">
-          <span className="mx-auto grid h-12 w-12 place-items-center rounded-lg border border-accent/30 bg-accent/10 text-accent">
-            <ReceiptIcon className="h-5 w-5" />
+          <span className="mx-auto grid h-14 w-14 place-items-center rounded-full border border-accent/30 bg-tile text-accent">
+            <ReceiptIcon className="h-6 w-6" />
           </span>
-          <p className="mt-4 font-extrabold text-cream">
-            {orders.length === 0 ? "No purchases yet" : `No ${tab} purchases`}
-          </p>
-          <p className="mx-auto mt-1 max-w-sm text-sm leading-relaxed text-muted">
+          <p className="mt-4 font-display text-lg font-extrabold tracking-tight text-cream">
             {orders.length === 0
-              ? "When you buy, your orders and delivered accounts will show up here — ready to re-open anytime."
-              : "Nothing here yet. Your other purchases are under the other tabs."}
+              ? "Nothing here yet — your first order will land here"
+              : `No ${tab} purchases`}
+          </p>
+          <p className="mx-auto mt-1.5 max-w-sm text-sm leading-relaxed text-muted">
+            {orders.length === 0
+              ? "When you buy, the order and its delivered account details stay saved here, ready to re-open whenever you need them."
+              : "Nothing in this tab yet. Your other purchases are under the other tabs."}
           </p>
           {orders.length === 0 ? (
-            <Link href="/shop" className="btn-primary mt-5 px-6 py-3">
+            <Link
+              href="/shop"
+              className="btn-primary mt-6 min-h-[52px] rounded-full px-7 py-3.5"
+            >
               Browse the shop <ArrowRightIcon className="h-4 w-4" />
             </Link>
           ) : (
@@ -141,7 +146,7 @@ export default function PurchasesClient({
                 setTab("all");
                 setShown(PAGE_SIZE);
               }}
-              className="btn-ghost mt-5 px-6 py-3"
+              className="btn-ghost mt-6 min-h-[52px] rounded-full px-7 py-3.5"
             >
               View all purchases
             </button>
@@ -183,7 +188,7 @@ export default function PurchasesClient({
                     {formatNgn(order.totalNgn)}
                   </span>
                   <span
-                    className={`mt-1.5 inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${STATUS_CLASS[order.status]}`}
+                    className={`mt-1.5 ${STATUS_CLASS[order.status]}`}
                   >
                     {STATUS_LABEL[order.status]}
                   </span>

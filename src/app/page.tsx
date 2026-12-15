@@ -3,6 +3,7 @@ import {
   SITE_NAME,
   WHATSAPP_DISPLAY,
   WHATSAPP_NUMBER,
+  formatKobo,
   minPrice,
   publicProduct,
   whatsappLink,
@@ -10,6 +11,7 @@ import {
 import { SITE_URL } from "@/lib/site";
 import { listProducts, stockByVariant } from "@/lib/store";
 import { getCurrentCustomer } from "@/lib/customer-auth";
+import { getWalletBalanceKobo, walletOwnerId } from "@/lib/wallet";
 import type { Product } from "@/lib/types";
 import ProductCard from "@/components/ProductCard";
 import HeroSearch from "@/components/HeroSearch";
@@ -23,22 +25,28 @@ import {
   LockIcon,
   MailIcon,
   PackageIcon,
+  PlusIcon,
   ReceiptIcon,
   ShieldIcon,
   SparklesIcon,
+  WalletIcon,
 } from "@/components/icons";
 
 export const dynamic = "force-dynamic"; // catalog + stock must be live (admin edits)
 
 /**
- * Premium-fintech home (Slice B): subtle orange-to-dark hero panel
- * with search + main action, horizontal category chips, trust
- * strip, then real-catalogue sections — Popular right now
- * (featured flag only), New (newest first), Under \u20a65,000
- * (cheapest active variant). Signed-out visitors get a locked
- * preview with NO prices anywhere (the under-\u20a65,000 section is
- * members-only so its threshold never leaks past the wall);
- * delivery/guarantee/FAQ content is unchanged.
+ * Home, two faces from one server data flow (products + stock +
+ * customer in parallel; wallet balance only when signed in):
+ *
+ * Signed in — an app home: greeting, search, wallet card with the
+ * real balance, circular quick actions, pill category tabs, promo
+ * carousel, then real-catalogue shelves (featured flag, newest,
+ * under ₦5,000 members-only).
+ *
+ * Signed out — a landing: always-dark hero panel, then always-cream
+ * sections with white cards and near-black text in both themes.
+ * The locked shelf preview shows names and logos only — no prices,
+ * no stock counts, no threshold leaks past the sign-in wall.
  */
 
 const FAQS = [
@@ -75,10 +83,14 @@ const CATEGORY_ICONS: Record<string, typeof SparklesIcon> = {
   Streaming: EyeIcon,
 };
 
-const primaryBtn =
-  "btn-primary rounded-[14px] px-6 py-3.5 text-[15px] shadow-none bg-accent hover:bg-accent-strong active:scale-[.98]";
-const ghostBtn =
-  "btn-secondary btn-ghost rounded-[14px] border-line bg-surface px-6 py-3.5 text-[15px] font-bold text-cream shadow-none hover:border-accent/60 hover:bg-raised active:scale-[.98]";
+const orangeBtn =
+  "inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-accent px-6 text-[15px] font-bold text-white transition-colors duration-150 hover:bg-accent-strong active:scale-[.98]";
+const blackBtn =
+  "inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#1c1410] px-6 text-[15px] font-bold text-[#fff8f0] transition-colors duration-150 hover:bg-[#2a1e17] active:scale-[.98]";
+const ghostDarkBtn =
+  "inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-[#f7f2ee]/30 px-6 text-[15px] font-bold text-[#f7f2ee] transition-colors duration-150 hover:border-[#fb923c]/70 hover:text-[#fdba74] active:scale-[.98]";
+const ghostThemeBtn =
+  "inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-line bg-surface px-6 text-[15px] font-bold text-cream transition-colors duration-150 hover:border-accent/60 active:scale-[.98]";
 
 export default async function Home() {
   const [products, stock, customer] = await Promise.all([
@@ -86,6 +98,23 @@ export default async function Home() {
     stockByVariant(),
     getCurrentCustomer(),
   ]);
+  const locked = !customer;
+
+  /* Real wallet balance for the signed-in card, via the same
+     server helper the account/wallet pages use. Null (wallet not
+     set up yet, or a lookup failure) renders a "being set up"
+     state instead of a made-up figure; it never blocks the page. */
+  const walletBalanceKobo = customer
+    ? await getWalletBalanceKobo(walletOwnerId(customer)).catch((e) => {
+        console.error(
+          "[home] getWalletBalanceKobo failed:",
+          e instanceof Error ? e.message : e,
+        );
+        return null;
+      })
+    : null;
+  const firstName = customer?.name?.trim().split(/\s+/)[0];
+
   const stockCount = (slug: string) => {
     const p = products.find((x) => x.slug === slug);
     if (!p) return 0;
@@ -94,15 +123,14 @@ export default async function Home() {
       .reduce((s, v) => s + (stock[v.id] ?? 0), 0);
   };
   const categories = [...new Set(products.map((p) => p.category))];
-  const locked = !customer;
   const shopHref = (path: string) =>
     locked ? `/login?next=${encodeURIComponent(path)}&reason=signin` : path;
 
-  // Real-catalogue sections. Popular = featured flag only (no
+  // Real-catalogue sections. Featured = featured flag only (no
   // backfill). New = newest first: Product does not expose
-  // createdAt yet, so fall back to reversed catalogue order
-  // (listProducts returns position/created_at ascending).
-  const popular = products.filter((p) => p.featured).slice(0, 4);
+  // createdAt on seed data, so fall back to reversed catalogue
+  // order (listProducts returns position/created_at ascending).
+  const featured = products.filter((p) => p.featured).slice(0, 4);
   const createdAt = (p: Product) =>
     (p as Product & { createdAt?: string }).createdAt ?? "";
   const newest = [...products]
@@ -111,12 +139,13 @@ export default async function Home() {
         ? createdAt(b).localeCompare(createdAt(a))
         : products.indexOf(b) - products.indexOf(a),
     )
-    .filter((p) => !popular.some((x) => x.slug === p.slug))
+    .filter((p) => !featured.some((x) => x.slug === p.slug))
     .slice(0, 4);
   const under5k = [...products]
     .filter((p) => minPrice(p) > 0 && minPrice(p) < 5000)
     .sort((a, b) => minPrice(a) - minPrice(b))
     .slice(0, 4);
+  const shelfPreview = featured.length > 0 ? featured : products.slice(0, 4);
 
   // Structured data mirrors only what is rendered on this page (incl. the FAQ
   // below, verbatim) — no ratings, reviews or invented business details.
@@ -164,30 +193,46 @@ export default async function Home() {
     sub: string,
     items: Product[],
     viewAllHref: string,
+    tone: "theme" | "cream" = "theme",
   ) =>
     items.length > 0 ? (
       <section className="pt-10 sm:pt-12">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="section-title font-display text-[24px] font-bold leading-tight tracking-tight text-cream sm:text-[28px]">
+            <h2
+              className={`font-display text-[24px] font-bold leading-tight tracking-tight sm:text-[28px] ${
+                tone === "cream" ? "text-[#1c1410]" : "text-cream"
+              }`}
+            >
               {title}
             </h2>
-            <p className="mt-1 text-sm text-muted">{sub}</p>
+            <p
+              className={`mt-1 text-sm ${
+                tone === "cream" ? "text-[#65564c]" : "text-muted"
+              }`}
+            >
+              {sub}
+            </p>
           </div>
           <Link
             href={shopHref(viewAllHref)}
-            className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-accent hover:text-flame-300"
+            className={`inline-flex min-h-11 items-center gap-1.5 text-sm font-bold ${
+              tone === "cream"
+                ? "text-[#c2410c] hover:text-[#9a3412]"
+                : "text-accent hover:text-accent-strong"
+            }`}
           >
             View all <ArrowRightIcon className="h-4 w-4" />
           </Link>
         </div>
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
           {items.map((p, i) => (
             <ProductCard
               key={p.slug}
               product={publicProduct(p)}
               stockCount={stockCount(p.slug)}
               locked={locked}
+              tone={tone}
               className={i < 8 ? "stagger-item" : ""}
               style={
                 i < 8
@@ -200,336 +245,750 @@ export default async function Home() {
       </section>
     ) : null;
 
-  return (
-    <div className="pb-4">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
-        }}
-      />
-
-      {/* HERO — raised panel, orange only on actions/highlights */}
-      <section className="mt-4 overflow-hidden rounded-[20px] border border-line bg-raised px-5 py-8 sm:mt-6 sm:px-8 sm:py-12">
-        <p className="eyebrow text-[11px] font-bold uppercase tracking-[.2em] text-accent">
-          Digit Socialz · Premium accounts
-        </p>
-        <h1 className="mt-3 max-w-2xl font-display text-[34px] font-bold leading-[1.08] tracking-tight text-cream sm:text-5xl">
-          Premium tools, paid in naira,{" "}
-          <span className="text-accent">delivered instantly.</span>
-        </h1>
-        <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-muted sm:text-base">
-          AI, editing, design and streaming accounts without the dollar-card
-          headache. Pay with Paystack and your login arrives by email and on
-          your order page — automatically, day or night.
-        </p>
-
-        <HeroSearch locked={locked} />
-
-        <div className="mt-5 flex flex-wrap gap-2.5">
-          <Link
-            href={locked ? "/signup?next=/shop" : "/shop"}
-            className={primaryBtn}
-          >
-            {locked ? "Create free account" : "Browse products"}{" "}
-            <ArrowRightIcon className="h-4 w-4" />
-          </Link>
-          <a
-            href={whatsappLink("Hello Digit Socialz, I have a question.")}
-            target="_blank"
-            rel="noreferrer"
-            className={ghostBtn}
-          >
-            <HeadsetIcon className="h-4 w-4 text-accent" /> Ask on WhatsApp
-          </a>
-        </div>
-      </section>
-
-      {/* CATEGORY CHIPS — horizontal scroll, icon + label */}
-      {categories.length > 0 && (
-        <nav
-          aria-label="Browse by category"
-          className="no-scrollbar -mx-4 mt-5 flex snap-x gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0"
-        >
-          {categories.map((c) => {
-            const Icon = CATEGORY_ICONS[c] ?? PackageIcon;
-            return (
-              <Link
-                key={c}
-                href={shopHref(`/shop?category=${encodeURIComponent(c)}`)}
-                className="chip shrink-0 snap-start gap-2 rounded-full border-line bg-surface px-4 text-cream shadow-none hover:border-accent/60 hover:bg-raised active:scale-[.98]"
-              >
-                <Icon className="h-4 w-4 text-accent" /> {c}
-              </Link>
-            );
-          })}
-          <Link
-            href={shopHref("/shop")}
-            className="chip shrink-0 snap-start gap-2 rounded-full border-line bg-surface px-4 text-cream shadow-none hover:border-accent/60 hover:bg-raised active:scale-[.98]"
-          >
-            <GridIcon className="h-4 w-4 text-accent" /> All products
-          </Link>
-        </nav>
-      )}
-
-      <PromoCarousel locked={locked} />
-
-      {/* TRUST STRIP */}
+  const faqSection = (tone: "theme" | "cream") => {
+    const cream = tone === "cream";
+    return (
       <section
-        aria-label="Why Digit Socialz"
-        className="card mt-5 grid gap-0 divide-y divide-line rounded-[20px] border-line bg-surface px-5 py-2 shadow-none sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:px-2"
+        id="faq"
+        className="mx-auto max-w-3xl scroll-mt-32 pt-12 sm:pt-14"
       >
-        {[
-          {
-            icon: BoltIcon,
-            title: "Instant delivery",
-            body: "Sent to your email and order page the moment payment is confirmed.",
-          },
-          {
-            icon: ShieldIcon,
-            title: "Secure Paystack payment",
-            body: "Card or bank transfer in naira. Your card details go to Paystack, never to us.",
-          },
-          {
-            icon: HeadsetIcon,
-            title: "24/7 support",
-            body: `A real person on WhatsApp at ${WHATSAPP_DISPLAY}, with replacement warranty on every plan.`,
-          },
-        ].map(({ icon: Icon, title, body }) => (
-          <div key={title} className="flex gap-3.5 py-4 sm:px-4">
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] border border-line bg-raised text-accent">
-              <Icon className="h-5 w-5" />
-            </span>
-            <div className="min-w-0">
-              <h2 className="font-display text-[15px] font-bold text-cream">
-                {title}
-              </h2>
-              <p className="mt-0.5 text-[13px] leading-relaxed text-muted">
-                {body}
-              </p>
-            </div>
-          </div>
-        ))}
-      </section>
-
-      {products.length === 0 && (
-        <div className="card mt-10 rounded-[20px] border-line bg-surface px-6 py-14 text-center shadow-none">
-          <span className="mx-auto grid h-12 w-12 place-items-center rounded-[14px] border border-line bg-raised text-accent">
-            <PackageIcon className="h-5 w-5" />
-          </span>
-          <p className="mt-4 font-display font-bold text-cream">
-            The shelf is empty for a moment
-          </p>
-          <p className="mt-1 text-sm text-muted">
-            Restocking is under way — WhatsApp us and we will point you to the
-            next drop.
-          </p>
-          <a
-            href={whatsappLink("Hello Digit Socialz, what is coming back in stock?")}
-            target="_blank"
-            rel="noreferrer"
-            className={`${ghostBtn} mt-5`}
-          >
-            Ask on WhatsApp
-          </a>
-        </div>
-      )}
-
-      {productSection(
-        "Popular right now",
-        locked
-          ? "Names are public. Prices open after a free sign-in."
-          : "The featured picks on the shelf today.",
-        popular,
-        "/shop",
-      )}
-
-      {locked && products.length > 0 && (
-        <section className="card mt-6 flex flex-col items-start gap-4 rounded-[20px] border-line bg-surface p-5 shadow-none sm:flex-row sm:items-center sm:p-6">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[14px] border border-accent/40 bg-raised text-accent">
-            <LockIcon className="h-5 w-5" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <h2 className="font-display text-lg font-bold text-cream">
-              Sign in to see prices
-            </h2>
-            <p className="mt-0.5 text-sm leading-relaxed text-muted">
-              Registration is free, and your account doubles as the drawer
-              where every delivered login is kept.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2.5">
-            <Link href="/signup?next=/shop" className={primaryBtn}>
-              Create free account
-            </Link>
-            <Link href="/login?next=/shop" className={ghostBtn}>
-              Log in
-            </Link>
-          </div>
-        </section>
-      )}
-
-      {productSection(
-        "New on the shelf",
-        "The latest additions to the catalogue.",
-        newest,
-        "/shop",
-      )}
-
-      {/* Members-only: the threshold itself is price information. */}
-      {!locked &&
-        productSection(
-          "Under \u20a65,000",
-          "Plans that start below five thousand naira.",
-          under5k,
-          "/shop",
-        )}
-
-      {/* HOW DELIVERY WORKS */}
-      <section id="delivery" className="scroll-mt-32 pt-12 sm:pt-14">
-        <h2 className="section-title font-display text-[24px] font-bold leading-tight tracking-tight text-cream sm:text-[28px]">
-          From payment to login, without chasing anybody
-        </h2>
-        <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
-          There is no seller to wait for and no &ldquo;send proof of
-          payment&rdquo; dance. The shop itself hands over your details.
-        </p>
-        <div className="mt-5 grid gap-3 sm:grid-cols-3">
-          {[
-            {
-              icon: ReceiptIcon,
-              title: "You pay in naira",
-              body: "Choose a product and duration, then pay by card or bank transfer through Paystack — or from your wallet.",
-            },
-            {
-              icon: BoltIcon,
-              title: "The shop delivers itself",
-              body: "As soon as payment is confirmed, stock is allocated to you automatically — at any hour, including weekends.",
-            },
-            {
-              icon: MailIcon,
-              title: "Your details stay saved",
-              body: "The login lands in your email and on your order page, and remains under My purchases whenever you need it again.",
-            },
-          ].map(({ icon: Icon, title, body }) => (
-            <div
-              key={title}
-              className="card rounded-[20px] border-line bg-surface p-5 shadow-none"
-            >
-              <span className="grid h-11 w-11 place-items-center rounded-[14px] border border-line bg-raised text-accent">
-                <Icon className="h-5 w-5" />
-              </span>
-              <h3 className="mt-3 font-display text-base font-bold text-cream">
-                {title}
-              </h3>
-              <p className="mt-1 text-sm leading-relaxed text-muted">
-                {body}
-              </p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* GUARANTEES — honest promises instead of invented reviews */}
-      <section className="pt-12 sm:pt-14">
-        <h2 className="section-title font-display text-[24px] font-bold leading-tight tracking-tight text-cream sm:text-[28px]">
-          What you are promised on every order
-        </h2>
-        <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
-          We would rather make promises we control than display praise we
-          cannot prove. These apply to every product in the shop.
-        </p>
-        <div className="mt-5 grid gap-3 sm:grid-cols-2">
-          {[
-            {
-              icon: ShieldIcon,
-              title: "Replacement warranty",
-              body: "If access stops working inside the warranty period printed on the product page, we replace the account free. Send your order ID on WhatsApp and we take it from there.",
-            },
-            {
-              icon: BoltIcon,
-              title: "Delivery that does not sleep",
-              body: "Fulfilment is automated, so a 2 a.m. payment gets the same instant delivery as a midday one. No waiting for office hours.",
-            },
-            {
-              icon: ReceiptIcon,
-              title: "A paper trail you can re-open",
-              body: "Every purchase, plan and delivered login stays in your account history, with a copy button beside each delivery — no digging through old chats.",
-            },
-            {
-              icon: HeadsetIcon,
-              title: "A person on WhatsApp",
-              body: `Support is a real conversation at ${WHATSAPP_DISPLAY}, not a ticket queue. Bring your order ID and we can see exactly what you bought.`,
-            },
-          ].map(({ icon: Icon, title, body }) => (
-            <div
-              key={title}
-              className="card flex gap-3.5 rounded-[20px] border-line bg-surface p-5 shadow-none"
-            >
-              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] border border-line bg-raised text-accent">
-                <Icon className="h-5 w-5" />
-              </span>
-              <div className="min-w-0">
-                <h3 className="font-display text-base font-bold text-cream">
-                  {title}
-                </h3>
-                <p className="mt-1 text-sm leading-relaxed text-muted">
-                  {body}
-                </p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* FAQ */}
-      <section id="faq" className="mx-auto max-w-3xl scroll-mt-32 pt-12 sm:pt-14">
-        <h2 className="section-title font-display text-[24px] font-bold leading-tight tracking-tight text-cream sm:text-[28px]">
+        <h2
+          className={`font-display text-[24px] font-bold leading-tight tracking-tight sm:text-[28px] ${
+            cream ? "text-[#1c1410]" : "text-cream"
+          }`}
+        >
           Before you ask us on WhatsApp
         </h2>
-        <p className="mt-2 text-sm leading-relaxed text-muted">
+        <p
+          className={`mt-2 text-sm leading-relaxed ${
+            cream ? "text-[#65564c]" : "text-muted"
+          }`}
+        >
           The questions buyers actually send us, answered plainly.
         </p>
-        <div className="mt-5 divide-y divide-line rounded-[20px] border border-line bg-surface px-5">
+        <div
+          className={`mt-5 divide-y rounded-[24px] border px-5 ${
+            cream
+              ? "divide-[#e7ddd3] border-[#e7ddd3] bg-white"
+              : "divide-line border-line bg-surface"
+          }`}
+        >
           {FAQS.map((f) => (
             <details key={f.q} className="group">
-              <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-4 py-3.5 text-[15px] font-bold text-cream">
+              <summary
+                className={`flex min-h-11 cursor-pointer items-center justify-between gap-4 py-3.5 text-[15px] font-bold ${
+                  cream ? "text-[#1c1410]" : "text-cream"
+                }`}
+              >
                 {f.q}
                 <span
                   aria-hidden="true"
-                  className="grid h-7 w-7 shrink-0 place-items-center rounded-[8px] border border-line bg-raised text-base font-normal leading-none text-accent"
+                  className={`grid h-7 w-7 shrink-0 place-items-center rounded-full border text-base font-normal leading-none ${
+                    cream
+                      ? "border-[#e7ddd3] bg-[#f3ede6] text-[#ea580c]"
+                      : "border-line bg-tile text-accent"
+                  }`}
                 >
                   +
                 </span>
               </summary>
-              <p className="max-w-2xl pb-4 text-sm leading-relaxed text-muted">
+              <p
+                className={`max-w-2xl pb-4 text-sm leading-relaxed ${
+                  cream ? "text-[#65564c]" : "text-muted"
+                }`}
+              >
                 {f.a}
               </p>
             </details>
           ))}
         </div>
       </section>
+    );
+  };
 
-      {/* CLOSING PANEL */}
-      <section className="pt-12 sm:pt-14">
-        <div className="rounded-[20px] border border-line bg-raised px-5 py-8 sm:px-8">
-          <div className="flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-center">
+  const jsonLdScript = (
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{
+        __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
+      }}
+    />
+  );
+
+  /* ============================================================
+     SIGNED IN — app home
+     ============================================================ */
+  if (!locked) {
+    const quickActions = [
+      { href: "/shop", label: "Shop", icon: GridIcon, external: false },
+      { href: "/account/wallet", label: "Top up", icon: PlusIcon, external: false },
+      { href: "/account", label: "Purchases", icon: ReceiptIcon, external: false },
+      { href: "/track", label: "Track", icon: PackageIcon, external: false },
+      {
+        href: whatsappLink("Hello Digit Socialz, I need some help."),
+        label: "Support",
+        icon: HeadsetIcon,
+        external: true,
+      },
+    ];
+
+    return (
+      <div className="pb-4">
+        {jsonLdScript}
+
+        {/* Greeting + search */}
+        <section className="pt-5 sm:pt-7">
+          <p className="eyebrow text-[11px] font-bold uppercase tracking-[.2em] text-accent">
+            Digit Socialz
+          </p>
+          <h1 className="mt-1 font-display text-[28px] font-bold leading-tight tracking-tight text-cream sm:text-4xl">
+            Welcome back{firstName ? `, ${firstName}` : ""}
+          </h1>
+          <p className="mt-1.5 text-sm leading-relaxed text-muted">
+            Your shelf, wallet and deliveries — all in one place.
+          </p>
+          <HeroSearch locked={false} />
+        </section>
+
+        {/* Wallet card — real balance, white-on-orange Add money */}
+        <section
+          aria-label="Wallet"
+          className="mt-6 rounded-[24px] bg-inverse p-5 text-on-inverse sm:p-6"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[.18em] text-on-inverse/70">
+              <WalletIcon className="h-4 w-4 text-accent-strong" /> Wallet balance
+            </p>
+            <span className="rounded-full border border-on-inverse/20 px-2.5 py-1 text-[11px] font-bold text-on-inverse/70">
+              Top up with Paystack
+            </span>
+          </div>
+          <p
+            className={`money mt-2 font-extrabold leading-none tracking-tight ${
+              walletBalanceKobo === null ? "text-3xl" : "text-[38px] sm:text-[42px]"
+            }`}
+          >
+            {walletBalanceKobo === null
+              ? "Being set up"
+              : formatKobo(walletBalanceKobo)}
+          </p>
+          <p className="mt-2 max-w-md text-sm leading-relaxed text-on-inverse/70">
+            {walletBalanceKobo === null
+              ? "Wallet top-ups are on the way — Paystack checkout works as normal in the meantime."
+              : "Top up ahead of time, then pay from your balance at checkout without re-entering card details."}
+          </p>
+          <div className="mt-5 flex flex-wrap gap-2.5">
+            <Link href="/account/wallet" className={orangeBtn}>
+              <PlusIcon className="h-4 w-4" /> Add money
+            </Link>
+            <Link
+              href="/shop"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-on-inverse/25 px-6 text-[15px] font-bold text-on-inverse transition-colors duration-150 hover:border-accent/70 active:scale-[.98]"
+            >
+              Shop
+            </Link>
+          </div>
+        </section>
+
+        {/* Circular quick actions */}
+        <nav aria-label="Quick actions" className="mt-6">
+          <ul className="grid grid-cols-5 gap-2 sm:gap-4">
+            {quickActions.map(({ href, label, icon: Icon, external }) => {
+              const inner = (
+                <>
+                  <span className="grid h-14 w-14 place-items-center rounded-full border border-line bg-surface text-accent transition-colors duration-150 group-hover:border-accent/60 sm:h-16 sm:w-16">
+                    <Icon className="h-6 w-6" />
+                  </span>
+                  <span className="text-xs font-semibold text-cream">
+                    {label}
+                  </span>
+                </>
+              );
+              const cls =
+                "group flex flex-col items-center gap-2 py-1 active:scale-[.98]";
+              return (
+                <li key={label}>
+                  {external ? (
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="noreferrer"
+                      className={cls}
+                    >
+                      {inner}
+                    </a>
+                  ) : (
+                    <Link href={href} className={cls}>
+                      {inner}
+                    </Link>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+
+        {/* Pill category tabs — snap-scrolling, icon + label */}
+        {categories.length > 0 && (
+          <nav
+            aria-label="Browse by category"
+            className="no-scrollbar -mx-4 mt-7 flex snap-x gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0"
+          >
+            <Link
+              href="/shop"
+              className="chip shrink-0 snap-start gap-2 rounded-full border-transparent bg-inverse px-4 font-bold text-on-inverse shadow-none hover:text-on-inverse active:scale-[.98]"
+            >
+              <GridIcon className="h-4 w-4 text-accent-strong" /> All products
+            </Link>
+            {categories.map((c) => {
+              const Icon = CATEGORY_ICONS[c] ?? PackageIcon;
+              return (
+                <Link
+                  key={c}
+                  href={`/shop?category=${encodeURIComponent(c)}`}
+                  className="chip shrink-0 snap-start gap-2 rounded-full border-line bg-surface px-4 text-cream shadow-none hover:border-accent/60 hover:bg-raised active:scale-[.98]"
+                >
+                  <Icon className="h-4 w-4 text-accent" /> {c}
+                </Link>
+              );
+            })}
+          </nav>
+        )}
+
+        <PromoCarousel locked={false} />
+
+        {products.length === 0 && (
+          <div className="mt-10 rounded-[24px] border border-line bg-surface px-6 py-14 text-center">
+            <span className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-line bg-tile text-accent">
+              <PackageIcon className="h-5 w-5" />
+            </span>
+            <p className="mt-4 font-display font-bold text-cream">
+              The shelf is empty for a moment
+            </p>
+            <p className="mt-1 text-sm text-muted">
+              Restocking is under way — WhatsApp us and we will point you to
+              the next drop.
+            </p>
+            <a
+              href={whatsappLink(
+                "Hello Digit Socialz, what is coming back in stock?",
+              )}
+              target="_blank"
+              rel="noreferrer"
+              className={`${ghostThemeBtn} mt-5`}
+            >
+              Ask on WhatsApp
+            </a>
+          </div>
+        )}
+
+        {productSection(
+          "Featured on the shelf",
+          "Start with these plans.",
+          featured,
+          "/shop",
+        )}
+        {productSection(
+          "New on the shelf",
+          "The latest additions to the catalogue.",
+          newest,
+          "/shop",
+        )}
+        {productSection(
+          "Under ₦5,000",
+          "Plans that start below five thousand naira.",
+          under5k,
+          "/shop",
+        )}
+
+        {/* Trust strip */}
+        <section
+          aria-label="Why Digit Socialz"
+          className="mt-12 grid gap-0 divide-y divide-line rounded-[24px] border border-line bg-surface px-5 py-2 sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:px-2"
+        >
+          {[
+            {
+              icon: BoltIcon,
+              title: "Instant delivery",
+              body: "Sent to your email and order page the moment payment is confirmed.",
+            },
+            {
+              icon: ShieldIcon,
+              title: "Secure Paystack payment",
+              body: "Card or bank transfer in naira. Your card details go to Paystack, never to us.",
+            },
+            {
+              icon: HeadsetIcon,
+              title: "Support on WhatsApp",
+              body: `A real person at ${WHATSAPP_DISPLAY}, with replacement warranty on every plan.`,
+            },
+          ].map(({ icon: Icon, title, body }) => (
+            <div key={title} className="flex gap-3.5 py-4 sm:px-4">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line bg-tile text-accent">
+                <Icon className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <h2 className="font-display text-[15px] font-bold text-cream">
+                  {title}
+                </h2>
+                <p className="mt-0.5 text-[13px] leading-relaxed text-muted">
+                  {body}
+                </p>
+              </div>
+            </div>
+          ))}
+        </section>
+
+        {faqSection("theme")}
+
+        {/* Closing panel */}
+        <section className="pt-12 sm:pt-14">
+          <div className="rounded-[24px] border border-line bg-raised px-5 py-8 sm:px-8">
+            <div className="flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-center">
+              <div className="max-w-xl">
+                <h2 className="font-display text-2xl font-bold leading-snug tracking-tight text-cream sm:text-3xl">
+                  Need another tool for the week?
+                </h2>
+                <p className="mt-2 text-[15px] leading-relaxed text-muted">
+                  Check the shelf, pay from your wallet or with Paystack, and
+                  let the shop deliver while you get on with your day.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2.5">
+                <Link href="/shop" className={orangeBtn}>
+                  Browse products <ArrowRightIcon className="h-4 w-4" />
+                </Link>
+                <a
+                  href={whatsappLink(
+                    "Hello Digit Socialz, I want to ask about a product.",
+                  )}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={ghostThemeBtn}
+                >
+                  Ask on WhatsApp
+                </a>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  /* ============================================================
+     SIGNED OUT — landing: dark hero, then cream sections
+     ============================================================ */
+  return (
+    <div className="pb-4">
+      {jsonLdScript}
+
+      {/* HERO — always-dark panel in both themes */}
+      <section className="mt-4 rounded-[28px] border border-[#2a2320] bg-[#14100e] px-5 py-8 text-[#f7f2ee] sm:mt-6 sm:px-8 sm:py-12">
+        <div className="grid gap-10 lg:grid-cols-[1.12fr_.88fr] lg:gap-12">
+          <div className="min-w-0">
+            <p className="inline-flex items-center gap-1.5 rounded-full border border-[#fb923c]/40 bg-[#fb923c]/10 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[.18em] text-[#fdba74]">
+              <BoltIcon className="h-3.5 w-3.5" /> Premium accounts · Paid in
+              naira
+            </p>
+            <h1 className="mt-4 max-w-2xl font-display text-[36px] font-bold leading-[1.06] tracking-tight sm:text-5xl lg:text-[54px]">
+              The tools you reach for,{" "}
+              <span className="text-[#fb923c]">paid in naira</span> and{" "}
+              <span className="text-[#fb923c]">delivered instantly</span>.
+            </h1>
+            <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-[#b8aba3] sm:text-base">
+              AI, editing, design and streaming accounts without the
+              dollar-card headache. Pay by card or bank transfer through
+              Paystack, and your login arrives by email and on your order
+              page — automatically, day or night, with a replacement
+              warranty on every plan.
+            </p>
+
+            <div className="mt-6 flex flex-wrap gap-2.5">
+              <Link href="/signup?next=/shop" className={orangeBtn}>
+                Get started <ArrowRightIcon className="h-4 w-4" />
+              </Link>
+              <a href="#how-it-works" className={ghostDarkBtn}>
+                How it works
+              </a>
+            </div>
+
+            <HeroSearch locked tone="dark" />
+
+            {categories.length > 0 && (
+              <nav
+                aria-label="Browse by category"
+                className="no-scrollbar -mx-5 mt-6 flex snap-x gap-2 overflow-x-auto px-5 pb-1 sm:-mx-8 sm:px-8 lg:mx-0 lg:px-0"
+              >
+                {categories.map((c) => {
+                  const Icon = CATEGORY_ICONS[c] ?? PackageIcon;
+                  return (
+                    <Link
+                      key={c}
+                      href={shopHref(
+                        `/shop?category=${encodeURIComponent(c)}`,
+                      )}
+                      className="inline-flex min-h-11 shrink-0 snap-start items-center gap-2 rounded-full border border-[#3d332e] bg-[#1e1917] px-4 text-[13px] font-semibold text-[#f7f2ee] transition-colors duration-150 hover:border-[#fb923c]/60 active:scale-[.98]"
+                    >
+                      <Icon className="h-4 w-4 text-[#fb923c]" /> {c}
+                    </Link>
+                  );
+                })}
+                <Link
+                  href={shopHref("/shop")}
+                  className="inline-flex min-h-11 shrink-0 snap-start items-center gap-2 rounded-full border border-[#3d332e] bg-[#1e1917] px-4 text-[13px] font-semibold text-[#f7f2ee] transition-colors duration-150 hover:border-[#fb923c]/60 active:scale-[.98]"
+                >
+                  <GridIcon className="h-4 w-4 text-[#fb923c]" /> All products
+                </Link>
+              </nav>
+            )}
+          </div>
+
+          {/* What happens after you pay */}
+          <aside className="min-w-0 self-start rounded-[24px] border border-[#2a2320] bg-[#1e1917] p-5 sm:p-6 lg:mt-2">
+            <p className="text-[11px] font-bold uppercase tracking-[.18em] text-[#fdba74]">
+              After you pay
+            </p>
+            <h2 className="mt-2 font-display text-xl font-bold leading-snug tracking-tight">
+              Your login lands in two places, and stays there
+            </h2>
+            <ul className="mt-5 space-y-4">
+              {[
+                {
+                  icon: MailIcon,
+                  title: "Your email inbox",
+                  body: "Delivery is sent to the email on your account the moment payment is confirmed.",
+                },
+                {
+                  icon: ReceiptIcon,
+                  title: "Your order page",
+                  body: "The same details stay under My purchases, ready to re-open and copy anytime.",
+                },
+                {
+                  icon: ShieldIcon,
+                  title: "Replacement warranty",
+                  body: "If access stops working inside the period on the product page, we swap it free.",
+                },
+              ].map(({ icon: Icon, title, body }) => (
+                <li key={title} className="flex gap-3.5">
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[#3d332e] bg-[#14100e] text-[#fb923c]">
+                    <Icon className="h-5 w-5" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block font-display text-[15px] font-bold">
+                      {title}
+                    </span>
+                    <span className="mt-0.5 block text-[13px] leading-relaxed text-[#b8aba3]">
+                      {body}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-6 flex items-start gap-3 border-t border-[#2a2320] pt-5">
+              <LockIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#fb923c]" />
+              <p className="text-[13px] leading-relaxed text-[#b8aba3]">
+                Prices and stock open after a free sign-in, so every delivery
+                is tied to an account you control.{" "}
+                <Link
+                  href="/signup?next=/shop"
+                  className="font-bold text-[#fdba74] hover:text-[#fb923c]"
+                >
+                  Create your account
+                </Link>
+              </p>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      {/* CREAM SECTIONS — always cream/white, near-black text */}
+      <div className="-mx-4 mt-6 rounded-[28px] border border-[#e7ddd3] bg-[#faf6f0] px-4 py-10 text-[#1c1410] sm:-mx-6 sm:px-6 sm:py-12">
+        <div className="sm:px-2">
+          {/* How it works */}
+          <section id="how-it-works" className="scroll-mt-32">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div className="max-w-xl">
+                <p className="text-[11px] font-bold uppercase tracking-[.2em] text-[#c2410c]">
+                  How it works
+                </p>
+                <h2 className="mt-2 font-display text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">
+                  From payment to login, without chasing anybody
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-[#65564c] sm:text-[15px]">
+                  There is no seller to wait for and no “send proof of
+                  payment” dance. The shop itself hands over your details.
+                </p>
+              </div>
+              <Link href="/signup?next=/shop" className={blackBtn}>
+                Start shopping <ArrowRightIcon className="h-4 w-4" />
+              </Link>
+            </div>
+
+            <div className="mt-6 grid gap-3 sm:grid-cols-3">
+              {[
+                {
+                  icon: ReceiptIcon,
+                  step: "Step one",
+                  title: "You pay in naira",
+                  body: "Choose a product and duration, then pay by card or bank transfer through Paystack — or from your wallet balance.",
+                },
+                {
+                  icon: BoltIcon,
+                  step: "Step two",
+                  title: "The shop delivers itself",
+                  body: "As soon as payment is confirmed, stock is allocated to you automatically — at any hour, including weekends.",
+                },
+                {
+                  icon: MailIcon,
+                  step: "Step three",
+                  title: "Your details stay saved",
+                  body: "The login lands in your email and on your order page, and remains under My purchases whenever you need it again.",
+                },
+              ].map(({ icon: Icon, step, title, body }) => (
+                <div
+                  key={title}
+                  className="rounded-[24px] border border-[#e7ddd3] bg-white p-5"
+                >
+                  <span className="grid h-11 w-11 place-items-center rounded-full border border-[#e7ddd3] bg-[#f3ede6] text-[#ea580c]">
+                    <Icon className="h-5 w-5" />
+                  </span>
+                  <p className="mt-4 text-[11px] font-bold uppercase tracking-[.16em] text-[#7a695e]">
+                    {step}
+                  </p>
+                  <h3 className="mt-1 font-display text-base font-bold">
+                    {title}
+                  </h3>
+                  <p className="mt-1 text-sm leading-relaxed text-[#65564c]">
+                    {body}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Dark contrast card + illustrative orders */}
+          <section className="mt-3 grid gap-3 lg:grid-cols-2">
+            <div className="flex flex-col rounded-[24px] bg-[#1c1410] p-6 text-[#f7f2ee] sm:p-7">
+              <span className="grid h-11 w-11 place-items-center rounded-full border border-[#f7f2ee]/20 text-[#fb923c]">
+                <WalletIcon className="h-5 w-5" />
+              </span>
+              <p className="mt-4 text-[11px] font-bold uppercase tracking-[.18em] text-[#fdba74]">
+                Digit Socialz wallet
+              </p>
+              <h3 className="mt-2 font-display text-2xl font-bold leading-snug tracking-tight">
+                Keep a balance ready for the next top-up
+              </h3>
+              <p className="mt-2 max-w-md text-sm leading-relaxed text-[#b8aba3]">
+                Fund your wallet once through Paystack, then pay for orders
+                from your balance at checkout — handy when a plan is about
+                to expire and you need the replacement fast.
+              </p>
+              <div className="mt-auto flex flex-wrap gap-2.5 pt-6">
+                <Link href="/signup?next=/account/wallet" className={orangeBtn}>
+                  Create account
+                </Link>
+                <Link
+                  href="/login?next=/account/wallet"
+                  className={ghostDarkBtn}
+                >
+                  Log in
+                </Link>
+              </div>
+            </div>
+
+            <div className="rounded-[24px] border border-[#e7ddd3] bg-white p-6 sm:p-7">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h3 className="font-display text-xl font-bold tracking-tight">
+                    Orders, at a glance
+                  </h3>
+                  <p className="mt-1 max-w-sm text-[13px] leading-relaxed text-[#65564c]">
+                    A preview of the statuses you will see — your real orders
+                    appear here after sign-in.
+                  </p>
+                </div>
+                <span className="rounded-full border border-[#e7ddd3] bg-[#faf6f0] px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-[#65564c]">
+                  Illustrative
+                </span>
+              </div>
+              <ul className="mt-4 divide-y divide-[#e7ddd3]">
+                {[
+                  {
+                    icon: SparklesIcon,
+                    title: "AI tools plan",
+                    sub: "Login saved to your purchases",
+                    status: "Delivered",
+                    pill: "border-emerald-700/30 bg-emerald-50 text-emerald-800",
+                  },
+                  {
+                    icon: BoltIcon,
+                    title: "Video editing plan",
+                    sub: "Payment confirmed",
+                    status: "Paid",
+                    pill: "border-sky-700/30 bg-sky-50 text-sky-800",
+                  },
+                  {
+                    icon: EyeIcon,
+                    title: "Streaming plan",
+                    sub: "Waiting for payment confirmation",
+                    status: "Pending payment",
+                    pill: "border-amber-700/30 bg-amber-50 text-amber-800",
+                  },
+                ].map(({ icon: Icon, title, sub, status, pill }) => (
+                  <li key={title} className="flex items-center gap-3.5 py-3.5">
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[#e7ddd3] bg-[#f3ede6] text-[#ea580c]">
+                      <Icon className="h-5 w-5" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-display text-[15px] font-bold">
+                        {title}
+                      </span>
+                      <span className="block truncate text-[13px] text-[#65564c]">
+                        {sub}
+                      </span>
+                    </span>
+                    <span
+                      className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-bold ${pill}`}
+                    >
+                      {status}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+
+          {/* Locked shelf preview — names and logos only */}
+          {products.length === 0 ? (
+            <div className="mt-10 rounded-[24px] border border-[#e7ddd3] bg-white px-6 py-14 text-center">
+              <span className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-[#e7ddd3] bg-[#f3ede6] text-[#ea580c]">
+                <PackageIcon className="h-5 w-5" />
+              </span>
+              <p className="mt-4 font-display font-bold">
+                The shelf is empty for a moment
+              </p>
+              <p className="mx-auto mt-1 max-w-sm text-sm leading-relaxed text-[#65564c]">
+                Restocking is under way — WhatsApp us and we will point you
+                to the next drop.
+              </p>
+              <a
+                href={whatsappLink(
+                  "Hello Digit Socialz, what is coming back in stock?",
+                )}
+                target="_blank"
+                rel="noreferrer"
+                className={`${blackBtn} mt-5`}
+              >
+                Ask on WhatsApp
+              </a>
+            </div>
+          ) : (
+            productSection(
+              "On the shelf right now",
+              "Names are public. Prices and stock open after a free sign-in.",
+              shelfPreview,
+              "/shop",
+              "cream",
+            )
+          )}
+
+          {products.length > 0 && (
+            <section className="mt-6 flex flex-col items-start gap-4 rounded-[24px] border border-[#e7ddd3] bg-white p-5 sm:flex-row sm:items-center sm:p-6">
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-[#ea580c]/40 bg-[#f3ede6] text-[#ea580c]">
+                <LockIcon className="h-5 w-5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2 className="font-display text-lg font-bold">
+                  Sign in to see prices
+                </h2>
+                <p className="mt-0.5 text-sm leading-relaxed text-[#65564c]">
+                  Registration is free, and your account doubles as the
+                  drawer where every delivered login is kept.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2.5">
+                <Link href="/signup?next=/shop" className={blackBtn}>
+                  Create free account
+                </Link>
+                <Link
+                  href="/login?next=/shop"
+                  className="inline-flex min-h-12 items-center justify-center rounded-full border border-[#d3c4b7] bg-white px-6 text-[15px] font-bold text-[#1c1410] transition-colors duration-150 hover:border-[#ea580c]/60 active:scale-[.98]"
+                >
+                  Log in
+                </Link>
+              </div>
+            </section>
+          )}
+
+          {/* Guarantees — promises we control, not invented praise */}
+          <section className="pt-12 sm:pt-14">
+            <h2 className="font-display text-[24px] font-bold leading-tight tracking-tight sm:text-[28px]">
+              What you are promised on every order
+            </h2>
+            <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#65564c]">
+              We would rather make promises we control than display praise we
+              cannot prove. These apply to every product in the shop.
+            </p>
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              {[
+                {
+                  icon: ShieldIcon,
+                  title: "Replacement warranty",
+                  body: "If access stops working inside the warranty period printed on the product page, we replace the account free. Send your order ID on WhatsApp and we take it from there.",
+                },
+                {
+                  icon: BoltIcon,
+                  title: "Delivery that does not sleep",
+                  body: "Fulfilment is automated, so a 2 a.m. payment gets the same instant delivery as a midday one. No waiting for office hours.",
+                },
+                {
+                  icon: ReceiptIcon,
+                  title: "A paper trail you can re-open",
+                  body: "Every purchase, plan and delivered login stays in your account history, with a copy button beside each delivery — no digging through old chats.",
+                },
+                {
+                  icon: HeadsetIcon,
+                  title: "A person on WhatsApp",
+                  body: `Support is a real conversation at ${WHATSAPP_DISPLAY}, not a ticket queue. Bring your order ID and we can see exactly what you bought.`,
+                },
+              ].map(({ icon: Icon, title, body }) => (
+                <div
+                  key={title}
+                  className="flex gap-3.5 rounded-[24px] border border-[#e7ddd3] bg-white p-5"
+                >
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[#e7ddd3] bg-[#f3ede6] text-[#ea580c]">
+                    <Icon className="h-5 w-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="font-display text-base font-bold">
+                      {title}
+                    </h3>
+                    <p className="mt-1 text-sm leading-relaxed text-[#65564c]">
+                      {body}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {faqSection("cream")}
+
+          {/* Closing */}
+          <section className="mt-12 flex flex-col items-start justify-between gap-6 rounded-[24px] border border-[#e7ddd3] bg-white p-6 sm:p-8 lg:flex-row lg:items-center">
             <div className="max-w-xl">
-              <h2 className="font-display text-2xl font-bold leading-snug tracking-tight text-cream sm:text-3xl">
+              <h2 className="font-display text-2xl font-bold leading-snug tracking-tight sm:text-3xl">
                 Still paying dollar prices for tools you use every day?
               </h2>
-              <p className="mt-2 text-[15px] leading-relaxed text-muted">
+              <p className="mt-2 text-[15px] leading-relaxed text-[#65564c]">
                 Open a free account, check the naira price on the shelf, and
                 let the shop deliver while you get on with your day.
               </p>
             </div>
             <div className="flex flex-wrap gap-2.5">
-              <Link
-                href={locked ? "/signup?next=/shop" : "/shop"}
-                className={primaryBtn}
-              >
-                {locked ? "Create free account" : "Browse products"}{" "}
-                <ArrowRightIcon className="h-4 w-4" />
+              <Link href="/signup?next=/shop" className={blackBtn}>
+                Start shopping <ArrowRightIcon className="h-4 w-4" />
               </Link>
               <a
                 href={whatsappLink(
@@ -537,14 +996,14 @@ export default async function Home() {
                 )}
                 target="_blank"
                 rel="noreferrer"
-                className={ghostBtn}
+                className="inline-flex min-h-12 items-center justify-center rounded-full border border-[#d3c4b7] bg-white px-6 text-[15px] font-bold text-[#1c1410] transition-colors duration-150 hover:border-[#ea580c]/60 active:scale-[.98]"
               >
                 Ask on WhatsApp
               </a>
             </div>
-          </div>
+          </section>
         </div>
-      </section>
+      </div>
     </div>
   );
 }

@@ -9,7 +9,6 @@ import {
   EyeIcon,
   HeadsetIcon,
   LockIcon,
-  ShieldIcon,
 } from "./icons";
 import { whatsappLink } from "@/lib/data";
 import LogoMark from "./LogoMark";
@@ -20,7 +19,54 @@ import { useToast } from "./Toast";
  * Full-screen login / register experience, in the standalone auth
  * shell (no site chrome). AuthShell is shared with the forgot /
  * reset password pages — keep its export and layout stable.
+ *
+ * Auth is always dark, whatever theme the rest of the site is in:
+ * the dark token values are pinned on the shell as CSS variables,
+ * so every token class inside (surface, cream, muted, tile…)
+ * resolves dark even under [data-theme="light"]. A plain warm
+ * gradient washes the top of the screen — no blur, no glow.
  */
+const AUTH_DARK_VARS = {
+  colorScheme: "dark",
+  "--c-base": "11 9 8",
+  "--c-surface": "22 18 17",
+  "--c-raised": "30 25 23",
+  "--c-tile": "38 31 28",
+  "--c-line": "42 35 32",
+  "--c-line-strong": "61 51 46",
+  "--c-text": "247 242 238",
+  "--c-muted": "184 171 163",
+  "--c-faint": "157 142 133",
+  "--c-accent": "249 115 22",
+  "--c-accent-strong": "234 88 12",
+  "--c-on-accent": "26 14 4",
+  "--c-success": "52 211 153",
+  "--c-on-success": "6 37 27",
+  "--c-error": "248 113 113",
+  "--c-pending": "245 181 68",
+  "--c-inverse": "247 242 238",
+  "--c-on-inverse": "20 14 11",
+  "--bg": "#0b0908",
+  "--surface": "#161211",
+  "--raised": "#1e1917",
+  "--line": "#2a2320",
+  "--line-strong": "#3d332e",
+  "--text": "#f7f2ee",
+  "--muted": "#b8aba3",
+  "--faint": "#9d8e85",
+  "--accent": "#f97316",
+  "--accent-strong": "#ea580c",
+  "--on-accent": "#1a0e04",
+  "--success": "#34d399",
+  "--error": "#f87171",
+  "--pending": "#f5b544",
+  "--shadow-card": "0 1px 2px rgba(0,0,0,.35)",
+  "--shadow-lift": "0 2px 8px rgba(0,0,0,.38)",
+  "--shadow-pop": "0 4px 16px rgba(0,0,0,.42)",
+  background:
+    "linear-gradient(180deg, rgba(249,115,22,.22) 0%, rgba(249,115,22,.07) 180px, rgba(249,115,22,0) 340px), #0b0908",
+} as React.CSSProperties;
+
 export function AuthShell({ children }: { children: React.ReactNode }) {
   // Normal document flow, NOT position:fixed. A fixed shell inside the
   // animated page wrapper got trapped in its stacking context under the
@@ -28,22 +74,25 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
   // form while scrolling. Auth pages render without site chrome (see
   // SiteChrome), so a plain full-height section scrolls naturally.
   return (
-    <div className="relative min-h-[100dvh] w-full bg-base">
+    <div
+      className="relative min-h-[100dvh] w-full text-cream"
+      style={AUTH_DARK_VARS}
+    >
       <div className="relative mx-auto flex min-h-[100dvh] w-full max-w-xl flex-col px-5 py-6 sm:px-8">
         <div className="flex items-center justify-between">
           <Link
             href="/"
-            className="flex items-center gap-2"
+            className="flex min-h-11 items-center gap-2"
             aria-label="Digit Socialz home"
           >
-            <LogoMark />
-            <span className="text-[17px] font-extrabold tracking-tight text-cream">
+            <LogoMark className="h-8 w-8 text-[13px]" />
+            <span className="text-[15px] font-extrabold tracking-tight text-cream">
               Digit<span className="text-accent">Socialz</span>
             </span>
           </Link>
           <Link
             href="/"
-            className="inline-flex min-h-11 items-center px-2 text-sm font-bold text-muted hover:text-cream"
+            className="inline-flex min-h-11 items-center px-2 text-sm font-bold text-muted transition-colors duration-150 hover:text-cream"
           >
             Back to site
           </Link>
@@ -53,26 +102,20 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
         </div>
         <p className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 pb-2 text-[11px] font-semibold text-muted">
           <span className="inline-flex items-center gap-1.5">
-            <LockIcon className="h-3.5 w-3.5 text-accent" /> Secure Paystack
-            payment
+            <BoltIcon className="h-3.5 w-3.5 text-accent" /> Instant delivery
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <BoltIcon className="h-3.5 w-3.5 text-accent" /> Automatic
-            delivery
+            <LockIcon className="h-3.5 w-3.5 text-accent" /> Secure Paystack
           </span>
           <a
             href={whatsappLink("Hi Digit Socialz! I need support.")}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 hover:text-cream/85"
+            className="inline-flex min-h-11 items-center gap-1.5 transition-colors duration-150 hover:text-cream"
           >
-            <HeadsetIcon className="h-3.5 w-3.5 text-accent" /> WhatsApp
-            support
+            <HeadsetIcon className="h-3.5 w-3.5 text-accent" /> Support any
+            time
           </a>
-          <span className="inline-flex items-center gap-1.5">
-            <ShieldIcon className="h-3.5 w-3.5 text-accent" /> Warranty
-            included
-          </span>
         </p>
       </div>
     </div>
@@ -80,9 +123,10 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * Centered step indicator: "Step X of Y" with a progress line
- * (scaleX transform only). Shared by signup (2 steps), login,
- * forgot and reset (1 step) so every auth screen reads the same.
+ * Centered step indicator: "Step X of Y" over one segment per
+ * step (filled segments are orange). Shared by signup (2 steps),
+ * login, forgot and reset (1 step) so every auth screen reads
+ * the same. Colour change only — no moving parts.
  */
 export function AuthStepIndicator({
   step,
@@ -100,17 +144,22 @@ export function AuthStepIndicator({
         {label ? <span className="text-cream"> · {label}</span> : null}
       </p>
       <div
-        className="mx-auto mt-2.5 h-1 w-40 overflow-hidden rounded-full bg-line"
+        className="mx-auto mt-2.5 flex w-40 gap-1.5"
         role="progressbar"
         aria-valuemin={1}
         aria-valuemax={total}
         aria-valuenow={step}
         aria-label={`Step ${step} of ${total}`}
       >
-        <div
-          className="step-progress h-full w-full rounded-full bg-accent"
-          style={{ transform: `scaleX(${step / total})` }}
-        />
+        {Array.from({ length: total }, (_, i) => (
+          <span
+            key={i}
+            aria-hidden="true"
+            className={`h-1 flex-1 rounded-full transition-colors duration-200 ${
+              i < step ? "bg-accent" : "bg-line"
+            }`}
+          />
+        ))}
       </div>
     </div>
   );
@@ -120,10 +169,8 @@ type Field = "name" | "email" | "phone" | "password" | "turnstile";
 type FieldErrors = Partial<Record<Field, string>>;
 
 const inputCls = (hasError: boolean) =>
-  `h-[52px] w-full rounded-lg border bg-raised px-4 text-base text-cream placeholder-faint outline-none transition-colors duration-150 focus:border-accent focus:bg-raised focus:shadow-ring ${
-    hasError
-      ? "border-error/60 focus:border-error focus:shadow-[0_0_0_3px_rgba(248,113,113,0.20)]"
-      : "border-line-strong"
+  `h-[52px] w-full rounded-lg border bg-tile px-4 text-base text-cream placeholder-faint outline-none transition-colors duration-150 focus:border-accent focus:shadow-ring ${
+    hasError ? "border-error/60 focus:border-error" : "border-line-strong"
   }`;
 const labelCls = "mb-2 block text-[13px] font-bold text-cream";
 const helpCls = "mt-2 text-xs leading-relaxed text-muted";
@@ -310,7 +357,7 @@ function TurnstileWidget({
         Security check
       </p>
       {/* Reserve the widget height up front so the form does not jump. */}
-      <div className="relative flex min-h-[65px] w-full items-center justify-center overflow-x-auto rounded-lg border border-line bg-base px-2 py-2">
+      <div className="relative flex min-h-[65px] w-full items-center justify-center overflow-x-auto rounded-lg border border-line bg-tile px-2 py-2">
         <div
           ref={containerRef}
           className="w-full"
@@ -337,7 +384,7 @@ function TurnstileWidget({
             onTokenRef.current(null);
             setRetryCount((c) => c + 1);
           }}
-          className="mt-2 inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-bold text-success underline decoration-accent underline-offset-4 hover:text-cream"
+          className="mt-2 inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-bold text-accent underline decoration-accent underline-offset-4 hover:text-cream"
         >
           Retry verification
         </button>
@@ -623,11 +670,11 @@ export default function AuthForm({
  (-mx-5 cancels the shell padding) so the content column
  stays ≥320px at a 360px viewport — wide enough for the
  Turnstile widget's 300px minimum without clipping. */}
-      <div className="-mx-5 border-y border-line bg-surface px-5 py-7 sm:mx-0 sm:rounded-2xl sm:border sm:p-8">
+      <div className="-mx-5 border-y border-line bg-surface px-5 py-7 shadow-card sm:mx-0 sm:rounded-2xl sm:border sm:p-8">
         <p className="text-[11px] font-black uppercase tracking-[.22em] text-accent">
           {isSignup ? "Create account" : "Log in"}
         </p>
-        <h1 className="mt-2.5 text-[28px] font-extrabold leading-[1.12] tracking-tight text-cream sm:text-[32px]">
+        <h1 className="mt-2.5 font-display text-[34px] font-extrabold leading-[1.08] tracking-tight text-cream sm:text-[40px]">
           {isSignup ? (
             <>
               Create your <span className="text-accent">account.</span>
@@ -640,8 +687,8 @@ export default function AuthForm({
         </h1>
         <p className="mt-3 text-[15px] leading-relaxed text-muted">
           {isSignup
-            ? "One account for instant delivery, order history and warranty support. No email confirmation — you are in straight away."
-            : "Log in to browse products, check out securely and re-open your delivered logins."}
+            ? "Set up once for instant delivery, your order history and help whenever you need it. No email confirmation step — you are in straight away."
+            : "Pick up where you left off: browse the shop, check out securely and re-open your delivered logins."}
         </p>
 
         <AuthStepIndicator
@@ -666,7 +713,7 @@ export default function AuthForm({
           </p>
         )}
         {demo && (
-          <p className="mt-5 rounded-2xl border border-line bg-base px-4 py-3 text-sm text-muted">
+          <p className="mt-5 rounded-2xl border border-line bg-tile px-4 py-3 text-sm text-muted">
             Demo mode: accounts are stored in memory only and reset when the
             server restarts.
           </p>
@@ -767,13 +814,13 @@ export default function AuthForm({
                 Phone / WhatsApp number
               </label>
               <div
-                className={`flex overflow-hidden rounded-lg border bg-raised transition-colors duration-150 focus-within:shadow-ring ${
+                className={`flex overflow-hidden rounded-lg border bg-tile transition-colors duration-150 focus-within:shadow-ring ${
                   fieldErrors.phone
                     ? "border-error/60 focus-within:border-error"
                     : "border-line-strong focus-within:border-accent"
                 }`}
               >
-                <span className="grid shrink-0 place-items-center border-r border-line bg-base px-4 text-[15px] font-bold text-cream/85">
+                <span className="grid shrink-0 place-items-center border-r border-line bg-raised px-4 text-[15px] font-bold text-cream/85">
                   +234
                 </span>
                 <input
@@ -829,7 +876,7 @@ export default function AuthForm({
             <div className="relative">
               <input
                 id="auth-password"
-                className={`${inputCls(Boolean(fieldErrors.password))} pr-24`}
+                className={`${inputCls(Boolean(fieldErrors.password))} pr-28`}
                 type={showPassword ? "text" : "password"}
                 autoComplete={isSignup ? "new-password" : "current-password"}
                 enterKeyHint="go"
@@ -853,12 +900,12 @@ export default function AuthForm({
                 onClick={() => setShowPassword((v) => !v)}
                 aria-label={showPassword ? "Hide password" : "Show password"}
                 aria-pressed={showPassword}
-                className="absolute inset-y-0 right-1 my-auto flex h-11 min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-2 text-[11px] font-black tracking-wider text-muted hover:text-accent"
+                className="absolute inset-y-0 right-2 my-auto flex h-9 min-h-9 items-center justify-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[11px] font-black tracking-wider text-muted transition-colors duration-150 hover:border-accent/60 hover:text-accent"
               >
                 {showPassword ? (
-                  <EyeOffIcon className="h-5 w-5" />
+                  <EyeOffIcon className="h-4 w-4" />
                 ) : (
-                  <EyeIcon className="h-5 w-5" />
+                  <EyeIcon className="h-4 w-4" />
                 )}
                 {showPassword ? "HIDE" : "SHOW"}
               </button>
@@ -953,10 +1000,10 @@ export default function AuthForm({
               <button
                 type="submit"
                 disabled={verificationUnavailable}
-                className="btn-primary min-h-[52px] w-full py-3.5 text-base"
+                className="btn-primary min-h-[56px] w-full rounded-full py-4 text-base"
               >
                 Continue
-                <ArrowRightIcon className="h-4 w-4" />
+                <ArrowRightIcon className="h-5 w-5" />
               </button>
             ) : (
               <>
@@ -980,10 +1027,10 @@ export default function AuthForm({
                     verificationUnavailable ||
                     (verificationRequired && !turnstileToken)
                   }
-                  className="btn-primary min-h-[52px] w-full py-3.5 text-base"
+                  className="btn-primary min-h-[56px] w-full rounded-full py-4 text-base"
                 >
-                  {isSignup ? "Create account" : "Log in"}
-                  <ArrowRightIcon className="h-4 w-4" />
+                  Continue
+                  <ArrowRightIcon className="h-5 w-5" />
                 </AsyncButton>
               </>
             )}

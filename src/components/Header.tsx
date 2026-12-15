@@ -22,6 +22,9 @@ import {
   XIcon,
 } from "./icons";
 import LogoMark from "./LogoMark";
+import ThemeToggle from "./ThemeToggle";
+import BottomSheet from "./BottomSheet";
+import { BellIcon, LogoutIcon, MoreIcon, SlidersIcon } from "./icons";
 import { motionAllowed } from "./motion";
 
 function Logo({ onClick }: { onClick?: () => void }) {
@@ -51,6 +54,9 @@ export default function Header() {
   const drawerDrag = useRef<{ x: number; y: number; id: number } | null>(null);
   const drawerCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [query, setQuery] = useState("");
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [name, setName] = useState<string | null>(null);
+  const [balance, setBalance] = useState<number | null>(null);
   const menuBtnRef = useRef<HTMLButtonElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const wasDrawerOpen = useRef(false);
@@ -70,6 +76,12 @@ export default function Header() {
         if (!live) return;
         emailRef.current = j?.user?.email ?? null;
         setEmail(emailRef.current);
+        setName(j?.user?.name ?? null);
+        if (emailRef.current) {
+          fetch("/api/wallet?limit=1").then((r) => r.json()).then((w) => {
+            if (live && typeof w?.balanceNgn === "number") setBalance(w.balanceNgn);
+          }).catch(() => {});
+        }
       })
       .catch(() => {
         if (live) setEmail(null);
@@ -170,17 +182,12 @@ export default function Header() {
  squeeze each tab to 60px and crush labels like "Purchases".
  Wallet is one tap away in the drawer above, in the desktop nav,
  and from the account page instead. */
-  const tabs = [
+  const tabs: { href: string; label: string; icon: typeof HomeIcon; badge?: number; external?: boolean }[] = [
     { href: "/", label: "Home", icon: HomeIcon },
     { href: "/shop", label: "Shop", icon: GridIcon },
     { href: "/cart", label: "Bag", icon: BagIcon, badge: count },
     { href: "/account", label: "Purchases", icon: ReceiptIcon },
-    {
-      href: whatsappLink("Hi Digit Socialz! I need support."),
-      label: "Support",
-      icon: HeadsetIcon,
-      external: true,
-    },
+    { href: "/account/wallet", label: "Wallet", icon: WalletIcon },
   ];
 
   return (
@@ -289,6 +296,12 @@ export default function Header() {
                 </Link>
               </>
             )}
+            <Link href="/account" className="icon-btn hidden sm:grid" aria-label="Notifications and purchases">
+              <BellIcon className="h-5 w-5" />
+            </Link>
+            <button type="button" className="icon-btn" aria-label="More options" onClick={() => setMoreOpen(true)}>
+              <MoreIcon className="h-5 w-5" />
+            </button>
             <Link
               href="/cart"
               aria-label={`Bag, ${count} item${count === 1 ? "" : "s"}`}
@@ -305,8 +318,8 @@ export default function Header() {
         </div>
 
         {/* Mobile search */}
-        <div className="px-4 pb-3 md:hidden">
-          <form onSubmit={submitSearch} className="relative" role="search">
+        <div className="flex gap-2 px-4 pb-3 md:hidden">
+          <form onSubmit={submitSearch} className="relative min-w-0 flex-1" role="search">
             <SearchIcon className="pointer-events-none absolute left-4 top-[15px] h-[18px] w-[18px] text-faint" />
             <input
               type="search"
@@ -316,9 +329,12 @@ export default function Header() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search CapCut, ChatGPT, Netflix…"
               aria-label="Search products"
-              className="h-12 w-full rounded-lg border border-line bg-raised pl-11 pr-4 text-base text-cream outline-none transition duration-150 placeholder:text-faint focus:border-accent focus:shadow-ring"
+              className="h-12 w-full rounded-full border border-line bg-raised pl-11 pr-4 text-base text-cream outline-none transition duration-150 placeholder:text-faint focus:border-accent focus:shadow-ring"
             />
           </form>
+          <Link href="/shop" className="icon-btn !h-12 !w-12 !rounded-full" aria-label="Filter products">
+            <SlidersIcon className="h-5 w-5" />
+          </Link>
         </div>
       </header>
 
@@ -399,6 +415,13 @@ export default function Header() {
               </p>
             </div>
 
+            <form onSubmit={(e) => { submitSearch(e); closeDrawer(); }} className="relative mt-5" role="search">
+              <SearchIcon className="pointer-events-none absolute left-4 top-[15px] h-[18px] w-[18px] text-faint" />
+              <input type="search" autoComplete="off" enterKeyHint="search" value={query} onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search products…" aria-label="Search products"
+                className="h-12 w-full rounded-full border border-line bg-surface pl-11 pr-4 text-base text-cream outline-none placeholder:text-faint focus:border-accent focus:shadow-ring" />
+            </form>
+            <div className="mt-4"><ThemeToggle /></div>
             <nav className="mt-6 space-y-1" aria-label="Drawer">
               {drawerLinks.map(({ href, label, icon: Icon }) => (
                 <Link
@@ -451,7 +474,7 @@ export default function Header() {
                       {email}
                     </span>
                     <span className="block text-xs text-muted">
-                      Purchases, deliveries &amp; wallet
+                      {name ? `${name} · ` : ""}{balance !== null ? `Wallet ₦${balance.toLocaleString("en-GB")}` : "Purchases, deliveries & wallet"}
                     </span>
                   </span>
                   <ChevronRightIcon className="h-4 w-4 shrink-0 text-faint" />
@@ -474,6 +497,12 @@ export default function Header() {
                   </Link>
                 </div>
               )}
+              {email && (
+                <button type="button" onClick={async () => { await fetch("/api/auth/logout", { method: "POST" }).catch(() => {}); window.location.href = "/"; }}
+                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-line bg-surface px-4 py-3 text-sm font-semibold text-cream transition duration-150 hover:border-error/60 hover:text-error">
+                  <LogoutIcon className="h-4 w-4" /> Log out
+                </button>
+              )}
               <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-[11px] font-medium text-muted">
                 <ShieldIcon className="h-3.5 w-3.5 text-accent" />
                 Secure Paystack checkout · Replacement warranty
@@ -482,6 +511,29 @@ export default function Header() {
           </aside>
         </div>
       )}
+
+      <BottomSheet open={moreOpen} onClose={() => setMoreOpen(false)} title="More">
+        <p className="section-label">Your store</p>
+        <div className="mt-3 grid grid-cols-2 gap-2.5">
+          {[
+            { href: "/track", label: "Track an order", icon: PackageIcon },
+            { href: "/account", label: "Purchases", icon: ReceiptIcon },
+            { href: "/account/wallet", label: "Wallet", icon: WalletIcon },
+            { href: "/cart", label: "My bag", icon: BagIcon },
+          ].map(({ href, label, icon: Icon }) => (
+            <Link key={href} href={href} onClick={() => setMoreOpen(false)} className="flex items-center gap-2.5 rounded-xl border border-line bg-surface px-4 py-3.5 text-sm font-semibold text-cream">
+              <Icon className="h-5 w-5 text-accent" /> {label}
+            </Link>
+          ))}
+        </div>
+        <p className="section-label mt-6">Help &amp; settings</p>
+        <div className="mt-3 space-y-2.5">
+          <a href={whatsappLink("Hi Digit Socialz! I need support.")} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3.5 text-sm font-semibold text-cream">
+            <HeadsetIcon className="h-5 w-5 text-accent" /> Help &amp; support
+          </a>
+          <ThemeToggle />
+        </div>
+      </BottomSheet>
 
       {/* Mobile bottom tab bar */}
       <nav

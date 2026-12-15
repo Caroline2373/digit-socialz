@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import LogoutButton from "@/components/LogoutButton";
 import BalanceCountUp from "./BalanceCountUp";
 import PurchasesClient from "@/components/PurchasesClient";
+import ThemeToggle from "@/components/ThemeToggle";
 import {
   getCurrentCustomer,
   hasRefreshCookie,
@@ -16,7 +17,10 @@ import {
   ArrowRightIcon,
   BoltIcon,
   CheckIcon,
+  PlusIcon,
   ReceiptIcon,
+  SlidersIcon,
+  WalletIcon,
 } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
@@ -74,10 +78,10 @@ export default async function AccountPage() {
   return (
     <div className="mx-auto max-w-3xl pb-16 pt-6 sm:pt-8 md:pb-6">
       {/* Compact profile header */}
-      <section className="flex items-center gap-3.5">
+      <section className="card flex items-center gap-3.5 p-4 sm:p-5">
         <span
           aria-hidden="true"
-          className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-accent/70 bg-raised text-lg font-extrabold text-accent"
+          className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-accent/60 bg-tile text-lg font-extrabold text-accent"
         >
           {initial}
         </span>
@@ -94,7 +98,7 @@ export default async function AccountPage() {
         </div>
         <LogoutButton
           redirectTo="/"
-          className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-line bg-surface px-3.5 py-2 text-[13px] font-bold text-muted transition-colors duration-150 hover:border-accent/60 hover:text-cream disabled:text-faint"
+          className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-line bg-raised px-3.5 py-2 text-[13px] font-bold text-muted transition-colors duration-150 hover:border-accent/60 hover:text-cream disabled:text-faint"
         />
       </section>
 
@@ -109,7 +113,6 @@ export default async function AccountPage() {
             big: String(orders.length),
             small: "Orders",
             money: false,
-            tone: "text-accent",
             tile: "border-accent/30 bg-accent/10 text-accent",
           },
           {
@@ -117,7 +120,6 @@ export default async function AccountPage() {
             big: String(delivered.length),
             small: "Delivered",
             money: false,
-            tone: "text-success",
             tile: "border-success/30 bg-success/10 text-success",
           },
           {
@@ -125,10 +127,9 @@ export default async function AccountPage() {
             big: formatNgn(totalSpent),
             small: "Total spent",
             money: true,
-            tone: "text-accent",
             tile: "border-accent/30 bg-accent/10 text-accent",
           },
-        ].map(({ icon: Icon, big, small, money, tone, tile }) => (
+        ].map(({ icon: Icon, big, small, money, tile }) => (
           <div key={small} className="card min-w-0 p-3.5 sm:p-4">
             <span
               className={`grid h-8 w-8 place-items-center rounded-lg border ${tile}`}
@@ -136,7 +137,7 @@ export default async function AccountPage() {
               <Icon className="h-4 w-4" />
             </span>
             <p
-              className={`mt-2.5 truncate text-lg font-extrabold leading-none tabular-nums sm:text-xl ${tone} ${money ? "money" : ""}`}
+              className={`mt-2.5 truncate text-lg font-extrabold leading-none tabular-nums text-cream sm:text-xl ${money ? "money" : ""}`}
             >
               {big}
             </p>
@@ -147,40 +148,45 @@ export default async function AccountPage() {
         ))}
       </section>
 
-      {/* Wallet hero — raised panel (wallet-safe: solid, no effects) */}
-      <section className="mt-3 rounded-2xl border border-line bg-raised p-5 sm:p-6">
+      {/* Wallet hero — inverse panel (cream on dark, dark on
+          light), matching the wallet page balance card. Solid
+          fill only, so it stays coherent in both themes. */}
+      <section className="mt-3 rounded-2xl bg-inverse p-5 text-on-inverse shadow-card sm:p-6">
         <div className="flex items-start justify-between gap-3">
-          <p className="text-[11px] font-extrabold uppercase tracking-[.18em] text-accent">
-            Wallet balance
+          <p className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.18em] text-on-inverse/70">
+            <WalletIcon className="h-4 w-4 text-accent" /> Wallet balance
           </p>
           <Link
             href="/account/wallet"
-            className="inline-flex min-h-11 items-center gap-1 text-[13px] font-bold text-muted transition-colors duration-150 hover:text-accent"
+            className="inline-flex min-h-11 items-center gap-1 text-[13px] font-bold text-on-inverse/70 transition-colors duration-150 hover:text-accent"
           >
             History <ArrowRightIcon className="h-3.5 w-3.5" />
           </Link>
         </div>
-        <p className="mt-1 truncate text-[34px] font-extrabold leading-none tracking-tight text-cream sm:text-4xl">
+        <p className="money mt-1 truncate text-[36px] font-extrabold leading-none tracking-tight sm:text-4xl">
           {!wallet || wallet.setupPending ? (
             "Being set up"
           ) : (
             <BalanceCountUp balanceKobo={wallet.balanceKobo} />
           )}
         </p>
-        <p className="mt-2 text-[13px] leading-relaxed text-muted">
+        <p className="mt-2 text-[13px] leading-relaxed text-on-inverse/70">
           {!wallet || wallet.setupPending
             ? "Wallet top-ups are on the way — Paystack checkout works as normal."
-            : "Top up once, then pay for orders in one tap at checkout."}
+            : "Add money once, then pay for orders from your balance at checkout."}
         </p>
         <div className="mt-5 grid grid-cols-2 gap-2.5 sm:flex">
           <Link
             href="/account/wallet#top-up"
-            className="btn-primary px-5 py-3 sm:min-w-36"
+            className="btn-primary min-h-[52px] rounded-full px-5 py-3 sm:min-w-40"
           >
-            Top up
+            <PlusIcon className="h-5 w-5" /> Add money
           </Link>
-          <Link href="/shop" className="btn-ghost px-5 py-3 sm:min-w-36">
-            Pay with wallet
+          <Link
+            href="/shop"
+            className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full border border-on-inverse/30 px-5 py-3 text-sm font-bold text-on-inverse transition-colors duration-150 hover:border-accent hover:text-accent sm:min-w-40"
+          >
+            Shop products
           </Link>
         </div>
       </section>
@@ -220,6 +226,26 @@ export default async function AccountPage() {
           />
         )}
       </div>
+
+      {/* Settings */}
+      <section aria-labelledby="account-settings-title" className="mt-10">
+        <h2
+          id="account-settings-title"
+          className="flex items-center gap-2 text-[22px] font-extrabold tracking-tight text-cream"
+        >
+          <SlidersIcon className="h-5 w-5 text-accent" /> Settings
+        </h2>
+        <div className="card mt-4 p-4 sm:p-5">
+          <p className="font-extrabold tracking-tight text-cream">Appearance</p>
+          <p className="mt-1 text-[13px] leading-relaxed text-muted">
+            Choose the light or dark theme for this device. Your choice is
+            remembered next time you visit.
+          </p>
+          <div className="mt-4">
+            <ThemeToggle />
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

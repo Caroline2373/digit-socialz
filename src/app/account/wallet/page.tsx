@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export const metadata = {
   title: "My Wallet",
   description:
-    "Top up your Digit Socialz wallet and pay for orders in one tap at checkout.",
+    "Add money to your Digit Socialz wallet and pay for orders from your balance at checkout.",
   robots: { index: false, follow: false },
 };
 

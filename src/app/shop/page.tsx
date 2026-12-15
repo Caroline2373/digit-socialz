@@ -31,19 +31,30 @@ export default async function ShopPage() {
   return (
     <Suspense
       fallback={
-        <div className="skeleton-enter pt-8" role="status" aria-busy="true" aria-label="Loading shop">
-          <div className="skeleton h-9 w-72 max-w-full rounded-[14px]" />
-          <div className="skeleton mt-5 h-12 rounded-[14px]" />
-          <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <div
+          className="skeleton-enter pt-5 sm:pt-7"
+          role="status"
+          aria-busy="true"
+          aria-label="Loading shop"
+        >
+          <div className="skeleton h-4 w-32 rounded-full" />
+          <div className="skeleton mt-2 h-9 w-72 max-w-full rounded-[14px]" />
+          <div className="skeleton mt-5 h-12 rounded-full" />
+          <div className="mt-4 flex gap-2">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="skeleton h-11 w-28 rounded-full" />
+            ))}
+          </div>
+          <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
             {[0, 1, 2, 3].map((i) => (
               <div
                 key={i}
-                className="card space-y-3 rounded-[20px] border-line bg-surface p-3 shadow-none"
+                className="space-y-3 rounded-[20px] border border-line bg-surface p-3"
               >
-                <div className="skeleton aspect-[16/10] w-full rounded-[14px]" />
+                <div className="skeleton aspect-[4/3] w-full rounded-[14px] sm:aspect-[16/10]" />
                 <div className="skeleton h-4 w-3/4" />
                 <div className="skeleton h-6 w-20" />
-                <div className="skeleton h-11 w-full rounded-[14px]" />
+                <div className="skeleton h-11 w-full rounded-full" />
               </div>
             ))}
           </div>

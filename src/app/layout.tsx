@@ -83,8 +83,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   // color-scheme meta + theme-color: stop Chrome Android force-dark /
   // auto-darkening mis-rendering the already-dark site (round 3).
-  colorScheme: "dark",
-  themeColor: "#0B0908",
+  colorScheme: "dark light",
+  themeColor: [{ media: "(prefers-color-scheme: dark)", color: "#0B0908" }, { media: "(prefers-color-scheme: light)", color: "#FAF6F0" }],
   width: "device-width",
   initialScale: 1,
 };
@@ -95,14 +95,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en-GB" className={`${display.variable} ${body.variable}`}>
+    <html lang="en-GB" data-theme="dark" suppressHydrationWarning className={`${display.variable} ${body.variable}`}>
       <body className="flex min-h-dvh flex-col bg-base text-cream">
         {/* Low-end detection before first paint: globals.css turns
  every animation/ off under [data-low-end]. */}
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "try{if((navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=4)document.documentElement.dataset.lowEnd='1'}catch(e){}",
+              "try{var t=localStorage.getItem('ds-theme');if(t!=='dark'&&t!=='light')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.dataset.theme=t}catch(e){}try{if((navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=4)document.documentElement.dataset.lowEnd='1'}catch(e){}",
           }}
         />
         <a

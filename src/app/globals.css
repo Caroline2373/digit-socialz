@@ -11,23 +11,39 @@
    removed on animationend, no large shadows. Motion is short and one-shot
    (skeleton pulse + button spinner excepted), and fully off for
    reduced-motion and low-end devices ([data-low-end], layout). */
-:root {
+/* Theme variables: dark default, light via [data-theme="light"].
+   Pre-paint script in layout sets data-theme from storage/system. */
+:root, :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0b0908;
-  --surface: #161211;
-  --raised: #1e1917;
-  --line: #2a2320;
-  --line-strong: #3d332e;
-  --text: #f7f2ee;
-  --muted: #b8aba3;
-  --faint: #8d7f77; /* large text / labels only */
-  --accent: #f97316;
-  --accent-strong: #ea580c;
-  --on-accent: #1a0e04; /* 6.76:1 on --accent (white is 2.80:1) */
-  --success: #34d399;
-  --error: #f87171;
-  --pending: #f5b544;
+  --c-base: 11 9 8; --c-surface: 22 18 17; --c-raised: 30 25 23;
+  --c-line: 42 35 32; --c-line-strong: 61 51 46;
+  --c-text: 247 242 238; --c-muted: 184 171 163; --c-faint: 157 142 133;
+  --c-accent: 249 115 22; --c-accent-strong: 234 88 12; --c-on-accent: 26 14 4;
+  --c-success: 52 211 153; --c-on-success: 6 37 27; --c-error: 248 113 113; --c-pending: 245 181 68;
+  --c-tile: 38 31 28; --c-inverse: 247 242 238; --c-on-inverse: 20 14 11;
+  --bg: #0b0908; --surface: #161211; --raised: #1e1917; --line: #2a2320; --line-strong: #3d332e;
+  --text: #f7f2ee; --muted: #b8aba3; --faint: #9d8e85; --accent: #f97316; --accent-strong: #ea580c;
+  --on-accent: #1a0e04; --success: #34d399; --error: #f87171; --pending: #f5b544;
+  --hero-wash: linear-gradient(180deg, rgba(249,115,22,.16), rgba(249,115,22,0) 55%);
+  --shadow-card: 0 1px 2px rgba(0,0,0,.35); --shadow-lift: 0 2px 8px rgba(0,0,0,.38); --shadow-pop: 0 4px 16px rgba(0,0,0,.42);
 }
+:root[data-theme="light"] {
+  color-scheme: light;
+  --c-base: 250 246 240; --c-surface: 255 255 255; --c-raised: 243 237 230;
+  --c-line: 231 221 211; --c-line-strong: 211 196 183;
+  --c-text: 28 20 16; --c-muted: 101 86 76; --c-faint: 122 105 94;
+  --c-accent: 194 65 12; --c-accent-strong: 154 52 18; --c-on-accent: 255 255 255;
+  --c-success: 4 120 87; --c-on-success: 255 255 255; --c-error: 185 28 28; --c-pending: 180 83 9;
+  --c-tile: 238 231 222; --c-inverse: 28 20 16; --c-on-inverse: 255 248 240;
+  --bg: #faf6f0; --surface: #ffffff; --raised: #f3ede6; --line: #e7ddd3; --line-strong: #d3c4b7;
+  --text: #1c1410; --muted: #65564c; --faint: #7a695e; --accent: #c2410c; --accent-strong: #9a3412;
+  --on-accent: #ffffff; --success: #047857; --error: #b91c1c; --pending: #b45309;
+  --hero-wash: linear-gradient(180deg, rgba(249,115,22,.14), rgba(249,115,22,0) 55%);
+  --shadow-card: 0 1px 3px rgba(60,40,20,.08); --shadow-lift: 0 4px 14px rgba(60,40,20,.10); --shadow-pop: 0 8px 28px rgba(60,40,20,.14);
+}
+/* 200ms colour fade on theme switch (class added briefly by toggle). */
+html.theme-fade body, html.theme-fade body * { transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease !important; }
+.hero-wash { background-image: var(--hero-wash); }
 html { scroll-padding-top: 8.5rem; scroll-behavior: smooth; }
 @media (min-width: 768px) { html { scroll-padding-top: 5rem; } }
 section[id], [id]:target { scroll-margin-top: 8.5rem; }
@@ -49,7 +65,8 @@ body {
   .btn-accent { @apply btn-primary; }
   .btn-secondary { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-line bg-raised px-5 py-3 text-sm font-semibold text-cream transition duration-150 hover:border-accent/60 active:scale-[.98] disabled:cursor-not-allowed disabled:text-faint; }
   .btn-ghost { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-line bg-transparent px-5 py-3 text-sm font-semibold text-cream transition duration-150 hover:border-accent/60 hover:bg-raised active:scale-[.98] disabled:cursor-not-allowed disabled:text-faint; }
-  .btn-white { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-cream px-5 py-3 text-sm font-bold text-base shadow-card transition duration-150 hover:bg-white active:scale-[.98] disabled:cursor-not-allowed disabled:bg-raised disabled:text-faint; }
+  .btn-white { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-bold text-[#1c1410] shadow-card transition duration-150 active:scale-[.98] disabled:cursor-not-allowed disabled:bg-raised disabled:text-faint; }
+  .btn-inverse { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-inverse px-5 py-3 text-sm font-bold text-on-inverse shadow-card transition duration-150 active:scale-[.98]; }
 
   /* Surfaces: card = surface + 1px border + 20px radius. */
   .card { @apply rounded-xl border border-line bg-surface shadow-card; }
