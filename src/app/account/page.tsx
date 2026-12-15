@@ -2,7 +2,11 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import LogoutButton from "@/components/LogoutButton";
 import PurchasesClient from "@/components/PurchasesClient";
-import { getCurrentCustomer, hasRefreshCookie, isDemoAuth } from "@/lib/customer-auth";
+import {
+  getCurrentCustomer,
+  hasRefreshCookie,
+  isDemoAuth,
+} from "@/lib/customer-auth";
 import { formatNgn } from "@/lib/data";
 import { listOrdersForCustomer } from "@/lib/store";
 import { formatKobo, getWallet, walletOwnerId } from "@/lib/wallet";
@@ -12,13 +16,17 @@ import { ArrowRightIcon, BoltIcon, ReceiptIcon } from "@/components/icons";
 export const dynamic = "force-dynamic";
 export const metadata = {
   title: "My Purchases",
-  description: "Your Digit Socialz orders and delivered account details, ready to re-open any time.",
+  description:
+    "Your Digit Socialz orders and delivered account details, ready to re-open any time.",
   robots: { index: false, follow: false },
 };
 
 const itemsSummary = (order: Order) =>
   order.items
-    .map((i) => `${i.productName} ${i.variantLabel}${i.qty > 1 ? ` × ${i.qty}` : ""}`)
+    .map(
+      (i) =>
+        `${i.productName} ${i.variantLabel}${i.qty > 1 ? ` × ${i.qty}` : ""}`,
+    )
     .join(", ");
 
 export default async function AccountPage() {
@@ -37,11 +45,17 @@ export default async function AccountPage() {
     listOrdersForCustomer({ id: ownerId, email: customer.email })
       .then((orders) => ({ orders, loadError: false }))
       .catch((e) => {
-        console.error("[account] listOrdersForCustomer failed:", e instanceof Error ? e.message : e);
+        console.error(
+          "[account] listOrdersForCustomer failed:",
+          e instanceof Error ? e.message : e,
+        );
         return { orders: [] as Order[], loadError: true };
       }),
     getWallet(ownerId, customer.email).catch((e) => {
-      console.error("[account] getWallet failed:", e instanceof Error ? e.message : e);
+      console.error(
+        "[account] getWallet failed:",
+        e instanceof Error ? e.message : e,
+      );
       return null;
     }),
   ]);
@@ -56,22 +70,26 @@ export default async function AccountPage() {
       {/* Profile hero */}
       <section className="rounded-xl bg-flame-700 p-6 sm:p-7">
         <div className="flex flex-wrap items-center gap-4">
-          <span className="grid h-16 w-16 shrink-0 place-items-center rounded-lg bg-black/35 text-2xl font-black text-white ring-2 ring-white/40">
+          <span className="grid h-16 w-16 shrink-0 place-items-center rounded-lg bg-black/35 text-2xl font-black text-white border-2 border-white/40">
             {initial}
           </span>
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-2xl font-extrabold tracking-tight text-white">
               {customer.name || "My purchases"}
             </h1>
-            <p className="truncate text-sm font-medium text-white/85">{customer.email}</p>
+            <p className="truncate text-sm font-medium text-white/85">
+              {customer.email}
+            </p>
             {isDemoAuth() && (
               <p className="mt-0.5 text-xs font-medium text-white/75">
                 Demo mode: accounts are stored in memory only.
               </p>
             )}
           </div>
-          <LogoutButton redirectTo="/"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-black/35 px-4 py-2.5 text-sm font-bold text-white ring-1 ring-inset ring-white/30 transition duration-300 hover:bg-black/50 active:scale-95 disabled:opacity-60" />
+          <LogoutButton
+            redirectTo="/"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-black/35 px-4 py-2.5 text-sm font-bold text-white border border-white/30 transition duration-300 hover:bg-black/50 disabled:opacity-60"
+          />
         </div>
         <div className="relative mt-6 grid grid-cols-3 gap-2.5 text-center">
           {[
@@ -79,9 +97,16 @@ export default async function AccountPage() {
             [String(delivered.length), "Delivered"],
             [formatNgn(totalSpent), "Total spent"],
           ].map(([big, small]) => (
-            <div key={small} className="rounded-2xl bg-black/30 px-2 py-3 ring-1 ring-inset ring-white/20">
-              <p className="truncate text-base font-extrabold text-white sm:text-lg">{big}</p>
-              <p className="mt-0.5 text-[11px] font-semibold text-white/80">{small}</p>
+            <div
+              key={small}
+              className="rounded-2xl bg-black/30 px-2 py-3 border border-white/20"
+            >
+              <p className="truncate text-base font-extrabold text-white sm:text-lg">
+                {big}
+              </p>
+              <p className="mt-0.5 text-[11px] font-semibold text-white/80">
+                {small}
+              </p>
             </div>
           ))}
         </div>
@@ -90,11 +115,19 @@ export default async function AccountPage() {
       {/* Wallet summary */}
       <Link
         href="/account/wallet"
-        className="card group mt-4 flex items-center gap-4 p-5 transition duration-300 sm:hover:-translate-y-0.5 hover:border-flame-500/40 sm:p-6"
+        className="card group mt-4 flex items-center gap-4 p-5 transition duration-300 hover:border-flame-500/40 sm:p-6"
       >
-        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-flame-500 to-amber-400 text-white ring-1 ring-inset ring-white/20">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"
-            strokeLinecap="square" strokeLinejoin="miter" className="h-6 w-6" aria-hidden="true">
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-flame-600 text-white border border-white/20">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="square"
+            strokeLinejoin="miter"
+            className="h-6 w-6"
+            aria-hidden="true"
+          >
             <path d="M3 7a2 2 0 0 1 2-2h13a1 1 0 0 1 1 1v2" />
             <path d="M3 7v10a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2z" />
             <path d="M16.5 14h.01" strokeWidth="2.5" />
@@ -116,7 +149,8 @@ export default async function AccountPage() {
           </span>
         </span>
         <span className="inline-flex shrink-0 items-center gap-1 text-sm font-extrabold text-flame-300 transition group-hover:text-flame-200">
-          Open wallet <ArrowRightIcon className="h-4 w-4 transition duration-300 group-hover:translate-x-0.5" />
+          Open wallet{" "}
+          <ArrowRightIcon className="h-4 w-4" />
         </span>
       </Link>
 
@@ -126,7 +160,8 @@ export default async function AccountPage() {
             <ReceiptIcon className="h-5 w-5 text-flame-400" /> My purchases
           </h2>
           <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
-            Every order on your account lives here. Tap one to re-open its delivery.
+            Every order on your account lives here. Tap one to re-open its
+            delivery.
           </p>
         </div>
         <p className="hidden shrink-0 items-center gap-1 text-[12px] font-bold text-flame-300 sm:inline-flex">
@@ -137,8 +172,8 @@ export default async function AccountPage() {
       <div className="mt-4">
         {loadError ? (
           <div className="card p-6 text-sm leading-relaxed text-zinc-400">
-            We could not load your orders right now. Please refresh in a
-            moment — your delivered accounts are also in your email.
+            We could not load your orders right now. Please refresh in a moment
+            — your delivered accounts are also in your email.
           </div>
         ) : (
           <PurchasesClient

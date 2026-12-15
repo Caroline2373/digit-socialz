@@ -6,18 +6,32 @@ export default function CopyButton({ text }: { text: string }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Clear the reset timer on unmount / repeat taps so it never sets
   // state on an unmounted button or cuts a later "Copied" short.
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
   return (
-    <button type="button"
-      className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-white/[.1] bg-white/[.04] px-4 py-1.5 text-xs font-extrabold text-zinc-200 transition duration-300 hover:border-flame-500/50 hover:text-white active:scale-95"
+    <button
+      type="button"
+      className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-white/[.1] bg-white/[.04] px-4 py-1.5 text-xs font-extrabold text-zinc-200 transition duration-300 hover:border-flame-500/50 hover:text-white "
       onClick={async () => {
-        try { await navigator.clipboard.writeText(text); }
-        catch { return; /* clipboard unavailable: do not claim success */ }
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {
+          return; /* clipboard unavailable: do not claim success */
+        }
         setDone(true);
         if (timer.current) clearTimeout(timer.current);
         timer.current = setTimeout(() => setDone(false), 2000);
-      }}>
-      {done ? <CheckIcon className="h-3.5 w-3.5" /> : <CopyIcon className="h-3.5 w-3.5" />}
+      }}
+    >
+      {done ? (
+        <CheckIcon className="h-3.5 w-3.5" />
+      ) : (
+        <CopyIcon className="h-3.5 w-3.5" />
+      )}
       {done ? "Copied" : "Copy"}
     </button>
   );

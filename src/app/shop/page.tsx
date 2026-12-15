@@ -16,12 +16,17 @@ export const metadata = {
 
 export default async function ShopPage() {
   await requireCustomer("/shop"); // sign-in wall: browsing is members-only
-  const [products, stock] = await Promise.all([listProducts(), stockByVariant()]);
+  const [products, stock] = await Promise.all([
+    listProducts(),
+    stockByVariant(),
+  ]);
   const stockBySlug = Object.fromEntries(
     products.map((p) => [
       p.slug,
-      p.variants.filter((v) => v.active).reduce((s, v) => s + (stock[v.id] ?? 0), 0),
-    ])
+      p.variants
+        .filter((v) => v.active)
+        .reduce((s, v) => s + (stock[v.id] ?? 0), 0),
+    ]),
   );
   return (
     <Suspense
@@ -41,7 +46,10 @@ export default async function ShopPage() {
         </div>
       }
     >
-      <ShopClient products={products.map(publicProduct)} stockBySlug={stockBySlug} />
+      <ShopClient
+        products={products.map(publicProduct)}
+        stockBySlug={stockBySlug}
+      />
     </Suspense>
   );
 }

@@ -41,21 +41,21 @@ export default function ForgotPasswordPage() {
           Forgot password
         </p>
         <h1 className="mt-4 text-[42px] font-extrabold leading-[1.05] tracking-tight text-white sm:text-5xl">
-          Reset your{" "}
-          <span className="bg-gradient-to-r from-flame-400 to-amber-400 bg-clip-text text-transparent">
-            password.
-          </span>
+          Reset your <span className="text-flame-400">password.</span>
         </h1>
         <p className="mt-3 text-[15px] leading-relaxed text-zinc-400">
-          Enter your account email and we will send you a secure link to set a new password.
+          Enter your account email and we will send you a secure link to set a
+          new password.
         </p>
 
         {sent ? (
           <div className="mt-8 rounded-xl border border-flame-500/25 bg-flame-500/[.07] p-6 text-center">
-            <span className="mx-auto grid h-14 w-14 place-items-center rounded-lg bg-gradient-to-br from-flame-500 to-amber-400 text-white shadow-glow">
+            <span className="mx-auto grid h-14 w-14 place-items-center rounded-lg bg-flame-600 text-white">
               <MailIcon className="h-6 w-6" />
             </span>
-            <p className="mt-4 text-lg font-extrabold text-white">Check your inbox</p>
+            <p className="mt-4 text-lg font-extrabold text-white">
+              Check your inbox
+            </p>
             <p className="mx-auto mt-1.5 max-w-sm text-sm leading-relaxed text-zinc-400">
               {demo
                 ? "Demo mode has no mailer, so no email was sent. On the live site a reset link would arrive at your account email."
@@ -66,9 +66,14 @@ export default function ForgotPasswordPage() {
             </Link>
             <p className="mt-4 text-sm text-zinc-500">
               Still stuck?{" "}
-              <a href={whatsappLink("Hi Digit Socialz! I can't reset my password.")}
-                 target="_blank" rel="noreferrer"
-                 className="font-bold text-flame-400 transition hover:text-flame-300">
+              <a
+                href={whatsappLink(
+                  "Hi Digit Socialz! I can't reset my password.",
+                )}
+                target="_blank"
+                rel="noreferrer"
+                className="font-bold text-flame-400 transition hover:text-flame-300"
+              >
                 WhatsApp support ({WHATSAPP_DISPLAY})
               </a>
             </p>
@@ -76,26 +81,50 @@ export default function ForgotPasswordPage() {
         ) : (
           <form onSubmit={onSubmit} className="mt-8 space-y-5" noValidate>
             <div>
-              <label htmlFor="fp-email" className="mb-2 block text-[13px] font-bold text-zinc-300">
+              <label
+                htmlFor="fp-email"
+                className="mb-2 block text-[13px] font-bold text-zinc-300"
+              >
                 Email address
               </label>
-              <input id="fp-email" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="send" required
-                className="h-[54px] w-full rounded-2xl border border-white/20 bg-white/[.06] px-4 text-base text-white placeholder-zinc-400 outline-none transition duration-300 focus:border-flame-500/70 focus:bg-white/[.06] focus:ring-4 focus:ring-flame-500/15"
-                placeholder="you@example.com" value={email}
-                onChange={(e) => setEmail(e.target.value)} />
+              <input
+                id="fp-email"
+                type="email"
+                autoComplete="email"
+                inputMode="email"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="send"
+                required
+                className="h-[54px] w-full rounded-2xl border border-white/20 bg-white/[.06] px-4 text-base text-white placeholder-zinc-400 outline-none transition duration-300 focus:border-flame-500/70 focus:bg-white/[.06]"
+                placeholder="you@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
             </div>
             {error && (
-              <p role="alert" className="rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-300">
+              <p
+                role="alert"
+                className="rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-300"
+              >
                 {error}
               </p>
             )}
-            <button type="submit" disabled={busy} className="btn-primary w-full py-4 text-base">
+            <button
+              type="submit"
+              disabled={busy}
+              className="btn-primary w-full py-4 text-base"
+            >
               {busy ? "Sending…" : "Send reset link"}
               {!busy && <ArrowRightIcon className="h-4 w-4" />}
             </button>
             <p className="text-center text-sm text-zinc-500">
               Remembered it?{" "}
-              <Link href="/login" className="font-bold text-white underline decoration-flame-500 decoration-2 underline-offset-4 transition hover:text-flame-300">
+              <Link
+                href="/login"
+                className="font-bold text-white underline decoration-flame-500 decoration-2 underline-offset-4 transition hover:text-flame-300"
+              >
                 Log in
               </Link>
             </p>

@@ -4,12 +4,17 @@ export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Checkout",
-  description: "Pay securely with Paystack and get instant delivery to your email and order page.",
+  description:
+    "Pay securely with Paystack and get instant delivery to your email and order page.",
   robots: { index: false, follow: false },
 };
 
 /** Sign-in wall: ordering requires an account. */
-export default async function CheckoutLayout({ children }: { children: React.ReactNode }) {
+export default async function CheckoutLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   await requireCustomer("/checkout");
   return <>{children}</>;
 }

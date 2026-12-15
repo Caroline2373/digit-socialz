@@ -19,10 +19,10 @@ export default function RefundPolicyPage() {
     >
       <LegalSection heading="Replacement warranty">
         <p>
-          Every product includes a replacement warranty for the period shown on its product page,
-          starting from the moment your order is delivered. If, during that period, your account
-          stops working through no fault of yours, we will replace it free of charge. Covered
-          problems include:
+          Every product includes a replacement warranty for the period shown on
+          its product page, starting from the moment your order is delivered.
+          If, during that period, your account stops working through no fault of
+          yours, we will replace it free of charge. Covered problems include:
         </p>
         <LegalList
           items={[
@@ -32,8 +32,9 @@ export default function RefundPolicyPage() {
           ]}
         />
         <p>
-          A replacement gives you working access for the remainder of your plan. It does not restart
-          or extend the plan duration, unless we tell you otherwise when we issue it.
+          A replacement gives you working access for the remainder of your plan.
+          It does not restart or extend the plan duration, unless we tell you
+          otherwise when we issue it.
         </p>
       </LegalSection>
 
@@ -42,10 +43,17 @@ export default function RefundPolicyPage() {
           items={[
             <>
               Message our WhatsApp support on{" "}
-              <a href={whatsappLink("Hi Digit Socialz! I need a replacement under warranty.")} target="_blank" rel="noreferrer">
+              <a
+                href={whatsappLink(
+                  "Hi Digit Socialz! I need a replacement under warranty.",
+                )}
+                target="_blank"
+                rel="noreferrer"
+              >
                 {WHATSAPP_DISPLAY}
               </a>{" "}
-              as soon as you notice the problem, while you are still within the warranty period.
+              as soon as you notice the problem, while you are still within the
+              warranty period.
             </>,
             "Include your order ID and the email address on your account — you can find the order ID in My purchases, your delivery email or the Track Order page.",
             "Tell us briefly what happened (for example, the error message you see). A screenshot helps, but never send your Digit Socialz password or your card details.",
@@ -69,9 +77,9 @@ export default function RefundPolicyPage() {
 
       <LegalSection heading="When a refund applies">
         <p>
-          Because delivery is instant and account details cannot be &ldquo;returned&rdquo; once
-          issued, replacement is our first remedy. A refund to your original payment method applies
-          where:
+          Because delivery is instant and account details cannot be
+          &ldquo;returned&rdquo; once issued, replacement is our first remedy. A
+          refund to your original payment method applies where:
         </p>
         <LegalList
           items={[
@@ -82,32 +90,41 @@ export default function RefundPolicyPage() {
           ]}
         />
         <p>
-          Refunds are not available for change of mind after delivery, for accounts that stopped
-          working because of the exclusions above, or where the delivered details have been used
-          for the plan duration purchased.
+          Refunds are not available for change of mind after delivery, for
+          accounts that stopped working because of the exclusions above, or
+          where the delivered details have been used for the plan duration
+          purchased.
         </p>
       </LegalSection>
 
       <LegalSection heading="How refunds are paid">
         <p>
-          Approved refunds are returned through Paystack to the card or bank account you paid with.
-          Once we approve a refund, the time it takes to appear depends on Paystack and your bank.
-          If you paid by bank transfer, we may ask you to confirm the account details for the
-          refund through WhatsApp support — we will never ask for your card PIN, full card number
-          or bank password.
+          Approved refunds are returned through Paystack to the card or bank
+          account you paid with. Once we approve a refund, the time it takes to
+          appear depends on Paystack and your bank. If you paid by bank
+          transfer, we may ask you to confirm the account details for the refund
+          through WhatsApp support — we will never ask for your card PIN, full
+          card number or bank password.
         </p>
       </LegalSection>
 
       <LegalSection heading="Paid but not delivered?">
         <p>
-          First check the inbox and spam folder of your account email, then re-open the order from{" "}
-          <Link href="/account">My purchases</Link> or the <Link href="/track">Track Order page</Link>{" "}
-          with your order ID and email. If payment was confirmed and nothing has arrived, message{" "}
-          <a href={whatsappLink("Hi Digit Socialz! I paid but have not received my delivery.")} target="_blank" rel="noreferrer">
+          First check the inbox and spam folder of your account email, then
+          re-open the order from <Link href="/account">My purchases</Link> or
+          the <Link href="/track">Track Order page</Link> with your order ID and
+          email. If payment was confirmed and nothing has arrived, message{" "}
+          <a
+            href={whatsappLink(
+              "Hi Digit Socialz! I paid but have not received my delivery.",
+            )}
+            target="_blank"
+            rel="noreferrer"
+          >
             WhatsApp support ({WHATSAPP_DISPLAY})
           </a>{" "}
-          with your order ID and payment reference, and we will deliver, replace or refund as set
-          out above.
+          with your order ID and payment reference, and we will deliver, replace
+          or refund as set out above.
         </p>
       </LegalSection>
     </LegalPage>

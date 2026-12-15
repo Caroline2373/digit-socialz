@@ -3,7 +3,10 @@ import { Skeleton, SkeletonRegion } from "@/components/Skeleton";
 /** Mirrors account/page.tsx: max-w-3xl, gradient hero panel, order rows. */
 export default function AccountLoading() {
   return (
-    <SkeletonRegion label="Loading your purchases" className="mx-auto max-w-3xl pt-6 sm:pt-8">
+    <SkeletonRegion
+      label="Loading your purchases"
+      className="mx-auto max-w-3xl pt-6 sm:pt-8"
+    >
       <Skeleton className="h-40 rounded-xl sm:h-44" />
       <Skeleton className="mt-8 h-7 w-48" />
       <div className="mt-4 space-y-3">

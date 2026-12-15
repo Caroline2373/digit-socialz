@@ -1,13 +1,16 @@
 import { redirect } from "next/navigation";
 import WalletClient from "@/components/WalletClient";
 import {
-  getCurrentCustomer, hasRefreshCookie, safeNextPath,
+  getCurrentCustomer,
+  hasRefreshCookie,
+  safeNextPath,
 } from "@/lib/customer-auth";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
   title: "My Wallet",
-  description: "Top up your Digit Socialz wallet and pay for orders in one tap at checkout.",
+  description:
+    "Top up your Digit Socialz wallet and pay for orders in one tap at checkout.",
   robots: { index: false, follow: false },
 };
 
@@ -21,11 +24,16 @@ export const metadata = {
 export default async function WalletPage({
   searchParams,
 }: {
-  searchParams: Promise<{ reference?: string; deposit?: string; return?: string }>;
+  searchParams: Promise<{
+    reference?: string;
+    deposit?: string;
+    return?: string;
+  }>;
 }) {
   const params = await searchParams;
   const reference =
-    typeof params.reference === "string" && /^wdep_[A-Za-z0-9_-]+$/.test(params.reference)
+    typeof params.reference === "string" &&
+    /^wdep_[A-Za-z0-9_-]+$/.test(params.reference)
       ? params.reference
       : undefined;
   const returnTo = params.return

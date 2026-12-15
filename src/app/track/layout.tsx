@@ -8,6 +8,10 @@ export const metadata: Metadata = {
   alternates: { canonical: "/track" },
 };
 
-export default function TrackLayout({ children }: { children: React.ReactNode }) {
+export default function TrackLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return <>{children}</>;
 }

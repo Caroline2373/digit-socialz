@@ -26,7 +26,7 @@ export default function ErrorPage({
     <div className="mx-auto max-w-md py-24 text-center">
       <span
         aria-hidden
-        className="mx-auto grid h-16 w-16 place-items-center rounded-lg bg-gradient-to-br from-flame-500 to-amber-400 text-2xl font-black text-white shadow-glow"
+        className="mx-auto grid h-16 w-16 place-items-center rounded-lg bg-flame-600 text-2xl font-black text-white"
       >
         !
       </span>
@@ -35,9 +35,9 @@ export default function ErrorPage({
         That page hit a snag
       </h1>
       <p className="mt-2 text-sm leading-relaxed text-zinc-400">
-        Please try again in a moment. If you just paid, don&apos;t pay
-        again — your order and delivery are saved in My purchases and
-        sent to your email.
+        Please try again in a moment. If you just paid, don&apos;t pay again —
+        your order and delivery are saved in My purchases and sent to your
+        email.
       </p>
       <div className="mt-7 flex flex-wrap justify-center gap-2.5">
         <button type="button" onClick={reset} className="btn-primary px-6 py-3">

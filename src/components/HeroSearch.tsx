@@ -14,8 +14,14 @@ export default function HeroSearch({ locked }: { locked: boolean }) {
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const target = q.trim() ? `/shop?q=${encodeURIComponent(q.trim())}` : "/shop";
-    router.push(locked ? `/login?next=${encodeURIComponent(target)}&reason=signin` : target);
+    const target = q.trim()
+      ? `/shop?q=${encodeURIComponent(q.trim())}`
+      : "/shop";
+    router.push(
+      locked
+        ? `/login?next=${encodeURIComponent(target)}&reason=signin`
+        : target,
+    );
   };
 
   return (
@@ -23,8 +29,11 @@ export default function HeroSearch({ locked }: { locked: boolean }) {
       <label htmlFor="hero-search" className="sr-only">
         Search for a tool or account
       </label>
-      <div className="flex overflow-hidden rounded-lg border border-white/20 bg-black/50 shadow-card focus-within:border-flame-500/80 focus-within:ring-4 focus-within:ring-flame-500/15">
-        <span className="grid w-12 shrink-0 place-items-center text-zinc-400" aria-hidden="true">
+      <div className="flex overflow-hidden rounded-lg border border-white/20 bg-black/50 focus-within:border-flame-500/80">
+        <span
+          className="grid w-12 shrink-0 place-items-center text-zinc-400"
+          aria-hidden="true"
+        >
           <SearchIcon className="h-5 w-5" />
         </span>
         <input
@@ -39,7 +48,7 @@ export default function HeroSearch({ locked }: { locked: boolean }) {
         />
         <button
           type="submit"
-          className="m-1 shrink-0 rounded-md bg-gradient-to-r from-flame-600 via-flame-500 to-amber-500 px-5 text-sm font-bold text-white transition duration-200 hover:brightness-110 active:scale-[.98]"
+          className="m-1 shrink-0 rounded-md bg-flame-600 px-5 text-sm font-bold text-white transition duration-200 "
         >
           Search
         </button>

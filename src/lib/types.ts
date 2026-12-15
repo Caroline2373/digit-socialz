@@ -20,7 +20,7 @@ export interface Product {
   description: string;
   features: string[];
   emoji: string;         // placeholder visual until real logos are added
-  gradient: string;      // tailwind gradient classes for the card art
+  gradient: string;      // flat solid tile colour class (legacy column name)
   badge?: string;        // e.g. "Best Seller"
   rating: number;
   sales: number;

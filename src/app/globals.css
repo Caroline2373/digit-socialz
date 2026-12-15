@@ -38,13 +38,13 @@ body {
   .btn-white { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-white px-5 py-2.5 text-sm font-bold text-zinc-950 hover:bg-flame-50 disabled:cursor-not-allowed disabled:opacity-40; }
   .btn-ghost { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/[.04] px-5 py-2.5 text-sm font-semibold text-zinc-100 hover:border-flame-500/60 hover:bg-white/[.08] disabled:cursor-not-allowed disabled:opacity-40; }
   .card { @apply rounded-xl border border-white/[.09] bg-panel; }
-  .input { @apply min-h-11 w-full rounded-md border border-white/15 bg-black/30 px-4 py-3 text-base text-white placeholder-zinc-400 outline-none focus:border-flame-500 focus:bg-black/40; }
+  .input { @apply min-h-11 w-full rounded-md border border-white/25 bg-coal px-4 py-3 text-base text-white placeholder-zinc-400 outline-none focus:border-flame-500; }
   select.input option, select.input optgroup { background: #171310; color: #fff; }
   .chip { @apply inline-flex min-h-11 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[.04] px-4 py-2 text-[13px] font-semibold text-zinc-300 hover:border-flame-500/50 hover:text-white; }
   .chip-active { @apply border-transparent bg-flame-600 font-extrabold text-white hover:text-white; }
   .label { @apply text-sm font-semibold text-zinc-200; }
   .eyebrow { @apply text-[11px] font-extrabold uppercase tracking-[.18em] text-flame-400; }
-  .instant-pill { @apply inline-flex items-center gap-1 rounded-sm bg-flame-500/15 px-2 py-[3px] text-[10px] font-extrabold uppercase tracking-wide text-flame-300 ring-1 ring-inset ring-flame-500/25; }
+  .instant-pill { @apply inline-flex items-center gap-1 rounded-sm bg-flame-500/15 px-2 py-[3px] text-[10px] font-extrabold uppercase tracking-wide text-flame-300 border border-flame-500/25; }
   .icon-btn { @apply relative grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-white/[.08] bg-white/[.04] text-zinc-200 hover:border-flame-500/50 hover:text-white; }
   /* Skeleton placeholder block. Sharp 8px radius matches the site's
      corner system; callers override with rounded-* utilities (utilities
@@ -58,10 +58,16 @@ body {
 
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* NO page entrance animation at all (round 2, 2026-12-15): even the
-   opacity-only .page-enter promoted the whole page to one huge
-   composited layer; wallet still ghosted on the user's Android.
-   Pages render instantly. No View Transitions, no wrapper animation. */
+/* Page entrance (round 3): opacity fade 150ms on DESKTOP ONLY.
+   Phones render instantly with no wrapper animation at all — even
+   an opacity-only whole-page layer ghosted on Chrome Android
+   (round 2). No View Transitions anywhere. The fade class is
+   removed on animationend with a timeout fallback in
+   PageTransition.tsx, so nothing is ever left layered. */
+@media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
+  html:not([data-low-end]) .page-fade { animation: pageFade .15s ease-out; }
+}
+@keyframes pageFade { from { opacity: 0; } to { opacity: 1; } }
 
 /* ------------------------------------------------------------------ */
 /* Press feedback + loading state for every button/link                */

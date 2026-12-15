@@ -46,7 +46,7 @@ export default function GlobalError({
               display: "grid",
               placeItems: "center",
               borderRadius: 16,
-              background: "linear-gradient(135deg, #f97316, #f59e0b)",
+              background: "#ea430c",
               color: "#fff",
               fontSize: 28,
               fontWeight: 900,
@@ -66,13 +66,27 @@ export default function GlobalError({
           >
             Digit Socialz
           </p>
-          <h1 style={{ margin: "8px 0 0", fontSize: 30, fontWeight: 800, letterSpacing: "-0.02em" }}>
+          <h1
+            style={{
+              margin: "8px 0 0",
+              fontSize: 30,
+              fontWeight: 800,
+              letterSpacing: "-0.02em",
+            }}
+          >
             Something went wrong
           </h1>
-          <p style={{ margin: "10px 0 0", fontSize: 14, lineHeight: 1.6, color: "#a1a1aa" }}>
-            Please try again in a moment. If you just paid, don&apos;t pay
-            again — your order and delivery are saved in My purchases and
-            sent to your email.
+          <p
+            style={{
+              margin: "10px 0 0",
+              fontSize: 14,
+              lineHeight: 1.6,
+              color: "#a1a1aa",
+            }}
+          >
+            Please try again in a moment. If you just paid, don&apos;t pay again
+            — your order and delivery are saved in My purchases and sent to your
+            email.
           </p>
           <div
             style={{
@@ -91,7 +105,7 @@ export default function GlobalError({
                 padding: "12px 24px",
                 border: 0,
                 borderRadius: 12,
-                background: "linear-gradient(90deg, #ea580c, #f97316, #f59e0b)",
+                background: "#ea430c",
                 color: "#fff",
                 fontSize: 14,
                 fontWeight: 700,

@@ -1,7 +1,17 @@
 "use client";
-import { createContext, useContext, useEffect, useMemo, useState, ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  ReactNode,
+} from "react";
 
-export interface CartLine { variantId: string; qty: number; }
+export interface CartLine {
+  variantId: string;
+  qty: number;
+}
 interface CartCtx {
   lines: CartLine[];
   count: number;
@@ -21,11 +31,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
       // Validate: a corrupted/legacy value must not crash the badge
       // count or checkout (NaN totals, missing variant ids).
       if (Array.isArray(parsed))
-        setLines(parsed.filter(
-          (l): l is CartLine =>
-            l && typeof l.variantId === "string" &&
-            Number.isFinite(l.qty) && l.qty > 0
-        ));
+        setLines(
+          parsed.filter(
+            (l): l is CartLine =>
+              l &&
+              typeof l.variantId === "string" &&
+              Number.isFinite(l.qty) &&
+              l.qty > 0,
+          ),
+        );
     } catch {}
     setHydrated(true);
   }, []);
@@ -33,23 +47,36 @@ export function CartProvider({ children }: { children: ReactNode }) {
     // Never write before the stored cart has been read: the initial
     // empty state would otherwise overwrite it on mount.
     if (!hydrated) return;
-    try { localStorage.setItem("cart", JSON.stringify(lines)); } catch {}
+    try {
+      localStorage.setItem("cart", JSON.stringify(lines));
+    } catch {}
   }, [lines, hydrated]);
 
-  const value = useMemo<CartCtx>(() => ({
-    lines,
-    count: lines.reduce((s, l) => s + l.qty, 0),
-    add: (variantId) => setLines((ls) => {
-      const ex = ls.find((l) => l.variantId === variantId);
-      return ex ? ls.map((l) => l.variantId === variantId ? { ...l, qty: l.qty + 1 } : l)
-                : [...ls, { variantId, qty: 1 }];
+  const value = useMemo<CartCtx>(
+    () => ({
+      lines,
+      count: lines.reduce((s, l) => s + l.qty, 0),
+      add: (variantId) =>
+        setLines((ls) => {
+          const ex = ls.find((l) => l.variantId === variantId);
+          return ex
+            ? ls.map((l) =>
+                l.variantId === variantId ? { ...l, qty: l.qty + 1 } : l,
+              )
+            : [...ls, { variantId, qty: 1 }];
+        }),
+      setQty: (variantId, qty) =>
+        setLines((ls) =>
+          qty <= 0
+            ? ls.filter((l) => l.variantId !== variantId)
+            : ls.map((l) => (l.variantId === variantId ? { ...l, qty } : l)),
+        ),
+      remove: (variantId) =>
+        setLines((ls) => ls.filter((l) => l.variantId !== variantId)),
+      clear: () => setLines([]),
     }),
-    setQty: (variantId, qty) => setLines((ls) =>
-      qty <= 0 ? ls.filter((l) => l.variantId !== variantId)
-               : ls.map((l) => l.variantId === variantId ? { ...l, qty } : l)),
-    remove: (variantId) => setLines((ls) => ls.filter((l) => l.variantId !== variantId)),
-    clear: () => setLines([]),
-  }), [lines]);
+    [lines],
+  );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

@@ -27,13 +27,18 @@ export default function LegalPage({
         Last updated: <time dateTime="2026-12-15">{updated}</time>
       </p>
 
-      <div className="card mt-8 space-y-8 px-5 py-7 sm:px-8 sm:py-9">{children}</div>
+      <div className="card mt-8 space-y-8 px-5 py-7 sm:px-8 sm:py-9">
+        {children}
+      </div>
 
       <div className="card mt-4 flex flex-col items-start gap-4 px-5 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-8">
         <div>
-          <p className="text-sm font-extrabold text-white">Still have a question?</p>
+          <p className="text-sm font-extrabold text-white">
+            Still have a question?
+          </p>
           <p className="mt-1 text-sm leading-relaxed text-zinc-400">
-            Message us on WhatsApp ({WHATSAPP_DISPLAY}) with your order ID and we will help.
+            Message us on WhatsApp ({WHATSAPP_DISPLAY}) with your order ID and
+            we will help.
           </p>
         </div>
         <a
@@ -46,7 +51,10 @@ export default function LegalPage({
         </a>
       </div>
 
-      <nav aria-label="Legal and company pages" className="mt-6 flex flex-wrap gap-x-5 gap-y-2 pb-4 text-sm font-semibold text-zinc-400">
+      <nav
+        aria-label="Legal and company pages"
+        className="mt-6 flex flex-wrap gap-x-5 gap-y-2 pb-4 text-sm font-semibold text-zinc-400"
+      >
         {[
           ["/about", "About"],
           ["/contact", "Contact"],
@@ -54,7 +62,11 @@ export default function LegalPage({
           ["/terms", "Terms of service"],
           ["/refund-policy", "Refund & warranty"],
         ].map(([href, label]) => (
-          <Link key={href} href={href} className="transition duration-300 hover:text-flame-300">
+          <Link
+            key={href}
+            href={href}
+            className="transition duration-300 hover:text-flame-300"
+          >
             {label}
           </Link>
         ))}
@@ -72,7 +84,9 @@ export function LegalSection({
 }) {
   return (
     <section>
-      <h2 className="text-lg font-extrabold tracking-tight text-white">{heading}</h2>
+      <h2 className="text-lg font-extrabold tracking-tight text-white">
+        {heading}
+      </h2>
       <div className="mt-2.5 space-y-3 text-sm leading-relaxed text-zinc-400 [&_a]:font-semibold [&_a]:text-flame-300 [&_a]:underline-offset-4 [&_a:hover]:underline [&_strong]:font-bold [&_strong]:text-zinc-200">
         {children}
       </div>

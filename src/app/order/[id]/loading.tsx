@@ -3,7 +3,10 @@ import { Skeleton, SkeletonRegion } from "@/components/Skeleton";
 /** Order detail: status hero panel, delivered-items rows, actions. */
 export default function OrderLoading() {
   return (
-    <SkeletonRegion label="Loading your order" className="mx-auto max-w-3xl pt-6 sm:pt-8">
+    <SkeletonRegion
+      label="Loading your order"
+      className="mx-auto max-w-3xl pt-6 sm:pt-8"
+    >
       <Skeleton className="h-36 rounded-xl" />
       <Skeleton className="mt-8 h-7 w-48" />
       <div className="mt-4 space-y-3">

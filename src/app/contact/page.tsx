@@ -20,9 +20,10 @@ export default function ContactPage() {
     >
       <LegalSection heading="WhatsApp support">
         <p>
-          Chat with us on WhatsApp at <strong>{WHATSAPP_DISPLAY}</strong>. Delivery itself is
-          automatic by email and order page, around the clock — support replies come from a person,
-          so please include everything we need in your first message:
+          Chat with us on WhatsApp at <strong>{WHATSAPP_DISPLAY}</strong>.
+          Delivery itself is automatic by email and order page, around the clock
+          — support replies come from a person, so please include everything we
+          need in your first message:
         </p>
         <LegalList
           items={[
@@ -32,8 +33,8 @@ export default function ContactPage() {
           ]}
         />
         <p>
-          Never send us your Digit Socialz password, card PIN or full card details. We will never
-          ask for them.
+          Never send us your Digit Socialz password, card PIN or full card
+          details. We will never ask for them.
         </p>
         <p className="pt-1">
           <a
@@ -42,17 +43,19 @@ export default function ContactPage() {
             rel="noreferrer"
             className="btn-primary px-6 py-3.5 text-[15px]"
           >
-            <ChatIcon className="h-4 w-4" /> Chat on WhatsApp — {WHATSAPP_DISPLAY}
+            <ChatIcon className="h-4 w-4" /> Chat on WhatsApp —{" "}
+            {WHATSAPP_DISPLAY}
           </a>
         </p>
       </LegalSection>
 
       <LegalSection heading="Track or re-open your order">
         <p>
-          Paid already? Your account details are delivered to your account email and your order
-          page, and they stay available in <Link href="/account">My purchases</Link> whenever you
-          sign in. You can also re-open a delivery without signing in, using your order ID and
-          email:
+          Paid already? Your account details are delivered to your account email
+          and your order page, and they stay available in{" "}
+          <Link href="/account">My purchases</Link> whenever you sign in. You
+          can also re-open a delivery without signing in, using your order ID
+          and email:
         </p>
         <p className="pt-1">
           <Link href="/track" className="btn-ghost px-6 py-3.5 text-[15px]">
@@ -60,17 +63,19 @@ export default function ContactPage() {
           </Link>
         </p>
         <p>
-          If the delivery email has not arrived, check your spam or promotions folder first — then
-          message us on WhatsApp with your order ID and payment reference.
+          If the delivery email has not arrived, check your spam or promotions
+          folder first — then message us on WhatsApp with your order ID and
+          payment reference.
         </p>
       </LegalSection>
 
       <LegalSection heading="Common questions">
         <p>
-          Delivery speed, how payment works, whether you need an account, and what happens if an
-          account stops working are all answered in the{" "}
-          <Link href="/#faq">frequently asked questions</Link> on our home page. For the details,
-          see our <Link href="/refund-policy">refund and warranty policy</Link>,{" "}
+          Delivery speed, how payment works, whether you need an account, and
+          what happens if an account stops working are all answered in the{" "}
+          <Link href="/#faq">frequently asked questions</Link> on our home page.
+          For the details, see our{" "}
+          <Link href="/refund-policy">refund and warranty policy</Link>,{" "}
           <Link href="/terms">terms of service</Link> and{" "}
           <Link href="/privacy">privacy policy</Link>.
         </p>
@@ -78,17 +83,19 @@ export default function ContactPage() {
 
       <LegalSection heading="Before you buy">
         <p>
-          Not sure which plan fits, or whether a product is a personal activation or shared access?
-          Ask us on{" "}
+          Not sure which plan fits, or whether a product is a personal
+          activation or shared access? Ask us on{" "}
           <a
-            href={whatsappLink("Hi Digit Socialz! I have a question before buying.")}
+            href={whatsappLink(
+              "Hi Digit Socialz! I have a question before buying.",
+            )}
             target="_blank"
             rel="noreferrer"
           >
             WhatsApp ({WHATSAPP_DISPLAY})
           </a>{" "}
-          before you pay — each product page also states exactly what you receive, its duration and
-          its warranty period.
+          before you pay — each product page also states exactly what you
+          receive, its duration and its warranty period.
         </p>
       </LegalSection>
     </LegalPage>

@@ -19,16 +19,18 @@ export default function TermsPage() {
     >
       <LegalSection heading="What Digit Socialz sells">
         <p>
-          Digit Socialz sells digital products — premium account access for AI tools, video
-          editing, design and streaming services — at prices shown in Nigerian naira (₦). Each
-          product page states exactly what you receive before you pay: for example, activation on
-          your own email, your own profile, or login details, together with the plan duration and
-          warranty period. Please check that description carefully, because products differ.
+          Digit Socialz sells digital products — premium account access for AI
+          tools, video editing, design and streaming services — at prices shown
+          in Nigerian naira (₦). Each product page states exactly what you
+          receive before you pay: for example, activation on your own email,
+          your own profile, or login details, together with the plan duration
+          and warranty period. Please check that description carefully, because
+          products differ.
         </p>
         <p>
-          Digit Socialz is an independent retailer. We are not affiliated with, endorsed by or
-          sponsored by the companies behind the products we sell, and all product names and brands
-          belong to their respective owners.
+          Digit Socialz is an independent retailer. We are not affiliated with,
+          endorsed by or sponsored by the companies behind the products we sell,
+          and all product names and brands belong to their respective owners.
         </p>
       </LegalSection>
 
@@ -56,12 +58,14 @@ export default function TermsPage() {
 
       <LegalSection heading="Delivery">
         <p>
-          Delivery is automatic. The moment your payment is confirmed, your account details are
-          sent to your account email address and shown on your order page, and they remain
-          available in My purchases. Delivery is by email and order page only — we do not deliver
-          through WhatsApp, which is for support. If you do not see the email, check your spam or
+          Delivery is automatic. The moment your payment is confirmed, your
+          account details are sent to your account email address and shown on
+          your order page, and they remain available in My purchases. Delivery
+          is by email and order page only — we do not deliver through WhatsApp,
+          which is for support. If you do not see the email, check your spam or
           promotions folder, then re-open the delivery from My purchases or the{" "}
-          <Link href="/track">Track Order page</Link> using your order ID and email.
+          <Link href="/track">Track Order page</Link> using your order ID and
+          email.
         </p>
       </LegalSection>
 
@@ -79,40 +83,50 @@ export default function TermsPage() {
 
       <LegalSection heading="Warranty, replacements and refunds">
         <p>
-          Every product includes a replacement warranty for the period shown on its product page.
-          If your account stops working within that period through no fault of yours, message our
-          WhatsApp support ({WHATSAPP_DISPLAY}) with your order ID and we will replace it free. If
+          Every product includes a replacement warranty for the period shown on
+          its product page. If your account stops working within that period
+          through no fault of yours, message our WhatsApp support (
+          {WHATSAPP_DISPLAY}) with your order ID and we will replace it free. If
           we cannot replace it, a refund may apply. Full conditions are in our{" "}
-          <Link href="/refund-policy">refund and warranty policy</Link>, which forms part of these
-          terms.
+          <Link href="/refund-policy">refund and warranty policy</Link>, which
+          forms part of these terms.
         </p>
       </LegalSection>
 
       <LegalSection heading="Availability and changes">
         <p>
-          We work to keep the store available around the clock, but we do not guarantee
-          uninterrupted access to the site or to any third-party service. Product features are
-          controlled by the underlying providers and may change during your plan; such changes are
-          outside our control. We may update these terms, product descriptions and prices from
-          time to time — the version on this page when you order is the one that applies to that
-          order.
+          We work to keep the store available around the clock, but we do not
+          guarantee uninterrupted access to the site or to any third-party
+          service. Product features are controlled by the underlying providers
+          and may change during your plan; such changes are outside our control.
+          We may update these terms, product descriptions and prices from time
+          to time — the version on this page when you order is the one that
+          applies to that order.
         </p>
       </LegalSection>
 
       <LegalSection heading="Liability">
         <p>
-          Nothing in these terms limits liability that cannot be limited under Nigerian law. Subject
-          to that, Digit Socialz&rsquo;s total liability for any order is limited to the amount you
-          paid for that order, and we are not liable for indirect losses such as lost profits, lost
-          content or downtime of a third-party service.
+          Nothing in these terms limits liability that cannot be limited under
+          Nigerian law. Subject to that, Digit Socialz&rsquo;s total liability
+          for any order is limited to the amount you paid for that order, and we
+          are not liable for indirect losses such as lost profits, lost content
+          or downtime of a third-party service.
         </p>
       </LegalSection>
 
       <LegalSection heading="Governing law and contact">
         <p>
-          These terms are governed by the laws of the Federal Republic of Nigeria. If anything is
-          unclear, or something goes wrong with an order, contact us first on{" "}
-          <a href={whatsappLink("Hi Digit Socialz! I have a question about the terms.")} target="_blank" rel="noreferrer">
+          These terms are governed by the laws of the Federal Republic of
+          Nigeria. If anything is unclear, or something goes wrong with an
+          order, contact us first on{" "}
+          <a
+            href={whatsappLink(
+              "Hi Digit Socialz! I have a question about the terms.",
+            )}
+            target="_blank"
+            rel="noreferrer"
+          >
             WhatsApp ({WHATSAPP_DISPLAY})
           </a>{" "}
           with your order ID — most issues are resolved with a free replacement.

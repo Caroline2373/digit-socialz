@@ -7,7 +7,10 @@ import { Skeleton, SkeletonRegion } from "@/components/Skeleton";
  */
 export default function WalletLoading() {
   return (
-    <SkeletonRegion label="Loading your wallet" className="mx-auto max-w-3xl pt-6 sm:pt-8">
+    <SkeletonRegion
+      label="Loading your wallet"
+      className="mx-auto max-w-3xl pt-6 sm:pt-8"
+    >
       <Skeleton className="h-9 w-44" />
       <Skeleton className="mt-5 h-44 rounded-xl" />
       <div className="mt-4 grid grid-cols-2 gap-3">

@@ -3,8 +3,18 @@ import { DM_Sans, Space_Grotesk } from "next/font/google";
 
 // Originality redesign font pairing: Space Grotesk for display
 // headings, DM Sans for body/UI (replaces the previous Inter-only set).
-const display = Space_Grotesk({ subsets: ["latin"], weight: ["500","600","700"], display: "swap", variable: "--font-display" });
-const body = DM_Sans({ subsets: ["latin"], weight: ["400","500","700","900"], display: "swap", variable: "--font-body" });
+const display = Space_Grotesk({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  display: "swap",
+  variable: "--font-display",
+});
+const body = DM_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "700", "900"],
+  display: "swap",
+  variable: "--font-body",
+});
 import "./globals.css";
 import SiteChrome from "@/components/SiteChrome";
 import { CartProvider } from "@/components/CartProvider";
@@ -71,17 +81,24 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
+  // color-scheme meta + theme-color: stop Chrome Android force-dark /
+  // auto-darkening mis-rendering the already-dark site (round 3).
+  colorScheme: "dark",
   themeColor: "#080706",
   width: "device-width",
   initialScale: 1,
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return (
     <html lang="en-GB" className={`${display.variable} ${body.variable}`}>
       <body className="flex min-h-dvh flex-col">
         {/* Low-end detection before first paint: globals.css turns
-            every animation/transition off under [data-low-end]. */}
+ every animation/transition off under [data-low-end]. */}
         <script
           dangerouslySetInnerHTML={{
             __html:
@@ -90,7 +107,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
         <a
           href="#main"
-          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-flame-500 focus:px-5 focus:py-2.5 focus:text-sm focus:font-extrabold focus:text-white focus:shadow-glow focus:outline-none focus:ring-4 focus:ring-flame-500/40"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-flame-500 focus:px-5 focus:py-2.5 focus:text-sm focus:font-extrabold focus:text-white focus: focus:outline-none"
         >
           Skip to content
         </a>

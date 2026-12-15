@@ -34,14 +34,17 @@ const rand = (n: number) =>
 export const slugify = (s: string) =>
   s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "product";
 
-const GRADIENTS = [
-  "from-violet-500 to-fuchsia-700", "from-emerald-400 to-teal-700",
-  "from-cyan-400 to-blue-700", "from-orange-400 to-rose-600",
-  "from-red-500 to-red-800", "from-green-400 to-emerald-700",
-  "from-blue-500 to-indigo-700", "from-amber-400 to-orange-600",
-  // Gradients used by seed products (kept valid so admin edits preserve them)
-  "from-fuchsia-500 to-violet-700", "from-rose-500 to-red-700",
-  "from-violet-500 to-purple-800",
+/* Tile colours: flat solid bg classes. The DB column is still
+   named `gradient` for compatibility; old gradient values in the
+   DB are not in this list and fall back to the first solid. */
+const TILE_COLOURS = [
+  "bg-violet-700", "bg-teal-700",
+  "bg-blue-700", "bg-flame-600",
+  "bg-red-700", "bg-emerald-700",
+  "bg-indigo-700", "bg-amber-600",
+  // Colours used by seed products
+  "bg-fuchsia-700", "bg-rose-700",
+  "bg-violet-800",
 ];
 
 function num(v: unknown, fallback: number, min = 0, max = Number.MAX_SAFE_INTEGER): number {
@@ -90,7 +93,7 @@ export function sanitizeProduct(input: any, existingSlug: string | undefined, ca
     : String(input?.features ?? "").split("\n")
   ).map((f: any) => String(f).trim()).filter(Boolean).slice(0, 12);
 
-  const gradient = GRADIENTS.includes(input?.gradient) ? input.gradient : GRADIENTS[0];
+  const gradient = TILE_COLOURS.includes(input?.gradient) ? input.gradient : TILE_COLOURS[0];
   return {
     slug, name,
     category: str(input?.category, "AI Tools"),
@@ -182,7 +185,7 @@ const rowToProduct = (r: any): Product => ({
   slug: r.slug, name: r.name, category: r.category,
   tagline: r.tagline ?? "", description: r.description ?? "",
   features: Array.isArray(r.features) ? r.features : [],
-  emoji: r.emoji ?? "🛍️", gradient: r.gradient ?? GRADIENTS[0],
+  emoji: r.emoji ?? "🛍️", gradient: TILE_COLOURS.includes(r.gradient) ? r.gradient : TILE_COLOURS[0],
   ...(r.badge ? { badge: r.badge } : {}),
   rating: Number(r.rating ?? 5), sales: r.sales_count ?? 0,
   warrantyDays: r.warranty_days ?? 30,

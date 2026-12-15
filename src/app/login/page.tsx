@@ -1,6 +1,11 @@
 import { redirect } from "next/navigation";
 import AuthForm from "@/components/AuthForm";
-import { getCurrentCustomer, hasRefreshCookie, isDemoAuth, safeNextPath } from "@/lib/customer-auth";
+import {
+  getCurrentCustomer,
+  hasRefreshCookie,
+  isDemoAuth,
+  safeNextPath,
+} from "@/lib/customer-auth";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
@@ -25,15 +30,15 @@ export default async function LoginPage({
     redirect(`/api/auth/refresh?next=${encodeURIComponent(next)}`);
 
   return (
-      <AuthForm
-        mode="login"
-        next={next}
-        demo={isDemoAuth()}
-        notice={
-          params.reason === "signin"
-            ? "Sign in to browse products — prices and checkout are for members."
-            : undefined
-        }
-      />
+    <AuthForm
+      mode="login"
+      next={next}
+      demo={isDemoAuth()}
+      notice={
+        params.reason === "signin"
+          ? "Sign in to browse products — prices and checkout are for members."
+          : undefined
+      }
+    />
   );
 }

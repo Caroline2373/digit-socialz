@@ -13,12 +13,21 @@ import Footer from "./Footer";
  * usePathname() is available during SSR, so auth pages never render —
  * and never flash — the chrome, and there is no hydration mismatch.
  */
-const AUTH_ROUTES = ["/login", "/signup", "/forgot-password", "/reset-password"];
+const AUTH_ROUTES = [
+  "/login",
+  "/signup",
+  "/forgot-password",
+  "/reset-password",
+];
 
-export default function SiteChrome({ children }: { children: React.ReactNode }) {
+export default function SiteChrome({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const pathname = usePathname();
   const isAuth = AUTH_ROUTES.some(
-    (r) => pathname === r || pathname.startsWith(`${r}/`)
+    (r) => pathname === r || pathname.startsWith(`${r}/`),
   );
 
   if (isAuth) {

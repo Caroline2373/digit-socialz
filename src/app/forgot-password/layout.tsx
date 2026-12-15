@@ -8,6 +8,10 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 };
 
-export default function ForgotPasswordLayout({ children }: { children: React.ReactNode }) {
+export default function ForgotPasswordLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return <>{children}</>;
 }

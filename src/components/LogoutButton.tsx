@@ -25,7 +25,12 @@ export default function LogoutButton({
   }
 
   return (
-    <button type="button" className={className} onClick={onLogout} disabled={busy}>
+    <button
+      type="button"
+      className={className}
+      onClick={onLogout}
+      disabled={busy}
+    >
       <LogoutIcon className="h-4 w-4" /> {busy ? "Logging out…" : "Log out"}
     </button>
   );

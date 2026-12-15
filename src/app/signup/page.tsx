@@ -1,6 +1,10 @@
 import { redirect } from "next/navigation";
 import AuthForm from "@/components/AuthForm";
-import { getCurrentCustomer, isDemoAuth, safeNextPath } from "@/lib/customer-auth";
+import {
+  getCurrentCustomer,
+  isDemoAuth,
+  safeNextPath,
+} from "@/lib/customer-auth";
 import { turnstileSiteKey } from "@/lib/turnstile";
 
 export const dynamic = "force-dynamic";

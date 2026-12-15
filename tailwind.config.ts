@@ -2,6 +2,11 @@ import type { Config } from "tailwindcss";
 
 export default {
   content: ["./src/**/*.{ts,tsx}"],
+  // Words in comments/code ("filter", "shadow") otherwise make
+  // Tailwind emit those utilities into the CSS even though no
+  // element uses them. Block them: compiled CSS must contain zero
+  // filter/backdrop/shadow rules (Chrome Android safety, round 3).
+  blocklist: ["filter", "backdrop-filter", "shadow"],
   theme: {
     extend: {
       colors: {
@@ -24,15 +29,8 @@ export default {
         none: "0", sm: "6px", DEFAULT: "10px", md: "8px", lg: "10px",
         xl: "12px", "2xl": "14px", "3xl": "14px", full: "999px",
       },
-      // Flat design: no box-shadows anywhere. Hard offset shadows forced
-      // extra raster tiles on low-end Android and ghosted while scrolling
-      // (wallet corruption, 2026-12-15). Classes kept as no-ops.
-      boxShadow: {
-        card: "none",
-        glow: "none",
-        lift: "none",
-        inset: "none",
-      },
+      // Flat design: no box-shadow utilities defined or used;
+      // globals.css also forces box-shadow:none as a safety net.
       // Only fade + drawer remain (desktop; killed on phones in
       // globals.css). Page/pop/float animations removed round 2 —
       // transform/opacity layers ghosted on low-end Android.

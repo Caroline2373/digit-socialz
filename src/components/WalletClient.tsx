@@ -3,8 +3,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { formatNgn } from "@/lib/data";
 import {
-  ArrowRightIcon, BoltIcon, CheckIcon, ChevronRightIcon, ClockIcon,
-  LockIcon, ReceiptIcon, ShieldIcon,
+  ArrowRightIcon,
+  BoltIcon,
+  CheckIcon,
+  ChevronRightIcon,
+  ClockIcon,
+  LockIcon,
+  ReceiptIcon,
+  ShieldIcon,
 } from "./icons";
 
 /**
@@ -66,21 +72,33 @@ const STATUS_LABEL: Record<WalletTxn["status"], string> = {
 };
 
 const STATUS_CLASS: Record<WalletTxn["status"], string> = {
-  pending: "bg-amber-400/10 text-amber-300 ring-amber-400/25",
-  successful: "bg-flame-500/15 text-flame-300 ring-flame-500/30",
-  failed: "bg-red-500/10 text-red-300 ring-red-500/25",
+  pending: "bg-amber-400/10 text-amber-300 border-amber-400/25",
+  successful: "bg-flame-500/15 text-flame-300 border-flame-500/30",
+  failed: "bg-red-500/10 text-red-300 border-red-500/25",
 };
 
 const formatDate = (iso: string) =>
   new Intl.DateTimeFormat("en-GB", {
-    day: "numeric", month: "short", year: "numeric",
-    hour: "numeric", minute: "2-digit", timeZone: "Africa/Lagos",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "Africa/Lagos",
   }).format(new Date(iso));
 
 function WalletIcon({ className = "h-5 w-5" }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"
-      strokeLinecap="square" strokeLinejoin="miter" className={className} aria-hidden="true">
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="square"
+      strokeLinejoin="miter"
+      className={className}
+      aria-hidden="true"
+    >
       <path d="M3 7a2 2 0 0 1 2-2h13a1 1 0 0 1 1 1v2" />
       <path d="M3 7v10a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2z" />
       <path d="M16.5 14h.01" strokeWidth="2.5" />
@@ -89,8 +107,8 @@ function WalletIcon({ className = "h-5 w-5" }: { className?: string }) {
 }
 
 /** Static balance: the old rAF count-up repainted text every frame
- *  and, combined with the gradient/shadow card, corrupted tiles on
- *  low-end Android while scrolling. Paint once, never animate money. */
+ * and, combined with the gradient/shadow card, corrupted tiles on
+ * low-end Android while scrolling. Paint once, never animate money. */
 function AnimatedBalance({ balanceKobo }: { balanceKobo: number }) {
   return <span className="tabular-nums">{formatKobo(balanceKobo)}</span>;
 }
@@ -113,19 +131,22 @@ export default function WalletClient({
   const [loadError, setLoadError] = useState("");
   const [banner, setBanner] = useState<Banner>(
     depositSuccess
-      ? { kind: "success", message: "Deposit successful — your wallet balance has been updated." }
-      : null
+      ? {
+          kind: "success",
+          message: "Deposit successful — your wallet balance has been updated.",
+        }
+      : null,
   );
   const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [verifying, setVerifying] = useState(Boolean(initialReference));
   /* Cache the verify request itself, not a "done" flag: under
-     StrictMode double-effects the first run is cleaned up (live =
-     false) while its fetch is in flight, and a boolean guard made
-     the second run skip verification entirely — no banner, stale
-     balance racing the credit. Both runs now await one request
-     (verification is idempotent server-side regardless). */
+ StrictMode double-effects the first run is cleaned up (live =
+ false) while its fetch is in flight, and a boolean guard made
+ the second run skip verification entirely — no banner, stale
+ balance racing the credit. Both runs now await one request
+ (verification is idempotent server-side regardless). */
   const verifyPromiseRef = useRef<Promise<any> | null>(null);
 
   const loadWallet = useCallback(async () => {
@@ -143,9 +164,14 @@ export default function WalletClient({
     setLoadingMore(true);
     try {
       const offset = wallet.nextOffset ?? wallet.transactions.length;
-      const res = await fetch(`/api/wallet?offset=${offset}`, { cache: "no-store" });
-      const json = (await res.json().catch(() => ({}))) as WalletData & { error?: string };
-      if (!res.ok) throw new Error(json.error || "Could not load older activity.");
+      const res = await fetch(`/api/wallet?offset=${offset}`, {
+        cache: "no-store",
+      });
+      const json = (await res.json().catch(() => ({}))) as WalletData & {
+        error?: string;
+      };
+      if (!res.ok)
+        throw new Error(json.error || "Could not load older activity.");
       setWallet((w) => {
         if (!w) return w;
         const seen = new Set(w.transactions.map((t) => t.id));
@@ -164,7 +190,8 @@ export default function WalletClient({
     } catch (e) {
       setBanner({
         kind: "error",
-        message: e instanceof Error ? e.message : "Could not load older activity.",
+        message:
+          e instanceof Error ? e.message : "Could not load older activity.",
       });
     } finally {
       setLoadingMore(false);
@@ -178,9 +205,13 @@ export default function WalletClient({
         if (initialReference) {
           if (!verifyPromiseRef.current)
             verifyPromiseRef.current = fetch("/api/wallet/verify", {
-              method: "POST", headers: { "Content-Type": "application/json" },
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ reference: initialReference }),
-            }).then(async (res) => ({ ok: res.ok, json: await res.json().catch(() => ({})) }));
+            }).then(async (res) => ({
+              ok: res.ok,
+              json: await res.json().catch(() => ({})),
+            }));
           const { ok, json } = await verifyPromiseRef.current;
           if (!live) return;
           if (ok && json.status === "successful") {
@@ -191,12 +222,14 @@ export default function WalletClient({
           } else if (json.status === "pending") {
             setBanner({
               kind: "pending",
-              message: "Your deposit is still being confirmed. Your balance will update shortly — refresh in a moment.",
+              message:
+                "Your deposit is still being confirmed. Your balance will update shortly — refresh in a moment.",
             });
           } else if (json.status === "failed") {
             setBanner({
               kind: "error",
-              message: "That deposit did not go through, so nothing was added. You can try again below.",
+              message:
+                "That deposit did not go through, so nothing was added. You can try again below.",
             });
           } else if (json.error) {
             setBanner({ kind: "error", message: json.error });
@@ -209,17 +242,27 @@ export default function WalletClient({
         }
         await loadWallet();
       } catch (e) {
-        if (live) setLoadError(e instanceof Error ? e.message : "Could not load your wallet.");
+        if (live)
+          setLoadError(
+            e instanceof Error ? e.message : "Could not load your wallet.",
+          );
       } finally {
-        if (live) { setLoading(false); setVerifying(false); }
+        if (live) {
+          setLoading(false);
+          setVerifying(false);
+        }
       }
     })();
-    return () => { live = false; };
+    return () => {
+      live = false;
+    };
   }, [initialReference, loadWallet]);
 
   const amountNgn = Number(amount);
   const amountValid =
-    Number.isInteger(amountNgn) && amountNgn >= MIN_DEPOSIT && amountNgn <= MAX_DEPOSIT;
+    Number.isInteger(amountNgn) &&
+    amountNgn >= MIN_DEPOSIT &&
+    amountNgn <= MAX_DEPOSIT;
 
   async function deposit(e: React.FormEvent) {
     e.preventDefault();
@@ -234,7 +277,8 @@ export default function WalletClient({
     setBanner(null);
     try {
       const res = await fetch("/api/wallet/deposit", {
-        method: "POST", headers: { "Content-Type": "application/json" },
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ amountNgn, ...(returnTo ? { returnTo } : {}) }),
       });
       const json = await res.json().catch(() => ({}));
@@ -249,7 +293,8 @@ export default function WalletClient({
       }
       // DEMO MODE: verify immediately (server credits the demo wallet).
       const verifyRes = await fetch("/api/wallet/verify", {
-        method: "POST", headers: { "Content-Type": "application/json" },
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reference: json.reference }),
       });
       const verify = await verifyRes.json().catch(() => ({}));
@@ -264,7 +309,10 @@ export default function WalletClient({
     } catch (err) {
       setBanner({
         kind: "error",
-        message: err instanceof Error ? err.message : "Something went wrong. Please try again.",
+        message:
+          err instanceof Error
+            ? err.message
+            : "Something went wrong. Please try again.",
       });
     } finally {
       setBusy(false);
@@ -284,20 +332,32 @@ export default function WalletClient({
   if (loadError && !wallet) {
     return (
       <div className="card p-6 text-center sm:p-8">
-        <span className="mx-auto grid h-12 w-12 place-items-center rounded-lg bg-flame-500/12 text-flame-400 ring-1 ring-inset ring-flame-500/20">
+        <span className="mx-auto grid h-12 w-12 place-items-center rounded-lg bg-flame-500/12 text-flame-400 border border-flame-500/20">
           <WalletIcon className="h-6 w-6" />
         </span>
-        <h1 className="mt-4 text-xl font-extrabold tracking-tight text-white">My wallet</h1>
-        <p role="alert" className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-zinc-400">
+        <h1 className="mt-4 text-xl font-extrabold tracking-tight text-white">
+          My wallet
+        </h1>
+        <p
+          role="alert"
+          className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-zinc-400"
+        >
           {loadError}
         </p>
         <button
           type="button"
           className="btn-primary mt-5 px-6 py-3"
           onClick={() => {
-            setLoading(true); setLoadError("");
+            setLoading(true);
+            setLoadError("");
             loadWallet()
-              .catch((e) => setLoadError(e instanceof Error ? e.message : "Could not load your wallet."))
+              .catch((e) =>
+                setLoadError(
+                  e instanceof Error
+                    ? e.message
+                    : "Could not load your wallet.",
+                ),
+              )
               .finally(() => setLoading(false));
           }}
         >
@@ -319,11 +379,14 @@ export default function WalletClient({
             <WalletIcon className="h-7 w-7 text-flame-400" /> My wallet
           </h1>
           <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-zinc-400">
-            Top up once, then pay for orders in one tap at checkout — delivery is still
-            instant to your email and order page.
+            Top up once, then pay for orders in one tap at checkout — delivery
+            is still instant to your email and order page.
           </p>
         </div>
-        <Link href="/account" className="text-sm font-bold text-zinc-400 transition hover:text-flame-300">
+        <Link
+          href="/account"
+          className="text-sm font-bold text-zinc-400 transition hover:text-flame-300"
+        >
           ← My purchases
         </Link>
       </div>
@@ -331,38 +394,44 @@ export default function WalletClient({
       {banner && (
         <p
           role={banner.kind === "error" ? "alert" : "status"}
-          className={`mt-5 flex items-start gap-2.5 rounded-2xl px-4 py-3.5 text-sm font-semibold ring-1 ring-inset ${
+          className={`mt-5 flex items-start gap-2.5 rounded-2xl px-4 py-3.5 text-sm font-semibold border ${
             banner.kind === "success"
-              ? "bg-flame-500/10 text-flame-200 ring-flame-500/25"
+              ? "bg-flame-500/10 text-flame-200 border-flame-500/25"
               : banner.kind === "pending"
-                ? "bg-amber-400/10 text-amber-200 ring-amber-400/25"
-                : "border border-red-500/30 bg-red-500/10 text-red-300 ring-transparent"
+                ? "bg-amber-400/10 text-amber-200 border-amber-400/25"
+                : "border border-red-500/30 bg-red-500/10 text-red-300"
           }`}
         >
-          {banner.kind === "success"
-            ? <CheckIcon className="mt-0.5 h-4 w-4 shrink-0" />
-            : <ClockIcon className="mt-0.5 h-4 w-4 shrink-0" />}
+          {banner.kind === "success" ? (
+            <CheckIcon className="mt-0.5 h-4 w-4 shrink-0" />
+          ) : (
+            <ClockIcon className="mt-0.5 h-4 w-4 shrink-0" />
+          )}
           {banner.message}
         </p>
       )}
 
       {verifying && (
-        <p role="status" className="mt-5 rounded-2xl bg-white/[.04] px-4 py-3.5 text-sm font-semibold text-zinc-300 ring-1 ring-inset ring-white/10">
+        <p
+          role="status"
+          className="mt-5 rounded-2xl bg-white/[.04] px-4 py-3.5 text-sm font-semibold text-zinc-300 border border-white/10"
+        >
           Confirming your deposit…
         </p>
       )}
 
       {setupPending ? (
         <section className="card mt-6 p-6 text-center sm:p-8">
-          <span className="mx-auto grid h-14 w-14 place-items-center rounded-lg bg-flame-500/12 text-flame-400 ring-1 ring-inset ring-flame-500/20">
+          <span className="mx-auto grid h-14 w-14 place-items-center rounded-lg bg-flame-500/12 text-flame-400 border border-flame-500/20">
             <WalletIcon className="h-7 w-7" />
           </span>
           <h2 className="mt-4 text-xl font-extrabold tracking-tight text-white">
             Wallet is being set up
           </h2>
           <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-zinc-400">
-            We are putting the finishing touches on wallet payments. You can still order
-            as normal and pay securely with Paystack — check back here shortly to top up.
+            We are putting the finishing touches on wallet payments. You can
+            still order as normal and pay securely with Paystack — check back
+            here shortly to top up.
           </p>
           <Link href="/shop" className="btn-primary mt-6 px-6 py-3">
             Browse products <ArrowRightIcon className="h-4 w-4" />
@@ -392,9 +461,11 @@ export default function WalletClient({
                 ) : null}
                 <Link
                   href="/shop"
-                  className={returnTo && returnTo !== "/account/wallet"
-                    ? "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-black/35 px-5 py-3 text-sm font-bold text-white hover:bg-black/50"
-                    : "btn-white px-5 py-3"}
+                  className={
+                    returnTo && returnTo !== "/account/wallet"
+                      ? "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-black/35 px-5 py-3 text-sm font-bold text-white hover:bg-black/50"
+                      : "btn-white px-5 py-3"
+                  }
                 >
                   <BoltIcon className="h-4 w-4" /> Order now
                 </Link>
@@ -403,16 +474,26 @@ export default function WalletClient({
           </section>
 
           {/* Deposit */}
-          <section className="card mt-4 p-5 sm:p-6" aria-labelledby="wallet-deposit-title">
-            <h2 id="wallet-deposit-title" className="text-lg font-extrabold tracking-tight text-white">
+          <section
+            className="card mt-4 p-5 sm:p-6"
+            aria-labelledby="wallet-deposit-title"
+          >
+            <h2
+              id="wallet-deposit-title"
+              className="text-lg font-extrabold tracking-tight text-white"
+            >
               Top up your wallet
             </h2>
             <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
-              Pay securely with Paystack (card or bank transfer). Your balance updates
-              automatically once the payment is confirmed.
+              Pay securely with Paystack (card or bank transfer). Your balance
+              updates automatically once the payment is confirmed.
             </p>
             <form onSubmit={deposit} className="mt-5">
-              <div className="grid grid-cols-3 gap-2 sm:grid-cols-5" role="group" aria-label="Quick top-up amounts">
+              <div
+                className="grid grid-cols-3 gap-2 sm:grid-cols-5"
+                role="group"
+                aria-label="Quick top-up amounts"
+              >
                 {QUICK_AMOUNTS.map((quick) => {
                   const selected = amountNgn === quick;
                   return (
@@ -429,11 +510,14 @@ export default function WalletClient({
                 })}
               </div>
               <div className="mt-4">
-                <label className="label" htmlFor="wallet-amount">Amount (₦)</label>
+                <label className="label" htmlFor="wallet-amount">
+                  Amount (₦)
+                </label>
                 <input
                   id="wallet-amount"
-                  className="input mt-1.5 tabular-nums"
-                  type="text" pattern="[0-9]*"
+                  className="input mt-1.5 text-[16px] tabular-nums"
+                  type="text"
+                  pattern="[0-9]*"
                   inputMode="numeric"
                   min={MIN_DEPOSIT}
                   max={MAX_DEPOSIT}
@@ -441,13 +525,21 @@ export default function WalletClient({
                   required
                   placeholder={`e.g. 5000 (min ${formatNgn(MIN_DEPOSIT)})`}
                   value={amount}
-                  onChange={(e) => setAmount(e.target.value.replace(/[^\d]/g, "").slice(0, 7))}
+                  onChange={(e) =>
+                    setAmount(e.target.value.replace(/[^\d]/g, "").slice(0, 7))
+                  }
                   aria-describedby="wallet-amount-note"
                 />
-                <p id="wallet-amount-note" className="mt-1.5 text-xs text-zinc-400">
-                  Whole naira, {formatNgn(MIN_DEPOSIT)}–{formatNgn(MAX_DEPOSIT)} per top-up.
+                <p
+                  id="wallet-amount-note"
+                  className="mt-1.5 text-xs text-zinc-400"
+                >
+                  Whole naira, {formatNgn(MIN_DEPOSIT)}–{formatNgn(MAX_DEPOSIT)}{" "}
+                  per top-up.
                   {amountValid ? (
-                    <> New balance after top-up:{" "}
+                    <>
+                      {" "}
+                      New balance after top-up:{" "}
                       <b className="font-bold text-zinc-200">
                         {formatKobo(balanceKobo + amountNgn * 100)}
                       </b>
@@ -455,7 +547,10 @@ export default function WalletClient({
                   ) : null}
                 </p>
               </div>
-              <button disabled={busy || !amountValid} className="btn-primary mt-5 w-full py-3.5 text-[15px]">
+              <button
+                disabled={busy || !amountValid}
+                className="btn-primary mt-5 w-full py-3.5 text-[15px]"
+              >
                 <LockIcon className="h-4 w-4" />
                 {busy
                   ? "Processing…"
@@ -474,15 +569,20 @@ export default function WalletClient({
 
       {/* History */}
       <section className="mt-8" aria-labelledby="wallet-history-title">
-        <h2 id="wallet-history-title" className="flex items-center gap-2 text-[22px] font-extrabold tracking-tight text-white">
+        <h2
+          id="wallet-history-title"
+          className="flex items-center gap-2 text-[22px] font-extrabold tracking-tight text-white"
+        >
           <ReceiptIcon className="h-5 w-5 text-flame-400" /> Wallet history
         </h2>
         {transactions.length === 0 ? (
           <div className="card mt-4 px-6 py-12 text-center">
-            <span className="mx-auto grid h-12 w-12 place-items-center rounded-lg bg-flame-500/12 text-flame-400 ring-1 ring-inset ring-flame-500/20">
+            <span className="mx-auto grid h-12 w-12 place-items-center rounded-lg bg-flame-500/12 text-flame-400 border border-flame-500/20">
               <WalletIcon className="h-6 w-6" />
             </span>
-            <p className="mt-4 font-extrabold text-white">No wallet activity yet</p>
+            <p className="mt-4 font-extrabold text-white">
+              No wallet activity yet
+            </p>
             <p className="mx-auto mt-1 max-w-sm text-sm leading-relaxed text-zinc-500">
               {setupPending
                 ? "Once the wallet is ready, your deposits and order payments will appear here."
@@ -495,11 +595,13 @@ export default function WalletClient({
               const credit = txn.amountKobo > 0;
               const row = (
                 <>
-                  <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl ring-1 ring-inset ${
-                    credit
-                      ? "bg-flame-600 text-white"
-                      : "bg-white/[.04] text-zinc-400 ring-white/[.08]"
-                  }`}>
+                  <span
+                    className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl border ${
+                      credit
+                        ? "bg-flame-600 text-white"
+                        : "bg-white/[.04] text-zinc-400 border-white/[.08]"
+                    }`}
+                  >
                     <WalletIcon className="h-5 w-5" />
                   </span>
                   <span className="min-w-0 flex-1">
@@ -507,22 +609,31 @@ export default function WalletClient({
                       <span className="font-extrabold tracking-tight text-white">
                         {txn.description || TYPE_LABEL[txn.type]}
                       </span>
-                      <span className={`inline-flex rounded-lg px-2.5 py-0.5 text-[11px] font-extrabold ring-1 ring-inset ${STATUS_CLASS[txn.status]}`}>
+                      <span
+                        className={`inline-flex rounded-lg px-2.5 py-0.5 text-[11px] font-extrabold border ${STATUS_CLASS[txn.status]}`}
+                      >
                         {STATUS_LABEL[txn.status]}
                       </span>
                     </span>
                     <span className="mt-0.5 block text-[13px] text-zinc-500">
                       {TYPE_LABEL[txn.type]}
-                      {txn.orderCode ? ` · ${txn.orderCode}` : ""} · {formatDate(txn.createdAt)}
+                      {txn.orderCode ? ` · ${txn.orderCode}` : ""} ·{" "}
+                      {formatDate(txn.createdAt)}
                     </span>
                   </span>
-                  <span className={`shrink-0 text-right font-extrabold tabular-nums ${
-                    txn.status === "failed"
-                      ? "text-zinc-500 line-through"
-                      : credit ? "text-flame-300" : "text-white"
-                  }`}>
-                    {credit ? "+" : "−"}{formatKobo(Math.abs(txn.amountKobo))}
-                    {txn.balanceAfterKobo !== null && txn.status === "successful" ? (
+                  <span
+                    className={`shrink-0 text-right font-extrabold tabular-nums ${
+                      txn.status === "failed"
+                        ? "text-zinc-500 line-through"
+                        : credit
+                          ? "text-flame-300"
+                          : "text-white"
+                    }`}
+                  >
+                    {credit ? "+" : "−"}
+                    {formatKobo(Math.abs(txn.amountKobo))}
+                    {txn.balanceAfterKobo !== null &&
+                    txn.status === "successful" ? (
                       <span className="block text-[11px] font-semibold text-zinc-500 no-underline">
                         Balance {formatKobo(txn.balanceAfterKobo)}
                       </span>
@@ -543,7 +654,9 @@ export default function WalletClient({
                       {row}
                     </Link>
                   ) : (
-                    <div className="card flex items-center gap-3.5 p-4 sm:p-5">{row}</div>
+                    <div className="card flex items-center gap-3.5 p-4 sm:p-5">
+                      {row}
+                    </div>
                   )}
                 </li>
               );

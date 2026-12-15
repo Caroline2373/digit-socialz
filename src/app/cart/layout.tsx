@@ -4,12 +4,17 @@ export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "My Bag",
-  description: "Review the premium accounts in your Digit Socialz bag before secure Paystack checkout.",
+  description:
+    "Review the premium accounts in your Digit Socialz bag before secure Paystack checkout.",
   robots: { index: false, follow: false },
 };
 
 /** Sign-in wall: the bag is members-only. */
-export default async function CartLayout({ children }: { children: React.ReactNode }) {
+export default async function CartLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   await requireCustomer("/cart");
   return <>{children}</>;
 }
