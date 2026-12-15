@@ -32,13 +32,22 @@ export default {
         tile: "rgb(var(--c-tile) / <alpha-value>)",
         inverse: "rgb(var(--c-inverse) / <alpha-value>)",
         "on-inverse": "rgb(var(--c-on-inverse) / <alpha-value>)",
+        overlay: "rgb(var(--c-overlay) / <alpha-value>)",
         ink: "rgb(var(--c-base) / <alpha-value>)",
         coal: "rgb(var(--c-surface) / <alpha-value>)",
         panel: "rgb(var(--c-surface) / <alpha-value>)",
         panel2: "rgb(var(--c-raised) / <alpha-value>)",
+        // Legacy flame shades alias the themed accent tokens (no hard
+        // hex): light shades + 500 = accent, 600/700 = accent-strong.
         flame: {
-          50: "#FFF4ED", 100: "#FFE6D5", 200: "#FED7AA", 300: "#FDBA74",
-          400: "#FB923C", 500: "#F97316", 600: "#EA580C", 700: "#C2410C",
+          50: "rgb(var(--c-accent) / <alpha-value>)",
+          100: "rgb(var(--c-accent) / <alpha-value>)",
+          200: "rgb(var(--c-accent) / <alpha-value>)",
+          300: "rgb(var(--c-accent) / <alpha-value>)",
+          400: "rgb(var(--c-accent) / <alpha-value>)",
+          500: "rgb(var(--c-accent) / <alpha-value>)",
+          600: "rgb(var(--c-accent-strong) / <alpha-value>)",
+          700: "rgb(var(--c-accent-strong) / <alpha-value>)",
         },
       },
       fontFamily: {
@@ -56,7 +65,7 @@ export default {
         lift: "var(--shadow-lift)",
         pop: "var(--shadow-pop)",
         flame: "var(--shadow-card)",
-        ring: "0 0 0 3px rgba(249,115,22,.28)",
+        ring: "0 0 0 3px rgb(var(--c-accent) / .28)",
       },
     },
   },

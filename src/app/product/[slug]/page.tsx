@@ -70,14 +70,14 @@ export default async function ProductPage({
       <nav className="text-[13px] text-muted" aria-label="Breadcrumb">
         <Link
           href="/shop"
-          className="inline-flex min-h-11 items-center font-semibold hover:text-flame-300"
+          className="inline-flex min-h-11 items-center font-semibold hover:text-accent-strong"
         >
           Shop
         </Link>
         <span className="mx-2 text-line">/</span>
         <Link
           href={`/shop?category=${encodeURIComponent(product.category)}`}
-          className="inline-flex min-h-11 items-center font-semibold hover:text-flame-300"
+          className="inline-flex min-h-11 items-center font-semibold hover:text-accent-strong"
         >
           {product.category}
         </Link>
@@ -149,7 +149,7 @@ export default async function ProductPage({
             target="_blank"
             rel="noreferrer"
             href={whatsappLink(`Hi! I have a question about ${product.name}.`)}
-            className="mt-3.5 flex min-h-11 items-center justify-center text-center text-sm font-bold text-accent hover:text-flame-300"
+            className="mt-3.5 flex min-h-11 items-center justify-center text-center text-sm font-bold text-accent hover:text-accent-strong"
           >
             Ask on WhatsApp ({WHATSAPP_DISPLAY}) before buying
           </a>

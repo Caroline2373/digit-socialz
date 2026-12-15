@@ -20,7 +20,7 @@
   --c-text: 247 242 238; --c-muted: 184 171 163; --c-faint: 157 142 133;
   --c-accent: 249 115 22; --c-accent-strong: 234 88 12; --c-on-accent: 26 14 4;
   --c-success: 52 211 153; --c-on-success: 6 37 27; --c-error: 248 113 113; --c-pending: 245 181 68;
-  --c-tile: 38 31 28; --c-inverse: 247 242 238; --c-on-inverse: 20 14 11;
+  --c-tile: 38 31 28; --c-inverse: 38 31 28; --c-on-inverse: 247 242 238; --c-overlay: 0 0 0;
   --bg: #0b0908; --surface: #161211; --raised: #1e1917; --line: #2a2320; --line-strong: #3d332e;
   --text: #f7f2ee; --muted: #b8aba3; --faint: #9d8e85; --accent: #f97316; --accent-strong: #ea580c;
   --on-accent: #1a0e04; --success: #34d399; --error: #f87171; --pending: #f5b544;
@@ -34,7 +34,7 @@
   --c-text: 28 20 16; --c-muted: 101 86 76; --c-faint: 122 105 94;
   --c-accent: 194 65 12; --c-accent-strong: 154 52 18; --c-on-accent: 255 255 255;
   --c-success: 4 120 87; --c-on-success: 255 255 255; --c-error: 185 28 28; --c-pending: 180 83 9;
-  --c-tile: 238 231 222; --c-inverse: 28 20 16; --c-on-inverse: 255 248 240;
+  --c-tile: 238 231 222; --c-inverse: 28 20 16; --c-on-inverse: 247 242 238; --c-overlay: 28 20 16;
   --bg: #faf6f0; --surface: #ffffff; --raised: #f3ede6; --line: #e7ddd3; --line-strong: #d3c4b7;
   --text: #1c1410; --muted: #65564c; --faint: #7a695e; --accent: #c2410c; --accent-strong: #9a3412;
   --on-accent: #ffffff; --success: #047857; --error: #b91c1c; --pending: #b45309;
@@ -44,11 +44,31 @@
 /* 200ms colour fade on theme switch (class added briefly by toggle). */
 html.theme-fade body, html.theme-fade body * { transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease !important; }
 .hero-wash { background-image: var(--hero-wash); }
+/* Fluid layout rails (Android overflow fix): nothing may exceed the
+   viewport; overflow-x:clip is a safety net only (clip, unlike hidden,
+   creates no scroll container, so sticky header keeps working). */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { width: 100%; max-width: 100%; overflow-x: clip; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+main, header, footer { max-width: 100%; }
+img, video, canvas { max-width: 100%; height: auto; }
+svg { max-width: 100%; }
+input, select, textarea { max-width: 100%; min-width: 0; }
+/* Grid/flex children may shrink below content size (long words,
+   prices, emails) instead of forcing the row past 320px. */
+:where(.grid, .flex) > * { min-width: 0; }
+:where(p, li, dd, dt, figcaption, blockquote, h1, h2, h3, h4) { overflow-wrap: break-word; }
+/* Fluid heading helpers: scale with viewport, never force overflow. */
+.fluid-title { font-size: clamp(1.5rem, 6vw, 2.25rem); line-height: 1.15; }
+.fluid-heading { font-size: clamp(1.25rem, 5vw, 1.5rem); line-height: 1.2; }
 html { scroll-padding-top: 8.5rem; scroll-behavior: smooth; }
 @media (min-width: 768px) { html { scroll-padding-top: 5rem; } }
 section[id], [id]:target { scroll-margin-top: 8.5rem; }
 @media (min-width: 768px) { section[id], [id]:target { scroll-margin-top: 5rem; } }
 body {
+  font-size: 1rem;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-body), Inter, ui-sans-system, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
@@ -65,7 +85,7 @@ body {
   .btn-accent { @apply btn-primary; }
   .btn-secondary { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-line bg-raised px-5 py-3 text-sm font-semibold text-cream transition duration-150 hover:border-accent/60 active:scale-[.98] disabled:cursor-not-allowed disabled:text-faint; }
   .btn-ghost { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-line bg-transparent px-5 py-3 text-sm font-semibold text-cream transition duration-150 hover:border-accent/60 hover:bg-raised active:scale-[.98] disabled:cursor-not-allowed disabled:text-faint; }
-  .btn-white { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-bold text-[#1c1410] shadow-card transition duration-150 active:scale-[.98] disabled:cursor-not-allowed disabled:bg-raised disabled:text-faint; }
+  .btn-white { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-line bg-surface px-5 py-3 text-sm font-bold text-cream shadow-card transition duration-150 active:scale-[.98] disabled:cursor-not-allowed disabled:bg-raised disabled:text-faint; }
   .btn-inverse { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-inverse px-5 py-3 text-sm font-bold text-on-inverse shadow-card transition duration-150 active:scale-[.98]; }
 
   /* Surfaces: card = surface + 1px border + 20px radius. */
@@ -102,9 +122,9 @@ body {
   .status-cancelled, .status-error, .status-failed { @apply border-error/40 bg-error/10 text-error; }
 
   /* Type helpers. */
-  .section-title { @apply font-display text-xl font-bold tracking-tight text-cream sm:text-2xl; }
+  .section-title { @apply font-display font-bold tracking-tight text-cream; font-size: clamp(1.25rem, 5vw, 1.5rem); line-height: 1.2; }
   .section-label, .eyebrow { @apply text-[11px] font-bold uppercase tracking-[.16em] text-accent; }
-  .page-title { @apply font-display text-2xl font-bold tracking-tight text-cream sm:text-3xl; }
+  .page-title { @apply font-display font-bold tracking-tight text-cream; font-size: clamp(1.5rem, 6vw, 1.875rem); line-height: 1.15; }
   .muted-text { @apply text-sm leading-relaxed text-muted; }
 
   /* Stat tile (wallet / account / admin figures). */
@@ -128,7 +148,7 @@ body {
     border-radius: 999px; color: var(--text); font-weight: 700; line-height: 1;
     background: var(--raised);
     border: 1px solid var(--accent);
-    box-shadow: 0 1px 2px rgba(0,0,0,.35);
+    box-shadow: var(--shadow-card);
   }
 }
 
@@ -145,8 +165,8 @@ body {
   font-weight: 800;
   line-height: 1;
   background: var(--accent);
-  border: 1px solid rgba(247,242,238,.28);
-  box-shadow: 0 1px 3px rgba(0,0,0,.4);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-card);
 }
 .logo-mark-letter { position: relative; }
 

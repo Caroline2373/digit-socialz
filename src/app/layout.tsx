@@ -87,6 +87,7 @@ export const viewport: Viewport = {
   themeColor: [{ media: "(prefers-color-scheme: dark)", color: "#0B0908" }, { media: "(prefers-color-scheme: light)", color: "#FAF6F0" }],
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
@@ -96,13 +97,16 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en-GB" data-theme="dark" suppressHydrationWarning className={`${display.variable} ${body.variable}`}>
-      <body className="flex min-h-dvh flex-col bg-base text-cream">
-        {/* Low-end detection before first paint: globals.css turns
- every animation/ off under [data-low-end]. */}
+      <body className="flex min-h-dvh w-full max-w-full flex-col bg-base text-cream">
+        {/* Pre-paint theme + low-end detection: reads ds-theme-pref
+ (light|dark|system, migrating legacy ds-theme), resolves system via
+ matchMedia, sets data-theme + data-theme-pref so there is no flash
+ or half/half theme. globals.css turns animation off under
+ [data-low-end]. */}
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "try{var t=localStorage.getItem('ds-theme');if(t!=='dark'&&t!=='light')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.dataset.theme=t}catch(e){}try{if((navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=4)document.documentElement.dataset.lowEnd='1'}catch(e){}",
+              "try{var p=localStorage.getItem('ds-theme-pref');if(p!=='light'&&p!=='dark'&&p!=='system'){var l=localStorage.getItem('ds-theme');p=(l==='light'||l==='dark')?l:'system';localStorage.setItem('ds-theme-pref',p)}var t=p==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):p;var d=document.documentElement;d.dataset.theme=t;d.dataset.themePref=p;localStorage.setItem('ds-theme',t)}catch(e){}try{if((navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=4)document.documentElement.dataset.lowEnd='1'}catch(e){}",
           }}
         />
         <a

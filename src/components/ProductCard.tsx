@@ -12,16 +12,16 @@ import { BoltIcon, HeartIcon, LockIcon } from "./icons";
  * the parent owns that state and its localStorage persistence.
  *
  * Locked (signed-out preview) never renders a price or a stock
- * count — sign-in wall logic unchanged. `tone="cream"` pins the
- * card to white / near-black for the always-cream landing
- * sections, in both themes; the default follows theme tokens.
+ * count — sign-in wall logic unchanged. `tone` is kept for API
+ * compatibility with existing callers but ignored: the card
+ * always follows the active theme tokens.
  * No ratings, sales counts or badge claims are displayed.
  */
 function ProductCard({
   product,
   stockCount = 0,
   locked = false,
-  tone = "theme",
+  tone: _tone = "theme",
   saved = false,
   onToggleSave,
   className = "",
@@ -40,63 +40,38 @@ function ProductCard({
 }) {
   const inStock = stockCount > 0;
   const price = minPrice(product);
-  const cream = tone === "cream";
   const href = locked
     ? `/login?next=${encodeURIComponent(`/product/${product.slug}`)}&reason=signin`
     : `/product/${product.slug}`;
 
-  const muted = cream ? "text-[#65564c]" : "text-muted";
+  const muted = "text-muted";
   const actionCls = locked
-    ? cream
-      ? "bg-[#1c1410] text-[#fff8f0] hover:bg-[#2a1e17]"
-      : "bg-inverse text-on-inverse hover:opacity-90"
+    ? "border border-line bg-raised text-cream hover:border-accent/60 hover:text-accent-strong"
     : inStock
-      ? "bg-accent text-white hover:bg-accent-strong"
-      : cream
-        ? "border border-[#e7ddd3] bg-white text-[#65564c] hover:border-[#ea580c]/60 hover:text-[#1c1410]"
-        : "border border-line bg-raised text-muted hover:border-accent/50 hover:text-cream";
+      ? "bg-accent text-on-accent hover:bg-accent-strong"
+      : "border border-line bg-raised text-muted hover:border-accent/50 hover:text-cream";
 
   return (
     <article
       style={style}
-      className={`group flex flex-col overflow-hidden rounded-[20px] border p-3 transition-colors duration-150 sm:p-3.5 ${
-        cream
-          ? "border-[#e7ddd3] bg-white text-[#1c1410] hover:border-[#ea580c]/50"
-          : "border-line bg-surface text-cream hover:border-accent/50"
-      } ${className}`}
+      className={`group flex min-w-0 max-w-full flex-col overflow-hidden rounded-[20px] border border-line bg-surface p-3 text-cream transition-colors duration-150 hover:border-accent/50 sm:p-3.5 ${className}`}
     >
-      <div
-        className={`relative overflow-hidden rounded-[14px] border ${
-          cream ? "border-[#e7ddd3] bg-[#f3ede6]" : "border-line bg-tile"
-        }`}
-      >
+      <div className="relative min-w-0 max-w-full overflow-hidden rounded-[14px] border border-line bg-tile">
         <Link
           href={href}
           aria-label={`${product.name} — ${locked ? "sign in to view" : "view product"}`}
-          className="grid aspect-[4/3] w-full place-items-center sm:aspect-[16/10]"
+          className="grid aspect-[4/3] w-full min-w-0 max-w-full place-items-center sm:aspect-[16/10]"
         >
           <ProductLogo name={product.name} logoUrl={product.logoUrl} size="md" />
         </Link>
 
         {!locked &&
           (inStock ? (
-            <span
-              className={`pointer-events-none absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full border px-2 py-[3px] text-[10px] font-bold uppercase tracking-wide ${
-                cream
-                  ? "border-emerald-700/30 bg-white text-emerald-800"
-                  : "border-success/40 bg-surface text-success"
-              }`}
-            >
+            <span className="pointer-events-none absolute bottom-2 left-2 inline-flex max-w-[calc(100%-1rem)] items-center gap-1 truncate rounded-full border border-success/40 bg-surface px-2 py-[3px] text-[10px] font-bold uppercase tracking-wide text-success">
               <BoltIcon className="h-3 w-3" /> Instant
             </span>
           ) : (
-            <span
-              className={`pointer-events-none absolute bottom-2 left-2 inline-flex items-center rounded-full border px-2 py-[3px] text-[10px] font-bold uppercase tracking-wide ${
-                cream
-                  ? "border-[#e7ddd3] bg-white text-[#65564c]"
-                  : "border-line bg-surface text-muted"
-              }`}
-            >
+            <span className="pointer-events-none absolute bottom-2 left-2 inline-flex max-w-[calc(100%-1rem)] items-center truncate rounded-full border border-line bg-surface px-2 py-[3px] text-[10px] font-bold uppercase tracking-wide text-muted">
               Sold out
             </span>
           ))}
@@ -111,16 +86,10 @@ function ProductCard({
                 ? `Remove ${product.name} from your wishlist`
                 : `Save ${product.name} to your wishlist`
             }
-            className={`absolute right-1.5 top-1.5 grid h-11 w-11 place-items-center rounded-full border transition-colors duration-150 active:scale-95 ${
-              cream
-                ? "border-[#e7ddd3] bg-white"
-                : "border-line bg-surface"
-            } ${
+            className={`absolute right-1.5 top-1.5 grid h-11 min-h-11 w-11 min-w-11 shrink-0 place-items-center rounded-full border border-line bg-surface transition-colors duration-150 active:scale-95 ${
               saved
                 ? "text-accent [&_path]:fill-current"
-                : cream
-                  ? "text-[#65564c] hover:text-[#ea580c]"
-                  : "text-muted hover:text-accent"
+                : "text-muted hover:text-accent"
             }`}
           >
             <HeartIcon className="h-[18px] w-[18px]" />
@@ -134,32 +103,32 @@ function ProductCard({
         {product.category}
       </p>
       <Link href={href} className="mt-1 block min-w-0">
-        <h3 className="line-clamp-2 min-h-[2.6em] font-display text-[15px] font-bold leading-snug tracking-tight group-hover:text-accent-strong">
+        <h3 className="line-clamp-2 min-h-[2.6em] min-w-0 break-words font-display text-[15px] font-bold leading-snug tracking-tight group-hover:text-accent-strong">
           {product.name}
         </h3>
       </Link>
 
-      <div className="mt-auto pt-2.5">
+      <div className="mt-auto min-w-0 pt-2.5">
         {locked ? (
-          <p className="flex items-center gap-1.5 text-sm font-bold">
+          <p className="flex min-w-0 flex-wrap items-center gap-1.5 text-sm font-bold">
             <LockIcon className="h-4 w-4 shrink-0 text-accent" />
             Members&apos; price
           </p>
         ) : price > 0 ? (
-          <p className="money text-lg font-extrabold leading-none">
+          <p className="money flex min-w-0 max-w-full flex-wrap items-baseline gap-x-1 text-lg font-extrabold leading-none">
             <span
-              className={`mr-1 text-[11px] font-semibold uppercase tracking-wide ${muted}`}
+              className={`shrink-0 text-[11px] font-semibold uppercase tracking-wide ${muted}`}
             >
               From
             </span>
-            {formatNgn(price)}
+            <span className="min-w-0 max-w-full truncate">{formatNgn(price)}</span>
           </p>
         ) : (
           <p className="text-sm font-bold">See plans</p>
         )}
 
         <p
-          className={`mt-1.5 flex items-center gap-1.5 text-[11px] font-medium ${muted}`}
+          className={`mt-1.5 flex min-w-0 flex-wrap items-center gap-1.5 text-[11px] font-medium ${muted}`}
         >
           {locked ? (
             "Sign in to see price and stock"
@@ -167,11 +136,9 @@ function ProductCard({
             <>
               <span
                 aria-hidden="true"
-                className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                  cream ? "bg-emerald-700" : "bg-success"
-                }`}
+                className="h-1.5 w-1.5 shrink-0 rounded-full bg-success"
               />
-              {stockCount} in stock
+              <span className="min-w-0 break-words">{stockCount} in stock</span>
             </>
           ) : (
             "Out of stock — restocking"
@@ -187,7 +154,7 @@ function ProductCard({
                 ? `Buy ${product.name}`
                 : `View ${product.name} (sold out)`
           }
-          className={`mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-full px-4 text-sm font-bold transition-colors duration-150 active:scale-[.98] ${actionCls}`}
+          className={`mt-3 inline-flex min-h-11 w-full min-w-0 max-w-full items-center justify-center rounded-full px-3 text-center text-sm font-bold transition-colors duration-150 active:scale-[.98] ${actionCls}`}
         >
           {locked ? "Sign in to view" : inStock ? "Buy" : "Sold out"}
         </Link>

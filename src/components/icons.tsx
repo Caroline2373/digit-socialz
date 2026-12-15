@@ -185,3 +185,10 @@ export const BellIcon = base(<><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 3h-15L6 16
 export const HeartIcon = base(<path d="M12 20.5S3.5 15 3.5 9.3A4.8 4.8 0 0 1 12 6a4.8 4.8 0 0 1 8.5 3.3c0 5.7-8.5 11.2-8.5 11.2z" />);
 export const MoreIcon = base(<><circle cx="5" cy="12" r="1.3" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none" /><circle cx="19" cy="12" r="1.3" fill="currentColor" stroke="none" /></>);
 export const PlusIcon = base(<path d="M12 5v14M5 12h14" />);
+export const PhoneIcon = base(
+  <>
+    <rect x="7" y="2.5" width="10" height="19" rx="2.5" />
+    <path d="M10.5 5h3" />
+    <path d="M11 18.5h2" />
+  </>,
+);

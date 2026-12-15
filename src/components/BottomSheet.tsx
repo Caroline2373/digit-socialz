@@ -105,7 +105,7 @@ export default function BottomSheet({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[80]"
+      className="fixed inset-0 z-[80] w-full max-w-full"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
@@ -113,12 +113,12 @@ export default function BottomSheet({
       <div
         aria-hidden="true"
         onClick={requestClose}
-        className={`absolute inset-0 bg-black/70 transition-opacity duration-200 ${
+        className={`absolute inset-0 bg-overlay/70 transition-opacity duration-200 ${
           entered ? "opacity-100" : "opacity-0"
         }`}
       />
       <div
-        className="sheet-panel absolute inset-x-0 bottom-0 mx-auto max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-[20px] border-t border-line bg-raised px-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-2 shadow-pop"
+        className="sheet-panel absolute inset-x-0 bottom-0 mx-auto max-h-[88dvh] w-full min-w-0 max-w-full overflow-y-auto rounded-t-[20px] border-t border-line bg-raised px-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-2 shadow-pop sm:max-w-lg"
         style={{
           transform: entered
             ? `translateY(${dragY}px)`
@@ -138,10 +138,10 @@ export default function BottomSheet({
         >
           <span className="mx-auto block h-1.5 w-12 rounded-full bg-line" />
         </div>
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center justify-between gap-3">
           <h2
             id={titleId}
-            className="font-display text-lg font-bold tracking-tight text-cream"
+            className="min-w-0 truncate font-display text-lg font-bold tracking-tight text-cream"
           >
             {title}
           </h2>
@@ -155,7 +155,7 @@ export default function BottomSheet({
             <XIcon className="h-5 w-5" />
           </button>
         </div>
-        <div className="mt-4">{children}</div>
+        <div className="mt-4 min-w-0">{children}</div>
       </div>
     </div>,
     document.body,

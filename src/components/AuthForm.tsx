@@ -20,52 +20,10 @@ import { useToast } from "./Toast";
  * shell (no site chrome). AuthShell is shared with the forgot /
  * reset password pages — keep its export and layout stable.
  *
- * Auth is always dark, whatever theme the rest of the site is in:
- * the dark token values are pinned on the shell as CSS variables,
- * so every token class inside (surface, cream, muted, tile…)
- * resolves dark even under [data-theme="light"]. A plain warm
- * gradient washes the top of the screen — no blur, no glow.
+ * Auth follows the active site theme: no pinned token overrides,
+ * just the themed base surface with the hero-wash gradient on top
+ * (both defined per-theme in globals.css). No blur, no glow.
  */
-const AUTH_DARK_VARS = {
-  colorScheme: "dark",
-  "--c-base": "11 9 8",
-  "--c-surface": "22 18 17",
-  "--c-raised": "30 25 23",
-  "--c-tile": "38 31 28",
-  "--c-line": "42 35 32",
-  "--c-line-strong": "61 51 46",
-  "--c-text": "247 242 238",
-  "--c-muted": "184 171 163",
-  "--c-faint": "157 142 133",
-  "--c-accent": "249 115 22",
-  "--c-accent-strong": "234 88 12",
-  "--c-on-accent": "26 14 4",
-  "--c-success": "52 211 153",
-  "--c-on-success": "6 37 27",
-  "--c-error": "248 113 113",
-  "--c-pending": "245 181 68",
-  "--c-inverse": "247 242 238",
-  "--c-on-inverse": "20 14 11",
-  "--bg": "#0b0908",
-  "--surface": "#161211",
-  "--raised": "#1e1917",
-  "--line": "#2a2320",
-  "--line-strong": "#3d332e",
-  "--text": "#f7f2ee",
-  "--muted": "#b8aba3",
-  "--faint": "#9d8e85",
-  "--accent": "#f97316",
-  "--accent-strong": "#ea580c",
-  "--on-accent": "#1a0e04",
-  "--success": "#34d399",
-  "--error": "#f87171",
-  "--pending": "#f5b544",
-  "--shadow-card": "0 1px 2px rgba(0,0,0,.35)",
-  "--shadow-lift": "0 2px 8px rgba(0,0,0,.38)",
-  "--shadow-pop": "0 4px 16px rgba(0,0,0,.42)",
-  background:
-    "linear-gradient(180deg, rgba(249,115,22,.22) 0%, rgba(249,115,22,.07) 180px, rgba(249,115,22,0) 340px), #0b0908",
-} as React.CSSProperties;
 
 export function AuthShell({ children }: { children: React.ReactNode }) {
   // Normal document flow, NOT position:fixed. A fixed shell inside the
@@ -74,11 +32,8 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
   // form while scrolling. Auth pages render without site chrome (see
   // SiteChrome), so a plain full-height section scrolls naturally.
   return (
-    <div
-      className="relative min-h-[100dvh] w-full text-cream"
-      style={AUTH_DARK_VARS}
-    >
-      <div className="relative mx-auto flex min-h-[100dvh] w-full max-w-xl flex-col px-5 py-6 sm:px-8">
+    <div className="hero-wash relative min-h-[100dvh] w-full min-w-0 max-w-full bg-base text-cream">
+      <div className="relative mx-auto flex min-h-[100dvh] w-full min-w-0 max-w-xl flex-col px-5 py-6 sm:px-8">
         <div className="flex items-center justify-between">
           <Link
             href="/"
@@ -97,7 +52,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
             Back to site
           </Link>
         </div>
-        <div className="flex flex-1 flex-col justify-center py-6">
+        <div className="flex min-w-0 flex-1 flex-col justify-center py-6">
           {children}
         </div>
         <p className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 pb-2 text-[11px] font-semibold text-muted">
@@ -357,7 +312,7 @@ function TurnstileWidget({
         Security check
       </p>
       {/* Reserve the widget height up front so the form does not jump. */}
-      <div className="relative flex min-h-[65px] w-full items-center justify-center overflow-x-auto rounded-lg border border-line bg-tile px-2 py-2">
+      <div className="relative flex min-h-[65px] w-full min-w-0 max-w-full items-center justify-center overflow-x-auto rounded-lg border border-line bg-tile px-2 py-2">
         <div
           ref={containerRef}
           className="w-full"
@@ -671,7 +626,7 @@ export default function AuthForm({
  stays ≥320px at a 360px viewport — wide enough for the
  Turnstile widget's 300px minimum without clipping. */}
       <div className="-mx-5 border-y border-line bg-surface px-5 py-7 shadow-card sm:mx-0 sm:rounded-2xl sm:border sm:p-8">
-        <p className="text-[11px] font-black uppercase tracking-[.22em] text-accent">
+        <p className="text-[11px] font-extrabold uppercase tracking-[.22em] text-accent">
           {isSignup ? "Create account" : "Log in"}
         </p>
         <h1 className="mt-2.5 font-display text-[34px] font-extrabold leading-[1.08] tracking-tight text-cream sm:text-[40px]">
@@ -900,7 +855,7 @@ export default function AuthForm({
                 onClick={() => setShowPassword((v) => !v)}
                 aria-label={showPassword ? "Hide password" : "Show password"}
                 aria-pressed={showPassword}
-                className="absolute inset-y-0 right-2 my-auto flex h-9 min-h-9 items-center justify-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[11px] font-black tracking-wider text-muted transition-colors duration-150 hover:border-accent/60 hover:text-accent"
+                className="absolute inset-y-0 right-2 my-auto flex h-9 min-h-9 items-center justify-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[11px] font-extrabold tracking-wider text-muted transition-colors duration-150 hover:border-accent/60 hover:text-accent"
               >
                 {showPassword ? (
                   <EyeOffIcon className="h-4 w-4" />

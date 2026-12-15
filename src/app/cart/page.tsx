@@ -137,7 +137,7 @@ export default function CartPage() {
         </Link>
         <Link
           href="/shop"
-          className="mt-2 flex min-h-11 items-center justify-center text-center text-sm font-bold text-accent hover:text-flame-300"
+          className="mt-2 flex min-h-11 items-center justify-center text-center text-sm font-bold text-accent hover:text-accent-strong"
         >
           Continue shopping
         </Link>

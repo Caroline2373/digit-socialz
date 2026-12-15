@@ -450,54 +450,53 @@ export default function WalletClient({
         </section>
       ) : (
         <>
-          {/* Premium balance card: inverse surface (cream on dark,
-              dark on light) so it reads as the account's main card
-              in both themes. Solid fill only — no blur, no glow. */}
+          {/* Balance card follows the active theme (surface + line
+              border) in both modes. Solid fill only — no blur. */}
           <section
             id="top-up"
             aria-label="Wallet balance"
-            className="mt-6 scroll-mt-36 rounded-2xl bg-inverse p-6 text-on-inverse shadow-card sm:p-7 md:scroll-mt-24"
+            className="mt-6 min-w-0 max-w-full scroll-mt-36 rounded-2xl border border-line bg-surface p-6 text-cream shadow-card sm:p-7 md:scroll-mt-24"
           >
-            <div className="flex items-start justify-between gap-3">
-              <p className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.18em] text-on-inverse/70">
+            <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+              <p className="flex min-w-0 items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.18em] text-muted">
                 <WalletIcon className="h-4 w-4 text-accent" /> Available
                 balance
               </p>
-              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-on-inverse/20 px-2.5 py-1 text-[11px] font-bold text-on-inverse/80">
+              <span className="inline-flex min-w-0 shrink-0 items-center gap-1.5 rounded-full border border-line bg-raised px-2.5 py-1 text-[11px] font-bold text-muted">
                 <ShieldIcon className="h-3.5 w-3.5 text-accent" /> Never
                 expires
               </span>
             </div>
-            <p className="money mt-3 text-[42px] font-extrabold leading-none tracking-tight sm:text-5xl">
+            <p className="money mt-3 min-w-0 max-w-full truncate text-[clamp(2rem,10vw,3rem)] font-extrabold leading-none tracking-tight text-cream">
               <BalanceCountUp balanceKobo={balanceKobo} />
             </p>
-            <p className="mt-2.5 truncate text-sm text-on-inverse/70">
+            <p className="mt-2.5 min-w-0 max-w-full truncate text-sm text-muted">
               {email}
               {wallet?.demo ? " · Demo wallet (resets on restart)" : ""}
             </p>
 
             {/* Money in / out, from successful rows in the loaded
                 history only — labelled as such below the bar. */}
-            <div className="mt-6 border-t border-on-inverse/15 pt-5">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                <p className="flex items-center gap-2 text-[13px] font-bold">
+            <div className="mt-6 min-w-0 border-t border-line pt-5">
+              <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <p className="flex min-w-0 flex-wrap items-center gap-2 text-[13px] font-bold text-cream">
                   <span
                     aria-hidden="true"
-                    className="h-2.5 w-2.5 rounded-full bg-success"
+                    className="h-2.5 w-2.5 shrink-0 rounded-full bg-success"
                   />
                   Money in
-                  <span className="money font-extrabold">
+                  <span className="money min-w-0 truncate font-extrabold">
                     {formatKobo(moneyInKobo)}
                   </span>
                 </p>
-                <p className="flex items-center gap-2 text-[13px] font-bold">
+                <p className="flex min-w-0 flex-wrap items-center gap-2 text-[13px] font-bold text-cream">
                   Money out
-                  <span className="money font-extrabold">
+                  <span className="money min-w-0 truncate font-extrabold">
                     {formatKobo(moneyOutKobo)}
                   </span>
                   <span
                     aria-hidden="true"
-                    className="h-2.5 w-2.5 rounded-full bg-accent"
+                    className="h-2.5 w-2.5 shrink-0 rounded-full bg-accent"
                   />
                 </p>
               </div>
@@ -508,7 +507,7 @@ export default function WalletClient({
                     ? `Money in ${formatKobo(moneyInKobo)}, money out ${formatKobo(moneyOutKobo)}, from successful transactions in the loaded history`
                     : "No successful money movement in the loaded history yet"
                 }
-                className="mt-2.5 flex h-2.5 w-full overflow-hidden rounded-full bg-on-inverse/15"
+                className="mt-2.5 flex h-2.5 w-full min-w-0 max-w-full overflow-hidden rounded-full bg-tile"
               >
                 {moneyMovedKobo > 0 ? (
                   <>
@@ -525,14 +524,14 @@ export default function WalletClient({
                   </>
                 ) : null}
               </div>
-              <p className="mt-2 text-xs leading-relaxed text-on-inverse/70">
+              <p className="mt-2 min-w-0 text-xs leading-relaxed text-muted">
                 {moneyMovedKobo > 0
                   ? `Successful transactions in the history loaded below${wallet?.hasMore ? " — load older activity to include more" : ""}. Pending and failed rows are not counted.`
                   : "No successful money movement in the history loaded below yet. Pending and failed rows are not counted."}
               </p>
             </div>
 
-            <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
+            <div className="mt-6 flex min-w-0 flex-wrap gap-2.5">
               <button
                 type="button"
                 aria-haspopup="dialog"
@@ -540,14 +539,14 @@ export default function WalletClient({
                   setDepositError("");
                   setTopUpOpen(true);
                 }}
-                className="btn-primary min-h-[52px] flex-1 rounded-full px-6 py-3.5 text-[15px] sm:flex-none sm:min-w-48"
+                className="btn-primary min-h-[52px] min-w-0 flex-1 basis-40 rounded-full px-6 py-3.5 text-[15px] text-on-accent sm:flex-none sm:min-w-48"
               >
                 <PlusIcon className="h-5 w-5" /> Add money
               </button>
               {returnTo && returnTo !== "/account/wallet" ? (
                 <Link
                   href={returnTo}
-                  className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full border border-on-inverse/30 px-6 py-3.5 text-[15px] font-bold text-on-inverse transition-colors duration-150 hover:border-accent hover:text-accent"
+                  className="inline-flex min-h-[52px] min-w-0 flex-1 basis-40 items-center justify-center gap-2 rounded-full border border-line bg-raised px-6 py-3.5 text-center text-[15px] font-bold text-cream transition-colors duration-150 hover:border-accent hover:text-accent sm:flex-none"
                 >
                   {returnTo === "/checkout" ? "Back to checkout" : "Continue"}
                   <ArrowRightIcon className="h-4 w-4" />
@@ -555,7 +554,7 @@ export default function WalletClient({
               ) : (
                 <Link
                   href="/shop"
-                  className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full border border-on-inverse/30 px-6 py-3.5 text-[15px] font-bold text-on-inverse transition-colors duration-150 hover:border-accent hover:text-accent"
+                  className="inline-flex min-h-[52px] min-w-0 flex-1 basis-40 items-center justify-center gap-2 rounded-full border border-line bg-raised px-6 py-3.5 text-center text-[15px] font-bold text-cream transition-colors duration-150 hover:border-accent hover:text-accent sm:flex-none"
                 >
                   <BoltIcon className="h-4 w-4" /> Order now
                 </Link>
@@ -604,7 +603,7 @@ export default function WalletClient({
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-2">
-                      <span className="font-extrabold tracking-tight text-cream">
+                      <span className="min-w-0 break-words font-extrabold tracking-tight text-cream">
                         {txn.description || TYPE_LABEL[txn.type]}
                       </span>
                       <span
@@ -620,7 +619,7 @@ export default function WalletClient({
                     </span>
                   </span>
                   <span
-                    className={`money shrink-0 text-right font-extrabold ${
+                    className={`money min-w-0 max-w-[45%] shrink-0 truncate text-right font-extrabold ${
                       txn.status === "failed"
                         ? "text-muted line-through"
                         : credit
@@ -632,7 +631,7 @@ export default function WalletClient({
                     {formatKobo(Math.abs(txn.amountKobo))}
                     {txn.balanceAfterKobo !== null &&
                     txn.status === "successful" ? (
-                      <span className="money block text-[11px] font-semibold text-muted no-underline">
+                      <span className="money block truncate text-[11px] font-semibold text-muted no-underline">
                         Balance {formatKobo(txn.balanceAfterKobo)}
                       </span>
                     ) : null}
@@ -655,12 +654,12 @@ export default function WalletClient({
                   {txn.orderCode ? (
                     <Link
                       href={`/account/orders/${encodeURIComponent(txn.orderCode)}`}
-                      className="card flex items-center gap-3.5 p-4 hover:border-accent/50 sm:p-5"
+                      className="card flex min-w-0 max-w-full items-center gap-3.5 p-4 hover:border-accent/50 sm:p-5"
                     >
                       {row}
                     </Link>
                   ) : (
-                    <div className="card flex items-center gap-3.5 p-4 sm:p-5">
+                    <div className="card flex min-w-0 max-w-full items-center gap-3.5 p-4 sm:p-5">
                       {row}
                     </div>
                   )}
@@ -713,7 +712,7 @@ export default function WalletClient({
                     setAmount(String(quick));
                     setDepositError("");
                   }}
-                  className={`chip money min-h-12 px-2 text-[15px] ${selected ? "chip-active" : ""}`}
+                  className={`chip money min-h-12 min-w-0 px-1 text-[15px] ${selected ? "chip-active" : ""}`}
                 >
                   {formatNgn(quick)}
                 </button>

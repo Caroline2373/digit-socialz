@@ -37,6 +37,17 @@ async function loadBitmap(file: File): Promise<ImageBitmap | HTMLImageElement> {
   }
 }
 
+/** Raised-surface colour from the active theme, for flattening
+ * transparency in the JPEG fallback. Falls back to the page
+ * background, then transparent — never a pinned colour. */
+function raisedSurfaceColor(): string {
+  const fromVar = getComputedStyle(document.documentElement)
+    .getPropertyValue("--raised")
+    .trim();
+  if (fromVar) return fromVar;
+  return getComputedStyle(document.body).backgroundColor || "transparent";
+}
+
 function canvasBlob(
   canvas: HTMLCanvasElement,
   type: string,
@@ -74,7 +85,7 @@ async function processRaster(file: File): Promise<File> {
         flat.height = px;
         const fctx = flat.getContext("2d");
         if (!fctx) break;
-        fctx.fillStyle = "#1e1917";
+        fctx.fillStyle = raisedSurfaceColor();
         fctx.fillRect(0, 0, px, px);
         fctx.drawImage(canvas, 0, 0);
         blob = await canvasBlob(flat, "image/jpeg", quality);
@@ -183,25 +194,25 @@ export default function ProductLogoField({
 
   const shown = preview ?? logoUrl;
   return (
-    <div className="rounded-2xl border border-line bg-surface p-4">
+    <div className="min-w-0 max-w-full rounded-2xl border border-line bg-surface p-4">
       <p className="flex items-center gap-2 text-sm font-bold text-cream">
         <ImageIcon className="h-4 w-4 text-accent" /> Product logo
       </p>
-      <div className="mt-3 flex flex-wrap items-center gap-4">
-        <ProductLogo name={name || "Product"} logoUrl={shown} size="lg" />
+      <div className="mt-3 flex min-w-0 max-w-full flex-wrap items-center gap-4">
+        <ProductLogo name={name || "Product"} logoUrl={shown} size="lg" className="max-w-full" />
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] leading-relaxed text-muted">
+          <p className="min-w-0 break-words text-[13px] leading-relaxed text-muted">
             {shown
               ? "Shown on product cards, the product page, bag, checkout and orders."
               : "No logo yet — shoppers see a round orange letter badge instead."}{" "}
             PNG, JPG, WebP or SVG. Square crop, compressed to about 200KB.
           </p>
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-3 flex min-w-0 flex-wrap gap-2">
             <button
               type="button"
               disabled={busy}
               onClick={() => inputRef.current?.click()}
-              className="btn-secondary min-h-11 px-4 py-2 text-sm"
+              className="btn-secondary min-h-11 min-w-0 px-4 py-2 text-sm"
             >
               <UploadIcon className="h-4 w-4" />
               {busy ? "Uploading…" : shown ? "Replace logo" : "Upload logo"}

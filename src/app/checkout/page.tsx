@@ -353,7 +353,7 @@ export default function CheckoutPage() {
                   for this order.{" "}
                   <Link
                     href="/account/wallet?return=/checkout"
-                    className="font-extrabold text-cream underline underline-offset-2 hover:text-flame-300"
+                    className="font-extrabold text-cream underline underline-offset-2 hover:text-accent-strong"
                   >
                     Top up your wallet
                   </Link>{" "}
@@ -443,7 +443,7 @@ export default function CheckoutPage() {
               <span>
                 WhatsApp support:{" "}
                 <a
-                  className="font-bold text-accent hover:text-flame-300"
+                  className="font-bold text-accent hover:text-accent-strong"
                   target="_blank"
                   rel="noreferrer"
                   href={whatsappLink(

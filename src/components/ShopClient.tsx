@@ -237,14 +237,14 @@ export default function ShopClient({
       </div>
 
       {/* Pill search + filter */}
-      <div className="mt-5 flex gap-2.5">
+      <div className="mt-5 flex min-w-0 max-w-full gap-2.5">
         <label className="relative min-w-0 flex-1">
           <SearchIcon className="pointer-events-none absolute left-4 top-[15px] h-[18px] w-[18px] text-muted" />
           <input
             type="search"
             autoComplete="off"
             enterKeyHint="search"
-            className="input h-12 w-full rounded-full border-line bg-surface pl-11 pr-12 text-base text-cream shadow-none placeholder:text-faint focus:border-accent focus:shadow-none"
+            className="input h-12 w-full min-w-0 rounded-full border-line bg-surface pl-11 pr-12 text-base text-cream shadow-none placeholder:text-faint focus:border-accent focus:shadow-none"
             placeholder="Search CapCut, ChatGPT, Netflix…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -270,17 +270,18 @@ export default function ShopClient({
               setSheetOpen(true);
             else setFiltersOpen((v) => !v);
           }}
+          aria-label="Filters"
           aria-expanded={filtersOpen || sheetOpen}
           aria-haspopup="dialog"
           aria-controls="shop-filters"
-          className={`inline-flex h-12 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-bold transition-colors duration-150 active:scale-[.98] ${
+          className={`inline-flex h-12 min-w-11 shrink-0 items-center justify-center gap-2 rounded-full border px-3 text-sm font-bold transition-colors duration-150 active:scale-[.98] sm:px-4 ${
             filtersOpen || sheetOpen || inStockOnly || sort !== "featured"
               ? "border-accent/60 bg-raised text-accent"
               : "border-line bg-surface text-cream hover:border-accent/60"
           }`}
         >
           <SlidersIcon className="h-[18px] w-[18px]" />
-          <span className="hidden sm:inline">Filters</span>
+          <span className="hidden min-[480px]:inline">Filters</span>
         </button>
       </div>
 
@@ -295,7 +296,7 @@ export default function ShopClient({
 
       {/* Category chips + saved, snap-scrolling with icons */}
       <div
-        className="no-scrollbar -mx-4 mt-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0"
+        className="no-scrollbar mt-4 flex max-w-full snap-x gap-2 overflow-x-auto pb-1"
         role="group"
         aria-label="Filter by category"
       >
@@ -406,7 +407,7 @@ export default function ShopClient({
           </button>
         </div>
       ) : (
-        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+        <div className="mt-3 grid min-w-0 max-w-full grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
           {results.slice(0, shown).map((p, i) => (
             <ProductCard
               key={p.slug}
@@ -445,7 +446,7 @@ export default function ShopClient({
           {filterControls}
           <button
             type="button"
-            className="mt-1 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-accent px-6 text-sm font-bold text-white transition-colors duration-150 hover:bg-accent-strong active:scale-[.98]"
+            className="mt-1 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-accent px-6 text-sm font-bold text-on-accent transition-colors duration-150 hover:bg-accent-strong active:scale-[.98]"
             onClick={() => setSheetOpen(false)}
           >
             Show {results.length} product{results.length === 1 ? "" : "s"}

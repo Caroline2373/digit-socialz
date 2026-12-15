@@ -32,7 +32,7 @@ export default function SiteChrome({
 
   if (isAuth) {
     return (
-      <main id="main" className="w-full flex-1 bg-base text-cream">
+      <main id="main" className="w-full min-w-0 max-w-full flex-1 bg-base text-cream">
         {children}
       </main>
     );
@@ -43,7 +43,7 @@ export default function SiteChrome({
       <Header />
       <main
         id="main"
-        className="mx-auto w-full max-w-7xl flex-1 bg-base px-4 pb-24 text-cream sm:px-6 md:pb-12"
+        className="mx-auto w-full min-w-0 max-w-7xl flex-1 bg-base px-4 pb-24 text-cream sm:px-6 md:pb-12"
       >
         {children}
       </main>

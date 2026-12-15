@@ -135,7 +135,7 @@ export default async function AdminPage({
         <AddStockForm products={products} />
       </div>
 
-      <section className="card mt-6 overflow-x-auto p-5 sm:p-6">
+      <section className="card mt-6 min-w-0 max-w-full overflow-x-auto p-5 sm:p-6">
         <h2 className="text-lg font-extrabold tracking-tight text-cream">Recent orders</h2>
         {orders.length === 0 ? (
           <p className="mt-3 text-muted">
@@ -202,7 +202,7 @@ export default async function AdminPage({
                       {o.status.replace(/_/g, " ")}
                     </span>
                   </td>
-                  <td className="whitespace-nowrap text-muted">
+                  <td className="text-nowrap text-muted">
                     {new Date(o.createdAt).toLocaleString("en-GB")}
                   </td>
                 </tr>

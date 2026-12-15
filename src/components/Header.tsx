@@ -32,11 +32,11 @@ function Logo({ onClick }: { onClick?: () => void }) {
     <Link
       href="/"
       onClick={onClick}
-      className="flex shrink-0 items-center gap-2"
+      className="flex min-w-0 shrink-0 items-center gap-2"
       aria-label={`${SITE_NAME} home`}
     >
       <LogoMark />
-      <span className="font-display text-[17px] font-bold tracking-tight text-cream">
+      <span className="hidden truncate font-display text-[17px] font-bold tracking-tight text-cream min-[400px]:inline">
         Digit<span className="text-accent">Socialz</span>
       </span>
     </Link>
@@ -195,8 +195,8 @@ export default function Header() {
       {/* Sticky at every width with a SOLID background. Never add
  backdrop blur here: blurring content scrolling under sticky
  chrome was a proven Chrome Android ghosting culprit. */}
-      <header className="sticky top-0 z-40 border-b border-line bg-surface">
-        <div className="mx-auto flex h-[60px] max-w-7xl items-center gap-2.5 px-4 sm:gap-4 sm:px-6">
+      <header className="sticky top-0 z-40 w-full max-w-full min-w-0 border-b border-line bg-surface">
+        <div className="mx-auto flex h-[60px] w-full min-w-0 max-w-7xl items-center gap-2 px-3 sm:gap-4 sm:px-6">
           <button
             type="button"
             ref={menuBtnRef}
@@ -222,14 +222,14 @@ export default function Header() {
               enterKeyHint="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search CapCut, ChatGPT, Netflix, Canva…"
+              placeholder="Search products"
               aria-label="Search products"
-              className="h-12 w-full rounded-lg border border-line bg-raised pl-11 pr-4 text-base text-cream outline-none transition duration-150 placeholder:text-faint focus:border-accent focus:shadow-ring"
+              className="h-12 w-full min-w-0 rounded-lg border border-line bg-raised pl-11 pr-4 text-base text-cream outline-none transition duration-150 placeholder:text-faint focus:border-accent focus:shadow-ring"
             />
           </form>
 
           <nav
-            className="ml-auto hidden items-center gap-1 lg:flex"
+            className="ml-auto hidden min-w-0 items-center gap-1 lg:flex"
             aria-label="Main"
           >
             {[
@@ -256,12 +256,12 @@ export default function Header() {
             ))}
           </nav>
 
-          <div className="ml-auto flex items-center gap-2 lg:ml-0">
+          <div className="ml-auto flex min-w-0 items-center gap-2 lg:ml-0">
             <a
               href={whatsappLink("Hi Digit Socialz! I need support.")}
               target="_blank"
               rel="noreferrer"
-              className="icon-btn hidden sm:grid"
+              className="icon-btn"
               aria-label="WhatsApp support"
             >
               <ChatIcon className="h-5 w-5" />
@@ -270,36 +270,38 @@ export default function Header() {
               <Link
                 href="/account"
                 title={email}
-                className="inline-flex h-11 items-center gap-2 rounded-lg border border-line bg-raised pl-1.5 pr-3.5 text-sm font-semibold text-cream transition duration-150 hover:border-accent/60"
+                aria-label={`Account, ${email}`}
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-line bg-raised text-sm font-semibold text-cream transition duration-150 hover:border-accent/60 md:inline-flex md:w-auto md:gap-2 md:pl-1.5 md:pr-3.5"
               >
-                <span className="avatar-orb grid h-7 w-7 place-items-center text-[11px]">
+                <span className="avatar-orb grid h-7 w-7 shrink-0 place-items-center text-[11px]">
                   {email.slice(0, 1).toUpperCase()}
                 </span>
                 <span className="hidden max-w-[130px] truncate md:inline">
                   {email}
                 </span>
-                <span className="md:hidden">Account</span>
               </Link>
             ) : (
               <>
                 <Link
                   href="/login"
-                  className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-line bg-raised px-4 text-sm font-semibold text-cream transition duration-150 hover:border-accent/60"
+                  aria-label="Log in"
+                  className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-line bg-raised text-sm font-semibold text-cream transition duration-150 hover:border-accent/60 sm:inline-flex sm:w-auto sm:gap-1.5 sm:px-4"
                 >
-                  <UserIcon className="h-4 w-4" /> Log in
+                  <UserIcon className="h-5 w-5 sm:h-4 sm:w-4" />
+                  <span className="hidden sm:inline">Log in</span>
                 </Link>
                 <Link
                   href="/signup"
-                  className="hidden h-11 items-center rounded-lg bg-accent px-4 text-sm font-bold text-on-accent transition duration-150 hover:bg-accent-strong active:scale-[.98] sm:inline-flex"
+                  className="hidden h-11 items-center rounded-lg bg-accent px-4 text-sm font-bold text-on-accent transition duration-150 hover:bg-accent-strong active:scale-[.98] md:inline-flex"
                 >
                   Register
                 </Link>
               </>
             )}
-            <Link href="/account" className="icon-btn hidden sm:grid" aria-label="Notifications and purchases">
+            <Link href="/account" className="icon-btn hidden md:grid" aria-label="Notifications and purchases">
               <BellIcon className="h-5 w-5" />
             </Link>
-            <button type="button" className="icon-btn" aria-label="More options" onClick={() => setMoreOpen(true)}>
+            <button type="button" className="icon-btn hidden sm:grid" aria-label="More options" onClick={() => setMoreOpen(true)}>
               <MoreIcon className="h-5 w-5" />
             </button>
             <Link
@@ -318,7 +320,7 @@ export default function Header() {
         </div>
 
         {/* Mobile search */}
-        <div className="flex gap-2 px-4 pb-3 md:hidden">
+        <div className="flex min-w-0 gap-2 px-3 pb-3 md:hidden">
           <form onSubmit={submitSearch} className="relative min-w-0 flex-1" role="search">
             <SearchIcon className="pointer-events-none absolute left-4 top-[15px] h-[18px] w-[18px] text-faint" />
             <input
@@ -327,12 +329,12 @@ export default function Header() {
               enterKeyHint="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search CapCut, ChatGPT, Netflix…"
+              placeholder="Search products"
               aria-label="Search products"
-              className="h-12 w-full rounded-full border border-line bg-raised pl-11 pr-4 text-base text-cream outline-none transition duration-150 placeholder:text-faint focus:border-accent focus:shadow-ring"
+              className="h-12 w-full min-w-0 rounded-full border border-line bg-raised pl-11 pr-4 text-base text-cream outline-none transition duration-150 placeholder:text-faint focus:border-accent focus:shadow-ring"
             />
           </form>
-          <Link href="/shop" className="icon-btn !h-12 !w-12 !rounded-full" aria-label="Filter products">
+          <Link href="/shop" className="icon-btn !h-12 !w-12 shrink-0 !rounded-full" aria-label="Filter products">
             <SlidersIcon className="h-5 w-5" />
           </Link>
         </div>
@@ -350,12 +352,12 @@ export default function Header() {
           <div
             aria-hidden="true"
             onClick={closeDrawer}
-            className={`absolute inset-0 bg-black/70 transition-opacity duration-200 ${
+            className={`absolute inset-0 bg-overlay/70 transition-opacity duration-200 ${
               drawerEntered ? "opacity-100" : "opacity-0"
             }`}
           />
           <aside
-            className="absolute inset-y-0 left-0 flex w-[86vw] max-w-[340px] touch-pan-y flex-col overflow-y-auto border-r border-line bg-raised p-5 shadow-pop"
+            className="absolute inset-y-0 left-0 flex w-[min(86vw,340px)] max-w-full min-w-0 touch-pan-y flex-col overflow-y-auto border-r border-line bg-raised p-5 shadow-pop"
             style={{
               transform: drawerEntered
                 ? `translateX(${drawerDragX}px)`
@@ -387,7 +389,7 @@ export default function Header() {
               setDrawerDragX(0);
             }}
           >
-            <div className="flex items-center justify-between">
+            <div className="flex min-w-0 items-center justify-between gap-2">
               <Logo onClick={closeDrawer} />
               <button
                 type="button"
@@ -418,8 +420,8 @@ export default function Header() {
             <form onSubmit={(e) => { submitSearch(e); closeDrawer(); }} className="relative mt-5" role="search">
               <SearchIcon className="pointer-events-none absolute left-4 top-[15px] h-[18px] w-[18px] text-faint" />
               <input type="search" autoComplete="off" enterKeyHint="search" value={query} onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search products…" aria-label="Search products"
-                className="h-12 w-full rounded-full border border-line bg-surface pl-11 pr-4 text-base text-cream outline-none placeholder:text-faint focus:border-accent focus:shadow-ring" />
+                placeholder="Search products" aria-label="Search products"
+                className="h-12 w-full min-w-0 rounded-full border border-line bg-surface pl-11 pr-4 text-base text-cream outline-none placeholder:text-faint focus:border-accent focus:shadow-ring" />
             </form>
             <div className="mt-4"><ThemeToggle /></div>
             <nav className="mt-6 space-y-1" aria-label="Drawer">
@@ -438,7 +440,7 @@ export default function Header() {
                   <Icon
                     className={`h-5 w-5 ${isActive(href) ? "text-accent" : "text-faint"}`}
                   />
-                  <span className="flex-1">{label}</span>
+                  <span className="min-w-0 flex-1 truncate">{label}</span>
                   {href === "/cart" && count > 0 && (
                     <span className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-bold text-on-accent">
                       {count}
@@ -454,7 +456,7 @@ export default function Header() {
                 className="flex items-center gap-3 rounded-lg border border-transparent px-3.5 py-3 text-[15px] font-semibold text-muted transition duration-150 hover:bg-surface hover:text-cream"
               >
                 <HeadsetIcon className="h-5 w-5 text-faint" />
-                <span className="flex-1">Help &amp; support</span>
+                <span className="min-w-0 flex-1 truncate">Help &amp; support</span>
                 <ChevronRightIcon className="h-4 w-4 text-faint" />
               </a>
             </nav>
@@ -540,7 +542,7 @@ export default function Header() {
         aria-label="Mobile"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
       >
-        <div className="relative grid grid-cols-5">
+        <div className="relative grid w-full min-w-0 grid-cols-5">
           {/* Sliding active indicator: transform only, 260ms.
               Hidden (opacity 0) on routes with no active tab. */}
           <span
@@ -555,20 +557,20 @@ export default function Header() {
           </span>
           {tabs.map(({ href, label, icon: Icon, badge, external }) => {
             const active = !external && isActive(href);
-            const cls = `relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 py-2.5 text-[10px] font-bold transition-colors duration-150 ${
+            const cls = `relative flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 py-2.5 text-[10px] font-bold transition-colors duration-150 ${
               active ? "text-accent" : "text-muted"
             }`;
             const inner = (
               <>
                 <span className="relative">
-                  <Icon className="h-[22px] w-[22px]" />
+                  <Icon className="h-6 w-6" />
                   {badge ? (
                     <span className="absolute -right-2.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-0.5 text-[9px] font-bold text-on-accent">
                       {badge}
                     </span>
                   ) : null}
                 </span>
-                {label}
+                <span className="block max-w-full truncate">{label}</span>
               </>
             );
             return external ? (

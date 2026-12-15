@@ -113,7 +113,7 @@ export default function PromoCarousel({ locked }: { locked: boolean }) {
       <div
         ref={trackRef}
         onScroll={onScroll}
-        className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0"
+        className="no-scrollbar flex max-w-full snap-x snap-mandatory gap-3 overflow-x-auto pb-1"
       >
         {SLIDES.map(
           ({ icon: Icon, label, title, body, href, cta, card, sub, labelCls, iconWrap, ctaCls }, i) => (
@@ -121,7 +121,7 @@ export default function PromoCarousel({ locked }: { locked: boolean }) {
               key={title}
               aria-roledescription="slide"
               aria-label={`${i + 1} of ${SLIDES.length}: ${label}`}
-              className={`flex w-[88%] shrink-0 snap-start flex-col rounded-[24px] border p-5 sm:w-[72%] sm:p-6 lg:w-[56%] ${card}`}
+              className={`flex w-[88%] min-w-0 max-w-full shrink-0 snap-start flex-col rounded-[24px] border p-5 sm:w-[72%] sm:p-6 lg:w-[56%] ${card}`}
             >
               <div className="flex items-center gap-3">
                 <span
@@ -129,20 +129,20 @@ export default function PromoCarousel({ locked }: { locked: boolean }) {
                 >
                   <Icon className="h-5 w-5" />
                 </span>
-                <p className={`text-[11px] font-bold uppercase tracking-[.18em] ${labelCls}`}>
+                <p className={`min-w-0 break-words text-[11px] font-bold uppercase tracking-[.18em] ${labelCls}`}>
                   {label}
                 </p>
               </div>
-              <h2 className="mt-4 font-display text-xl font-bold leading-snug tracking-tight">
+              <h2 className="mt-4 min-w-0 break-words font-display text-xl font-bold leading-snug tracking-tight">
                 {title}
               </h2>
-              <p className={`mt-1.5 max-w-md text-sm leading-relaxed ${sub}`}>
+              <p className={`mt-1.5 min-w-0 max-w-md break-words text-sm leading-relaxed ${sub}`}>
                 {body}
               </p>
               <div className="mt-auto pt-5">
                 <Link
                   href={hrefFor(href)}
-                  className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-5 text-sm font-bold transition-colors duration-150 active:scale-[.98] ${ctaCls}`}
+                  className={`inline-flex min-h-11 min-w-0 max-w-full flex-wrap items-center justify-center gap-1.5 rounded-full border px-5 text-center text-sm font-bold transition-colors duration-150 active:scale-[.98] ${ctaCls}`}
                 >
                   {cta} <ArrowRightIcon className="h-4 w-4" />
                 </Link>

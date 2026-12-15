@@ -33,6 +33,12 @@ export default function ProductLogo({
 }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const { px, cls } = SIZES[size];
+  // srcSet only for real URLs/paths: data/blob URLs contain
+  // commas or are single-use, so descriptor parsing would break.
+  const srcSet =
+    logoUrl && /^(https?:\/\/|\/)/.test(logoUrl) && !/[\s,]/.test(logoUrl)
+      ? `${logoUrl} 1x, ${logoUrl} 2x`
+      : undefined;
   if (logoUrl && failedSrc !== logoUrl) {
     return (
       // Plain <img>: logos are already compressed (<=~200KB) and
@@ -41,6 +47,8 @@ export default function ProductLogo({
       // eslint-disable-next-line @next/next/no-img-element
       <img
         src={logoUrl}
+        srcSet={srcSet}
+        sizes={`${px}px`}
         alt=""
         aria-hidden="true"
         width={px}
@@ -48,14 +56,14 @@ export default function ProductLogo({
         loading="lazy"
         decoding="async"
         onError={() => setFailedSrc(logoUrl)}
-        className={`shrink-0 rounded-full border border-line bg-raised object-cover ${cls} ${className}`}
+        className={`max-w-full shrink-0 rounded-full border border-line bg-raised object-cover ${cls} ${className}`}
       />
     );
   }
   return (
     <span
       aria-hidden="true"
-      className={`grid shrink-0 place-items-center rounded-full bg-accent font-display font-extrabold tracking-tight text-on-accent ${cls} ${className}`}
+      className={`grid max-w-full shrink-0 place-items-center overflow-hidden rounded-full bg-accent font-display font-extrabold tracking-tight text-on-accent ${cls} ${className}`}
     >
       {firstLetter(name)}
     </span>

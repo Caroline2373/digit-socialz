@@ -76,9 +76,9 @@ export default async function AccountPage() {
   const initial = (customer.name || customer.email).slice(0, 1).toUpperCase();
 
   return (
-    <div className="mx-auto max-w-3xl pb-16 pt-6 sm:pt-8 md:pb-6">
+    <div className="mx-auto w-full min-w-0 max-w-3xl pb-16 pt-6 sm:pt-8 md:pb-6">
       {/* Compact profile header */}
-      <section className="card flex items-center gap-3.5 p-4 sm:p-5">
+      <section className="card flex min-w-0 max-w-full items-center gap-3.5 p-4 sm:p-5">
         <span
           aria-hidden="true"
           className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-accent/60 bg-tile text-lg font-extrabold text-accent"
@@ -148,43 +148,42 @@ export default async function AccountPage() {
         ))}
       </section>
 
-      {/* Wallet hero — inverse panel (cream on dark, dark on
-          light), matching the wallet page balance card. Solid
-          fill only, so it stays coherent in both themes. */}
-      <section className="mt-3 rounded-2xl bg-inverse p-5 text-on-inverse shadow-card sm:p-6">
-        <div className="flex items-start justify-between gap-3">
-          <p className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.18em] text-on-inverse/70">
+      {/* Wallet card follows the active theme (surface + line
+          border), matching the wallet page balance card. */}
+      <section className="mt-3 min-w-0 max-w-full rounded-2xl border border-line bg-surface p-5 text-cream shadow-card sm:p-6">
+        <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+          <p className="flex min-w-0 items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.18em] text-muted">
             <WalletIcon className="h-4 w-4 text-accent" /> Wallet balance
           </p>
           <Link
             href="/account/wallet"
-            className="inline-flex min-h-11 items-center gap-1 text-[13px] font-bold text-on-inverse/70 transition-colors duration-150 hover:text-accent"
+            className="inline-flex min-h-11 min-w-0 shrink-0 items-center gap-1 text-[13px] font-bold text-muted transition-colors duration-150 hover:text-accent"
           >
             History <ArrowRightIcon className="h-3.5 w-3.5" />
           </Link>
         </div>
-        <p className="money mt-1 truncate text-[36px] font-extrabold leading-none tracking-tight sm:text-4xl">
+        <p className="money mt-1 min-w-0 max-w-full truncate text-[clamp(1.75rem,9vw,2.25rem)] font-extrabold leading-none tracking-tight text-cream">
           {!wallet || wallet.setupPending ? (
             "Being set up"
           ) : (
             <BalanceCountUp balanceKobo={wallet.balanceKobo} />
           )}
         </p>
-        <p className="mt-2 text-[13px] leading-relaxed text-on-inverse/70">
+        <p className="mt-2 min-w-0 text-[13px] leading-relaxed text-muted">
           {!wallet || wallet.setupPending
             ? "Wallet top-ups are on the way — Paystack checkout works as normal."
             : "Add money once, then pay for orders from your balance at checkout."}
         </p>
-        <div className="mt-5 grid grid-cols-2 gap-2.5 sm:flex">
+        <div className="mt-5 flex min-w-0 flex-wrap gap-2.5">
           <Link
             href="/account/wallet#top-up"
-            className="btn-primary min-h-[52px] rounded-full px-5 py-3 sm:min-w-40"
+            className="btn-primary min-h-[52px] min-w-0 flex-1 basis-36 rounded-full px-5 py-3 text-on-accent sm:flex-none sm:min-w-40"
           >
             <PlusIcon className="h-5 w-5" /> Add money
           </Link>
           <Link
             href="/shop"
-            className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full border border-on-inverse/30 px-5 py-3 text-sm font-bold text-on-inverse transition-colors duration-150 hover:border-accent hover:text-accent sm:min-w-40"
+            className="inline-flex min-h-[52px] min-w-0 flex-1 basis-36 items-center justify-center gap-2 rounded-full border border-line bg-raised px-5 py-3 text-center text-sm font-bold text-cream transition-colors duration-150 hover:border-accent hover:text-accent sm:flex-none sm:min-w-40"
           >
             Shop products
           </Link>
@@ -236,10 +235,9 @@ export default async function AccountPage() {
           <SlidersIcon className="h-5 w-5 text-accent" /> Settings
         </h2>
         <div className="card mt-4 p-4 sm:p-5">
-          <p className="font-extrabold tracking-tight text-cream">Appearance</p>
-          <p className="mt-1 text-[13px] leading-relaxed text-muted">
-            Choose the light or dark theme for this device. Your choice is
-            remembered next time you visit.
+          <p className="text-sm leading-relaxed text-muted">
+            Choose light, dark, or follow your phone. Your choice is
+            remembered on this device.
           </p>
           <div className="mt-4">
             <ThemeToggle />

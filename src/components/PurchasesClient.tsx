@@ -88,7 +88,7 @@ export default function PurchasesClient({
   return (
     <div>
       <div
-        className="no-scrollbar -mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 pr-16 sm:mx-0 sm:px-0"
+        className="no-scrollbar flex max-w-full snap-x gap-2 overflow-x-auto pb-1"
         role="tablist"
         aria-label="Filter purchases by status"
       >
