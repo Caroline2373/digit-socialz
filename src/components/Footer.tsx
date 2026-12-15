@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { SITE_NAME, WHATSAPP_DISPLAY, whatsappLink } from "@/lib/data";
 import { BoltIcon, ChatIcon, ShieldIcon } from "./icons";
+import LogoMark from "./LogoMark";
 
 export default function Footer() {
   const head = "text-sm font-extrabold tracking-tight text-white";
@@ -11,9 +12,7 @@ export default function Footer() {
       <div className="mx-auto grid max-w-7xl gap-10 px-3.5 py-12 sm:px-6 sm:grid-cols-2 lg:grid-cols-5">
         <div>
           <p className="flex items-center gap-2">
-            <span className="relative grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-flame-400 to-flame-700 text-[15px] font-black text-white shadow-flame">
-              D
-            </span>
+            <LogoMark />
             <span className="text-[17px] font-extrabold tracking-tight text-white">
               Digit<span className="text-flame-400">Socialz</span>
             </span>

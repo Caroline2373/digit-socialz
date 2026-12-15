@@ -20,6 +20,7 @@ import {
   UserIcon,
   XIcon,
 } from "./icons";
+import LogoMark from "./LogoMark";
 
 /* Wallet glyph in the same 1.5px square-cap style as ./icons (kept
  local so this slice does not need to touch the shared icon set). */
@@ -50,9 +51,7 @@ function Logo({ onClick }: { onClick?: () => void }) {
       className="flex shrink-0 items-center gap-2"
       aria-label={`${SITE_NAME} home`}
     >
-      <span className="relative grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-flame-400 to-flame-700 text-[15px] font-black text-white shadow-flame">
-        D
-      </span>
+      <LogoMark />
       <span className="text-[17px] font-extrabold tracking-tight text-white">
         Digit<span className="bg-gradient-to-r from-flame-400 to-amber-400 bg-clip-text text-transparent">Socialz</span>
       </span>

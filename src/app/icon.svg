@@ -1,14 +1,32 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Digit Socialz">
   <defs>
     <linearGradient id="g" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#ea430c"/>
-      <stop offset="0.55" stop-color="#f95d16"/>
-      <stop offset="1" stop-color="#fbbf24"/>
+      <stop offset="0" stop-color="#ffb020"/>
+      <stop offset="0.42" stop-color="#f95d16"/>
+      <stop offset="0.72" stop-color="#ea430c"/>
+      <stop offset="1" stop-color="#b92c05"/>
     </linearGradient>
+    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.05"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="32" cy="34" r="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0.55" stop-color="#f95d16" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#f95d16" stop-opacity="0"/>
+    </radialGradient>
   </defs>
-  <rect width="64" height="64" rx="15" fill="url(#g)"/>
-  <circle cx="52" cy="8" r="14" fill="#ffffff" opacity="0.22"/>
-  <!-- White D whose stem doubles as a delivery bolt -->
+  <!-- soft glow halo -->
+  <rect width="64" height="64" fill="url(#glow)"/>
+  <!-- 3D base edge -->
+  <rect x="4" y="7" width="56" height="54" rx="15" fill="#7a2002"/>
+  <!-- bevelled tile -->
+  <rect x="4" y="3" width="56" height="54" rx="15" fill="url(#g)" stroke="#ffd6aa" stroke-opacity="0.65"/>
+  <!-- glossy dome highlight -->
+  <path d="M6 18a13 13 0 0 1 13-13h26a13 13 0 0 1 13 13c0 7-12 11-26 11S6 25 6 18z" fill="url(#gloss)"/>
+  <!-- bottom rim light -->
+  <rect x="14" y="53.5" width="36" height="2" rx="1" fill="#ffc482" opacity="0.9"/>
+  <!-- White D (depth shadow first) whose stem doubles as a delivery bolt -->
+  <path fill="#7a2002" opacity="0.55" transform="translate(0 1.6)" d="M20 13h13.5c9.4 0 16.5 8.1 16.5 19S43 51 33.5 51H20V13zm7.2 7.4v23.2h6c5.4 0 9.4-5 9.4-11.6s-4-11.6-9.4-11.6h-6z"/>
   <path fill="#ffffff" d="M20 13h13.5c9.4 0 16.5 8.1 16.5 19S43 51 33.5 51H20V13zm7.2 7.4v23.2h6c5.4 0 9.4-5 9.4-11.6s-4-11.6-9.4-11.6h-6z"/>
   <path fill="#f95d16" d="M33.5 24.5 28.6 34h3.6l-1.6 6.2 5.4-9.9h-3.7l1.2-5.8z"/>
 </svg>

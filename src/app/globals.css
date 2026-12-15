@@ -45,6 +45,85 @@ body {
   .skeleton { border-radius: 16px; background: #241c15; user-select: none; animation: skeletonPulse 1.4s ease-in-out infinite; }
 }
 
+/* Brand "D" tile: glowing + 3D. Depth comes from layered paint
+   on this single small element only — a rich flame gradient, a
+   glossy top highlight (::before), a darker bottom bevel
+   (inset shadow), a hard offset edge + soft orange glow
+   (outer shadows), and a letter with its own depth shadow.
+   No filters, no backdrop blur, no infinite animation: a short
+   one-time pop on load, then static glow; hover/press nudges
+   it like a physical button. Reduced-motion and low-end rules
+   below switch the pop/transition off entirely. */
+.logo-mark {
+  position: relative;
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 12px;
+  color: #fff;
+  font-weight: 900;
+  line-height: 1;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.38) 0%, rgba(255,255,255,0) 46%),
+    linear-gradient(145deg, #ffb020 0%, #f95d16 42%, #ea430c 72%, #b92c05 100%);
+  border: 1px solid rgba(255,214,170,.65);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.75),
+    inset 0 -3px 0 rgba(122,32,2,.55),
+    inset 0 -8px 12px rgba(122,32,2,.35),
+    0 3px 0 #7a2002,
+    0 6px 14px rgba(249,93,22,.55),
+    0 0 18px rgba(249,93,22,.65),
+    0 0 34px rgba(249,93,22,.35);
+  text-shadow: 0 1px 0 rgba(122,32,2,.8), 0 2px 3px rgba(122,32,2,.55);
+  transition: transform 150ms ease, box-shadow 150ms ease;
+  animation: logoPop 450ms cubic-bezier(.2,1.6,.4,1) both;
+}
+.logo-mark::before {
+  /* Glossy dome highlight across the top half. */
+  content: "";
+  position: absolute;
+  inset: 2px 2px 52% 2px;
+  border-radius: 10px 10px 999px 999px;
+  background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.06));
+  pointer-events: none;
+}
+.logo-mark::after {
+  /* Bright rim light along the bottom edge (the bevel catch). */
+  content: "";
+  position: absolute;
+  left: 6px; right: 6px; bottom: 2px;
+  height: 2px;
+  border-radius: 999px;
+  background: rgba(255,196,130,.85);
+  pointer-events: none;
+}
+.logo-mark-letter { position: relative; z-index: 1; transform: translateY(-1px); }
+a:hover .logo-mark, button:hover .logo-mark {
+  transform: translateY(-1px) rotate(-3deg) scale(1.06);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.85),
+    inset 0 -3px 0 rgba(122,32,2,.55),
+    inset 0 -8px 12px rgba(122,32,2,.35),
+    0 4px 0 #7a2002,
+    0 8px 18px rgba(249,93,22,.65),
+    0 0 24px rgba(249,93,22,.8),
+    0 0 44px rgba(249,93,22,.45);
+}
+a:active .logo-mark, button:active .logo-mark {
+  transform: translateY(2px) scale(.94);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.6),
+    inset 0 -2px 0 rgba(122,32,2,.55),
+    0 1px 0 #7a2002,
+    0 3px 8px rgba(249,93,22,.5),
+    0 0 14px rgba(249,93,22,.55);
+}
+@keyframes logoPop {
+  from { transform: scale(.6) rotate(-8deg); opacity: 0; }
+  to { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes skeletonPulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 @keyframes pageFade { from { opacity: 0; } to { opacity: 1; } }
