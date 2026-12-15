@@ -315,3 +315,51 @@ are in place.
 - [ ] Domain name (optional at first; free `*.netlify.app` works)
 - [ ] Warranty/replacement policy wording per product
 - [ ] Real customer reviews to replace the placeholder ones
+
+## Customer accounts (Supabase Auth)
+
+Customers can optionally create an account (`/signup`, `/login`,
+`/account`) to see their order history and re-view delivered account
+details at `/account/orders/<order-id>`. Guest checkout is unchanged
+and still available. **No schema change is needed**: orders are linked
+to accounts by email address, so past guest orders placed with the
+same email appear in the account automatically (checkout always
+lowercases the email; matching is case-insensitive). Auth runs
+server-side against the Supabase Auth (GoTrue) REST API using the
+existing `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` env vars — no
+new env vars, and the secret key never reaches the browser. Sessions
+are httpOnly cookies (`ds_access`, `ds_refresh`) plus a non-httpOnly
+`ds_user` email hint cookie for header/checkout prefill (UI only,
+never trusted for authorization).
+
+One-time Supabase dashboard setup (after the database steps above):
+
+1. **Authentication → URL Configuration**: set **Site URL** to
+   `https://digit-socialz.netlify.app` (update it if you add a custom
+   domain) and add the same URL under **Redirect URLs**
+   (`https://digit-socialz.netlify.app/**` also works). Confirmation
+   emails link back to this URL.
+2. **Authentication → Providers → Email**: make sure the Email
+   provider is enabled, then choose the **Confirm email** setting:
+   - **Confirm email ON** (Supabase default): after signing up, the
+     customer must click the confirmation link in their inbox before
+     they can log in. The signup page tells them to check their email.
+     Safer (proves they own the address, which also protects order
+     history), but adds a step — and confirmation emails are sent by
+     Supabase's built-in mailer, which is rate-limited on the free
+     plan, so heavy sign-up volume may need custom SMTP
+     (Authentication → Emails / SMTP settings).
+   - **Confirm email OFF**: signup logs the customer in immediately,
+     no email step. Smoother, but anyone can register an email they
+     do not own and then see orders placed with that email — weigh
+     this against the value of the delivered credentials.
+3. Nothing else to configure: password minimum is enforced at 8
+   characters by the site (you can raise it under Authentication →
+   Providers → Email → password requirements if desired).
+
+**Demo mode** (no `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY`):
+signup/login/logout and `/account` still work locally, but accounts
+are stored in server memory only (salted scrypt password hashes,
+`ds_demo` session cookie) and reset on restart. The login/signup
+pages show a "Demo mode" note in this state. Never rely on demo
+accounts on the public site — connect Supabase first.

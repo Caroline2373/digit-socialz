@@ -1,25 +1,38 @@
 import Link from "next/link";
 import type { Product } from "@/lib/types";
 import { formatNgn, minPrice } from "@/lib/data";
+import ProductTile, { tintFor } from "./ProductTile";
+import { ArrowRightIcon } from "./icons";
 
 export default function ProductCard({ product, inStock }: { product: Product; inStock: boolean }) {
   return (
-    <Link href={`/product/${product.slug}`} className="card group overflow-hidden transition hover:border-violet-400/50 hover:bg-white/[.06]">
-      <div className={`relative grid h-32 place-items-center bg-gradient-to-br ${product.gradient}`}>
-        <span className="text-6xl drop-shadow-lg transition group-hover:scale-110">{product.emoji}</span>
-        {product.badge && <span className="absolute left-3 top-3 rounded-full bg-black/50 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide">{product.badge}</span>}
-        <span className={`absolute right-3 top-3 rounded-full px-2.5 py-1 text-[11px] font-bold ${inStock ? "bg-emerald-500/90" : "bg-red-500/90"}`}>
-          {inStock ? "In Stock" : "Sold Out"}
+    <Link href={`/product/${product.slug}`}
+      className="card group flex flex-col overflow-hidden transition hover:-translate-y-0.5 hover:border-zinc-300 hover:shadow-[0_8px_24px_rgba(16,24,20,.08)]">
+      <div className={`relative grid h-32 place-items-center sm:h-36 ${tintFor(product.name).split(" ")[0]}`}>
+        <ProductTile name={product.name} size="lg" className="bg-white/70 shadow-sm transition group-hover:scale-[1.04]" />
+        {product.badge && (
+          <span className="absolute left-3 top-3 rounded-full bg-zinc-950 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-white">
+            {product.badge}
+          </span>
+        )}
+        <span className={`absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+          inStock ? "bg-white text-emerald-700" : "bg-white text-zinc-500"}`}>
+          <span className={`h-1.5 w-1.5 rounded-full ${inStock ? "bg-emerald-500" : "bg-zinc-300"}`} />
+          {inStock ? "In stock" : "Sold out"}
         </span>
       </div>
-      <div className="p-4">
-        <p className="text-[11px] font-bold uppercase tracking-widest text-violet-300">{product.category}</p>
-        <h3 className="mt-1 font-bold leading-tight">{product.name}</h3>
-        <p className="mt-1 line-clamp-2 text-sm text-white/55">{product.tagline}</p>
-        <p className="mt-2 text-xs text-white/50">⭐ {product.rating} · {product.sales.toLocaleString()} sold · ⚡ Instant email delivery</p>
-        <div className="mt-3 flex items-end justify-between">
-          <p><span className="text-xs text-white/50">from </span><span className="text-lg font-extrabold text-emerald-300">{formatNgn(minPrice(product))}</span></p>
-          <span className="rounded-lg bg-violet-600 px-3 py-1.5 text-sm font-semibold">Buy →</span>
+      <div className="flex flex-1 flex-col p-4">
+        <p className="text-[11px] font-bold uppercase tracking-[.12em] text-zinc-400">{product.category}</p>
+        <h3 className="mt-1 font-semibold leading-snug text-zinc-950">{product.name}</h3>
+        <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-zinc-500">{product.tagline}</p>
+        <div className="mt-auto flex items-end justify-between pt-4">
+          <p className="leading-none">
+            <span className="block text-[11px] font-medium uppercase tracking-wide text-zinc-400">From</span>
+            <span className="mt-1 block text-lg font-bold tracking-tight text-zinc-950">{formatNgn(minPrice(product))}</span>
+          </p>
+          <span className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-700">
+            View <ArrowRightIcon className="h-4 w-4 transition group-hover:translate-x-0.5" />
+          </span>
         </div>
       </div>
     </Link>

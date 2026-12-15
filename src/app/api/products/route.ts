@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { listProducts, stockByVariant } from "@/lib/store";
+import { publicProduct } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const [all, stock] = await Promise.all([listProducts(), stockByVariant()]);
   const products = all.map((p) => ({
-    ...p,
+    ...publicProduct(p),
     variants: p.variants.filter((v) => v.active),
   }));
   return NextResponse.json({ products, stock });

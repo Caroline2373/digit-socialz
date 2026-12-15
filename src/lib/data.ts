@@ -192,3 +192,10 @@ export const minPrice = (p: Product) => {
   const vs = activeVariants(p);
   return vs.length ? Math.min(...vs.map((v) => v.priceNgn)) : 0;
 };
+
+/**
+ * Strip placeholder rating/sales from anything sent to the public
+ * storefront or public API. The fields stay in the DB/admin for the
+ * owner to use later, but invented numbers are never displayed.
+ */
+export const publicProduct = (p: Product): Product => ({ ...p, rating: 0, sales: 0 });

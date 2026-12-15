@@ -134,7 +134,7 @@ export default function ProductManager({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-extrabold">🛍️ Products & prices (admin-managed)</h2>
-          <p className="mt-1 text-sm text-white/55">
+          <p className="mt-1 text-sm text-zinc-500">
             Add products, change prices, hide or feature items — changes appear in the shop immediately.
             New plans start with 0 stock; add accounts with the stock form below.
           </p>
@@ -143,20 +143,20 @@ export default function ProductManager({
           ➕ New product
         </button>
       </div>
-      {msg && <p className="mt-4 rounded-xl bg-white/5 px-4 py-3 text-sm font-semibold">{msg}</p>}
+      {msg && <p className="mt-4 rounded-xl bg-zinc-50 px-4 py-3 text-sm font-semibold">{msg}</p>}
 
       <div className="mt-5 space-y-3">
         {products.map((p) => (
-          <div key={p.slug} className={`rounded-2xl border border-white/10 p-4 ${p.active ? "" : "opacity-55"}`}>
+          <div key={p.slug} className={`rounded-2xl border border-zinc-200 p-4 ${p.active ? "" : "opacity-55"}`}>
             <div className="flex flex-wrap items-center gap-3">
               <span className={`grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br text-2xl ${p.gradient}`}>{p.emoji}</span>
               <div className="min-w-0 flex-1">
                 <p className="font-bold">
                   {p.name}{" "}
-                  {!p.active && <span className="rounded-full bg-red-500/20 px-2 py-0.5 text-[11px] font-bold text-red-300">HIDDEN</span>}{" "}
-                  {p.featured && <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[11px] font-bold text-amber-300">★ FEATURED</span>}
+                  {!p.active && <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-600">HIDDEN</span>}{" "}
+                  {p.featured && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-600">★ FEATURED</span>}
                 </p>
-                <p className="text-xs text-white/50">{p.category} · /product/{p.slug}</p>
+                <p className="text-xs text-zinc-500">{p.category} · /product/{p.slug}</p>
               </div>
               <div className="flex flex-wrap gap-2 text-sm">
                 <button className="btn-ghost px-3 py-1.5" disabled={busy} onClick={() => setDraft(toDraft(p))}>✏️ Edit</button>
@@ -173,7 +173,7 @@ export default function ProductManager({
             </div>
             <div className="mt-3 flex flex-wrap gap-2 text-xs">
               {p.variants.map((v) => (
-                <span key={v.id} className={`rounded-full px-2.5 py-1 font-semibold ${v.active ? "bg-white/10" : "bg-white/5 text-white/40 line-through"}`}>
+                <span key={v.id} className={`rounded-full px-2.5 py-1 font-semibold ${v.active ? "bg-zinc-100" : "bg-zinc-50 text-zinc-500 line-through"}`}>
                   {v.label}: {formatNgn(v.priceNgn)}
                   {v.compareAtNgn ? ` (was ${formatNgn(v.compareAtNgn)})` : ""} · stock {stock[v.id] ?? 0}
                   {(stock[v.id] ?? 0) <= 2 && v.active ? " ⚠️" : ""}
@@ -182,11 +182,11 @@ export default function ProductManager({
             </div>
           </div>
         ))}
-        {products.length === 0 && <p className="text-white/55">No products yet — click “New product” to add your first one.</p>}
+        {products.length === 0 && <p className="text-zinc-500">No products yet — click “New product” to add your first one.</p>}
       </div>
 
       {draft && (
-        <form onSubmit={save} className="mt-6 space-y-4 rounded-2xl border border-violet-400/40 bg-violet-500/5 p-5">
+        <form onSubmit={save} className="mt-6 space-y-4 rounded-2xl border border-emerald-600/40 bg-emerald-50 p-5">
           <h3 className="text-lg font-extrabold">{draft.slug ? `✏️ Edit ${draft.name}` : "➕ New product"}</h3>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="text-sm font-bold">Product name *
@@ -199,7 +199,7 @@ export default function ProductManager({
               <datalist id="ds-categories">{CATEGORIES.map((c) => <option key={c} value={c} />)}</datalist>
             </label>
           </div>
-          {draft.slug && <p className="text-xs text-white/45">Link: /product/{draft.slug} (fixed, so shared links never break)</p>}
+          {draft.slug && <p className="text-xs text-zinc-500">Link: /product/{draft.slug} (fixed, so shared links never break)</p>}
           <label className="block text-sm font-bold">Tagline
             <input className="input mt-1.5" placeholder="One-line selling point shown on cards" value={draft.tagline}
                    onChange={(e) => set({ tagline: e.target.value })} />
@@ -263,35 +263,35 @@ export default function ProductManager({
             </div>
             <div className="mt-3 space-y-3">
               {draft.variants.map((v, i) => (
-                <div key={i} className="grid items-end gap-2 rounded-xl border border-white/10 p-3 sm:grid-cols-[1fr_90px_120px_120px_auto]">
-                  <label className="text-xs font-bold text-white/60">Plan label
+                <div key={i} className="grid items-end gap-2 rounded-xl border border-zinc-200 p-3 sm:grid-cols-[1fr_90px_120px_120px_auto]">
+                  <label className="text-xs font-bold text-zinc-500">Plan label
                     <input required className="input mt-1" placeholder="1 Month" value={v.label}
                            onChange={(e) => setVariant(i, { label: e.target.value })} />
                   </label>
-                  <label className="text-xs font-bold text-white/60">Days
+                  <label className="text-xs font-bold text-zinc-500">Days
                     <input type="number" min="0" className="input mt-1" value={v.durationDays}
                            onChange={(e) => setVariant(i, { durationDays: e.target.value })} />
                   </label>
-                  <label className="text-xs font-bold text-white/60">Price ₦ *
+                  <label className="text-xs font-bold text-zinc-500">Price ₦ *
                     <input required type="number" min="0" step="1" className="input mt-1" placeholder="3500" value={v.priceNgn}
                            onChange={(e) => setVariant(i, { priceNgn: e.target.value })} />
                   </label>
-                  <label className="text-xs font-bold text-white/60">Was ₦ (optional)
+                  <label className="text-xs font-bold text-zinc-500">Was ₦ (optional)
                     <input type="number" min="0" step="1" className="input mt-1" placeholder="6000" value={v.compareAtNgn}
                            onChange={(e) => setVariant(i, { compareAtNgn: e.target.value })} />
                   </label>
                   <div className="flex items-center gap-2 pb-1 text-xs font-semibold">
-                    <span className="text-white/50">stock {v.id ? stock[v.id] ?? 0 : 0}</span>
+                    <span className="text-zinc-500">stock {v.id ? stock[v.id] ?? 0 : 0}</span>
                     <label className="flex items-center gap-1">
                       <input type="checkbox" checked={v.active} onChange={(e) => setVariant(i, { active: e.target.checked })} /> on
                     </label>
-                    <button type="button" aria-label="Remove plan" className="text-red-300"
+                    <button type="button" aria-label="Remove plan" className="text-red-600"
                             onClick={() => set({ variants: draft.variants.filter((_, n) => n !== i) })}>✕</button>
                   </div>
                 </div>
               ))}
             </div>
-            <p className="mt-2 text-xs text-white/45">Removing a plan also removes its unsold stock. Price changes apply to new orders immediately.</p>
+            <p className="mt-2 text-xs text-zinc-500">Removing a plan also removes its unsold stock. Price changes apply to new orders immediately.</p>
           </div>
 
           <div className="flex flex-wrap gap-3">

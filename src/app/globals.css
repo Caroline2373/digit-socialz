@@ -2,11 +2,31 @@
 @tailwind components;
 @tailwind utilities;
 
-body { background:#070812; color:#f4f4f8; font-family:Inter,system-ui,sans-serif; }
-::selection { background:#7c3aed; color:#fff; }
+:root { color-scheme: light; }
+html { scroll-behavior: smooth; }
+body {
+  background: #f6f6f4;
+  color: #18181b;
+  font-family: Inter, ui-sans-system, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+::selection { background: #047857; color: #fff; }
 
-.btn-primary{ @apply inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-5 py-3 font-semibold text-white shadow-lg shadow-violet-900/40 transition hover:brightness-110 active:scale-[.98] disabled:opacity-50; }
-.btn-ghost{ @apply inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-5 py-3 font-semibold text-white transition hover:bg-white/10 active:scale-[.98]; }
-.card{ @apply rounded-2xl border border-white/10 bg-white/[.04]; }
-.input{ @apply w-full rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-white placeholder-white/35 outline-none focus:border-violet-400; }
-.chip{ @apply rounded-full border border-white/15 px-4 py-2 text-sm font-medium transition; }
+.btn-primary{ @apply inline-flex items-center justify-center gap-2 rounded-xl bg-zinc-950 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-zinc-800 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-40; }
+.btn-accent{ @apply inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-40; }
+.btn-ghost{ @apply inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-300 bg-white px-5 py-2.5 text-sm font-semibold text-zinc-800 transition hover:border-zinc-400 hover:bg-zinc-50 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-40; }
+.card{ @apply rounded-2xl border border-zinc-200 bg-white shadow-[0_1px_2px_rgba(16,24,20,.05)]; }
+.input{ @apply w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-zinc-900 placeholder-zinc-400 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15; }
+.chip{ @apply rounded-full border border-zinc-300 bg-white px-3.5 py-1.5 text-sm font-medium text-zinc-700 transition hover:border-zinc-400; }
+.label{ @apply text-sm font-semibold text-zinc-800; }
+.eyebrow{ @apply text-[11px] font-bold uppercase tracking-[.14em] text-emerald-700; }
+details > summary { list-style: none; }
+details > summary::-webkit-details-marker { display: none; }
+
+/* Premium polish: visible keyboard focus, gentle motion */
+:focus-visible { outline: 2px solid #047857; outline-offset: 2px; border-radius: 4px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+  html { scroll-behavior: auto; }
+}

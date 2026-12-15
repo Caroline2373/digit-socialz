@@ -2,7 +2,8 @@ import Link from "next/link";
 import { deliveriesForOrder, findVariant, getOrder } from "@/lib/store";
 import { WHATSAPP_DISPLAY, formatNgn, whatsappLink } from "@/lib/data";
 import { verifyAndFulfill } from "@/lib/payments";
-import CopyButton from "@/components/CopyButton";
+import DeliveryBox from "@/components/DeliveryBox";
+import { CheckIcon, ClockIcon, PackageIcon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
 
@@ -23,18 +24,25 @@ export default async function OrderPage({
   if (order && authorized && verify === "1" && order.status === "pending_payment") {
     try {
       await verifyAndFulfill(order);
-      order = (await getOrder(id)) ?? order; // re-read persisted status
+      order = (await getOrder(id)) ?? order;
     } catch { /* payment not successful yet */ }
   }
 
   if (!order || !authorized) return (
-    <div className="py-16 text-center">
-      <p className="text-6xl">🔍</p>
-      <h1 className="mt-4 text-2xl font-extrabold">We couldn't open that order</h1>
-      <p className="mx-auto mt-2 max-w-md text-white/60">Check your order ID and email on the tracking page, or message our WhatsApp support ({WHATSAPP_DISPLAY}) with your payment receipt.</p>
-      <div className="mt-6 flex justify-center gap-3">
-        <Link href="/track" className="btn-primary">Track Order</Link>
-        <a target="_blank" href={whatsappLink(`Hi! I need help with order ${id}.`)} className="btn-ghost">💬 WhatsApp Support ({WHATSAPP_DISPLAY})</a>
+    <div className="mx-auto max-w-md py-20 text-center">
+      <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-zinc-100 text-zinc-500">
+        <PackageIcon className="h-7 w-7" />
+      </span>
+      <h1 className="mt-5 text-2xl font-bold tracking-tight text-zinc-950">We couldn&apos;t open that order</h1>
+      <p className="mt-2 text-sm leading-relaxed text-zinc-500">
+        Check your order ID and email on the tracking page, or message WhatsApp support
+        ({WHATSAPP_DISPLAY}) with your payment receipt.
+      </p>
+      <div className="mt-6 flex flex-wrap justify-center gap-3">
+        <Link href="/track" className="btn-accent px-6 py-3">Track order</Link>
+        <a target="_blank" rel="noreferrer" href={whatsappLink(`Hi! I need help with order ${id}.`)} className="btn-ghost px-6 py-3">
+          WhatsApp support
+        </a>
       </div>
     </div>
   );
@@ -48,46 +56,71 @@ export default async function OrderPage({
   })));
 
   return (
-    <div className="mx-auto max-w-2xl py-12">
+    <div className="mx-auto max-w-2xl py-12 sm:py-16">
       <div className="text-center">
-        <p className="text-6xl">{delivered ? "🎉" : "⏳"}</p>
-        <h1 className="mt-4 text-3xl font-extrabold">{delivered ? "Payment successful — delivered!" : "Order received"}</h1>
-        <p className="mt-2 text-white/65">
-          Order <b className="text-white">{order.id}</b> · {formatNgn(order.totalNgn)} ·{" "}
-          <span className={delivered ? "font-bold text-emerald-300" : "font-bold text-amber-300"}>{order.status.replace("_", " ")}</span>
+        <span className={`mx-auto grid h-16 w-16 place-items-center rounded-full ${
+          delivered ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-600"}`}>
+          {delivered ? <CheckIcon className="h-8 w-8" /> : <ClockIcon className="h-8 w-8" />}
+        </span>
+        <h1 className="mt-5 text-3xl font-bold tracking-tight text-zinc-950">
+          {delivered ? "Payment successful — delivered" : "Order received"}
+        </h1>
+        <p className="mt-2.5 text-sm text-zinc-500">
+          Order <b className="font-mono font-semibold text-zinc-950">{order.id}</b> · {formatNgn(order.totalNgn)} ·{" "}
+          <span className={`font-semibold capitalize ${delivered ? "text-emerald-700" : "text-amber-600"}`}>
+            {order.status.replace(/_/g, " ")}
+          </span>
         </p>
-        {delivered && <p className="mt-1 text-sm text-white/55">Your details are below and were delivered to your email ({order.email}) — check your inbox/spam. Save them somewhere safe.</p>}
+        {delivered && (
+          <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-zinc-500">
+            Your login details are below and were emailed to {order.email} — check your inbox and spam folder.
+            You can re-open them anytime from your account or the Track Order page.
+          </p>
+        )}
+      </div>
+
+      <div className="card mt-8 p-5 sm:p-6">
+        <h2 className="text-sm font-semibold text-zinc-950">Order summary</h2>
+        <ul className="mt-3 space-y-1.5 text-sm text-zinc-700">
+          {order.items.map((i, n) => (
+            <li key={n} className="flex justify-between gap-3">
+              <span>{i.productName} · {i.variantLabel} × {i.qty}</span>
+              <span className="font-medium text-zinc-950">{formatNgn(i.unitPriceNgn * i.qty)}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-3.5 flex justify-between border-t border-zinc-100 pt-3.5 text-sm font-bold text-zinc-950">
+          <span>Total</span><span>{formatNgn(order.totalNgn)}</span>
+        </div>
       </div>
 
       {deliveries.length > 0 && (
-        <div className="mt-8 space-y-4">
-          {deliveryViews.map(({ d, found, item }) => {
-            return (
-              <div key={d.id} className="card border-emerald-400/30 p-5">
-                <div className="flex items-center justify-between gap-3">
-                  <p className="font-extrabold">{found?.product.emoji ?? "📧"} {found?.product.name ?? item?.productName} · {found?.variant.label ?? item?.variantLabel}</p>
-                  <CopyButton text={d.secret} />
-                </div>
-                <pre className="mt-3 whitespace-pre-wrap break-words rounded-xl bg-black/40 p-4 font-mono text-sm leading-relaxed text-emerald-200">{d.secret}</pre>
-              </div>
-            );
-          })}
+        <div className="mt-4 space-y-3">
+          {deliveryViews.map(({ d, found, item }) => (
+            <DeliveryBox key={d.id}
+              title={`${found?.product.name ?? item?.productName ?? "Your account"} · ${found?.variant.label ?? item?.variantLabel ?? ""}`}
+              secret={d.secret} />
+          ))}
         </div>
       )}
 
       {!delivered && (
-        <div className="card mt-8 p-6 text-center text-white/70">
-          <p>We're waiting for payment confirmation. If you've already paid, refresh in a minute or check the tracking page.</p>
-          <Link href="/track" className="btn-ghost mt-4">Track Order</Link>
+        <div className="card mt-4 p-6 text-center">
+          <p className="text-sm leading-relaxed text-zinc-600">
+            We are waiting for payment confirmation. If you have already paid, refresh in a minute
+            or check the tracking page.
+          </p>
+          <Link href="/track" className="btn-ghost mt-4">Track order</Link>
         </div>
       )}
 
-      <div className="mt-8 grid gap-3 sm:grid-cols-2">
-        <a target="_blank" href={whatsappLink(`Hi! I just bought order ${order.id} and need help.`)} className="btn-ghost">💬 Need help? WhatsApp {WHATSAPP_DISPLAY}</a>
-        <Link href="/shop" className="btn-primary">Continue Shopping →</Link>
+      <div className="mt-6 grid gap-3 sm:grid-cols-2">
+        <Link href="/account" className="btn-ghost py-3">View in my account</Link>
+        <Link href="/shop" className="btn-accent py-3">Continue shopping</Link>
       </div>
-      <p className="mt-6 text-center text-xs text-white/45">
-        Tip: screenshot this page and keep your order ID <b>{order.id}</b> — you'll need it for warranty support.
+      <p className="mt-5 text-center text-xs leading-relaxed text-zinc-400">
+        Keep your order ID <b className="font-mono">{order.id}</b> safe — you will need it for warranty support.
+        Questions? WhatsApp {WHATSAPP_DISPLAY}.
       </p>
     </div>
   );

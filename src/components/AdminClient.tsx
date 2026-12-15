@@ -22,9 +22,9 @@ export function AdminLogin() {
         }
       }}>
         <h1 className="text-2xl font-extrabold">🔐 Admin login</h1>
-        <p className="text-sm text-white/55">Enter the admin password (<code>ADMIN_PASSWORD</code>). On the live site, admin stays disabled until that is set in Netlify environment variables.</p>
+        <p className="text-sm text-zinc-500">Enter the admin password (<code>ADMIN_PASSWORD</code>). On the live site, admin stays disabled until that is set in Netlify environment variables.</p>
         <input type="password" required className="input" placeholder="Admin password" value={password} onChange={(e) => setPassword(e.target.value)} />
-        {error && <p className="text-sm font-semibold text-red-300">{error}</p>}
+        {error && <p className="text-sm font-semibold text-red-600">{error}</p>}
         <button className="btn-primary w-full py-3">Log in</button>
       </form>
     </div>
@@ -57,7 +57,7 @@ export function AddStockForm({ products }: { products: Product[] }) {
       </select>
       <textarea required rows={6} className="input font-mono text-sm" value={secrets} onChange={(e) => setSecrets(e.target.value)}
         placeholder={"Paste accounts here. Separate each account with a line containing only ---\n\nEmail: buyer1@example.com\nPassword: xxxxx\n---\nEmail: buyer2@example.com\nPassword: yyyyy"} />
-      <p className="text-xs text-white/50">Each block becomes one sellable item, delivered to the buyer's email + order page automatically after payment. One single-line code per line also works.</p>
+      <p className="text-xs text-zinc-500">Each block becomes one sellable item, delivered to the buyer's email + order page automatically after payment. One single-line code per line also works.</p>
       {msg && <p className="text-sm font-semibold">{msg}</p>}
       <button className="btn-primary">Add to Stock</button>
     </form>

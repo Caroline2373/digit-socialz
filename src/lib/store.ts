@@ -690,3 +690,43 @@ export async function adminStats(): Promise<AdminStats> {
     activeProducts: demoDb.products.filter((p) => p.active).length,
   };
 }
+
+/* ================= Customer accounts: order history ================= */
+
+/**
+ * Orders belonging to a customer account, matched by email
+ * (case-insensitive, newest first). createOrder lowercases the email,
+ * but ilike also catches any legacy mixed-case rows. LIKE wildcards in
+ * the email (% _ \) are escaped so they match literally.
+ */
+export async function listOrdersByEmail(email: string): Promise<Order[]> {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) return [];
+  if (isSupabaseMode()) {
+    await ensureSeeded();
+    const pattern = normalized.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+    const rows = await sbSelect("orders", {
+      select: "*,order_items(*)",
+      email: `ilike.${pattern}`,
+      order: "created_at.desc",
+      limit: "200",
+    });
+    return rows.map(rowToOrder);
+  }
+  return [...demoDb.orders.values()]
+    .filter((o) => o.email.trim().toLowerCase() === normalized)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .map((o) => structuredClone(o));
+}
+
+/**
+ * One order, only if it belongs to the given account email
+ * (case-insensitive). Returns undefined for both "no such order" and
+ * "someone else's order" so existence is never leaked.
+ */
+export async function getOrderForEmail(id: string, email: string): Promise<Order | undefined> {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) return undefined;
+  const order = await getOrder(id);
+  return order && order.email.trim().toLowerCase() === normalized ? order : undefined;
+}
