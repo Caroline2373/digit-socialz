@@ -440,7 +440,7 @@ export default function WalletClient({
       ) : (
         <>
           {/* Balance */}
-          <section className="mt-6 rounded-xl bg-flame-700 p-6 sm:p-7">
+          <section className="mt-6 rounded-3xl bg-gradient-to-br from-flame-500 via-flame-600 to-flame-700 p-6 shadow-flame sm:p-7">
             <div>
               <p className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.18em] text-[#ece3db]">
                 <WalletIcon className="h-4 w-4" /> Wallet balance

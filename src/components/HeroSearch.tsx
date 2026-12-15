@@ -48,7 +48,7 @@ export default function HeroSearch({ locked }: { locked: boolean }) {
         />
         <button
           type="submit"
-          className="m-1 shrink-0 rounded-md bg-flame-600 px-5 text-sm font-bold text-white "
+          className="m-1 shrink-0 rounded-full bg-gradient-to-br from-flame-500 to-flame-700 px-5 text-sm font-bold text-white shadow-flame transition-transform duration-150 active:scale-95"
         >
           Search
         </button>

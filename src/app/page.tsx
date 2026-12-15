@@ -195,14 +195,14 @@ export default async function Home() {
       />
 
       {/* SEARCH-LED HERO — full-width, original geometric backdrop */}
-      <section className="relative -mx-3.5 border-b border-[#26201a] px-3.5 pb-12 pt-10 sm:-mx-6 sm:px-6 sm:pb-16 sm:pt-14">
+      <section className="relative -mx-3.5 overflow-hidden border-b border-white/[.07] bg-gradient-to-b from-[#1d1108] via-[#120c07] to-transparent px-3.5 pb-12 pt-10 sm:-mx-6 sm:px-6 sm:pb-16 sm:pt-14">
         <div className="mx-auto max-w-3xl">
           <p className="text-[11px] font-black uppercase tracking-[.22em] text-flame-400">
             Digit Socialz · Nigeria
           </p>
           <h1 className="mt-3 text-[36px] font-bold leading-[1.08] text-white sm:text-6xl">
             The tools you already use,{" "}
-            <span className="text-flame-400">
+            <span className="bg-gradient-to-r from-flame-400 via-flame-500 to-amber-400 bg-clip-text text-transparent">
               without the dollar-card headache.
             </span>
           </h1>
@@ -306,7 +306,7 @@ export default async function Home() {
               >
                 {/* Original visual panel: diagonal hatch + product initial tiles */}
                 <div
-                  className={`relative rounded-xl border border-[#2e2720] bg-panel p-6 sm:p-8 ${flip ? "lg:order-2" : ""}`}
+                  className={`relative rounded-3xl border border-white/[.07] bg-gradient-to-br from-panel2 to-panel p-6 shadow-card sm:p-8 ${flip ? "lg:order-2" : ""}`}
                 >
                   <div className="relative">
                     <p className="text-[11px] font-black uppercase tracking-[.2em] text-flame-400">
@@ -571,7 +571,7 @@ export default async function Home() {
 
       {/* CLOSING PANEL */}
       <section className="pb-4">
-        <div className="rounded-xl border border-[#673416] bg-panel px-6 py-10 sm:px-10">
+        <div className="rounded-3xl border border-flame-500/30 bg-gradient-to-br from-[#241309] to-panel px-6 py-10 shadow-card sm:px-10">
           <div className="flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-center">
             <div className="max-w-xl">
               <h2 className="text-2xl font-bold leading-snug text-white sm:text-3xl">

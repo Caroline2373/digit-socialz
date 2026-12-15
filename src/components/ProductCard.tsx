@@ -23,7 +23,7 @@ function ProductCard({
   const inStock = stockCount > 0;
   const href = locked ? "/login?next=/shop" : `/product/${product.slug}`;
   return (
-    <article className="group relative flex flex-col rounded-xl border border-[#26201a] bg-panel p-3.5 hover:border-[#7d3f1a] sm:p-4">
+    <article className="group relative flex animate-rise flex-col rounded-2xl border border-white/[.07] bg-panel p-3.5 shadow-card transition duration-200 hover:border-flame-500/50 sm:p-4 [@media(hover:hover)]:hover:-translate-y-1 [@media(hover:hover)]:hover:shadow-lift">
       <div className="flex items-start justify-between gap-2">
         <ProductTile
           name={product.name}
@@ -74,9 +74,9 @@ function ProductCard({
         </div>
         <Link
           href={href}
-          className={`shrink-0 rounded-lg px-4 py-2 text-[13px] font-extrabold ${
+          className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-extrabold ${
             inStock || locked
-              ? "bg-white text-zinc-950 hover:bg-flame-500 hover:text-white"
+              ? "bg-gradient-to-br from-flame-500 to-flame-700 text-white shadow-flame transition-transform duration-150 active:scale-95"
               : "pointer-events-none bg-[#181410] text-zinc-500"
           }`}
         >

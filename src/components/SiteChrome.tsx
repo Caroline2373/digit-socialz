@@ -14,7 +14,6 @@ import Footer from "./Footer";
  * and never flash — the chrome, and there is no hydration mismatch.
  */
 const AUTH_ROUTES = [
-  "/plain-test", // diagnostic: no chrome at all, see plain-test/page.tsx
   "/login",
   "/signup",
   "/forgot-password",

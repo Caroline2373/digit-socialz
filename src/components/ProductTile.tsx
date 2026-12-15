@@ -1,18 +1,18 @@
 /**
- * Brand tile: product initials on a flat solid colour.
+ * Brand tile: product initials on a rich two-stop gradient.
  * Deterministic per product name so colours stay stable.
- * Solid only (round 3): gradients were the last GPU-painted
- * surfaces left; Chrome Android gets flat tiles everywhere.
+ * Small static gradients are safe on Chrome Android; the ghosting
+ * culprits were viewport-size glow stacks and whole-page layers.
  */
-const SOLIDS = [
-  "bg-flame-600",
-  "bg-rose-600",
-  "bg-violet-700",
-  "bg-blue-700",
-  "bg-teal-700",
-  "bg-fuchsia-700",
-  "bg-amber-600",
-  "bg-indigo-700",
+const GRADIENTS = [
+  "bg-gradient-to-br from-flame-500 to-flame-700",
+  "bg-gradient-to-br from-rose-500 to-rose-700",
+  "bg-gradient-to-br from-violet-500 to-violet-800",
+  "bg-gradient-to-br from-blue-500 to-blue-800",
+  "bg-gradient-to-br from-teal-500 to-teal-700",
+  "bg-gradient-to-br from-fuchsia-500 to-fuchsia-800",
+  "bg-gradient-to-br from-amber-500 to-amber-700",
+  "bg-gradient-to-br from-indigo-500 to-indigo-800",
 ];
 
 export function initials(name: string): string {
@@ -28,7 +28,7 @@ export function initials(name: string): string {
 export function solidFor(name: string): string {
   let h = 0;
   for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return SOLIDS[h % SOLIDS.length];
+  return GRADIENTS[h % GRADIENTS.length];
 }
 
 /** Back-compat aliases (older imports). */
@@ -53,7 +53,7 @@ export default function ProductTile({
   return (
     <span
       aria-hidden="true"
-      className={`grid shrink-0 place-items-center font-extrabold tracking-tight text-white ${dims} ${solidFor(name)} ${className}`}
+      className={`grid shrink-0 place-items-center font-extrabold tracking-tight text-white shadow-card ${dims} ${solidFor(name)} ${className}`}
     >
       <span>{initials(name)}</span>
     </span>

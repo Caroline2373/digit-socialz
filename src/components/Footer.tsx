@@ -11,7 +11,7 @@ export default function Footer() {
       <div className="mx-auto grid max-w-7xl gap-10 px-3.5 py-12 sm:px-6 sm:grid-cols-2 lg:grid-cols-5">
         <div>
           <p className="flex items-center gap-2">
-            <span className="relative grid h-9 w-9 place-items-center rounded-xl bg-flame-600 text-[15px] font-black text-white">
+            <span className="relative grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-flame-400 to-flame-700 text-[15px] font-black text-white shadow-flame">
               D
             </span>
             <span className="text-[17px] font-extrabold tracking-tight text-white">
@@ -153,7 +153,7 @@ export default function Footer() {
         target="_blank"
         rel="noreferrer"
         aria-label={`Chat with ${SITE_NAME} support on WhatsApp (${WHATSAPP_DISPLAY})`}
-        className="fixed bottom-6 right-6 z-40 hidden h-12 w-12 place-items-center rounded-lg bg-[#25D366] text-white md:grid"
+        className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-40 grid h-12 w-12 animate-pop place-items-center rounded-full bg-gradient-to-br from-[#2fe673] to-[#1da851] text-white shadow-pop transition-transform duration-150 active:scale-90 md:bottom-6 md:right-6"
       >
         <ChatIcon className="h-6 w-6" />
       </a>

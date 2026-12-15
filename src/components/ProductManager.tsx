@@ -38,14 +38,14 @@ interface Draft {
 }
 
 const TILE_COLOURS: [string, string][] = [
-  ["bg-violet-700", "Violet"],
-  ["bg-teal-700", "Emerald"],
-  ["bg-blue-700", "Blue"],
-  ["bg-flame-600", "Orange"],
-  ["bg-red-700", "Red"],
-  ["bg-emerald-700", "Green"],
-  ["bg-indigo-700", "Indigo"],
-  ["bg-amber-600", "Amber"],
+  ["bg-gradient-to-br from-violet-500 to-violet-800", "Violet"],
+  ["bg-gradient-to-br from-teal-500 to-teal-700", "Teal"],
+  ["bg-gradient-to-br from-blue-500 to-blue-800", "Blue"],
+  ["bg-gradient-to-br from-flame-500 to-flame-700", "Orange"],
+  ["bg-gradient-to-br from-red-500 to-red-800", "Red"],
+  ["bg-gradient-to-br from-emerald-500 to-emerald-700", "Green"],
+  ["bg-gradient-to-br from-indigo-500 to-indigo-800", "Indigo"],
+  ["bg-gradient-to-br from-amber-500 to-amber-700", "Amber"],
 ];
 
 const blankDraft = (): Draft => ({

@@ -50,11 +50,11 @@ function Logo({ onClick }: { onClick?: () => void }) {
       className="flex shrink-0 items-center gap-2"
       aria-label={`${SITE_NAME} home`}
     >
-      <span className="relative grid h-9 w-9 place-items-center rounded-xl bg-flame-600 text-[15px] font-black text-white">
+      <span className="relative grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-flame-400 to-flame-700 text-[15px] font-black text-white shadow-flame">
         D
       </span>
       <span className="text-[17px] font-extrabold tracking-tight text-white">
-        Digit<span className="text-flame-400">Socialz</span>
+        Digit<span className="bg-gradient-to-r from-flame-400 to-amber-400 bg-clip-text text-transparent">Socialz</span>
       </span>
     </Link>
   );
@@ -170,10 +170,10 @@ export default function Header() {
 
   return (
     <>
-      {/* Solid background, no backdrop-filter: blurring everything
- scrolling under sticky/fixed chrome forces a full-width
- repaint per scroll frame on Android and ghosts stale tiles. */}
-      <header className="z-40 border-b border-[#221d17] bg-[#080706] md:sticky md:top-0">
+      {/* Sticky at every width with a SOLID background. Never add
+ backdrop blur here: blurring content scrolling under sticky
+ chrome was a proven Chrome Android ghosting culprit. */}
+      <header className="sticky top-0 z-40 border-b border-white/[.07] bg-[#0b0908] shadow-card">
         <div className="mx-auto flex h-[60px] max-w-7xl items-center gap-2.5 px-3.5 sm:gap-4 sm:px-6">
           <button
             type="button"
@@ -247,7 +247,7 @@ export default function Header() {
                 title={email}
                 className="inline-flex h-11 items-center gap-2 rounded-lg border border-[#2a231c] bg-[#14110e] pl-1.5 pr-3.5 text-sm font-semibold text-white hover:border-[#934a1e] "
               >
-                <span className="grid h-7 w-7 place-items-center rounded-full bg-flame-600 text-[11px] font-black text-white">
+                <span className="grid h-7 w-7 place-items-center rounded-full bg-gradient-to-br from-flame-400 to-flame-700 text-[11px] font-black text-white">
                   {email.slice(0, 1).toUpperCase()}
                 </span>
                 <span className="hidden max-w-[130px] truncate md:inline">
@@ -265,7 +265,7 @@ export default function Header() {
                 </Link>
                 <Link
                   href="/signup"
-                  className="hidden h-11 items-center rounded-lg bg-flame-600 px-4 text-sm font-extrabold text-white sm:inline-flex"
+                  className="hidden h-11 items-center rounded-xl bg-gradient-to-br from-flame-500 to-flame-700 px-4 text-sm font-extrabold text-white shadow-flame transition-transform duration-150 active:scale-95 sm:inline-flex"
                 >
                   Register
                 </Link>
@@ -316,9 +316,9 @@ export default function Header() {
           <div
             aria-hidden="true"
             onClick={() => setDrawer(false)}
-            className="absolute inset-0 bg-[#050404]"
+            className="absolute inset-0 animate-fade bg-black/70"
           />
-          <aside className="absolute inset-y-0 left-0 flex w-[86vw] max-w-[340px] flex-col overflow-y-auto border-r border-[#2a231c] bg-coal p-5">
+          <aside className="absolute inset-y-0 left-0 flex w-[86vw] max-w-[340px] animate-drawer flex-col overflow-y-auto border-r border-white/[.08] bg-coal p-5 shadow-pop">
             <div className="flex items-center justify-between">
               <Logo onClick={() => setDrawer(false)} />
               <button
@@ -332,7 +332,7 @@ export default function Header() {
               </button>
             </div>
 
-            <div className="mt-6 rounded-3xl bg-flame-700 p-5">
+            <div className="mt-6 rounded-3xl bg-gradient-to-br from-flame-500 via-flame-600 to-flame-700 p-5 shadow-flame">
               <p className="relative inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[.16em] text-[#ece3db]">
                 <BoltIcon className="h-3.5 w-3.5" /> Automatic delivery
               </p>
@@ -391,7 +391,7 @@ export default function Header() {
                   onClick={() => setDrawer(false)}
                   className="flex items-center gap-3 rounded-3xl border border-[#2a231c] bg-[#14110e] p-4 hover:border-[#7d3f1a]"
                 >
-                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-flame-600 text-base font-black text-white">
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-flame-400 to-flame-700 text-base font-black text-white shadow-flame">
                     {email.slice(0, 1).toUpperCase()}
                   </span>
                   <span className="min-w-0 flex-1">
@@ -434,18 +434,18 @@ export default function Header() {
       {/* Mobile bottom tab bar */}
       <nav
         aria-label="Mobile"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-[#26201a] bg-[#100e0c] pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[.08] bg-[#100e0c] pb-[env(safe-area-inset-bottom)] shadow-pop md:hidden"
       >
         <div className="grid grid-cols-5">
           {tabs.map(({ href, label, icon: Icon, badge, external }) => {
             const active = !external && isActive(href);
-            const cls = `relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 py-2.5 text-[10px] font-bold ${
+            const cls = `relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 py-2.5 text-[10px] font-bold transition-colors duration-150 ${
               active ? "text-flame-400" : "text-zinc-400"
             }`;
             const inner = (
               <>
                 {active && (
-                  <span className="absolute top-0 h-0.5 w-8 bg-flame-500" />
+                  <span className="absolute top-0 h-1 w-9 rounded-full bg-gradient-to-r from-flame-400 to-amber-400" />
                 )}
                 <span className="relative">
                   <Icon className="h-[22px] w-[22px]" />

@@ -68,7 +68,7 @@ export default async function AccountPage() {
   return (
     <div className="mx-auto max-w-3xl pt-6 sm:pt-8">
       {/* Profile hero */}
-      <section className="rounded-xl bg-flame-700 p-6 sm:p-7">
+      <section className="rounded-3xl bg-gradient-to-br from-flame-500 via-flame-600 to-flame-700 p-6 shadow-flame sm:p-7">
         <div className="flex flex-wrap items-center gap-4">
           <span className="grid h-16 w-16 shrink-0 place-items-center rounded-lg bg-[#090807] text-2xl font-black text-white border-2 border-[#7d6c59]">
             {initial}

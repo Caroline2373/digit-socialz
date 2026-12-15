@@ -33,7 +33,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
             className="flex items-center gap-2"
             aria-label="Digit Socialz home"
           >
-            <span className="relative grid h-9 w-9 place-items-center rounded-xl bg-flame-600 text-[15px] font-black text-white">
+            <span className="relative grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-flame-400 to-flame-700 text-[15px] font-black text-white shadow-flame">
               D
             </span>
             <span className="text-[17px] font-extrabold tracking-tight text-white">
