@@ -36,7 +36,7 @@ export default function ForgotPasswordPage() {
 
   return (
     <AuthShell>
-      <div className="animate-page">
+      <div className="animate-fade">
         <p className="text-[11px] font-black uppercase tracking-[.22em] text-flame-400">
           Forgot password
         </p>
@@ -80,7 +80,7 @@ export default function ForgotPasswordPage() {
                 Email address
               </label>
               <input id="fp-email" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="send" required
-                className="h-[54px] w-full rounded-2xl border border-white/[.1] bg-white/[.04] px-4 text-base text-white placeholder-zinc-400 outline-none transition duration-300 focus:border-flame-500/70 focus:bg-white/[.06] focus:ring-4 focus:ring-flame-500/15"
+                className="h-[54px] w-full rounded-2xl border border-white/20 bg-white/[.06] px-4 text-base text-white placeholder-zinc-400 outline-none transition duration-300 focus:border-flame-500/70 focus:bg-white/[.06] focus:ring-4 focus:ring-flame-500/15"
                 placeholder="you@example.com" value={email}
                 onChange={(e) => setEmail(e.target.value)} />
             </div>

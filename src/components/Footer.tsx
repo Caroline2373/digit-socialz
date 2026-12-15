@@ -88,7 +88,7 @@ export default function Footer() {
       </div>
       <a href={whatsappLink("Hi! I want to buy an account.")} target="_blank" rel="noreferrer"
          aria-label={`Chat with ${SITE_NAME} support on WhatsApp (${WHATSAPP_DISPLAY})`}
-         className="fixed bottom-24 right-4 z-40 grid h-12 w-12 place-items-center rounded-full bg-[#25D366] text-white shadow-lift transition duration-300 hover:scale-105 active:scale-95 md:bottom-6 md:right-6">
+         className="fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom))] right-4 z-40 grid h-12 w-12 place-items-center rounded-full bg-[#25D366] text-white shadow-lift transition duration-300 hover:scale-105 active:scale-95 md:bottom-6 md:right-6">
         <ChatIcon className="h-6 w-6" />
       </a>
     </footer>

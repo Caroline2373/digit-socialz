@@ -13,11 +13,16 @@ import { whatsappLink } from "@/lib/data";
  * server — then full-navigates to `next`.
  */
 export function AuthShell({ children }: { children: React.ReactNode }) {
+  // Normal document flow, NOT position:fixed. A fixed shell inside the
+  // animated page wrapper got trapped in its stacking context under the
+  // sticky header/bottom tabs, and logo tiles appeared to drift over the
+  // form while scrolling. Auth pages render without site chrome (see
+  // SiteChrome), so a plain full-height section scrolls naturally.
   return (
-    <div className="fixed left-0 top-0 z-[60] h-[100dvh] w-full overflow-y-auto bg-ink">
+    <div className="relative min-h-[100dvh] w-full overflow-x-clip bg-ink">
       <div aria-hidden className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full bg-flame-600/20 blur-3xl" />
       <div aria-hidden className="pointer-events-none absolute -bottom-40 -left-32 h-96 w-96 rounded-full bg-amber-500/10 blur-3xl" />
-      <div className="relative mx-auto flex min-h-full w-full max-w-xl flex-col px-5 py-6 sm:px-8">
+      <div className="relative mx-auto flex min-h-[100dvh] w-full max-w-xl flex-col px-5 py-6 sm:px-8">
         <div className="flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2" aria-label="Digit Socialz home">
             <span className="relative grid h-9 w-9 place-items-center overflow-hidden rounded-xl bg-gradient-to-br from-flame-600 via-flame-500 to-amber-400 text-[15px] font-black text-white shadow-glow">
@@ -182,7 +187,7 @@ export default function AuthForm({
 
   return (
     <AuthShell>
-      <div key={isSignup ? `signup-${step}` : "login"} className="animate-page">
+      <div key={isSignup ? `signup-${step}` : "login"} className="animate-fade">
         <p className="text-[11px] font-black uppercase tracking-[.22em] text-flame-400">
           {isSignup ? "Create account" : "Log in"}
         </p>

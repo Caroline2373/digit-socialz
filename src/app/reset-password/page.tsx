@@ -55,7 +55,7 @@ export default function ResetPasswordPage() {
 
   return (
     <AuthShell>
-      <div className="animate-page">
+      <div className="animate-fade">
         <p className="text-[11px] font-black uppercase tracking-[.22em] text-flame-400">
           Reset password
         </p>
@@ -99,7 +99,7 @@ export default function ResetPasswordPage() {
                 <input id="rp-password" required
                   type={showPassword ? "text" : "password"}
                   autoComplete="new-password" aria-describedby="rp-password-help" placeholder="At least 8 characters"
-                  className="h-[54px] w-full rounded-2xl border border-white/[.1] bg-white/[.04] px-4 pr-20 text-base text-white placeholder-zinc-400 outline-none transition duration-300 focus:border-flame-500/70 focus:bg-white/[.06] focus:ring-4 focus:ring-flame-500/15"
+                  className="h-[54px] w-full rounded-2xl border border-white/20 bg-white/[.06] px-4 pr-20 text-base text-white placeholder-zinc-400 outline-none transition duration-300 focus:border-flame-500/70 focus:bg-white/[.06] focus:ring-4 focus:ring-flame-500/15"
                   value={password} onChange={(e) => setPassword(e.target.value)} />
                 <button type="button" onClick={() => setShowPassword((v) => !v)}
                   aria-label={showPassword ? "Hide password" : "Show password"}

@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 :root { color-scheme: dark; }
-html { scroll-behavior: smooth; overflow-x: hidden; scroll-padding-top: 8.5rem; }
+html { scroll-behavior: smooth; scroll-padding-top: 8.5rem; }
 @media (min-width: 768px) { html { scroll-padding-top: 5rem; } }
 section[id], [id]:target { scroll-margin-top: 8.5rem; }
 @media (min-width: 768px) { section[id], [id]:target { scroll-margin-top: 5rem; } }
@@ -16,7 +16,9 @@ body {
   font-family: var(--font-inter), Inter, ui-sans-system, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  overflow-x: hidden;
+  /* clip (not hidden): hidden on html/body creates a scroll container
+     that breaks position:sticky/fixed on mobile browsers. */
+  overflow-x: clip;
   -webkit-tap-highlight-color: transparent;
 }
 ::selection { background: #f95d16; color: #fff; }

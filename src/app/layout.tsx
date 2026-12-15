@@ -3,8 +3,7 @@ import { Inter } from "next/font/google";
 
 const inter = Inter({ subsets: ["latin"], weight: ["400","500","600","700","800","900"], display: "swap", variable: "--font-inter" });
 import "./globals.css";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
+import SiteChrome from "@/components/SiteChrome";
 import { CartProvider } from "@/components/CartProvider";
 import { SITE_NAME } from "@/lib/data";
 import { SITE_URL } from "@/lib/site";
@@ -85,11 +84,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           Skip to content
         </a>
         <CartProvider>
-          <Header />
-          <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-3.5 pb-24 sm:px-6 md:pb-10">
-            {children}
-          </main>
-          <Footer />
+          <SiteChrome>{children}</SiteChrome>
         </CartProvider>
       </body>
     </html>
