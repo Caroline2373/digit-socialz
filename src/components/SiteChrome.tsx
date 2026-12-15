@@ -43,7 +43,7 @@ export default function SiteChrome({
       <Header />
       <main
         id="main"
-        className="mx-auto w-full max-w-7xl flex-1 bg-base px-3.5 pb-24 text-cream sm:px-6 md:pb-12"
+        className="mx-auto w-full max-w-7xl flex-1 bg-base px-4 pb-24 text-cream sm:px-6 md:pb-12"
       >
         {children}
       </main>

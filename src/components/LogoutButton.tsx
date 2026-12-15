@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { LogoutIcon } from "./icons";
+import AsyncButton from "./AsyncButton";
 
 /** Logs the customer out (clears session cookies) and navigates away. */
 export default function LogoutButton({
@@ -25,13 +26,14 @@ export default function LogoutButton({
   }
 
   return (
-    <button
+    <AsyncButton
       type="button"
       className={className}
       onClick={onLogout}
-      disabled={busy}
+      busy={busy}
+      busyLabel="Logging out…"
     >
-      <LogoutIcon className="h-4 w-4" /> {busy ? "Logging out…" : "Log out"}
-    </button>
+      <LogoutIcon className="h-4 w-4" /> Log out
+    </AsyncButton>
   );
 }

@@ -3,12 +3,8 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { formatNgn } from "@/lib/data";
 import type { OrderStatus } from "@/lib/types";
-import {
-  ArrowRightIcon,
-  BoltIcon,
-  ChevronRightIcon,
-  ReceiptIcon,
-} from "./icons";
+import ProductLogo from "./ProductLogo";
+import { ArrowRightIcon, ChevronRightIcon, ReceiptIcon } from "./icons";
 
 export interface PurchaseSummary {
   id: string;
@@ -16,6 +12,9 @@ export interface PurchaseSummary {
   totalNgn: number;
   createdAt: string;
   summary: string;
+  /** First item's logo snapshot + name (letter-badge fallback). */
+  logoUrl?: string | null;
+  productName?: string;
 }
 
 const STATUS_LABEL: Record<OrderStatus, string> = {
@@ -27,8 +26,8 @@ const STATUS_LABEL: Record<OrderStatus, string> = {
 };
 
 const STATUS_CLASS: Record<OrderStatus, string> = {
-  pending_payment: "badge status-pending border border-gold/30 bg-gold/10 text-gold",
-  paid: "badge status-pending border border-gold/30 bg-gold/10 text-gold",
+  pending_payment: "badge status-pending border border-pending/30 bg-pending/10 text-pending",
+  paid: "badge status-pending border border-pending/30 bg-pending/10 text-pending",
   delivered: "badge status-success border border-success/30 bg-success/10 text-success",
   failed: "badge status-error border border-error/30 bg-error/10 text-error",
   refunded: "badge border border-line bg-raised text-muted",
@@ -89,7 +88,7 @@ export default function PurchasesClient({
   return (
     <div>
       <div
-        className="no-scrollbar -mx-3.5 flex gap-2 overflow-x-auto px-3.5 pb-1 pr-16 sm:mx-0 sm:px-0"
+        className="no-scrollbar -mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 pr-16 sm:mx-0 sm:px-0"
         role="tablist"
         aria-label="Filter purchases by status"
       >
@@ -102,7 +101,7 @@ export default function PurchasesClient({
               setTab(t.key);
               setShown(PAGE_SIZE);
             }}
-            className={`chip ${tab === t.key ? "chip-active" : ""}`}
+            className={`chip shrink-0 snap-start ${tab === t.key ? "chip-active" : ""}`}
           >
             {t.label}
             <span
@@ -150,27 +149,26 @@ export default function PurchasesClient({
         </div>
       ) : (
         <ul className="mt-4 space-y-2.5">
-          {page.map((order) => (
-            <li key={order.id}>
+          {page.map((order, i) => (
+            <li
+              key={order.id}
+              className={i < 8 ? "stagger-item" : undefined}
+              style={
+                i < 8
+                  ? ({ "--stagger-delay": `${i * 30}ms` } as React.CSSProperties)
+                  : undefined
+              }
+            >
               <Link
                 href={`/account/orders/${encodeURIComponent(order.id)}`}
                 className="card group flex items-center gap-3.5 p-4 transition-colors duration-150 hover:border-accent/50 sm:p-5"
               >
-                <span
-                  className={`grid h-11 w-11 shrink-0 place-items-center rounded-lg border ${
-                    order.status === "delivered"
-                      ? "border-success/30 bg-success/10 text-success"
-                      : order.status === "failed"
-                        ? "border-error/30 bg-error/10 text-error"
-                        : "border-line bg-raised text-muted"
-                  }`}
-                >
-                  {order.status === "delivered" ? (
-                    <BoltIcon className="h-5 w-5" />
-                  ) : (
-                    <ReceiptIcon className="h-5 w-5" />
-                  )}
-                </span>
+                <ProductLogo
+                  name={order.productName || order.summary || "Order"}
+                  logoUrl={order.logoUrl}
+                  size="sm"
+                  className="h-11 w-11"
+                />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-extrabold tracking-tight text-cream">
                     {order.summary || order.id}

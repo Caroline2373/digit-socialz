@@ -39,7 +39,7 @@ export const runtime = "nodejs";
  */
 
 // Per-isolate limits (see rate-limit.ts for the honest caveats).
-// IP limit is deliberately not tighter: Nigerian mobile networks
+// IP limit is deliberately not tighter: mobile networks
 // put many customers behind shared CGNAT addresses, and Turnstile
 // is the primary bot defence — this only stops single-source floods.
 const IP_RULE = { limit: 10, windowMs: 15 * 60_000 }; // 10 / IP / 15 min

@@ -37,8 +37,8 @@ export async function POST(req: Request) {
       amountNgn < WALLET_MIN_DEPOSIT_NGN || amountNgn > WALLET_MAX_DEPOSIT_NGN) {
     return NextResponse.json(
       {
-        error: `Enter a whole amount between ₦${WALLET_MIN_DEPOSIT_NGN.toLocaleString("en-NG")} ` +
-          `and ₦${WALLET_MAX_DEPOSIT_NGN.toLocaleString("en-NG")}.`,
+        error: `Enter a whole amount between ₦${WALLET_MIN_DEPOSIT_NGN.toLocaleString("en-GB")} ` +
+          `and ₦${WALLET_MAX_DEPOSIT_NGN.toLocaleString("en-GB")}.`,
       },
       { status: 400 }
     );

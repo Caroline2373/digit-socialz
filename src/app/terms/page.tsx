@@ -21,7 +21,7 @@ export default function TermsPage() {
         <p>
           Digit Socialz sells digital products — premium account access for AI
           tools, video editing, design and streaming services — at prices shown
-          in Nigerian naira (₦). Each product page states exactly what you
+          in naira (₦). Each product page states exactly what you
           receive before you pay: for example, activation on your own email,
           your own profile, or login details, together with the plan duration
           and warranty period. Please check that description carefully, because
@@ -108,7 +108,7 @@ export default function TermsPage() {
       <LegalSection heading="Liability">
         <p>
           Nothing in these terms limits liability that cannot be limited under
-          Nigerian law. Subject to that, Digit Socialz&rsquo;s total liability
+          applicable law. Subject to that, Digit Socialz&rsquo;s total liability
           for any order is limited to the amount you paid for that order, and we
           are not liable for indirect losses such as lost profits, lost content
           or downtime of a third-party service.
@@ -117,8 +117,8 @@ export default function TermsPage() {
 
       <LegalSection heading="Governing law and contact">
         <p>
-          These terms are governed by the laws of the Federal Republic of
-          Nigeria. If anything is unclear, or something goes wrong with an
+          These terms are governed by applicable law. If anything is
+          unclear, or something goes wrong with an
           order, contact us first on{" "}
           <a
             href={whatsappLink(

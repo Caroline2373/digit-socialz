@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import DeliveryBox from "@/components/DeliveryBox";
+import ProductLogo from "@/components/ProductLogo";
 import { getCurrentCustomer, hasRefreshCookie } from "@/lib/customer-auth";
 import { WHATSAPP_DISPLAY, formatNgn, whatsappLink } from "@/lib/data";
 import {
@@ -26,8 +27,8 @@ const STATUS_LABEL: Record<OrderStatus, string> = {
 };
 
 const STATUS_CLASS: Record<OrderStatus, string> = {
-  pending_payment: "badge status-pending border border-gold/30 bg-gold/10 text-gold",
-  paid: "badge status-pending border border-gold/30 bg-gold/10 text-gold",
+  pending_payment: "badge status-pending border border-pending/30 bg-pending/10 text-pending",
+  paid: "badge status-pending border border-pending/30 bg-pending/10 text-pending",
   delivered: "badge status-success border border-success/30 bg-success/10 text-success",
   failed: "badge status-error border border-error/30 bg-error/10 text-error",
   refunded: "badge border border-line bg-raised text-muted",
@@ -109,9 +110,10 @@ export default async function AccountOrderPage({
           {order.items.map((item, idx) => (
             <li
               key={`${item.variantId}-${idx}`}
-              className="flex items-start justify-between gap-4 py-3"
+              className="flex items-center justify-between gap-4 py-3"
             >
-              <div>
+              <ProductLogo name={item.productName} logoUrl={item.logoUrl} size="sm" />
+              <div className="min-w-0 flex-1">
                 <p className="text-sm font-bold text-cream">
                   {item.productName} · {item.variantLabel}
                 </p>

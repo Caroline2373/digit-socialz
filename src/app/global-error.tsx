@@ -28,8 +28,8 @@ export default function GlobalError({
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          background: "#080706",
-          color: "#fafafa",
+          background: "#0B0908",
+          color: "#F7F2EE",
           fontFamily:
             "system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
           padding: "24px",
@@ -46,7 +46,7 @@ export default function GlobalError({
               display: "grid",
               placeItems: "center",
               borderRadius: 16,
-              background: "#ea430c",
+              background: "#F97316",
               color: "#fff",
               fontSize: 28,
               fontWeight: 900,
@@ -61,7 +61,7 @@ export default function GlobalError({
               fontWeight: 800,
               letterSpacing: "0.18em",
               textTransform: "uppercase",
-              color: "#fb923c",
+              color: "#FDBA74",
             }}
           >
             Digit Socialz
@@ -81,7 +81,7 @@ export default function GlobalError({
               margin: "10px 0 0",
               fontSize: 14,
               lineHeight: 1.6,
-              color: "#a1a1aa",
+              color: "#B8ABA3",
             }}
           >
             Please try again in a moment. If you just paid, don&apos;t pay again
@@ -105,7 +105,7 @@ export default function GlobalError({
                 padding: "12px 24px",
                 border: 0,
                 borderRadius: 12,
-                background: "#ea430c",
+                background: "#F97316",
                 color: "#fff",
                 fontSize: 14,
                 fontWeight: 700,
@@ -122,9 +122,9 @@ export default function GlobalError({
                 display: "inline-flex",
                 alignItems: "center",
                 borderRadius: 12,
-                border: "1px solid #3d332a",
-                background: "#14110e",
-                color: "#fafafa",
+                border: "1px solid #2A2320",
+                background: "#161211",
+                color: "#F7F2EE",
                 fontSize: 14,
                 fontWeight: 600,
                 textDecoration: "none",

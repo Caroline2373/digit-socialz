@@ -11,7 +11,7 @@ export const runtime = "nodejs";
  * -> { error: "Invalid email or password." }     401 (generic on purpose)
  * -> 429 when rate limited (per-isolate, see rate-limit.ts). The
  * email+IP bucket is the credential-stuffing brake; the IP-only
- * bucket is generous because Nigerian mobile CGNAT shares IPs.
+ * bucket is generous because mobile CGNAT shares IPs.
  */
 const IP_RULE = { limit: 60, windowMs: 15 * 60_000 }; // 60 / IP / 15 min
 const EMAIL_IP_RULE = { limit: 10, windowMs: 15 * 60_000 }; // 10 / email+IP / 15 min

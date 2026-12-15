@@ -25,7 +25,7 @@ export function SkeletonRegion({
       role="status"
       aria-busy="true"
       aria-label={label}
-      className={className}
+      className={`skeleton-enter ${className}`}
     >
       <span className="sr-only">{label}…</span>
       {children}

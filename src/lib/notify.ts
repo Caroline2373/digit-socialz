@@ -35,7 +35,7 @@ function parseSender(raw: string | undefined): { name: string; email: string } {
 }
 
 export async function sendDeliveryEmail(order: Order, deliveries: Delivery[]) {
-  const subject = `Your ${SITE_NAME} order ${order.id} — delivered ✅`;
+  const subject = `Your ${SITE_NAME} order ${order.id} — delivered`;
   const body = [
     `Hi ${order.customerName}, thanks for buying from ${SITE_NAME}!`,
     `Order ${order.id} is delivered:`,

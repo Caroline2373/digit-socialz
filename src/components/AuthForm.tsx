@@ -13,6 +13,8 @@ import {
 } from "./icons";
 import { whatsappLink } from "@/lib/data";
 import LogoMark from "./LogoMark";
+import AsyncButton from "./AsyncButton";
+import { useToast } from "./Toast";
 
 /**
  * Full-screen login / register experience, in the standalone auth
@@ -77,14 +79,51 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
   );
 }
 
+/**
+ * Centered step indicator: "Step X of Y" with a progress line
+ * (scaleX transform only). Shared by signup (2 steps), login,
+ * forgot and reset (1 step) so every auth screen reads the same.
+ */
+export function AuthStepIndicator({
+  step,
+  total,
+  label,
+}: {
+  step: number;
+  total: number;
+  label?: string;
+}) {
+  return (
+    <div className="mt-6 text-center">
+      <p className="text-[12px] font-bold uppercase tracking-[.18em] text-muted">
+        Step {step} of {total}
+        {label ? <span className="text-cream"> · {label}</span> : null}
+      </p>
+      <div
+        className="mx-auto mt-2.5 h-1 w-40 overflow-hidden rounded-full bg-line"
+        role="progressbar"
+        aria-valuemin={1}
+        aria-valuemax={total}
+        aria-valuenow={step}
+        aria-label={`Step ${step} of ${total}`}
+      >
+        <div
+          className="step-progress h-full w-full rounded-full bg-accent"
+          style={{ transform: `scaleX(${step / total})` }}
+        />
+      </div>
+    </div>
+  );
+}
+
 type Field = "name" | "email" | "phone" | "password" | "turnstile";
 type FieldErrors = Partial<Record<Field, string>>;
 
 const inputCls = (hasError: boolean) =>
-  `h-[52px] w-full rounded-lg border bg-raised px-4 text-base text-cream placeholder-[#8D7F77] outline-none transition-colors duration-150 focus:border-accent focus:bg-raised focus:shadow-ring ${
+  `h-[52px] w-full rounded-lg border bg-raised px-4 text-base text-cream placeholder-faint outline-none transition-colors duration-150 focus:border-accent focus:bg-raised focus:shadow-ring ${
     hasError
       ? "border-error/60 focus:border-error focus:shadow-[0_0_0_3px_rgba(248,113,113,0.20)]"
-      : "border-[#3D332E]"
+      : "border-line-strong"
   }`;
 const labelCls = "mb-2 block text-[13px] font-bold text-cream";
 const helpCls = "mt-2 text-xs leading-relaxed text-muted";
@@ -135,7 +174,7 @@ function passwordStrength(password: string): {
 const STRENGTH_BAR_CLS = [
   "bg-line",
   "bg-error",
-  "bg-gold",
+  "bg-pending",
   "bg-accent",
   "bg-success",
 ];
@@ -307,29 +346,6 @@ function TurnstileWidget({
   );
 }
 
-function Spinner() {
-  return (
-    <svg
-      className="h-5 w-5 animate-spin"
-      viewBox="0 0 24 24"
-      fill="none"
-      aria-hidden="true"
-    >
-      <circle
-        cx="12"
-        cy="12"
-        r="10"
-        stroke="#3D332E"
-        strokeWidth="3"
-      />
-      <path
-        d="M22 12a10 10 0 0 0-10-10v3a7 7 0 0 1 7 7h3z"
-        fill="currentColor"
-      />
-    </svg>
-  );
-}
-
 function EyeOffIcon({ className = "h-5 w-5" }: { className?: string }) {
   return (
     <svg
@@ -351,8 +367,8 @@ function EyeOffIcon({ className = "h-5 w-5" }: { className?: string }) {
 
 /**
  * Login / register card.
- * Register is a single clean card (name, email, +234 phone,
- * password, Turnstile when configured) — no steps, no email
+ * Register is two steps in one card — 1: name, email, +234 phone;
+ * 2: password + Turnstile when configured — no email
  * confirmation: the server creates the account already confirmed
  * and logs the customer straight in. Posts to
  * /api/auth/login|signup — session cookies are httpOnly and set by
@@ -399,6 +415,9 @@ export default function AuthForm({
   const [busy, setBusy] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [widgetKey, setWidgetKey] = useState(0);
+  const [step, setStep] = useState(1);
+  const toast = useToast();
+  const stepTouched = useRef(false);
   const summaryRef = useRef<HTMLDivElement>(null);
 
   // Server errors must never be missed below the fold on a phone.
@@ -409,6 +428,13 @@ export default function AuthForm({
         block: "center",
       });
   }, [formError]);
+
+  useEffect(() => {
+    if (!isSignup || !stepTouched.current) return;
+    document
+      .getElementById(step === 1 ? "auth-name" : "auth-password")
+      ?.focus();
+  }, [step, isSignup]);
 
   const strength = passwordStrength(password);
   const hasFieldErrors = Object.values(fieldErrors).some(Boolean);
@@ -429,13 +455,60 @@ export default function AuthForm({
       errors.email = "Enter a valid email address.";
     if (isSignup && !PHONE_RE.test(phone.replace(/[\s()-]/g, "")))
       errors.phone =
-        "Enter a valid Nigerian phone number (e.g. 0803 123 4567).";
+        "Enter a valid phone number (e.g. 0803 123 4567).";
     if (!password) errors.password = "Enter your password.";
     else if (isSignup && password.length < 8)
       errors.password = "Password must be at least 8 characters.";
     else if (password.length > 128)
       errors.password = "Password is too long (128 characters maximum).";
     return errors;
+  }
+
+  function validateStep1(): FieldErrors {
+    const all = validate();
+    const errors: FieldErrors = {};
+    (["name", "email", "phone"] as Field[]).forEach((f) => {
+      if (all[f]) errors[f] = all[f];
+    });
+    return errors;
+  }
+
+  function goToStep2() {
+    const errors = validateStep1();
+    setFieldErrors(errors);
+    const firstInvalid = (["name", "email", "phone"] as Field[]).find(
+      (f) => errors[f],
+    );
+    if (firstInvalid) {
+      if (
+        isSignup &&
+        (firstInvalid === "name" ||
+          firstInvalid === "email" ||
+          firstInvalid === "phone")
+      ) {
+        stepTouched.current = true;
+        setStep(1);
+        window.setTimeout(
+          () => document.getElementById(`auth-${firstInvalid}`)?.focus(),
+          0,
+        );
+      } else {
+        document.getElementById(`auth-${firstInvalid}`)?.focus();
+      }
+      return;
+    }
+    setFormError(null);
+    stepTouched.current = true;
+    setStep(2);
+  }
+
+  function goBackToStep1() {
+    // Turnstile unmounts on step 1, so its token dies with it;
+    // a fresh check is presented when returning to step 2.
+    resetVerification();
+    setFormError(null);
+    stepTouched.current = true;
+    setStep(1);
   }
 
   function resetVerification() {
@@ -448,6 +521,11 @@ export default function AuthForm({
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (busy || verificationUnavailable) return;
+    // Step 1 submit (Continue button or Enter) only advances.
+    if (isSignup && step === 1) {
+      goToStep2();
+      return;
+    }
     setFormError(null);
     const errors = validate();
     if (verificationRequired && !turnstileToken)
@@ -457,7 +535,21 @@ export default function AuthForm({
       ["name", "email", "phone", "password"] as Field[]
     ).find((f) => errors[f]);
     if (firstInvalid) {
-      document.getElementById(`auth-${firstInvalid}`)?.focus();
+      if (
+        isSignup &&
+        (firstInvalid === "name" ||
+          firstInvalid === "email" ||
+          firstInvalid === "phone")
+      ) {
+        stepTouched.current = true;
+        setStep(1);
+        window.setTimeout(
+          () => document.getElementById(`auth-${firstInvalid}`)?.focus(),
+          0,
+        );
+      } else {
+        document.getElementById(`auth-${firstInvalid}`)?.focus();
+      }
       return;
     }
     if (errors.turnstile) {
@@ -489,20 +581,34 @@ export default function AuthForm({
         const message =
           data?.error || "Something went wrong. Please try again.";
         setFormError({ message, status: res.status });
+        toast.error(message);
         const field = data?.field as Field | "form" | undefined;
-        if (field && field !== "form") setFieldErrors({ [field]: message });
+        if (field && field !== "form") {
+          setFieldErrors({ [field]: message });
+          if (
+            isSignup &&
+            (field === "name" || field === "email" || field === "phone")
+          ) {
+            stepTouched.current = true;
+            setStep(1);
+          }
+        }
         resetVerification();
         setBusy(false);
         return;
       }
       // Signed in (signup auto-logs-in). Keep the button in its busy
       // state until navigation completes so it cannot double-submit.
+      toast.success(
+        isSignup ? "Account created — welcome to Digit Socialz." : "Welcome back.",
+      );
       router.push(next);
       router.refresh();
     } catch {
-      setFormError({
-        message: "Network error. Please check your connection and try again.",
-      });
+      const message =
+        "Network error. Please check your connection and try again.";
+      setFormError({ message });
+      toast.error(message);
       resetVerification();
       setBusy(false);
     }
@@ -510,11 +616,6 @@ export default function AuthForm({
 
   const describedBy = (...ids: (string | false | undefined)[]) =>
     ids.filter(Boolean).join(" ") || undefined;
-
-  const submitDisabled =
-    busy ||
-    verificationUnavailable ||
-    (verificationRequired && !turnstileToken);
 
   return (
     <AuthShell>
@@ -542,6 +643,18 @@ export default function AuthForm({
             ? "One account for instant delivery, order history and warranty support. No email confirmation — you are in straight away."
             : "Log in to browse products, check out securely and re-open your delivered logins."}
         </p>
+
+        <AuthStepIndicator
+          step={isSignup ? step : 1}
+          total={isSignup ? 2 : 1}
+          label={
+            isSignup
+              ? step === 1
+                ? "Your details"
+                : "Password & security"
+              : "Log in"
+          }
+        />
 
         {notice && (
           <p
@@ -574,7 +687,7 @@ export default function AuthForm({
           noValidate
           aria-busy={busy}
         >
-          {isSignup && (
+          {isSignup && step === 1 && (
             <div>
               <label htmlFor="auth-name" className={labelCls}>
                 Full name
@@ -607,6 +720,7 @@ export default function AuthForm({
             </div>
           )}
 
+          {(!isSignup || step === 1) && (
           <div>
             <label htmlFor="auth-email" className={labelCls}>
               Email address
@@ -645,8 +759,9 @@ export default function AuthForm({
               </p>
             )}
           </div>
+          )}
 
-          {isSignup && (
+          {isSignup && step === 1 && (
             <div>
               <label htmlFor="auth-phone" className={labelCls}>
                 Phone / WhatsApp number
@@ -655,7 +770,7 @@ export default function AuthForm({
                 className={`flex overflow-hidden rounded-lg border bg-raised transition-colors duration-150 focus-within:shadow-ring ${
                   fieldErrors.phone
                     ? "border-error/60 focus-within:border-error"
-                    : "border-[#3D332E] focus-within:border-accent"
+                    : "border-line-strong focus-within:border-accent"
                 }`}
               >
                 <span className="grid shrink-0 place-items-center border-r border-line bg-base px-4 text-[15px] font-bold text-cream/85">
@@ -670,7 +785,7 @@ export default function AuthForm({
                   placeholder="803 123 4567"
                   value={phone}
                   required
-                  className="h-[52px] min-w-0 flex-1 bg-transparent px-4 text-base text-cream placeholder-[#8D7F77] outline-none"
+                  className="h-[52px] min-w-0 flex-1 bg-transparent px-4 text-base text-cream placeholder-faint outline-none"
                   aria-invalid={Boolean(fieldErrors.phone)}
                   aria-describedby={describedBy(
                     "auth-phone-help",
@@ -693,6 +808,7 @@ export default function AuthForm({
             </div>
           )}
 
+          {(!isSignup || step === 2) && (
           <div>
             <div className="mb-2 flex items-center justify-between gap-3">
               <label
@@ -790,8 +906,9 @@ export default function AuthForm({
               </p>
             )}
           </div>
+          )}
 
-          {verificationRequired && (
+          {verificationRequired && step === 2 && (
             <div>
               <TurnstileWidget
                 key={widgetKey}
@@ -832,25 +949,45 @@ export default function AuthForm({
           )}
 
           <div>
-            <button
-              type="submit"
-              disabled={submitDisabled}
-              aria-busy={busy}
-              className="btn-primary min-h-[52px] w-full py-3.5 text-base"
-            >
-              {busy ? (
-                <>
-                  <Spinner />
-                  {isSignup ? "Creating your account…" : "Logging you in…"}
-                </>
-              ) : (
-                <>
+            {isSignup && step === 1 ? (
+              <button
+                type="submit"
+                disabled={verificationUnavailable}
+                className="btn-primary min-h-[52px] w-full py-3.5 text-base"
+              >
+                Continue
+                <ArrowRightIcon className="h-4 w-4" />
+              </button>
+            ) : (
+              <>
+                {isSignup && step === 2 && (
+                  <button
+                    type="button"
+                    onClick={goBackToStep1}
+                    disabled={busy}
+                    className="mb-3 inline-flex min-h-11 items-center text-sm font-bold text-muted underline decoration-faint underline-offset-4 hover:text-cream"
+                  >
+                    ← Back to your details
+                  </button>
+                )}
+                <AsyncButton
+                  type="submit"
+                  busy={busy}
+                  busyLabel={
+                    isSignup ? "Creating your account…" : "Logging you in…"
+                  }
+                  disabled={
+                    verificationUnavailable ||
+                    (verificationRequired && !turnstileToken)
+                  }
+                  className="btn-primary min-h-[52px] w-full py-3.5 text-base"
+                >
                   {isSignup ? "Create account" : "Log in"}
                   <ArrowRightIcon className="h-4 w-4" />
-                </>
-              )}
-            </button>
-            {verificationRequired && !turnstileToken && !busy && (
+                </AsyncButton>
+              </>
+            )}
+            {verificationRequired && step === 2 && !turnstileToken && !busy && (
               <p
                 className="mt-2 text-center text-xs font-semibold text-muted"
                 aria-live="polite"
@@ -860,7 +997,7 @@ export default function AuthForm({
             )}
           </div>
 
-          {isSignup && (
+          {isSignup && step === 2 && (
             <p className="text-center text-xs leading-relaxed text-muted">
               By creating an account you agree to our{" "}
               <Link

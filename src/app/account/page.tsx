@@ -125,8 +125,8 @@ export default async function AccountPage() {
             big: formatNgn(totalSpent),
             small: "Total spent",
             money: true,
-            tone: "text-gold",
-            tile: "border-gold/30 bg-gold/10 text-gold",
+            tone: "text-accent",
+            tile: "border-accent/30 bg-accent/10 text-accent",
           },
         ].map(({ icon: Icon, big, small, money, tone, tile }) => (
           <div key={small} className="card min-w-0 p-3.5 sm:p-4">
@@ -147,8 +147,8 @@ export default async function AccountPage() {
         ))}
       </section>
 
-      {/* Wallet hero — subtle orange-to-dark gradient, no glow */}
-      <section className="mt-3 rounded-2xl border border-line bg-[linear-gradient(135deg,rgba(249,115,22,0.16)_0%,#161211_58%)] p-5 sm:p-6">
+      {/* Wallet hero — raised panel (wallet-safe: solid, no effects) */}
+      <section className="mt-3 rounded-2xl border border-line bg-raised p-5 sm:p-6">
         <div className="flex items-start justify-between gap-3">
           <p className="text-[11px] font-extrabold uppercase tracking-[.18em] text-accent">
             Wallet balance
@@ -214,6 +214,8 @@ export default async function AccountPage() {
               totalNgn: o.totalNgn,
               createdAt: o.createdAt,
               summary: itemsSummary(o),
+              logoUrl: o.items[0]?.logoUrl ?? null,
+              productName: o.items[0]?.productName,
             }))}
           />
         )}

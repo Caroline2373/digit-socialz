@@ -9,7 +9,7 @@ export default function Footer() {
   const link = "transition duration-150 hover:text-accent";
   return (
     <footer className="mt-16 border-t border-line bg-surface">
-      <div className="mx-auto grid max-w-7xl gap-10 px-3.5 py-12 sm:px-6 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 sm:grid-cols-2 lg:grid-cols-5">
         <div>
           <p className="flex items-center gap-2">
             <LogoMark />
@@ -18,7 +18,7 @@ export default function Footer() {
             </span>
           </p>
           <p className="mt-3.5 max-w-xs text-sm leading-relaxed text-muted">
-            A Nigerian shelf for AI, editing, design and streaming accounts. Pay
+            A shelf for AI, editing, design and streaming accounts. Pay
             in naira; your login is delivered automatically and kept in your
             account.
           </p>
@@ -142,7 +142,7 @@ export default function Footer() {
         </div>
       </div>
       <div className="border-t border-line pb-20 md:pb-0">
-        <p className="mx-auto max-w-7xl px-3.5 py-4 text-xs text-muted sm:px-6">
+        <p className="mx-auto max-w-7xl px-4 py-4 text-xs text-muted sm:px-6">
           © {new Date().getFullYear()} {SITE_NAME}. All product names and brands
           belong to their respective owners.
         </p>
@@ -152,7 +152,7 @@ export default function Footer() {
         target="_blank"
         rel="noreferrer"
         aria-label={`Chat with ${SITE_NAME} support on WhatsApp (${WHATSAPP_DISPLAY})`}
-        className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-40 grid h-12 w-12 place-items-center rounded-full bg-[#25D366] text-[#052E16] shadow-lift transition duration-150 active:scale-95 md:bottom-6 md:right-6"
+        className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-40 grid h-12 w-12 place-items-center rounded-full border border-line bg-raised text-cream shadow-lift transition duration-150 active:scale-95 md:bottom-6 md:right-6"
       >
         <ChatIcon className="h-6 w-6" />
       </a>

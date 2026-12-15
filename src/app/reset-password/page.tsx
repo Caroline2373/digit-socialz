@@ -1,7 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AuthShell } from "@/components/AuthForm";
+import { AuthShell, AuthStepIndicator } from "@/components/AuthForm";
+import AsyncButton from "@/components/AsyncButton";
+import { useToast } from "@/components/Toast";
 import { ArrowRightIcon, CheckIcon } from "@/components/icons";
 
 /**
@@ -11,6 +13,7 @@ import { ArrowRightIcon, CheckIcon } from "@/components/icons";
  * once to /api/auth/reset to set the new password.
  */
 export default function ResetPasswordPage() {
+  const toast = useToast();
   const [token, setToken] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
   const [password, setPassword] = useState("");
@@ -42,14 +45,18 @@ export default function ResetPasswordPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(
-          data?.error || "Could not reset your password. Request a new link.",
-        );
+        const message =
+          data?.error || "Could not reset your password. Request a new link.";
+        setError(message);
+        toast.error(message);
         return;
       }
       setDone(true);
+      toast.success("Password updated — log in with your new password.");
     } catch {
-      setError("Network error. Please check your connection and try again.");
+      const message = "Network error. Please check your connection and try again.";
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }
@@ -64,6 +71,7 @@ export default function ResetPasswordPage() {
         <h1 className="mt-2.5 text-[28px] font-extrabold leading-[1.12] tracking-tight text-cream sm:text-[32px]">
           Set a new <span className="text-accent">password.</span>
         </h1>
+        <AuthStepIndicator step={1} total={1} label="Reset password" />
 
         {done ? (
           <div className="mt-8 rounded-2xl border border-line bg-surface p-6 text-center">
@@ -115,7 +123,7 @@ export default function ResetPasswordPage() {
                   autoComplete="new-password"
                   aria-describedby="rp-password-help"
                   placeholder="At least 8 characters"
-                  className="h-[52px] w-full rounded-lg border border-[#3D332E] bg-raised px-4 pr-20 text-base text-cream placeholder-[#8D7F77] outline-none transition-colors duration-150 focus:border-accent focus:shadow-ring"
+                  className="h-[52px] w-full rounded-lg border border-line-strong bg-raised px-4 pr-20 text-base text-cream placeholder-faint outline-none transition-colors duration-150 focus:border-accent focus:shadow-ring"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />
@@ -144,14 +152,16 @@ export default function ResetPasswordPage() {
                 {error}
               </p>
             )}
-            <button
+            <AsyncButton
               type="submit"
-              disabled={busy || !checked}
+              busy={busy}
+              busyLabel="Updating…"
+              disabled={!checked}
               className="btn-primary w-full py-4 text-base"
             >
-              {busy ? "Updating…" : "Update password"}
-              {!busy && <ArrowRightIcon className="h-4 w-4" />}
-            </button>
+              Update password
+              <ArrowRightIcon className="h-4 w-4" />
+            </AsyncButton>
           </form>
         )}
       </div>

@@ -31,7 +31,7 @@ export default function LegalPage({
         {children}
       </div>
 
-      <div className="mt-4 flex flex-col items-start gap-4 rounded-2xl border border-line bg-[linear-gradient(135deg,rgba(249,115,22,0.12)_0%,#161211_58%)] px-5 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+      <div className="mt-4 flex flex-col items-start gap-4 rounded-2xl border border-line bg-raised px-5 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-8">
         <div>
           <p className="text-sm font-extrabold text-cream">
             Still have a question?

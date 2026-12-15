@@ -3,6 +3,9 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Product } from "@/lib/types";
 import { CATEGORIES, formatNgn } from "@/lib/data";
+import ProductLogo from "./ProductLogo";
+import ProductLogoField from "./ProductLogoField";
+import { XIcon } from "./icons";
 
 /**
  * Admin product manager: create / edit / deactivate / delete products,
@@ -25,8 +28,7 @@ interface Draft {
   tagline: string;
   description: string;
   features: string;
-  emoji: string;
-  gradient: string;
+  logoUrl: string | null;
   badge: string;
   rating: string;
   sales: string;
@@ -37,25 +39,13 @@ interface Draft {
   variants: VariantDraft[];
 }
 
-const TILE_COLOURS: [string, string][] = [
-  ["bg-gradient-to-br from-violet-500 to-violet-800", "Violet"],
-  ["bg-gradient-to-br from-teal-500 to-teal-700", "Teal"],
-  ["bg-gradient-to-br from-blue-500 to-blue-800", "Blue"],
-  ["bg-gradient-to-br from-flame-500 to-flame-700", "Orange"],
-  ["bg-gradient-to-br from-red-500 to-red-800", "Red"],
-  ["bg-gradient-to-br from-emerald-500 to-emerald-700", "Green"],
-  ["bg-gradient-to-br from-indigo-500 to-indigo-800", "Indigo"],
-  ["bg-gradient-to-br from-amber-500 to-amber-700", "Amber"],
-];
-
 const blankDraft = (): Draft => ({
   name: "",
   category: "AI Tools",
   tagline: "",
   description: "",
   features: "Delivered to your email instantly\nReplacement warranty included",
-  emoji: "🛍",
-  gradient: TILE_COLOURS[0][0],
+  logoUrl: null,
   badge: "",
   rating: "5.0",
   sales: "0",
@@ -81,10 +71,7 @@ const toDraft = (p: Product): Draft => ({
   tagline: p.tagline,
   description: p.description,
   features: p.features.join("\n"),
-  emoji: p.emoji,
-  gradient: TILE_COLOURS.some(([v]) => v === p.gradient)
-    ? p.gradient
-    : TILE_COLOURS[0][0],
+  logoUrl: p.logoUrl ?? null,
   badge: p.badge ?? "",
   rating: String(p.rating),
   sales: String(p.sales),
@@ -113,6 +100,8 @@ export default function ProductManager({
   const [draft, setDraft] = useState<Draft | null>(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  // Render in pages so a large catalog does not build every row at once.
+  const [shown, setShown] = useState(25);
   const router = useRouter();
 
   async function refresh() {
@@ -156,11 +145,16 @@ export default function ProductManager({
       })),
     };
     try {
-      if (draft.slug)
-        await call(`/api/admin/products/${draft.slug}`, "PUT", payload);
-      else await call("/api/admin/products", "POST", payload);
+      const saved = draft.slug
+        ? await call(`/api/admin/products/${draft.slug}`, "PUT", payload)
+        : await call("/api/admin/products", "POST", payload);
+      // Logo uploaded but not persisted = product-logo.sql not run yet.
+      const logoPending =
+        Boolean(draft.logoUrl) && !saved?.product?.logoUrl;
       setMsg(
-        `Saved "${draft.name}" — the shop now shows the updated product/prices.`,
+        logoPending
+          ? `Saved "${draft.name}", but the logo was not stored yet — run supabase/product-logo.sql in Supabase, then save this product again.`
+          : `Saved "${draft.name}" — the shop now shows the updated product/prices.`,
       );
       setDraft(null);
       await refresh();
@@ -244,17 +238,18 @@ export default function ProductManager({
       )}
 
       <div className="mt-5 space-y-3">
-        {products.map((p) => (
+        {products.slice(0, shown).map((p) => (
           <div
             key={p.slug}
             className={`rounded-2xl border border-line bg-base/40 p-4 ${p.active ? "" : "opacity-70"}`}
           >
             <div className="flex flex-wrap items-center gap-3">
-              <span
-                className={`grid h-11 w-11 place-items-center rounded-xl text-2xl ${p.gradient}`}
-              >
-                {p.emoji}
-              </span>
+              <ProductLogo
+                name={p.name}
+                logoUrl={p.logoUrl}
+                size="sm"
+                className="h-11 w-11"
+              />
               <div className="min-w-0 flex-1">
                 <p className="font-bold text-cream">
                   {p.name}{" "}
@@ -264,7 +259,7 @@ export default function ProductManager({
                     </span>
                   )}{" "}
                   {p.featured && (
-                    <span className="badge status-pending inline-flex items-center rounded-full border border-gold/30 bg-gold/10 px-2 py-0.5 text-[11px] font-bold text-gold">
+                    <span className="badge status-pending inline-flex items-center rounded-full border border-pending/30 bg-pending/10 px-2 py-0.5 text-[11px] font-bold text-pending">
                       FEATURED
                     </span>
                   )}
@@ -321,6 +316,17 @@ export default function ProductManager({
             </div>
           </div>
         ))}
+        {products.length > shown && (
+          <div className="pt-1 text-center">
+            <button
+              type="button"
+              className="btn-ghost px-6 py-3"
+              onClick={() => setShown((n) => n + 25)}
+            >
+              Show more products ({products.length - shown} more)
+            </button>
+          </div>
+        )}
         {products.length === 0 && (
           <p className="text-muted">
             No products yet — click “New product” to add your first one.
@@ -396,29 +402,13 @@ export default function ProductManager({
               onChange={(e) => set({ features: e.target.value })}
             />
           </label>
+          <ProductLogoField
+            name={draft.name}
+            slug={draft.slug}
+            logoUrl={draft.logoUrl}
+            onChange={(logoUrl) => set({ logoUrl })}
+          />
           <div className="grid gap-4 sm:grid-cols-3">
-            <label className="text-sm font-bold text-cream">
-              Emoji
-              <input
-                className="input mt-1.5"
-                value={draft.emoji}
-                onChange={(e) => set({ emoji: e.target.value })}
-              />
-            </label>
-            <label className="text-sm font-bold text-cream">
-              Card colour
-              <select
-                className="input mt-1.5"
-                value={draft.gradient}
-                onChange={(e) => set({ gradient: e.target.value })}
-              >
-                {TILE_COLOURS.map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
             <label className="text-sm font-bold text-cream">
               Badge (optional)
               <input
@@ -484,7 +474,7 @@ export default function ProductManager({
                 checked={draft.featured}
                 onChange={(e) => set({ featured: e.target.checked })}
               />
-              ★ Featured on home page
+              Featured on home page
             </label>
           </div>
 
@@ -593,7 +583,7 @@ export default function ProductManager({
                         })
                       }
                     >
-                      ✕
+                      <XIcon className="h-4 w-4" />
                     </button>
                   </div>
                 </div>
@@ -610,8 +600,8 @@ export default function ProductManager({
               {busy
                 ? "Saving…"
                 : draft.slug
-                  ? "💾 Save changes"
-                  : "💾 Create product"}
+                  ? "Save changes"
+                  : "Create product"}
             </button>
             <button
               type="button"

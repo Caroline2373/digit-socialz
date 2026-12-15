@@ -10,11 +10,11 @@ import type { Product } from "./types";
  * on first boot in demo mode (with fake demo stock), and seeded
  * once into Supabase on first production request (products only,
  * NO stock) where admin edits/deletes then persist permanently.
- * Seed prices are PLACEHOLDERS in Nigerian Naira (₦).
+ * Seed prices are PLACEHOLDERS in naira (₦).
  */
 
 export const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME || "Digit Socialz";
-// Support WhatsApp: 09017020999 (Nigeria) -> international 2349017020999
+// Support WhatsApp: 09017020999 -> international 2349017020999
 export const WHATSAPP_NUMBER = (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "2349017020999").replace(/\D/g, "");
 export const WHATSAPP_DISPLAY =
   WHATSAPP_NUMBER.startsWith("234") && WHATSAPP_NUMBER.length === 13
@@ -33,8 +33,7 @@ export const SEED_PRODUCTS: Product[] = [
     category: "Editing",
     tagline: "Unlock every premium effect, transition & export in 4K with no watermark.",
     description: "Full CapCut Pro access for your phone and PC. Premium effects, AI tools, cloud storage and watermark-free exports — activated on your account, delivered automatically after payment.",
-    features: ["All premium effects & transitions", "No watermark, 4K export", "AI background removal & auto captions", "Works on phone + PC", "Replacement warranty included"],
-    emoji: "✂️", gradient: "bg-gradient-to-br from-fuchsia-500 to-fuchsia-800", badge: "Best Seller",
+    features: ["All premium effects & transitions", "No watermark, 4K export", "AI background removal & auto captions", "Works on phone + PC", "Replacement warranty included"], badge: "Best Seller",
     rating: 4.9, sales: 2314, warrantyDays: 30,
     deliveryNote: "Delivered to your email instantly after payment.",
     active: true, featured: true,
@@ -50,8 +49,7 @@ export const SEED_PRODUCTS: Product[] = [
     category: "AI Tools",
     tagline: "GPT-5 access, faster replies, image generation and advanced data analysis.",
     description: "ChatGPT Plus subscription access with the latest models, priority speed, DALL·E image generation, file uploads and custom GPTs.",
-    features: ["Latest GPT models", "Image generation included", "Priority access at peak times", "File & data analysis", "Replacement warranty included"],
-    emoji: "🤖", gradient: "bg-gradient-to-br from-teal-500 to-teal-700", badge: "Hot",
+    features: ["Latest GPT models", "Image generation included", "Priority access at peak times", "File & data analysis", "Replacement warranty included"], badge: "Hot",
     rating: 4.8, sales: 1876, warrantyDays: 30,
     deliveryNote: "Delivered to your email instantly after payment.",
     active: true, featured: true,
@@ -66,8 +64,7 @@ export const SEED_PRODUCTS: Product[] = [
     category: "Design",
     tagline: "Premium templates, background remover, brand kit — on your own email.",
     description: "Canva Pro activated on your personal email via team invite. Millions of premium templates, stock photos, Magic Studio AI tools and background remover.",
-    features: ["Activated on your own email", "All premium templates & assets", "Background remover + Magic Studio", "Brand kit & 1TB storage", "Replacement warranty included"],
-    emoji: "🎨", gradient: "bg-gradient-to-br from-blue-500 to-blue-800", badge: "Best Seller",
+    features: ["Activated on your own email", "All premium templates & assets", "Background remover + Magic Studio", "Brand kit & 1TB storage", "Replacement warranty included"], badge: "Best Seller",
     rating: 4.9, sales: 3102, warrantyDays: 90,
     deliveryNote: "Delivered to your email instantly after payment.",
     active: true, featured: true,
@@ -84,7 +81,6 @@ export const SEED_PRODUCTS: Product[] = [
     tagline: "Higher limits, Claude's best models, Projects and priority access.",
     description: "Claude Pro access for serious writing, coding and research — much higher usage limits than the free plan, plus Projects and early feature access.",
     features: ["5x+ usage vs free plan", "Best Claude models", "Projects & file analysis", "Priority access", "Replacement warranty included"],
-    emoji: "🧠", gradient: "bg-gradient-to-br from-flame-500 to-flame-700",
     rating: 4.8, sales: 964, warrantyDays: 30,
     deliveryNote: "Delivered to your email instantly after payment.",
     active: true, featured: false,
@@ -100,7 +96,6 @@ export const SEED_PRODUCTS: Product[] = [
     tagline: "Google's most capable AI + 2TB Google One storage bundled.",
     description: "Gemini Advanced with Google's top model in Gmail, Docs and Drive, plus 2TB of Google One storage on the account.",
     features: ["Top Gemini model", "AI inside Gmail & Docs", "2TB Google One storage", "Deep Research mode", "Replacement warranty included"],
-    emoji: "✨", gradient: "bg-gradient-to-br from-indigo-500 to-indigo-800",
     rating: 4.7, sales: 731, warrantyDays: 30,
     deliveryNote: "Delivered to your email instantly after payment.",
     active: true, featured: false,
@@ -115,8 +110,7 @@ export const SEED_PRODUCTS: Product[] = [
     category: "Streaming",
     tagline: "4K Ultra HD streaming on TV, phone and laptop.",
     description: "Netflix Premium profile access in full 4K Ultra HD. Watch on any device with your own profile and PIN protection.",
-    features: ["4K Ultra HD quality", "Your own profile + PIN", "TV, phone, laptop", "No interruptions", "Replacement warranty included"],
-    emoji: "🍿", gradient: "bg-gradient-to-br from-red-500 to-red-800", badge: "Popular",
+    features: ["4K Ultra HD quality", "Your own profile + PIN", "TV, phone, laptop", "No interruptions", "Replacement warranty included"], badge: "Popular",
     rating: 4.7, sales: 4208, warrantyDays: 30,
     deliveryNote: "Delivered to your email instantly after payment.",
     active: true, featured: true,
@@ -132,7 +126,6 @@ export const SEED_PRODUCTS: Product[] = [
     tagline: "Ad-free music, offline downloads, highest audio quality.",
     description: "Spotify Premium on your own account — no ads, unlimited skips, offline mode and very-high-quality audio on every device.",
     features: ["Activated on your account", "Zero ads, unlimited skips", "Offline downloads", "Highest audio quality", "Replacement warranty included"],
-    emoji: "🎵", gradient: "bg-gradient-to-br from-emerald-500 to-emerald-700",
     rating: 4.8, sales: 2650, warrantyDays: 30,
     deliveryNote: "Delivered to your email instantly after payment.",
     active: true, featured: true,
@@ -148,7 +141,6 @@ export const SEED_PRODUCTS: Product[] = [
     tagline: "No ads, background play, downloads + YouTube Music included.",
     description: "YouTube Premium activated for your Google account. Ad-free videos, background play, offline downloads and YouTube Music Premium bundled.",
     features: ["Zero ads on YouTube", "Background & offline play", "YouTube Music included", "Works on all devices", "Replacement warranty included"],
-    emoji: "▶️", gradient: "bg-gradient-to-br from-rose-500 to-rose-700",
     rating: 4.8, sales: 1980, warrantyDays: 30,
     deliveryNote: "Delivered to your email instantly after payment.",
     active: true, featured: true,
@@ -163,8 +155,7 @@ export const SEED_PRODUCTS: Product[] = [
     category: "Design",
     tagline: "Photoshop, Premiere Pro, Illustrator & 20+ apps, 100GB cloud.",
     description: "Full Adobe Creative Cloud access — Photoshop, Premiere Pro, After Effects, Illustrator and the rest of the suite, with 100GB cloud storage.",
-    features: ["20+ Adobe apps included", "Photoshop + Premiere Pro", "100GB cloud storage", "Your own Adobe ID", "Replacement warranty included"],
-    emoji: "🅰️", gradient: "bg-gradient-to-br from-violet-500 to-violet-800", badge: "Pro Pick",
+    features: ["20+ Adobe apps included", "Photoshop + Premiere Pro", "100GB cloud storage", "Your own Adobe ID", "Replacement warranty included"], badge: "Pro Pick",
     rating: 4.9, sales: 845, warrantyDays: 30,
     deliveryNote: "Delivered to your email instantly after payment.",
     active: true, featured: false,
@@ -175,9 +166,6 @@ export const SEED_PRODUCTS: Product[] = [
   },
 ];
 
-/** @deprecated Seed only — live catalog comes from "@/lib/store" (admin-managed). */
-export const PRODUCTS = SEED_PRODUCTS;
-
 export function findVariantIn(products: Product[], variantId: string) {
   for (const p of products) {
     const v = p.variants.find((x) => x.id === variantId);
@@ -186,7 +174,15 @@ export function findVariantIn(products: Product[], variantId: string) {
   return null;
 }
 
-export const formatNgn = (n: number) => "₦" + n.toLocaleString("en-NG");
+export const formatNgn = (n: number) => "₦" + n.toLocaleString("en-GB");
+/** ₦ formatting for kobo amounts (whole naira unless kobo remain).
+ * Client-safe single source; lib/wallet re-exports it server-side. */
+export function formatKobo(kobo: number): string {
+  const sign = kobo < 0 ? "-" : "";
+  const abs = Math.abs(Math.round(kobo));
+  const rem = abs % 100;
+  return `${sign}₦${Math.floor(abs / 100).toLocaleString("en-GB")}${rem ? `.${String(rem).padStart(2, "0")}` : ""}`;
+}
 export const activeVariants = (p: Product) => p.variants.filter((v) => v.active);
 export const minPrice = (p: Product) => {
   const vs = activeVariants(p);

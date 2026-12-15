@@ -18,16 +18,17 @@ export default {
         surface: "#161211",
         raised: "#1E1917",
         line: "#2A2320",
+        "line-strong": "#3D332E",
         cream: "#F7F2EE",
         muted: "#B8ABA3",
         faint: "#8D7F77", // large text / labels only
         accent: "#F97316",
         "accent-strong": "#EA580C",
         "on-accent": "#1A0E04",
-        gold: "#F5B544", // rare highlight only
         success: "#34D399",
+        "on-success": "#06251B",
         error: "#F87171",
-        pending: "#F5B544",
+        pending: "#F5B544", // status only, never a highlight
         ink: "#0B0908",
         coal: "#161211",
         panel: "#161211",
@@ -41,30 +42,18 @@ export default {
         sans: ["var(--font-body)", "Inter", "ui-sans-system", "system-ui", "-apple-system", "Segoe UI", "Roboto", "Noto Sans", "sans-serif"],
         display: ["var(--font-display)", "Plus Jakarta Sans", "var(--font-body)", "Inter", "sans-serif"],
       },
-      // Cards 16px, buttons/inputs 12px, pills full.
+      // Cards 20px, buttons/inputs 14px, pills full.
       borderRadius: {
-        none: "0", sm: "8px", DEFAULT: "12px", md: "12px", lg: "12px",
-        xl: "16px", "2xl": "16px", "3xl": "20px", full: "999px",
+        none: "0", sm: "10px", DEFAULT: "14px", md: "14px", lg: "14px",
+        xl: "20px", "2xl": "20px", "3xl": "20px", full: "999px",
       },
       // Small, soft, neutral shadows only — no coloured glow.
       boxShadow: {
         card: "0 1px 2px rgba(0,0,0,.35)",
-        lift: "0 4px 14px rgba(0,0,0,.38)",
-        pop: "0 8px 24px rgba(0,0,0,.42)",
+        lift: "0 2px 8px rgba(0,0,0,.38)",
+        pop: "0 4px 16px rgba(0,0,0,.42)",
         flame: "0 1px 2px rgba(0,0,0,.35)",
         ring: "0 0 0 3px rgba(249,115,22,.28)",
-      },
-      keyframes: {
-        fadeUp: { from: { opacity: "0", transform: "translateY(6px)" }, to: { opacity: "1", transform: "translateY(0)" } },
-        popIn: { from: { opacity: "0" }, to: { opacity: "1" } },
-        drawerIn: { from: { transform: "translateX(-100%)" }, to: { transform: "translateX(0)" } },
-        fadeIn: { from: { opacity: "0" }, to: { opacity: "1" } },
-      },
-      animation: {
-        rise: "fadeUp .3s ease-out both",
-        pop: "popIn .18s ease-out both",
-        drawer: "drawerIn .22s ease-out both",
-        fade: "fadeIn .15s ease-out both",
       },
     },
   },

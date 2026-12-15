@@ -3,6 +3,7 @@ import { deliveriesForOrder, findVariants, getOrder } from "@/lib/store";
 import { WHATSAPP_DISPLAY, formatNgn, whatsappLink } from "@/lib/data";
 import { verifyAndFulfill } from "@/lib/payments";
 import DeliveryBox from "@/components/DeliveryBox";
+import ProductLogo from "@/components/ProductLogo";
 import { CheckIcon, ClockIcon, PackageIcon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
@@ -94,7 +95,7 @@ export default async function OrderPage({
           className={`mx-auto grid h-16 w-16 place-items-center rounded-2xl border ${
             delivered
               ? "border-success/30 bg-success/10 text-success"
-              : "border-gold/30 bg-gold/10 text-gold"
+              : "border-pending/30 bg-pending/10 text-pending"
           }`}
         >
           {delivered ? (
@@ -114,7 +115,7 @@ export default async function OrderPage({
           </span>{" "}
           ·{" "}
           <span
-            className={`font-semibold capitalize ${delivered ? "text-success" : "text-gold"}`}
+            className={`font-semibold capitalize ${delivered ? "text-success" : "text-pending"}`}
           >
             {order.status.replace(/_/g, " ")}
           </span>
@@ -132,9 +133,12 @@ export default async function OrderPage({
         <h2 className="text-sm font-extrabold text-cream">Order summary</h2>
         <ul className="mt-3 space-y-1.5 text-sm text-cream/85">
           {order.items.map((i, n) => (
-            <li key={n} className="flex justify-between gap-3">
-              <span>
-                {i.productName} · {i.variantLabel} × {i.qty}
+            <li key={n} className="flex items-center justify-between gap-3 py-1">
+              <span className="flex min-w-0 items-center gap-3">
+                <ProductLogo name={i.productName} logoUrl={i.logoUrl} size="sm" />
+                <span className="min-w-0">
+                  {i.productName} · {i.variantLabel} × {i.qty}
+                </span>
               </span>
               <span className="money shrink-0 font-extrabold text-cream">
                 {formatNgn(i.unitPriceNgn * i.qty)}

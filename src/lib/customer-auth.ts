@@ -223,7 +223,7 @@ function customerFromGoTrueUser(
   return { id, email, ...(name ? { name } : {}), ...(phone ? { phone } : {}) };
 }
 
-/** Normalise a Nigerian phone number to +234… form ("" when invalid). */
+/** Normalise a local phone number to +234… form ("" when invalid). */
 export function normalizePhone(v: unknown): string {
   if (typeof v !== "string") return "";
   const digits = v.replace(/[^\d+]/g, "");
@@ -490,7 +490,7 @@ export async function signupCustomer(input: {
   const name = typeof input.name === "string" ? input.name.trim().slice(0, 80) : "";
   const phone = normalizePhone(input.phone);
   if (input.phone !== undefined && input.phone !== "" && !phone)
-    return { ok: false, status: 400, field: "phone", error: "Enter a valid Nigerian phone number (e.g. 0803 123 4567)." };
+    return { ok: false, status: 400, field: "phone", error: "Enter a valid phone number (e.g. 0803 123 4567)." };
   const email = normalizeEmail(input.email);
   const password = typeof input.password === "string" ? input.password : "";
   if (!isValidEmail(email))

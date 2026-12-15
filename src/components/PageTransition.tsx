@@ -2,20 +2,21 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
+import { motionAllowed } from "./motion";
 
 /**
- * Page entrance: 150ms opacity-only fade of the main content.
- * The wrapper renders inside <main> (template.tsx), so header,
- * bottom nav and WhatsApp float are never part of it, and there
- * is no transform — a transformed ancestor is what trapped fixed
- * chrome and ghosted on Chrome Android.
+ * Page entrance: 220ms fade + 12px rise of the main content only.
+ * The wrapper renders inside <main> (template.tsx), so the fixed
+ * solid header, bottom nav and WhatsApp float are never part of
+ * it and never move.
  *
- * Safety rails:
- * - Skipped on /account/wallet (the formerly corrupted page) and
- *   on auth routes: those render instantly, no entrance layer.
+ * Safety rails (Chrome Android ghosting history):
+ * - Skipped on /account/wallet and auth routes: those render
+ *   instantly with no entrance layer and no wrapper transform.
  * - Skipped entirely for reduced-motion / low-end devices.
  * - Class removed on animationend, with a timeout fallback that
- *   is always cleaned up, so no layer is ever left behind.
+ *   is always cleaned up, so no transform layer is left behind
+ *   to trap fixed descendants or repaint while scrolling.
  */
 const SKIP_ROUTES = [
   "/account/wallet",
@@ -38,17 +39,11 @@ export default function PageTransition({
 
   useEffect(() => {
     const el = ref.current;
-    if (!el || skip) return;
-    if (
-      document.documentElement.dataset.lowEnd ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      return;
-    }
+    if (!el || skip || !motionAllowed()) return;
     el.classList.add("page-fade");
     const clean = () => el.classList.remove("page-fade");
     el.addEventListener("animationend", clean, { once: true });
-    const timer = window.setTimeout(clean, 250);
+    const timer = window.setTimeout(clean, 340);
     return () => {
       window.clearTimeout(timer);
       el.removeEventListener("animationend", clean);

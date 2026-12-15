@@ -31,7 +31,7 @@ export default function OpenGraphImage() {
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            background: "linear-gradient(145deg, #F97316 0%, #EA580C 100%)",
+            background: "#F97316",
             border: "1px solid rgba(247,242,238,0.28)",
             fontSize: 40,
             fontWeight: 800,
@@ -98,8 +98,8 @@ export default function OpenGraphImage() {
             lineHeight: 1.4,
           }}
         >
-          AI tools, CapCut Pro, design and streaming accounts — priced for
-          Nigeria.
+          AI tools, CapCut Pro, design and streaming accounts — priced in
+          naira.
         </div>
       </div>
 
@@ -124,7 +124,7 @@ export default function OpenGraphImage() {
               color: "#B8ABA3",
             }}
           >
-            <span style={{ color: "#F97316" }}>✓</span>
+            <span style={{ color: "#F97316" }}>•</span>
             {label}
           </div>
         ))}

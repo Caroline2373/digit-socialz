@@ -104,7 +104,7 @@ export default function PrivacyPage() {
           ]}
         />
         <p>
-          We may also disclose information if required by Nigerian law or a
+          We may also disclose information if required by applicable law or a
           lawful request from a competent authority.
         </p>
       </LegalSection>
@@ -131,7 +131,7 @@ export default function PrivacyPage() {
 
       <LegalSection heading="Your rights">
         <p>
-          Under the Nigeria Data Protection Act 2023, you may ask us to access,
+          You may ask us to access,
           correct or delete the personal information we hold about you, or
           object to how we use it. To make a request, message us on{" "}
           <a

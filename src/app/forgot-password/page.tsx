@@ -1,11 +1,14 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { AuthShell } from "@/components/AuthForm";
+import { AuthShell, AuthStepIndicator } from "@/components/AuthForm";
+import AsyncButton from "@/components/AsyncButton";
+import { useToast } from "@/components/Toast";
 import { ArrowRightIcon, MailIcon } from "@/components/icons";
 import { WHATSAPP_DISPLAY, whatsappLink } from "@/lib/data";
 
 export default function ForgotPasswordPage() {
+  const toast = useToast();
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
@@ -27,8 +30,11 @@ export default function ForgotPasswordPage() {
       const data = await res.json().catch(() => ({}));
       setDemo(Boolean(data?.demo));
       setSent(true);
+      toast.success("If that email has an account, a reset link is on its way.");
     } catch {
-      setError("Network error. Please check your connection and try again.");
+      const message = "Network error. Please check your connection and try again.";
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }
@@ -47,6 +53,7 @@ export default function ForgotPasswordPage() {
           Enter your account email and we will send you a secure link to set a
           new password.
         </p>
+        <AuthStepIndicator step={1} total={1} label="Forgot password" />
 
         {sent ? (
           <div className="mt-8 rounded-2xl border border-line bg-surface p-6 text-center">
@@ -97,7 +104,7 @@ export default function ForgotPasswordPage() {
                 spellCheck={false}
                 enterKeyHint="send"
                 required
-                className="h-[52px] w-full rounded-lg border border-[#3D332E] bg-raised px-4 text-base text-cream placeholder-[#8D7F77] outline-none transition-colors duration-150 focus:border-accent focus:shadow-ring"
+                className="h-[52px] w-full rounded-lg border border-line-strong bg-raised px-4 text-base text-cream placeholder-faint outline-none transition-colors duration-150 focus:border-accent focus:shadow-ring"
                 placeholder="you@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -111,14 +118,15 @@ export default function ForgotPasswordPage() {
                 {error}
               </p>
             )}
-            <button
+            <AsyncButton
               type="submit"
-              disabled={busy}
+              busy={busy}
+              busyLabel="Sending…"
               className="btn-primary w-full py-4 text-base"
             >
-              {busy ? "Sending…" : "Send reset link"}
-              {!busy && <ArrowRightIcon className="h-4 w-4" />}
-            </button>
+              Send reset link
+              <ArrowRightIcon className="h-4 w-4" />
+            </AsyncButton>
             <p className="text-center text-sm text-muted">
               Remembered it?{" "}
               <Link

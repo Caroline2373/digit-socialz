@@ -17,12 +17,13 @@ const body = Inter({
 import "./globals.css";
 import SiteChrome from "@/components/SiteChrome";
 import { CartProvider } from "@/components/CartProvider";
+import { ToastProvider } from "@/components/Toast";
 import { SITE_NAME } from "@/lib/data";
 import { SITE_URL } from "@/lib/site";
 
 const TITLE = `${SITE_NAME} — AI, Editing & Streaming Accounts in Naira`;
 const DESCRIPTION =
-  "Digit Socialz sells AI tool, CapCut Pro, design and streaming accounts in Nigeria, priced in naira. Pay with Paystack and your login is delivered automatically to your email and order page, with replacement warranty.";
+  "Digit Socialz sells AI tool, CapCut Pro, design and streaming accounts priced in naira. Pay with Paystack and your login is delivered automatically to your email and order page, with replacement warranty.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -38,14 +39,14 @@ export const metadata: Metadata = {
   category: "shopping",
   keywords: [
     "Digit Socialz",
-    "premium accounts Nigeria",
-    "buy CapCut Pro Nigeria",
+    "premium accounts in naira",
+    "buy CapCut Pro in naira",
     "AI tools accounts",
-    "ChatGPT Plus Nigeria",
-    "Canva Pro Nigeria",
-    "streaming accounts Nigeria",
+    "ChatGPT Plus in naira",
+    "Canva Pro in naira",
+    "streaming accounts in naira",
     "instant delivery accounts",
-    "digital products Nigeria",
+    "digital products in naira",
   ],
   alternates: {
     canonical: "/",
@@ -110,9 +111,11 @@ export default function RootLayout({
         >
           Skip to content
         </a>
-        <CartProvider>
-          <SiteChrome>{children}</SiteChrome>
-        </CartProvider>
+        <ToastProvider>
+          <CartProvider>
+            <SiteChrome>{children}</SiteChrome>
+          </CartProvider>
+        </ToastProvider>
       </body>
     </html>
   );

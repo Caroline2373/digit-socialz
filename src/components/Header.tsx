@@ -22,6 +22,7 @@ import {
   XIcon,
 } from "./icons";
 import LogoMark from "./LogoMark";
+import { motionAllowed } from "./motion";
 
 function Logo({ onClick }: { onClick?: () => void }) {
   return (
@@ -45,6 +46,10 @@ export default function Header() {
   const router = useRouter();
   const [email, setEmail] = useState<string | null>(null);
   const [drawer, setDrawer] = useState(false);
+  const [drawerEntered, setDrawerEntered] = useState(false);
+  const [drawerDragX, setDrawerDragX] = useState(0);
+  const drawerDrag = useRef<{ x: number; y: number; id: number } | null>(null);
+  const drawerCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [query, setQuery] = useState("");
   const menuBtnRef = useRef<HTMLButtonElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
@@ -76,18 +81,49 @@ export default function Header() {
 
   useEffect(() => {
     setDrawer(false);
+    setDrawerEntered(false);
+    setDrawerDragX(0);
   }, [pathname]);
+
+  /* Drawer close: slide out over 280ms, then unmount. Reduced-
+     motion / low-end closes instantly. Timer always cleaned up. */
+  const closeDrawer = () => {
+    if (!motionAllowed()) {
+      setDrawer(false);
+      return;
+    }
+    setDrawerEntered(false);
+    setDrawerDragX(0);
+    if (drawerCloseTimer.current) clearTimeout(drawerCloseTimer.current);
+    drawerCloseTimer.current = setTimeout(() => setDrawer(false), 280);
+  };
+  useEffect(
+    () => () => {
+      if (drawerCloseTimer.current) clearTimeout(drawerCloseTimer.current);
+    },
+    [],
+  );
+
   useEffect(() => {
     if (!drawer) return;
+    const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => setDrawerEntered(true));
+    });
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setDrawer(false);
+      if (e.key === "Escape") closeDrawer();
     };
     window.addEventListener("keydown", onKey);
     return () => {
-      document.body.style.overflow = "";
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+      document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", onKey);
     };
+    // closeDrawer is stable enough for this listener's lifetime.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [drawer]);
 
   // Move focus into the drawer on open, back to the menu button on close.
@@ -153,7 +189,7 @@ export default function Header() {
  backdrop blur here: blurring content scrolling under sticky
  chrome was a proven Chrome Android ghosting culprit. */}
       <header className="sticky top-0 z-40 border-b border-line bg-surface">
-        <div className="mx-auto flex h-[60px] max-w-7xl items-center gap-2.5 px-3.5 sm:gap-4 sm:px-6">
+        <div className="mx-auto flex h-[60px] max-w-7xl items-center gap-2.5 px-4 sm:gap-4 sm:px-6">
           <button
             type="button"
             ref={menuBtnRef}
@@ -269,7 +305,7 @@ export default function Header() {
         </div>
 
         {/* Mobile search */}
-        <div className="px-3.5 pb-3 md:hidden">
+        <div className="px-4 pb-3 md:hidden">
           <form onSubmit={submitSearch} className="relative" role="search">
             <SearchIcon className="pointer-events-none absolute left-4 top-[15px] h-[18px] w-[18px] text-faint" />
             <input
@@ -297,18 +333,52 @@ export default function Header() {
         >
           <div
             aria-hidden="true"
-            onClick={() => setDrawer(false)}
-            className="absolute inset-0 animate-fade bg-black/70"
+            onClick={closeDrawer}
+            className={`absolute inset-0 bg-black/70 transition-opacity duration-200 ${
+              drawerEntered ? "opacity-100" : "opacity-0"
+            }`}
           />
-          <aside className="absolute inset-y-0 left-0 flex w-[86vw] max-w-[340px] animate-drawer flex-col overflow-y-auto border-r border-line bg-raised p-5 shadow-pop">
+          <aside
+            className="absolute inset-y-0 left-0 flex w-[86vw] max-w-[340px] touch-pan-y flex-col overflow-y-auto border-r border-line bg-raised p-5 shadow-pop"
+            style={{
+              transform: drawerEntered
+                ? `translateX(${drawerDragX}px)`
+                : "translateX(-100%)",
+              transition: drawerDrag.current
+                ? "none"
+                : "transform 280ms ease-out",
+            }}
+            onPointerDown={(e) => {
+              drawerDrag.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
+            }}
+            onPointerMove={(e) => {
+              const start = drawerDrag.current;
+              if (!start || e.pointerId !== start.id) return;
+              const dx = e.clientX - start.x;
+              const dy = e.clientY - start.y;
+              // Horizontal-dominant drags only; vertical scroll wins.
+              if (dx < 0 && Math.abs(dx) > Math.abs(dy)) setDrawerDragX(dx);
+            }}
+            onPointerUp={(e) => {
+              const start = drawerDrag.current;
+              drawerDrag.current = null;
+              if (!start || e.pointerId !== start.id) return;
+              if (e.clientX - start.x < -70) closeDrawer();
+              else setDrawerDragX(0);
+            }}
+            onPointerCancel={() => {
+              drawerDrag.current = null;
+              setDrawerDragX(0);
+            }}
+          >
             <div className="flex items-center justify-between">
-              <Logo onClick={() => setDrawer(false)} />
+              <Logo onClick={closeDrawer} />
               <button
                 type="button"
                 ref={closeBtnRef}
                 className="icon-btn"
                 aria-label="Close menu"
-                onClick={() => setDrawer(false)}
+                onClick={closeDrawer}
               >
                 <XIcon className="h-5 w-5" />
               </button>
@@ -334,7 +404,7 @@ export default function Header() {
                 <Link
                   key={href}
                   href={href}
-                  onClick={() => setDrawer(false)}
+                  onClick={closeDrawer}
                   aria-current={isActive(href) ? "page" : undefined}
                   className={`relative flex items-center gap-3 rounded-lg px-3.5 py-3 text-[15px] font-semibold transition duration-150 ${
                     isActive(href)
@@ -370,7 +440,7 @@ export default function Header() {
               {email ? (
                 <Link
                   href="/account"
-                  onClick={() => setDrawer(false)}
+                  onClick={closeDrawer}
                   className="flex items-center gap-3 rounded-xl border border-line bg-surface p-4 transition duration-150 hover:border-accent/60"
                 >
                   <span className="avatar-orb grid h-11 w-11 shrink-0 place-items-center text-base">
@@ -390,14 +460,14 @@ export default function Header() {
                 <div className="grid grid-cols-2 gap-2.5">
                   <Link
                     href="/login"
-                    onClick={() => setDrawer(false)}
+                    onClick={closeDrawer}
                     className="btn-secondary"
                   >
                     Log in
                   </Link>
                   <Link
                     href="/signup"
-                    onClick={() => setDrawer(false)}
+                    onClick={closeDrawer}
                     className="btn-primary"
                   >
                     Register
@@ -418,7 +488,19 @@ export default function Header() {
         aria-label="Mobile"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
       >
-        <div className="grid grid-cols-5">
+        <div className="relative grid grid-cols-5">
+          {/* Sliding active indicator: transform only, 260ms.
+              Hidden (opacity 0) on routes with no active tab. */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute left-0 top-0 flex w-1/5 justify-center transition-[transform,opacity] duration-[260ms] ease-out"
+            style={{
+              transform: `translateX(${Math.max(0, tabs.findIndex((t) => !t.external && isActive(t.href))) * 100}%)`,
+              opacity: tabs.some((t) => !t.external && isActive(t.href)) ? 1 : 0,
+            }}
+          >
+            <span className="h-[3px] w-9 rounded-full bg-accent" />
+          </span>
           {tabs.map(({ href, label, icon: Icon, badge, external }) => {
             const active = !external && isActive(href);
             const cls = `relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 py-2.5 text-[10px] font-bold transition-colors duration-150 ${
@@ -426,9 +508,6 @@ export default function Header() {
             }`;
             const inner = (
               <>
-                {active && (
-                  <span aria-hidden="true" className="absolute top-0 h-[3px] w-9 rounded-full bg-accent" />
-                )}
                 <span className="relative">
                   <Icon className="h-[22px] w-[22px]" />
                   {badge ? (

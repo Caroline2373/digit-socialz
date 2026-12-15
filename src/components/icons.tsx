@@ -160,3 +160,22 @@ export const WalletIcon = base(
     <circle cx="17" cy="14" r="1.2" fill="currentColor" stroke="none" />
   </>,
 );
+export const ImageIcon = base(
+  <>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <circle cx="8.5" cy="10" r="1.6" />
+    <path d="m21 15-4.5-4.5L9 18" />
+  </>,
+);
+export const UploadIcon = base(
+  <>
+    <path d="M12 16V4m0 0L7 9m5-5 5 5" />
+    <path d="M4 20h16" />
+  </>,
+);
+export const TrashIcon = base(
+  <>
+    <path d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13" />
+    <path d="M10 11v6M14 11v6" />
+  </>,
+);

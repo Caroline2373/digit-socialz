@@ -4,14 +4,14 @@ import { PackageIcon } from "@/components/icons";
 export default function NotFound() {
   return (
     <div className="mx-auto max-w-md py-24 text-center">
-      <span className="mx-auto grid h-16 w-16 place-items-center rounded-lg bg-flame-600 text-white">
+      <span className="mx-auto grid h-16 w-16 place-items-center rounded-lg bg-accent text-on-accent">
         <PackageIcon className="h-7 w-7" />
       </span>
       <p className="eyebrow mt-6">404</p>
-      <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-white">
+      <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-cream">
         Page not found
       </h1>
-      <p className="mt-2 text-sm leading-relaxed text-zinc-400">
+      <p className="mt-2 text-sm leading-relaxed text-muted">
         That page or product doesn&apos;t exist, or it may have been removed
         from the store.
       </p>

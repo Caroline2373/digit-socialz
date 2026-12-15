@@ -62,6 +62,25 @@ function num(v: unknown, fallback: number, min = 0, max = Number.MAX_SAFE_INTEGE
 }
 const str = (v: unknown, fallback = "") => (typeof v === "string" && v.trim() ? v.trim() : fallback);
 
+/**
+ * Product logo URL: an https URL (Supabase Storage public URL) or,
+ * in demo mode, a compressed data URL from the admin uploader.
+ * Anything else (javascript:, http:, oversized payloads) is dropped
+ * to null so the letter-badge fallback renders instead.
+ */
+export function sanitizeLogoUrl(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const s = v.trim();
+  if (!s) return null;
+  if (/^https:\/\/[^\s"'<>]+$/i.test(s) && s.length <= 2048) return s;
+  if (
+    /^data:image\/(png|jpeg|webp|svg\+xml);base64,[a-z0-9+/=\s]+$/i.test(s) &&
+    s.length <= 300_000 // ~200KB image, base64-inflated
+  )
+    return s;
+  return null;
+}
+
 /** Validate + normalize admin product input against the current catalog. Throws Error with a friendly message. */
 export function sanitizeProduct(input: any, existingSlug: string | undefined, catalog: Product[]): Product {
   const name = str(input?.name);
@@ -108,7 +127,8 @@ export function sanitizeProduct(input: any, existingSlug: string | undefined, ca
     tagline: str(input?.tagline, `${name} — delivered to your email instantly after payment.`),
     description: str(input?.description, str(input?.tagline, name)),
     features: features.length ? features : ["Delivered to your email instantly", "Replacement warranty included"],
-    emoji: str(input?.emoji, "🛍️").slice(0, 4),
+    logoUrl: sanitizeLogoUrl(input?.logoUrl),
+    emoji: "",
     gradient,
     ...(str(input?.badge) ? { badge: str(input.badge).slice(0, 24) } : {}),
     rating: Math.min(5, Math.max(0, Number(input?.rating) || 5)),
@@ -168,12 +188,56 @@ const demoStockCount = (variantId: string) =>
 
 const productRow = (p: Product, position: number) => ({
   slug: p.slug, name: p.name, category: p.category, tagline: p.tagline,
-  description: p.description, features: p.features, emoji: p.emoji,
-  gradient: p.gradient, badge: p.badge ?? null, rating: p.rating,
+  description: p.description, features: p.features, emoji: p.emoji ?? "",
+  logo_url: p.logoUrl ?? null,
+  gradient: p.gradient ?? TILE_COLOURS[0], badge: p.badge ?? null, rating: p.rating,
   sales_count: p.sales, warranty_days: p.warrantyDays,
   delivery_note: p.deliveryNote, active: p.active, featured: p.featured,
   position, updated_at: new Date().toISOString(),
 });
+
+/**
+ * True when products.logo_url / order_items.product_logo_url do not
+ * exist yet (supabase/product-logo.sql not run). Writes then retry
+ * without the logo column so the app works before the migration;
+ * the logo simply is not persisted until the SQL is run.
+ */
+export function isMissingLogoColumn(e: unknown): boolean {
+  const code = e instanceof SupabaseError ? e.code : undefined;
+  const msg = e instanceof Error ? e.message : "";
+  if (!/(logo_url|product_logo_url)/.test(msg)) return false;
+  return code === "42703" || code === "PGRST204" ||
+    /(does not exist|could not find|schema cache)/i.test(msg);
+}
+
+const withoutLogo = (row: Record<string, unknown>) => {
+  const { logo_url: _dropped, ...rest } = row;
+  return rest;
+};
+
+/** Insert a product row; logoPersisted=false when the logo column
+ *  is missing and the row was written without it. */
+async function insertProductRow(row: ReturnType<typeof productRow>): Promise<{ row: any; logoPersisted: boolean }> {
+  try {
+    const [inserted] = await sbInsert("products", [row]);
+    return { row: inserted, logoPersisted: true };
+  } catch (e) {
+    if (!isMissingLogoColumn(e)) throw e;
+    const [inserted] = await sbInsert("products", [withoutLogo(row)]);
+    return { row: inserted, logoPersisted: false };
+  }
+}
+
+async function updateProductRow(id: string, row: ReturnType<typeof productRow>): Promise<boolean> {
+  try {
+    await sbUpdate("products", { id: `eq.${id}` }, row);
+    return true;
+  } catch (e) {
+    if (!isMissingLogoColumn(e)) throw e;
+    await sbUpdate("products", { id: `eq.${id}` }, withoutLogo(row));
+    return false;
+  }
+}
 
 const variantRow = (productId: string, v: Variant, position: number) => ({
   product_id: productId, sku: v.id, label: v.label,
@@ -193,7 +257,8 @@ const rowToProduct = (r: any): Product => ({
   slug: r.slug, name: r.name, category: r.category,
   tagline: r.tagline ?? "", description: r.description ?? "",
   features: Array.isArray(r.features) ? r.features : [],
-  emoji: r.emoji ?? "🛍️", gradient: TILE_COLOURS.includes(r.gradient) ? r.gradient : TILE_COLOURS[0],
+  logoUrl: sanitizeLogoUrl(r.logo_url),
+  emoji: "", gradient: TILE_COLOURS.includes(r.gradient) ? r.gradient : TILE_COLOURS[0],
   ...(r.badge ? { badge: r.badge } : {}),
   rating: Number(r.rating ?? 5), sales: r.sales_count ?? 0,
   warrantyDays: r.warranty_days ?? 30,
@@ -215,7 +280,8 @@ const rowToOrder = (r: any): Order => ({
     .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
     .map((i): OrderItem => ({
       variantId: i.variant_sku ?? "", productSlug: i.product_slug ?? "",
-      productName: i.product_name ?? "", variantLabel: i.variant_label ?? "",
+      productName: i.product_name ?? "", logoUrl: sanitizeLogoUrl(i.product_logo_url),
+      variantLabel: i.variant_label ?? "",
       unitPriceNgn: Math.round(i.unit_price_kobo / 100), qty: i.qty,
     })),
   totalNgn: Math.round(r.total_kobo / 100),
@@ -246,7 +312,16 @@ function ensureSeeded(): Promise<void> {
     if (marker.length > 0) return;
     const existing = await sbSelect("products", { select: "slug", limit: "1" });
     if (existing.length === 0) {
-      await sbInsertIgnore("products", SEED_PRODUCTS.map((p, i) => productRow(p, i)), "slug");
+      try {
+        await sbInsertIgnore("products", SEED_PRODUCTS.map((p, i) => productRow(p, i)), "slug");
+      } catch (e) {
+        if (!isMissingLogoColumn(e)) throw e;
+        await sbInsertIgnore(
+          "products",
+          SEED_PRODUCTS.map((p, i) => withoutLogo(productRow(p, i))),
+          "slug"
+        );
+      }
       const rows = await sbSelect("products", {
         select: "id,slug",
         slug: `in.(${SEED_PRODUCTS.map((p) => p.slug).join(",")})`,
@@ -403,14 +478,16 @@ export async function createProduct(input: any): Promise<Product> {
     demoDb.products.push(product);
     return structuredClone(product);
   }
-  const [row] = await sbInsert("products", [productRow(product, catalog.length)]);
+  const { row, logoPersisted } = await insertProductRow(productRow(product, catalog.length));
   try {
     await sbInsert("variants", product.variants.map((v, i) => variantRow(row.id, v, i)));
   } catch (e) {
     await sbDelete("products", { id: `eq.${row.id}` }).catch(() => {});
     throw e;
   }
-  return product;
+  // Pre-migration DB: report the logo as not saved so the admin UI
+  // can tell the owner to run supabase/product-logo.sql.
+  return logoPersisted ? product : { ...product, logoUrl: null };
 }
 
 export async function updateProduct(slug: string, input: any): Promise<Product> {
@@ -433,7 +510,7 @@ export async function updateProduct(slug: string, input: any): Promise<Product> 
 
   const row = await sbProductRow(slug);
   if (!row) throw new Error("Product not found.");
-  await sbUpdate("products", { id: `eq.${row.id}` }, productRow(updated, row.position ?? 0));
+  const logoPersisted = await updateProductRow(row.id, productRow(updated, row.position ?? 0));
   await sbUpsert("variants", updated.variants.map((v, i) => variantRow(row.id, v, i)), "sku");
   // Removed plans: two batched deletes (was two queries per plan).
   const removedUuids = (row.variants ?? [])
@@ -447,7 +524,7 @@ export async function updateProduct(slug: string, input: any): Promise<Product> 
     // FK is ON DELETE SET NULL, so history survives this delete.
     await sbDelete("variants", { id: `in.(${removedUuids.join(",")})` });
   }
-  return updated;
+  return logoPersisted ? updated : { ...updated, logoUrl: before.logoUrl ?? null };
 }
 
 export async function deleteProduct(slug: string): Promise<void> {
@@ -538,6 +615,7 @@ export async function createOrder(input: {
       variantId, qty: q,
       productSlug: found.product.slug,
       productName: found.product.name,
+      logoUrl: found.product.logoUrl ?? null,
       variantLabel: found.variant.label,
       unitPriceNgn: found.variant.priceNgn,
     };
@@ -595,13 +673,26 @@ export async function createOrder(input: {
         if (!isMissingOrderWalletColumns(e)) throw e;
         [row] = await sbInsert("orders", [baseRow]);
       }
+      const itemRows = items.map((i, idx) => ({
+        order_id: row.id, variant_id: uuidBySku.get(i.variantId),
+        variant_sku: i.variantId, product_slug: i.productSlug,
+        product_name: i.productName, product_logo_url: i.logoUrl ?? null,
+        variant_label: i.variantLabel,
+        qty: i.qty, unit_price_kobo: i.unitPriceNgn * 100, position: idx,
+      }));
       try {
-        await sbInsert("order_items", items.map((i, idx) => ({
-          order_id: row.id, variant_id: uuidBySku.get(i.variantId),
-          variant_sku: i.variantId, product_slug: i.productSlug,
-          product_name: i.productName, variant_label: i.variantLabel,
-          qty: i.qty, unit_price_kobo: i.unitPriceNgn * 100, position: idx,
-        })));
+        try {
+          await sbInsert("order_items", itemRows, {}, "return=minimal");
+        } catch (e) {
+          // Pre-migration DB (no product_logo_url): retry without
+          // the snapshot so checkout is unaffected.
+          if (!isMissingLogoColumn(e)) throw e;
+          await sbInsert(
+            "order_items",
+            itemRows.map(({ product_logo_url: _dropped, ...rest }) => rest),
+            {}, "return=minimal"
+          );
+        }
       } catch (e) {
         await sbDelete("orders", { id: `eq.${row.id}` }).catch(() => {});
         throw e;

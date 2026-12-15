@@ -6,7 +6,7 @@ import { WHATSAPP_DISPLAY, whatsappLink } from "@/lib/data";
 export const metadata: Metadata = {
   title: "About Digit Socialz",
   description:
-    "Digit Socialz sells premium AI, editing, design and streaming accounts at Nigerian prices, with instant delivery to your email and a replacement warranty.",
+    "Digit Socialz sells premium AI, editing, design and streaming accounts at naira prices, with instant delivery to your email and a replacement warranty.",
   alternates: { canonical: "/about" },
 };
 
@@ -15,7 +15,7 @@ export default function AboutPage() {
     <LegalPage
       eyebrow="Company"
       title="About Digit Socialz"
-      intro="Digit Socialz is a Nigerian shop for the subscriptions people here actually use — AI assistants, video-editing and design software, and streaming. Everything is priced in naira, paid through Paystack, and handed over automatically the moment payment is confirmed."
+      intro="Digit Socialz is a shop for the subscriptions people actually use — AI assistants, video-editing and design software, and streaming. Everything is priced in naira, paid through Paystack, and handed over automatically the moment payment is confirmed."
     >
       <LegalSection heading="What we sell">
         <p>

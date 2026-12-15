@@ -11,6 +11,7 @@ import { isDemoPayments, paymentsNotConfigured } from "@/lib/payments";
 import { formatKobo, getAdminWalletTotals } from "@/lib/wallet";
 import { AddStockForm, AdminLogin } from "@/components/AdminClient";
 import ProductManager from "@/components/ProductManager";
+import ProductLogo from "@/components/ProductLogo";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
@@ -67,7 +68,7 @@ export default async function AdminPage({
             Netlify
           </span>
         ) : isDemoPayments() ? (
-          <span className="font-bold text-gold">
+          <span className="font-bold text-pending">
             DEMO MODE (set PAYSTACK_SECRET_KEY in Netlify for real payments)
           </span>
         ) : (
@@ -79,7 +80,7 @@ export default async function AdminPage({
             Supabase — product edits, stock and orders are permanent
           </span>
         ) : (
-          <span className="font-bold text-gold">
+          <span className="font-bold text-pending">
             in-memory demo — product edits/orders reset on restart until
             Supabase env vars are set
           </span>
@@ -90,7 +91,7 @@ export default async function AdminPage({
         </span>
         {" · "}Wallet:{" "}
         {walletTotals.setupPending ? (
-          <span className="font-bold text-gold">
+          <span className="font-bold text-pending">
             SETUP PENDING — run supabase/wallet.sql in Supabase to enable
             top-ups
           </span>
@@ -116,7 +117,7 @@ export default async function AdminPage({
           <div key={label as string} className="card min-w-0 p-4">
             <p
               className={`money truncate text-[22px] font-extrabold leading-none ${
-                ["text-cream", "text-success", "text-accent", "text-cream", "text-gold", "text-muted"][i]
+                ["text-cream", "text-success", "text-accent", "text-cream", "text-pending", "text-muted"][i]
               }`}
             >
               {value}
@@ -166,11 +167,23 @@ export default async function AdminPage({
                     </span>
                   </td>
                   <td className="pr-2">
-                    {o.items
-                      .map(
-                        (i) => `${i.productName} ${i.variantLabel} ×${i.qty}`,
-                      )
-                      .join(", ")}
+                    <span className="flex items-center gap-2.5">
+                      {o.items[0] && (
+                        <ProductLogo
+                          name={o.items[0].productName}
+                          logoUrl={o.items[0].logoUrl}
+                          size="sm"
+                          className="h-9 w-9 text-xs"
+                        />
+                      )}
+                      <span>
+                        {o.items
+                          .map(
+                            (i) => `${i.productName} ${i.variantLabel} ×${i.qty}`,
+                          )
+                          .join(", ")}
+                      </span>
+                    </span>
                   </td>
                   <td className="money pr-2 font-bold text-cream">{formatNgn(o.totalNgn)}</td>
                   <td className="pr-2">
@@ -183,14 +196,14 @@ export default async function AdminPage({
                           ? "border-success/30 bg-success/10 text-success"
                           : o.status === "failed" || o.status === "refunded"
                             ? "border-error/30 bg-error/10 text-error"
-                            : "border-gold/30 bg-gold/10 text-gold"
+                            : "border-pending/30 bg-pending/10 text-pending"
                       }`}
                     >
                       {o.status.replace(/_/g, " ")}
                     </span>
                   </td>
                   <td className="whitespace-nowrap text-muted">
-                    {new Date(o.createdAt).toLocaleString("en-NG")}
+                    {new Date(o.createdAt).toLocaleString("en-GB")}
                   </td>
                 </tr>
               ))}

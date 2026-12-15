@@ -3,6 +3,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { WHATSAPP_DISPLAY, formatNgn, whatsappLink } from "@/lib/data";
 import DeliveryBox from "@/components/DeliveryBox";
+import ProductLogo from "@/components/ProductLogo";
+import AsyncButton from "@/components/AsyncButton";
 import { PackageIcon } from "@/components/icons";
 
 interface TrackResult {
@@ -10,7 +12,7 @@ interface TrackResult {
   status: string;
   totalNgn: number;
   createdAt: string;
-  items: { productName: string; variantLabel: string; qty: number }[];
+  items: { productName: string; logoUrl?: string | null; variantLabel: string; qty: number }[];
   deliveries: {
     productName: string;
     variantLabel: string;
@@ -137,12 +139,13 @@ export default function TrackPage() {
             </p>
           </div>
         )}
-        <button
-          disabled={busy}
+        <AsyncButton
+          busy={busy}
+          busyLabel="Searching…"
           className="btn-primary w-full py-3.5 text-[15px]"
         >
-          {busy ? "Searching…" : "Find my order"}
-        </button>
+          Find my order
+        </AsyncButton>
       </form>
 
       {result && (
@@ -155,23 +158,26 @@ export default function TrackPage() {
               className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-extrabold capitalize ${
                 result.status === "delivered"
                   ? "badge status-success border border-success/30 bg-success/10 text-success"
-                  : "badge status-pending border border-gold/30 bg-gold/10 text-gold"
+                  : "badge status-pending border border-pending/30 bg-pending/10 text-pending"
               }`}
             >
               {result.status.replace(/_/g, " ")}
             </span>
           </div>
           <p className="mt-1.5 text-sm text-muted">
-            {new Date(result.createdAt).toLocaleString("en-NG")} ·{" "}
+            {new Date(result.createdAt).toLocaleString("en-GB")} ·{" "}
             <span className="money font-bold text-cream">
               {formatNgn(result.totalNgn)}
             </span>
           </p>
           <ul className="mt-4 space-y-1.5 border-t border-line pt-4 text-sm text-cream/85">
             {result.items.map((i, n) => (
-              <li key={n} className="flex justify-between gap-3">
-                <span>
-                  {i.productName} · {i.variantLabel}
+              <li key={n} className="flex items-center justify-between gap-3 py-1">
+                <span className="flex min-w-0 items-center gap-3">
+                  <ProductLogo name={i.productName} logoUrl={i.logoUrl} size="sm" />
+                  <span className="min-w-0">
+                    {i.productName} · {i.variantLabel}
+                  </span>
                 </span>
                 <span className="money shrink-0 text-muted">× {i.qty}</span>
               </li>

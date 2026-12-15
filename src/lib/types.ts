@@ -19,8 +19,12 @@ export interface Product {
   tagline: string;
   description: string;
   features: string[];
-  emoji: string;         // placeholder visual until real logos are added
-  gradient: string;      // flat solid tile colour class (legacy column name)
+  /** Admin-uploaded logo (Supabase Storage public URL; data URL in
+   *  demo mode). Null/absent = round orange first-letter badge. */
+  logoUrl?: string | null;
+  /** Legacy columns kept for DB compatibility; no longer displayed. */
+  emoji?: string;
+  gradient?: string;
   badge?: string;        // e.g. "Best Seller"
   rating: number;
   sales: number;
@@ -41,6 +45,8 @@ export interface OrderItem {
   variantId: string;
   productSlug: string;
   productName: string;
+  /** Logo snapshot at purchase time (survives product edits/deletes). */
+  logoUrl?: string | null;
   variantLabel: string;
   unitPriceNgn: number;
   qty: number;

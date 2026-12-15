@@ -26,15 +26,15 @@ export default function ErrorPage({
     <div className="mx-auto max-w-md py-24 text-center">
       <span
         aria-hidden
-        className="mx-auto grid h-16 w-16 place-items-center rounded-lg bg-flame-600 text-2xl font-black text-white"
+        className="mx-auto grid h-16 w-16 place-items-center rounded-lg bg-accent text-2xl font-black text-on-accent"
       >
         !
       </span>
       <p className="eyebrow mt-6">Something went wrong</p>
-      <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-white">
+      <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-cream">
         That page hit a snag
       </h1>
-      <p className="mt-2 text-sm leading-relaxed text-zinc-400">
+      <p className="mt-2 text-sm leading-relaxed text-muted">
         Please try again in a moment. If you just paid, don&apos;t pay again —
         your order and delivery are saved in My purchases and sent to your
         email.

@@ -1,7 +1,7 @@
 # ⚡ Digit Socialz — Full Automated Sales Website
 
 A mobile-first, dark premium storefront for selling AI tools, CapCut editing
-accounts and other digital products in Nigeria, with **fully automated
+accounts and other digital products priced in naira, with **fully automated
 delivery**: customer pays → payment is verified → one stock item is allocated
 atomically → account details are **delivered to the customer's email and
 shown on their order page**. Built with Next.js (App Router, TypeScript) +
@@ -96,23 +96,36 @@ Key code:
 
 Products and prices are **not hardcoded**. In **/admin → Products & prices**:
 
-- **➕ New product** — name, category (type a new one anytime), tagline,
-  description, "what you get" list, emoji/colour/badge, warranty days,
+- **New product** — name, category (type a new one anytime), tagline,
+  description, "what you get" list, product logo (below), badge, warranty days,
   delivery info, and one or more **plans** (label e.g. "1 Month",
   duration days, **price ₦**, optional crossed-out "was" price).
-- **✏️ Edit** — change anything above, add/remove plans, change prices.
+- **Edit** — change anything above, add/remove plans, change prices.
   The product link (`/product/<slug>`) stays fixed so shared links work.
-- **★ Feature / Unfeature** — featured products lead the home page
+- **Feature / Unfeature** — featured products lead the home page
   "Best sellers" section.
 - **Deactivate / Activate** — hide a product from home/shop/product
   pages (and block purchase) without deleting it; plans can also be
   switched off individually in the editor.
 - **Delete** — permanently removes the product and its unsold stock
   (sold order history is kept). Prefer Deactivate for temporary hides.
-- **Stock** — each plan shows its live stock count (⚠️ when ≤ 2).
+- **Stock** — each plan shows its live stock count (marked low when ≤ 2).
   New plans start at 0; load accounts with the **Add stock** form
   (one account per `---`-separated block). Removing a plan removes
   its unsold stock.
+
+- **Product logo** — in the Add/Edit form, upload a PNG, JPG, WebP or
+  SVG. It is centre-cropped square and compressed to about 200KB in
+  the browser, stored in the public Supabase Storage bucket
+  `product-logos` (created automatically on first upload), and shown
+  on product cards/search, the product page, bag, checkout, purchases
+  and orders. Replace or Remove it anytime; with no logo, shoppers
+  see a round orange first-letter badge. One-time setup: run
+  `supabase/product-logo.sql` in the Supabase SQL Editor (idempotent;
+  also appended to `supabase/schema.sql`). The app works before that
+  SQL runs — product saves still succeed, the logo just is not
+  persisted until the SQL is run and the product is saved again.
+  In demo mode the logo is kept in memory as a data URL.
 
 Every change reflects **immediately** on the home page, shop, product
 pages, cart and checkout, and new orders always charge the current
@@ -162,7 +175,7 @@ key into chat, code, or GitHub — only into Netlify env vars
 (step 4).**
 
 1. Create a free project at https://supabase.com (pick a region close
-   to Nigeria, e.g. EU West). Wait for it to finish provisioning.
+   to your customers, e.g. EU West). Wait for it to finish provisioning.
 2. In the Supabase dashboard: **SQL Editor → New query**, paste the
    entire contents of `supabase/schema.sql`, click **Run**. This
    creates `products`, `variants`, `inventory_items`, `orders`,

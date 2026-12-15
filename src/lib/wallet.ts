@@ -1,4 +1,7 @@
 import { randomHex } from "./crypto-util";
+import { formatKobo } from "./data";
+
+export { formatKobo };
 import { isSupabaseConfigured, sbRpc, sbSelect, SupabaseError } from "./supabase";
 import type {
   WalletSummary, WalletTransaction, WalletTransactionStatus, WalletTransactionType,
@@ -60,14 +63,6 @@ export class WalletConflictError extends Error {
   }
 }
 
-/** ₦ formatting for kobo amounts (whole naira unless kobo remain). */
-export function formatKobo(kobo: number): string {
-  const sign = kobo < 0 ? "-" : "";
-  const abs = Math.abs(Math.round(kobo));
-  const naira = Math.floor(abs / 100);
-  const rem = abs % 100;
-  return `${sign}₦${naira.toLocaleString("en-NG")}${rem ? `.${String(rem).padStart(2, "0")}` : ""}`;
-}
 
 export const isWalletDemoMode = () => !isSupabaseConfigured();
 

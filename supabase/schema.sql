@@ -787,3 +787,28 @@ begin
                on orders (user_id, created_at desc) where user_id is not null';
   end if;
 end $$;
+
+-- ============================================================
+-- Product logos (same as supabase/product-logo.sql; idempotent).
+-- App works before this runs: writes retry without logo columns.
+-- ============================================================
+
+alter table products    add column if not exists logo_url text;
+alter table order_items add column if not exists product_logo_url text;
+
+-- Public bucket for product logos. Public read is intended: logos
+-- are storefront artwork. Writes only happen server-side with the
+-- service-role key (admin upload endpoint), which bypasses RLS;
+-- no public write policies are created here.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'product-logos',
+  'product-logos',
+  true,
+  307200, -- 300KB cap; the admin uploader compresses to ~200KB
+  array['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml']
+)
+on conflict (id) do update
+  set public = true,
+      file_size_limit = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;

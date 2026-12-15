@@ -147,3 +147,57 @@ export const sbDelete = (table: string, query: Record<string, string>) =>
 /** Call a Postgres function via RPC. */
 export const sbRpc = <T = any>(fn: string, args: Record<string, unknown> = {}) =>
   sb<T>(`rpc/${fn}`, { method: "POST", body: args });
+
+/* ================= Storage (product logos) =================
+ * Same service-role credentials as PostgREST above, against the
+ * Storage API. Server-side only, like everything in this module.
+ */
+
+export interface SbStorageResult {
+  status: number;
+  json: any;
+  text: string;
+}
+
+/** One Storage API request. `path` is e.g. "bucket/product-logos"
+ *  or "object/product-logos/<file>". Never throws on HTTP errors —
+ *  callers decide (bucket-missing is an expected branch). */
+export async function sbStorage(
+  path: string,
+  opts: {
+    method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+    body?: BodyInit;
+    contentType?: string;
+    headers?: Record<string, string>;
+  } = {}
+): Promise<SbStorageResult> {
+  if (!isSupabaseConfigured())
+    throw new Error("Supabase is not configured (SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY missing).");
+  const key = serviceKey();
+  const isNewStyleKey = key.startsWith("sb_secret_") || key.startsWith("sb_publishable_");
+  const res = await fetch(`${url()}/storage/v1/${path}`, {
+    method: opts.method ?? "GET",
+    headers: {
+      apikey: key,
+      ...(isNewStyleKey ? {} : { Authorization: `Bearer ${key}` }),
+      ...(opts.contentType ? { "Content-Type": opts.contentType } : {}),
+      ...(opts.headers ?? {}),
+    },
+    body: opts.body,
+    cache: "no-store",
+    signal: AbortSignal.timeout(20_000),
+  });
+  const text = await res.text();
+  let json: any = null;
+  if (text) {
+    try { json = JSON.parse(text); } catch { /* non-JSON body */ }
+  }
+  return { status: res.status, json, text };
+}
+
+/** Public URL for an object in a public bucket. */
+export const supabasePublicObjectUrl = (bucket: string, objectPath: string): string =>
+  `${url()}/storage/v1/object/public/${bucket}/${objectPath
+    .split("/")
+    .map(encodeURIComponent)
+    .join("/")}`;

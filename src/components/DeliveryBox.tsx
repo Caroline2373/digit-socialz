@@ -59,8 +59,8 @@ export default function DeliveryBox({
           onClick={copy}
           className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-extrabold ${
             copied
-              ? "bg-success text-[#06251B]"
-              : "bg-accent text-on-accent hover:bg-[#EA580C]"
+              ? "bg-success text-on-success"
+              : "bg-accent text-on-accent hover:bg-accent-strong"
           }`}
         >
           {copied ? (

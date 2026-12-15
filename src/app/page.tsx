@@ -13,6 +13,7 @@ import { getCurrentCustomer } from "@/lib/customer-auth";
 import type { Product } from "@/lib/types";
 import ProductCard from "@/components/ProductCard";
 import HeroSearch from "@/components/HeroSearch";
+import PromoCarousel from "@/components/PromoCarousel";
 import {
   ArrowRightIcon,
   BoltIcon,
@@ -75,9 +76,9 @@ const CATEGORY_ICONS: Record<string, typeof SparklesIcon> = {
 };
 
 const primaryBtn =
-  "btn-primary rounded-[12px] px-6 py-3.5 text-[15px] shadow-none [background:#F97316] hover:[background:#EA580C] active:scale-[.98]";
+  "btn-primary rounded-[14px] px-6 py-3.5 text-[15px] shadow-none bg-accent hover:bg-accent-strong active:scale-[.98]";
 const ghostBtn =
-  "btn-secondary btn-ghost rounded-[12px] border-[#2A2320] bg-[#161211] px-6 py-3.5 text-[15px] font-bold text-[#F7F2EE] shadow-none hover:border-[#F97316]/60 hover:bg-[#1E1917] active:scale-[.98]";
+  "btn-secondary btn-ghost rounded-[14px] border-line bg-surface px-6 py-3.5 text-[15px] font-bold text-cream shadow-none hover:border-accent/60 hover:bg-raised active:scale-[.98]";
 
 export default async function Home() {
   const [products, stock, customer] = await Promise.all([
@@ -129,7 +130,7 @@ export default async function Home() {
         url: SITE_URL,
         logo: `${SITE_URL}/icon.svg`,
         description:
-          "Digit Socialz sells AI tool, video-editing, design and streaming accounts to customers in Nigeria, priced in naira and delivered automatically to the buyer's email and order page, with replacement warranty.",
+          "Digit Socialz sells AI tool, video-editing, design and streaming accounts priced in naira and delivered automatically to the buyer's email and order page, with replacement warranty.",
         contactPoint: {
           "@type": "ContactPoint",
           contactType: "customer support",
@@ -168,25 +169,31 @@ export default async function Home() {
       <section className="pt-10 sm:pt-12">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="section-title font-display text-[24px] font-bold leading-tight tracking-tight text-[#F7F2EE] sm:text-[28px]">
+            <h2 className="section-title font-display text-[24px] font-bold leading-tight tracking-tight text-cream sm:text-[28px]">
               {title}
             </h2>
-            <p className="mt-1 text-sm text-[#B8ABA3]">{sub}</p>
+            <p className="mt-1 text-sm text-muted">{sub}</p>
           </div>
           <Link
             href={shopHref(viewAllHref)}
-            className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-[#F97316] hover:text-[#FDBA74]"
+            className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-accent hover:text-flame-300"
           >
             View all <ArrowRightIcon className="h-4 w-4" />
           </Link>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-          {items.map((p) => (
+          {items.map((p, i) => (
             <ProductCard
               key={p.slug}
               product={publicProduct(p)}
               stockCount={stockCount(p.slug)}
               locked={locked}
+              className={i < 8 ? "stagger-item" : ""}
+              style={
+                i < 8
+                  ? ({ "--stagger-delay": `${i * 30}ms` } as React.CSSProperties)
+                  : undefined
+              }
             />
           ))}
         </div>
@@ -202,16 +209,16 @@ export default async function Home() {
         }}
       />
 
-      {/* HERO — subtle orange-to-dark panel, no big orange block */}
-      <section className="mt-4 overflow-hidden rounded-[16px] border border-[#2A2320] bg-gradient-to-br from-[#2A1A0E] via-[#161211] to-[#0B0908] px-5 py-8 sm:mt-6 sm:px-8 sm:py-12">
-        <p className="eyebrow text-[11px] font-bold uppercase tracking-[.2em] text-[#F5B544]">
-          Digit Socialz · Nigeria
+      {/* HERO — raised panel, orange only on actions/highlights */}
+      <section className="mt-4 overflow-hidden rounded-[20px] border border-line bg-raised px-5 py-8 sm:mt-6 sm:px-8 sm:py-12">
+        <p className="eyebrow text-[11px] font-bold uppercase tracking-[.2em] text-accent">
+          Digit Socialz · Premium accounts
         </p>
-        <h1 className="mt-3 max-w-2xl font-display text-[34px] font-bold leading-[1.08] tracking-tight text-[#F7F2EE] sm:text-5xl">
+        <h1 className="mt-3 max-w-2xl font-display text-[34px] font-bold leading-[1.08] tracking-tight text-cream sm:text-5xl">
           Premium tools, paid in naira,{" "}
-          <span className="text-[#F97316]">delivered instantly.</span>
+          <span className="text-accent">delivered instantly.</span>
         </h1>
-        <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-[#B8ABA3] sm:text-base">
+        <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-muted sm:text-base">
           AI, editing, design and streaming accounts without the dollar-card
           headache. Pay with Paystack and your login arrives by email and on
           your order page — automatically, day or night.
@@ -233,7 +240,7 @@ export default async function Home() {
             rel="noreferrer"
             className={ghostBtn}
           >
-            <HeadsetIcon className="h-4 w-4 text-[#F97316]" /> Ask on WhatsApp
+            <HeadsetIcon className="h-4 w-4 text-accent" /> Ask on WhatsApp
           </a>
         </div>
       </section>
@@ -242,7 +249,7 @@ export default async function Home() {
       {categories.length > 0 && (
         <nav
           aria-label="Browse by category"
-          className="no-scrollbar -mx-3.5 mt-5 flex gap-2 overflow-x-auto px-3.5 pb-1 sm:mx-0 sm:px-0"
+          className="no-scrollbar -mx-4 mt-5 flex snap-x gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0"
         >
           {categories.map((c) => {
             const Icon = CATEGORY_ICONS[c] ?? PackageIcon;
@@ -250,25 +257,27 @@ export default async function Home() {
               <Link
                 key={c}
                 href={shopHref(`/shop?category=${encodeURIComponent(c)}`)}
-                className="chip gap-2 rounded-full border-[#2A2320] bg-[#161211] px-4 text-[#F7F2EE] shadow-none hover:border-[#F97316]/60 hover:bg-[#1E1917] active:scale-[.98]"
+                className="chip shrink-0 snap-start gap-2 rounded-full border-line bg-surface px-4 text-cream shadow-none hover:border-accent/60 hover:bg-raised active:scale-[.98]"
               >
-                <Icon className="h-4 w-4 text-[#F97316]" /> {c}
+                <Icon className="h-4 w-4 text-accent" /> {c}
               </Link>
             );
           })}
           <Link
             href={shopHref("/shop")}
-            className="chip gap-2 rounded-full border-[#2A2320] bg-[#161211] px-4 text-[#F7F2EE] shadow-none hover:border-[#F97316]/60 hover:bg-[#1E1917] active:scale-[.98]"
+            className="chip shrink-0 snap-start gap-2 rounded-full border-line bg-surface px-4 text-cream shadow-none hover:border-accent/60 hover:bg-raised active:scale-[.98]"
           >
-            <GridIcon className="h-4 w-4 text-[#F97316]" /> All products
+            <GridIcon className="h-4 w-4 text-accent" /> All products
           </Link>
         </nav>
       )}
 
+      <PromoCarousel locked={locked} />
+
       {/* TRUST STRIP */}
       <section
         aria-label="Why Digit Socialz"
-        className="card mt-5 grid gap-0 divide-y divide-[#2A2320] rounded-[16px] border-[#2A2320] [background:#161211] px-5 py-2 shadow-none sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:px-2"
+        className="card mt-5 grid gap-0 divide-y divide-line rounded-[20px] border-line bg-surface px-5 py-2 shadow-none sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:px-2"
       >
         {[
           {
@@ -288,14 +297,14 @@ export default async function Home() {
           },
         ].map(({ icon: Icon, title, body }) => (
           <div key={title} className="flex gap-3.5 py-4 sm:px-4">
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] border border-[#2A2320] bg-[#1E1917] text-[#F97316]">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] border border-line bg-raised text-accent">
               <Icon className="h-5 w-5" />
             </span>
             <div className="min-w-0">
-              <h2 className="font-display text-[15px] font-bold text-[#F7F2EE]">
+              <h2 className="font-display text-[15px] font-bold text-cream">
                 {title}
               </h2>
-              <p className="mt-0.5 text-[13px] leading-relaxed text-[#B8ABA3]">
+              <p className="mt-0.5 text-[13px] leading-relaxed text-muted">
                 {body}
               </p>
             </div>
@@ -304,14 +313,14 @@ export default async function Home() {
       </section>
 
       {products.length === 0 && (
-        <div className="card mt-10 rounded-[16px] border-[#2A2320] [background:#161211] px-6 py-14 text-center shadow-none">
-          <span className="mx-auto grid h-12 w-12 place-items-center rounded-[12px] border border-[#2A2320] bg-[#1E1917] text-[#F97316]">
+        <div className="card mt-10 rounded-[20px] border-line bg-surface px-6 py-14 text-center shadow-none">
+          <span className="mx-auto grid h-12 w-12 place-items-center rounded-[14px] border border-line bg-raised text-accent">
             <PackageIcon className="h-5 w-5" />
           </span>
-          <p className="mt-4 font-display font-bold text-[#F7F2EE]">
+          <p className="mt-4 font-display font-bold text-cream">
             The shelf is empty for a moment
           </p>
-          <p className="mt-1 text-sm text-[#B8ABA3]">
+          <p className="mt-1 text-sm text-muted">
             Restocking is under way — WhatsApp us and we will point you to the
             next drop.
           </p>
@@ -336,15 +345,15 @@ export default async function Home() {
       )}
 
       {locked && products.length > 0 && (
-        <section className="card mt-6 flex flex-col items-start gap-4 rounded-[16px] border-[#2A2320] [background:#161211] p-5 shadow-none sm:flex-row sm:items-center sm:p-6">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[12px] border border-[#F97316]/40 bg-[#1E1917] text-[#F97316]">
+        <section className="card mt-6 flex flex-col items-start gap-4 rounded-[20px] border-line bg-surface p-5 shadow-none sm:flex-row sm:items-center sm:p-6">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[14px] border border-accent/40 bg-raised text-accent">
             <LockIcon className="h-5 w-5" />
           </span>
           <div className="min-w-0 flex-1">
-            <h2 className="font-display text-lg font-bold text-[#F7F2EE]">
+            <h2 className="font-display text-lg font-bold text-cream">
               Sign in to see prices
             </h2>
-            <p className="mt-0.5 text-sm leading-relaxed text-[#B8ABA3]">
+            <p className="mt-0.5 text-sm leading-relaxed text-muted">
               Registration is free, and your account doubles as the drawer
               where every delivered login is kept.
             </p>
@@ -378,10 +387,10 @@ export default async function Home() {
 
       {/* HOW DELIVERY WORKS */}
       <section id="delivery" className="scroll-mt-32 pt-12 sm:pt-14">
-        <h2 className="section-title font-display text-[24px] font-bold leading-tight tracking-tight text-[#F7F2EE] sm:text-[28px]">
+        <h2 className="section-title font-display text-[24px] font-bold leading-tight tracking-tight text-cream sm:text-[28px]">
           From payment to login, without chasing anybody
         </h2>
-        <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#B8ABA3]">
+        <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
           There is no seller to wait for and no &ldquo;send proof of
           payment&rdquo; dance. The shop itself hands over your details.
         </p>
@@ -405,15 +414,15 @@ export default async function Home() {
           ].map(({ icon: Icon, title, body }) => (
             <div
               key={title}
-              className="card rounded-[16px] border-[#2A2320] [background:#161211] p-5 shadow-none"
+              className="card rounded-[20px] border-line bg-surface p-5 shadow-none"
             >
-              <span className="grid h-11 w-11 place-items-center rounded-[12px] border border-[#2A2320] bg-[#1E1917] text-[#F97316]">
+              <span className="grid h-11 w-11 place-items-center rounded-[14px] border border-line bg-raised text-accent">
                 <Icon className="h-5 w-5" />
               </span>
-              <h3 className="mt-3 font-display text-base font-bold text-[#F7F2EE]">
+              <h3 className="mt-3 font-display text-base font-bold text-cream">
                 {title}
               </h3>
-              <p className="mt-1 text-sm leading-relaxed text-[#B8ABA3]">
+              <p className="mt-1 text-sm leading-relaxed text-muted">
                 {body}
               </p>
             </div>
@@ -423,10 +432,10 @@ export default async function Home() {
 
       {/* GUARANTEES — honest promises instead of invented reviews */}
       <section className="pt-12 sm:pt-14">
-        <h2 className="section-title font-display text-[24px] font-bold leading-tight tracking-tight text-[#F7F2EE] sm:text-[28px]">
+        <h2 className="section-title font-display text-[24px] font-bold leading-tight tracking-tight text-cream sm:text-[28px]">
           What you are promised on every order
         </h2>
-        <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#B8ABA3]">
+        <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
           We would rather make promises we control than display praise we
           cannot prove. These apply to every product in the shop.
         </p>
@@ -455,16 +464,16 @@ export default async function Home() {
           ].map(({ icon: Icon, title, body }) => (
             <div
               key={title}
-              className="card flex gap-3.5 rounded-[16px] border-[#2A2320] [background:#161211] p-5 shadow-none"
+              className="card flex gap-3.5 rounded-[20px] border-line bg-surface p-5 shadow-none"
             >
-              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] border border-[#2A2320] bg-[#1E1917] text-[#F97316]">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] border border-line bg-raised text-accent">
                 <Icon className="h-5 w-5" />
               </span>
               <div className="min-w-0">
-                <h3 className="font-display text-base font-bold text-[#F7F2EE]">
+                <h3 className="font-display text-base font-bold text-cream">
                   {title}
                 </h3>
-                <p className="mt-1 text-sm leading-relaxed text-[#B8ABA3]">
+                <p className="mt-1 text-sm leading-relaxed text-muted">
                   {body}
                 </p>
               </div>
@@ -475,25 +484,25 @@ export default async function Home() {
 
       {/* FAQ */}
       <section id="faq" className="mx-auto max-w-3xl scroll-mt-32 pt-12 sm:pt-14">
-        <h2 className="section-title font-display text-[24px] font-bold leading-tight tracking-tight text-[#F7F2EE] sm:text-[28px]">
+        <h2 className="section-title font-display text-[24px] font-bold leading-tight tracking-tight text-cream sm:text-[28px]">
           Before you ask us on WhatsApp
         </h2>
-        <p className="mt-2 text-sm leading-relaxed text-[#B8ABA3]">
+        <p className="mt-2 text-sm leading-relaxed text-muted">
           The questions buyers actually send us, answered plainly.
         </p>
-        <div className="mt-5 divide-y divide-[#2A2320] rounded-[16px] border border-[#2A2320] bg-[#161211] px-5">
+        <div className="mt-5 divide-y divide-line rounded-[20px] border border-line bg-surface px-5">
           {FAQS.map((f) => (
             <details key={f.q} className="group">
-              <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-4 py-3.5 text-[15px] font-bold text-[#F7F2EE]">
+              <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-4 py-3.5 text-[15px] font-bold text-cream">
                 {f.q}
                 <span
                   aria-hidden="true"
-                  className="grid h-7 w-7 shrink-0 place-items-center rounded-[8px] border border-[#2A2320] bg-[#1E1917] text-base font-normal leading-none text-[#F97316]"
+                  className="grid h-7 w-7 shrink-0 place-items-center rounded-[8px] border border-line bg-raised text-base font-normal leading-none text-accent"
                 >
                   +
                 </span>
               </summary>
-              <p className="max-w-2xl pb-4 text-sm leading-relaxed text-[#B8ABA3]">
+              <p className="max-w-2xl pb-4 text-sm leading-relaxed text-muted">
                 {f.a}
               </p>
             </details>
@@ -503,13 +512,13 @@ export default async function Home() {
 
       {/* CLOSING PANEL */}
       <section className="pt-12 sm:pt-14">
-        <div className="rounded-[16px] border border-[#2A2320] bg-gradient-to-br from-[#2A1A0E] via-[#161211] to-[#0B0908] px-5 py-8 sm:px-8">
+        <div className="rounded-[20px] border border-line bg-raised px-5 py-8 sm:px-8">
           <div className="flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-center">
             <div className="max-w-xl">
-              <h2 className="font-display text-2xl font-bold leading-snug tracking-tight text-[#F7F2EE] sm:text-3xl">
+              <h2 className="font-display text-2xl font-bold leading-snug tracking-tight text-cream sm:text-3xl">
                 Still paying dollar prices for tools you use every day?
               </h2>
-              <p className="mt-2 text-[15px] leading-relaxed text-[#B8ABA3]">
+              <p className="mt-2 text-[15px] leading-relaxed text-muted">
                 Open a free account, check the naira price on the shelf, and
                 let the shop deliver while you get on with your day.
               </p>

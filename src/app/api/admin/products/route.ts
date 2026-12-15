@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isAdmin } from "@/lib/admin-auth";
 import { createProduct, listProducts, stockByVariant } from "@/lib/store";
+import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +35,10 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const blocked = enforceRateLimits([
+    { key: `admin-products:ip:${clientIp(req)}`, rule: { limit: 120, windowMs: 15 * 60_000 } },
+  ]);
+  if (blocked) return rateLimitedResponse(blocked);
   try {
     const product = await createProduct(await req.json());
     return NextResponse.json({ ok: true, product }, { status: 201 });

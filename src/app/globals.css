@@ -7,8 +7,8 @@
    accent used sparingly (never big orange blocks), small soft
    shadows. Chrome-Android safety rails, non-negotiable:
    no backdrop blur/filter, no glow/shimmer, no mix-blend, no
-   view-transition snapshots, no transform on the whole-page
-   wrapper, no large shadows. Motion is short and one-shot
+   view-transition snapshots, page wrapper transform is a 220ms one-shot that is
+   removed on animationend, no large shadows. Motion is short and one-shot
    (skeleton pulse + button spinner excepted), and fully off for
    reduced-motion and low-end devices ([data-low-end], layout). */
 :root {
@@ -17,13 +17,13 @@
   --surface: #161211;
   --raised: #1e1917;
   --line: #2a2320;
+  --line-strong: #3d332e;
   --text: #f7f2ee;
   --muted: #b8aba3;
   --faint: #8d7f77; /* large text / labels only */
   --accent: #f97316;
   --accent-strong: #ea580c;
   --on-accent: #1a0e04; /* 6.76:1 on --accent (white is 2.80:1) */
-  --gold: #f5b544;
   --success: #34d399;
   --error: #f87171;
   --pending: #f5b544;
@@ -43,7 +43,7 @@ body {
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
 @layer components {
-  /* Buttons: 12px radius, 48px min height. Primary is solid orange
+  /* Buttons: 14px radius, 48px min height. Primary is solid orange
      with dark text; secondary is outlined raised; ghost is bare. */
   .btn-primary { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-accent px-5 py-3 text-sm font-bold text-on-accent shadow-card transition duration-150 hover:bg-accent-strong active:scale-[.98] disabled:cursor-not-allowed disabled:bg-raised disabled:text-faint disabled:shadow-none; }
   .btn-accent { @apply btn-primary; }
@@ -51,7 +51,7 @@ body {
   .btn-ghost { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-line bg-transparent px-5 py-3 text-sm font-semibold text-cream transition duration-150 hover:border-accent/60 hover:bg-raised active:scale-[.98] disabled:cursor-not-allowed disabled:text-faint; }
   .btn-white { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-cream px-5 py-3 text-sm font-bold text-base shadow-card transition duration-150 hover:bg-white active:scale-[.98] disabled:cursor-not-allowed disabled:bg-raised disabled:text-faint; }
 
-  /* Surfaces: card = surface + 1px border + 16px radius. */
+  /* Surfaces: card = surface + 1px border + 20px radius. */
   .card { @apply rounded-xl border border-line bg-surface shadow-card; }
   .surface { @apply rounded-xl border border-line bg-surface; }
   .raised { @apply rounded-xl border border-line bg-raised; }
@@ -73,7 +73,7 @@ body {
   .chip-active { @apply border-accent bg-accent font-bold text-on-accent hover:text-on-accent; }
   .badge { @apply inline-flex items-center gap-1 rounded-full border border-line bg-raised px-2.5 py-1 text-[11px] font-bold text-muted; }
   .badge-accent { @apply border-accent/40 bg-accent/10 text-accent; }
-  .badge-gold { @apply border-gold/40 bg-gold/10 text-gold; }
+  .badge-pending { @apply border-pending/40 bg-pending/10 text-pending; }
   .badge-success { @apply border-success/40 bg-success/10 text-success; }
   .badge-error { @apply border-error/40 bg-error/10 text-error; }
   .instant-pill { @apply inline-flex items-center gap-1 rounded-full border border-accent/40 bg-accent/10 px-2.5 py-[3px] text-[10px] font-bold uppercase tracking-wide text-accent; }
@@ -104,7 +104,7 @@ body {
 
   /* Skeleton: opacity pulse only, on raised. Off under
      reduced-motion / low-end via the rules below. */
-  .skeleton { border-radius: 12px; background: var(--raised); user-select: none; animation: skeletonPulse 1.4s ease-in-out infinite; }
+  .skeleton { border-radius: 14px; background: var(--raised); user-select: none; animation: skeletonPulse 1.4s ease-in-out infinite; }
 
   /* Avatar: quiet raised disc, thin orange ring, cream initial. */
   .avatar-orb {
@@ -115,9 +115,8 @@ body {
   }
 }
 
-/* Brand "D" orb: restrained — one simple orange gradient, a thin
-   ring, one small shadow, dark letter (contrast). No gloss dome,
-   no glow halo, no entrance/hover animation. */
+/* Brand "D" orb: solid orange, a thin ring, one small shadow,
+   dark letter (contrast). No gloss, no halo, no animation. */
 .logo-mark {
   position: relative;
   display: grid;
@@ -128,7 +127,7 @@ body {
   font-family: var(--font-display), "Plus Jakarta Sans", sans-serif;
   font-weight: 800;
   line-height: 1;
-  background: linear-gradient(145deg, #f97316 0%, #ea580c 100%);
+  background: var(--accent);
   border: 1px solid rgba(247,242,238,.28);
   box-shadow: 0 1px 3px rgba(0,0,0,.4);
 }
@@ -136,17 +135,42 @@ body {
 
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes skeletonPulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
-@keyframes pageFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pageFadeRise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes fadeInSoft { from { opacity: 0; } to { opacity: 1; } }
+@keyframes staggerIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes toastIn { from { opacity: 0; transform: translateY(-16px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes tickPop { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: scale(1); } }
 
-/* Page entrance: 150ms opacity only, main content only (wrapper
-   inside <main>; header/nav/float outside it). No transform, so it
-   can never trap fixed/sticky chrome. PageTransition skips
-   /account/wallet + auth routes and cleans the class up. */
-.page-fade { animation: pageFade 150ms ease-out both; }
+/* Page entrance: 220ms fade + 12px rise, main content only
+   (wrapper inside <main>; header/bottom nav/float outside it and
+   stay fixed + solid). The class is removed on animationend
+   (timeout fallback in PageTransition), so the transform never
+   lingers to trap fixed descendants. Skipped on /account/wallet
+   + auth routes, reduced-motion and low-end. */
+.page-fade { animation: pageFadeRise 220ms ease-out both; }
+
+/* Skeleton screens fade in gently; the real content then swaps
+   in under the same page-fade, so there is no blank flash. */
+.skeleton-enter { animation: fadeInSoft 180ms ease-out both; }
+
+/* List stagger: first 8 items only (inline --stagger-delay,
+   30ms steps), one-shot opacity + transform. */
+.stagger-item { animation: staggerIn 220ms ease-out both; animation-delay: var(--stagger-delay, 0ms); }
+
+/* Toast: slide from top, one-shot; leaving reverses via class. */
+.toast-item { animation: toastIn 240ms ease-out both; }
+.toast-leaving { animation: none; opacity: 0; transform: translateY(-12px); transition: opacity 200ms ease-out, transform 200ms ease-out; }
+
+/* AsyncButton success tick. */
+.tick-pop { animation: tickPop 200ms ease-out both; }
+
+/* Auth step progress line: scaleX only. */
+.step-progress { transform-origin: left; transition: transform 260ms ease-out; }
 
 /* Loading button spinner. */
 .btn-loading, :where(button, a)[aria-busy="true"] { cursor: progress; }
-.btn-loading::after, :where(button, a)[aria-busy="true"]::after {
+/* AsyncButton renders its own spinner; never add a second one. */
+.btn-loading::after, :where(button, a)[aria-busy="true"]:not(.async-btn)::after {
   content: "";
   display: inline-block;
   width: 1em; height: 1em;
@@ -198,7 +222,7 @@ select { appearance: auto; -webkit-appearance: auto; }
     transition: none !important;
     animation: none !important;
   }
-  .btn-loading::after, :where(button, a)[aria-busy="true"]::after,
+  .btn-loading::after, :where(button, a)[aria-busy="true"]:not(.async-btn)::after,
   .animate-spin { animation: spin .7s linear infinite !important; }
 }
 html[data-low-end] { scroll-behavior: auto; }
@@ -207,5 +231,5 @@ html[data-low-end] *, html[data-low-end] *::before, html[data-low-end] *::after 
   animation: none !important;
 }
 html[data-low-end] .btn-loading::after,
-html[data-low-end] :where(button, a)[aria-busy="true"]::after,
+html[data-low-end] :where(button, a)[aria-busy="true"]:not(.async-btn)::after,
 html[data-low-end] .animate-spin { animation: spin .7s linear infinite !important; }

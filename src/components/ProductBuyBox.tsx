@@ -4,7 +4,9 @@ import { useRouter } from "next/navigation";
 import type { Product } from "@/lib/types";
 import { formatNgn } from "@/lib/data";
 import { useCart } from "./CartProvider";
-import { BagIcon, BoltIcon, CheckIcon, LockIcon, ShieldIcon } from "./icons";
+import { BagIcon, BoltIcon, LockIcon, ShieldIcon } from "./icons";
+import AsyncButton from "./AsyncButton";
+import { useToast } from "./Toast";
 
 export default function ProductBuyBox({
   product,
@@ -15,6 +17,7 @@ export default function ProductBuyBox({
 }) {
   const { add } = useCart();
   const router = useRouter();
+  const toast = useToast();
   const firstAvailable =
     product.variants.find((v) => (stock[v.id] ?? 0) > 0) ?? product.variants[0];
   const [selected, setSelected] = useState(firstAvailable?.id ?? "");
@@ -22,7 +25,7 @@ export default function ProductBuyBox({
 
   if (product.variants.length === 0)
     return (
-      <div className="card rounded-[16px] border-[#2A2320] [background:#161211] p-5 text-sm font-medium text-[#B8ABA3] shadow-none">
+      <div className="card rounded-[20px] border-line bg-surface p-5 text-sm font-medium text-muted shadow-none">
         No plans are available right now — check back soon or ask on WhatsApp.
       </div>
     );
@@ -35,8 +38,8 @@ export default function ProductBuyBox({
     : 0;
 
   return (
-    <div className="card rounded-[16px] border-[#2A2320] [background:#161211] p-5 shadow-none sm:p-6">
-      <p className="label font-display text-sm font-bold tracking-tight text-[#F7F2EE]">
+    <div className="card rounded-[20px] border-line bg-surface p-5 shadow-none sm:p-6">
+      <p className="label font-display text-sm font-bold tracking-tight text-cream">
         Choose your plan
       </p>
       <div
@@ -57,20 +60,20 @@ export default function ProductBuyBox({
                 setSelected(v.id);
                 setAdded(false);
               }}
-              className={`rounded-[12px] border p-3.5 text-left transition-colors duration-150 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50 ${
+              className={`rounded-[14px] border p-3.5 text-left transition-colors duration-150 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50 ${
                 active
-                  ? "border-[#F97316] bg-[#1E1917]"
-                  : "border-[#2A2320] bg-[#0B0908] hover:border-[#F97316]/60"
+                  ? "border-accent bg-raised"
+                  : "border-line bg-base hover:border-accent/60"
               }`}
             >
-              <span className="block text-sm font-bold text-[#F7F2EE]">
+              <span className="block text-sm font-bold text-cream">
                 {v.label}
               </span>
-              <span className="money mt-0.5 block text-sm font-bold text-[#F7F2EE]">
+              <span className="money mt-0.5 block text-sm font-bold text-cream">
                 {formatNgn(v.priceNgn)}
               </span>
               <span
-                className={`mt-1 block text-[11px] font-semibold ${out ? "text-[#F87171]" : "text-[#34D399]"}`}
+                className={`mt-1 block text-[11px] font-semibold ${out ? "text-error" : "text-success"}`}
               >
                 {out ? "Sold out" : `${stock[v.id]} in stock`}
               </span>
@@ -82,26 +85,26 @@ export default function ProductBuyBox({
       <div className="mt-6 flex flex-wrap items-end gap-x-3 gap-y-1">
         <p
           key={variant.id}
-          className="money text-4xl font-extrabold tracking-tight text-[#F7F2EE]"
+          className="money text-4xl font-extrabold tracking-tight text-cream"
         >
           {formatNgn(variant.priceNgn)}
         </p>
         {variant.compareAtNgn && (
-          <p className="money pb-1.5 text-sm font-medium text-[#B8ABA3] line-through">
+          <p className="money pb-1.5 text-sm font-medium text-muted line-through">
             {formatNgn(variant.compareAtNgn)}
           </p>
         )}
         {save > 0 && (
-          <span className="badge mb-1.5 rounded-full border border-[#F5B544]/40 bg-[#1E1917] px-2.5 py-1 text-xs font-bold text-[#F5B544]">
+          <span className="badge mb-1.5 rounded-full border border-pending/40 bg-raised px-2.5 py-1 text-xs font-bold text-pending">
             Save {save}%
           </span>
         )}
       </div>
       <p
-        className={`mt-2 inline-flex items-center gap-1.5 text-sm font-semibold ${available ? "text-[#34D399]" : "text-[#F87171]"}`}
+        className={`mt-2 inline-flex items-center gap-1.5 text-sm font-semibold ${available ? "text-success" : "text-error"}`}
       >
         <span
-          className={`h-1.5 w-1.5 rounded-full ${available ? "bg-[#34D399]" : "bg-[#F87171]"}`}
+          className={`h-1.5 w-1.5 rounded-full ${available ? "bg-success" : "bg-error"}`}
         />
         {available
           ? "In stock — delivered to your email instantly"
@@ -111,7 +114,7 @@ export default function ProductBuyBox({
       <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
         <button
           disabled={!available}
-          className="btn-primary rounded-[12px] py-3.5 text-[15px] shadow-none [background:#F97316] hover:[background:#EA580C] active:scale-[.98] disabled:[background:#1E1917]"
+          className="btn-primary rounded-[14px] py-3.5 text-[15px] shadow-none bg-accent hover:bg-accent-strong active:scale-[.98] disabled:bg-raised"
           onClick={() => {
             add(variant.id);
             router.push("/checkout");
@@ -119,37 +122,32 @@ export default function ProductBuyBox({
         >
           <BoltIcon className="h-4 w-4" /> Buy now
         </button>
-        <button
+        <AsyncButton
           disabled={!available}
-          className="btn-secondary btn-ghost rounded-[12px] border-[#2A2320] bg-[#1E1917] py-3.5 text-[15px] font-bold text-[#F7F2EE] shadow-none hover:border-[#F97316]/60 active:scale-[.98] disabled:opacity-50"
+          success={added}
+          successLabel="Added to bag"
+          className="btn-secondary btn-ghost rounded-[14px] border-line bg-raised py-3.5 text-[15px] font-bold text-cream shadow-none hover:border-accent/60 active:scale-[.98] disabled:opacity-50"
           onClick={() => {
             add(variant.id);
             setAdded(true);
+            toast.success(`${product.name} (${variant.label}) added to your bag.`);
           }}
         >
-          {added ? (
-            <>
-              <CheckIcon className="h-4 w-4 text-[#34D399]" /> Added to bag
-            </>
-          ) : (
-            <>
-              <BagIcon className="h-4 w-4" /> Add to bag
-            </>
-          )}
-        </button>
+          <BagIcon className="h-4 w-4" /> Add to bag
+        </AsyncButton>
       </div>
 
-      <ul className="mt-5 space-y-2.5 border-t border-[#2A2320] pt-4 text-sm text-[#B8ABA3]">
+      <ul className="mt-5 space-y-2.5 border-t border-line pt-4 text-sm text-muted">
         <li className="flex gap-2">
-          <BoltIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#F97316]" />{" "}
+          <BoltIcon className="mt-0.5 h-4 w-4 shrink-0 text-accent" />{" "}
           {product.deliveryNote}
         </li>
         <li className="flex gap-2">
-          <ShieldIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#F97316]" />{" "}
+          <ShieldIcon className="mt-0.5 h-4 w-4 shrink-0 text-accent" />{" "}
           {product.warrantyDays}-day replacement warranty
         </li>
         <li className="flex gap-2">
-          <LockIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#F97316]" /> Secure
+          <LockIcon className="mt-0.5 h-4 w-4 shrink-0 text-accent" /> Secure
           payment via Paystack (card / transfer)
         </li>
       </ul>

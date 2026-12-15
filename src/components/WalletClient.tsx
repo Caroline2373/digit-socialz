@@ -1,7 +1,12 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { formatNgn } from "@/lib/data";
+import { formatKobo, formatNgn } from "@/lib/data";
+import BalanceCountUp from "./BalanceCountUp";
+import BottomSheet from "./BottomSheet";
+import AsyncButton from "./AsyncButton";
+import { useToast } from "./Toast";
+import { SkeletonRegion } from "./Skeleton";
 import {
   ArrowRightIcon,
   BoltIcon,
@@ -11,10 +16,11 @@ import {
   LockIcon,
   ReceiptIcon,
   ShieldIcon,
+  WalletIcon,
 } from "./icons";
 
 /**
- * Wallet page client: static balance, Paystack top-up (quick
+ * Wallet page client: one-shot count-up balance, Paystack top-up (quick
  * amounts + custom), and the transaction ledger. All money decisions
  * happen server-side (/api/wallet*); this only displays and submits.
  * Returning from Paystack with ?reference=wdep_… verifies the
@@ -49,15 +55,6 @@ const QUICK_AMOUNTS = [1000, 2500, 5000, 10000, 20000];
 const MIN_DEPOSIT = 100;
 const MAX_DEPOSIT = 500_000;
 
-const formatKobo = (kobo: number) => {
-  const sign = kobo < 0 ? "-" : "";
-  const abs = Math.abs(Math.round(kobo));
-  const rem = abs % 100;
-  return `${sign}₦${Math.floor(abs / 100).toLocaleString("en-NG")}${
-    rem ? `.${String(rem).padStart(2, "0")}` : ""
-  }`;
-};
-
 const TYPE_LABEL: Record<WalletTxn["type"], string> = {
   deposit: "Wallet deposit",
   payment: "Order payment",
@@ -72,7 +69,7 @@ const STATUS_LABEL: Record<WalletTxn["status"], string> = {
 };
 
 const STATUS_CLASS: Record<WalletTxn["status"], string> = {
-  pending: "badge status-pending border border-gold/30 bg-gold/10 text-gold",
+  pending: "badge status-pending border border-pending/30 bg-pending/10 text-pending",
   successful: "badge status-success border border-success/30 bg-success/10 text-success",
   failed: "badge status-error border border-error/30 bg-error/10 text-error",
 };
@@ -86,32 +83,6 @@ const formatDate = (iso: string) =>
     minute: "2-digit",
     timeZone: "Africa/Lagos",
   }).format(new Date(iso));
-
-function WalletIcon({ className = "h-5 w-5" }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="square"
-      strokeLinejoin="miter"
-      className={className}
-      aria-hidden="true"
-    >
-      <path d="M3 7a2 2 0 0 1 2-2h13a1 1 0 0 1 1 1v2" />
-      <path d="M3 7v10a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2z" />
-      <path d="M16.5 14h.01" strokeWidth="2.5" />
-    </svg>
-  );
-}
-
-/** Static balance: the old rAF count-up repainted text every frame
- * and, combined with the gradient/shadow card, corrupted tiles on
- * low-end Android while scrolling. Paint once, never animate money. */
-function StaticBalance({ balanceKobo }: { balanceKobo: number }) {
-  return <span className="money">{formatKobo(balanceKobo)}</span>;
-}
 
 type Banner = { kind: "success" | "pending" | "error"; message: string } | null;
 
@@ -138,6 +109,8 @@ export default function WalletClient({
       : null,
   );
   const [amount, setAmount] = useState("");
+  const [amountSheetOpen, setAmountSheetOpen] = useState(false);
+  const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [verifying, setVerifying] = useState(Boolean(initialReference));
@@ -275,6 +248,7 @@ export default function WalletClient({
     }
     setBusy(true);
     setBanner(null);
+    toast.success(`Starting your ${formatNgn(amountNgn)} top-up…`);
     try {
       const res = await fetch("/api/wallet/deposit", {
         method: "POST",
@@ -304,16 +278,16 @@ export default function WalletClient({
         kind: "success",
         message: `Deposit successful — ${formatNgn(amountNgn)} added to your wallet.`,
       });
+      toast.success(`Deposit successful — ${formatNgn(amountNgn)} added.`);
       setAmount("");
       await loadWallet();
     } catch (err) {
-      setBanner({
-        kind: "error",
-        message:
-          err instanceof Error
-            ? err.message
-            : "Something went wrong. Please try again.",
-      });
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Something went wrong. Please try again.";
+      setBanner({ kind: "error", message });
+      toast.error(message);
     } finally {
       setBusy(false);
     }
@@ -321,11 +295,11 @@ export default function WalletClient({
 
   if (loading) {
     return (
-      <div aria-label="Loading your wallet">
-        <div className="skeleton h-9 w-44" />
-        <div className="skeleton mt-6 h-44 rounded-xl" />
-        <div className="skeleton mt-4 h-64 rounded-xl" />
-      </div>
+      <SkeletonRegion label="Loading your wallet">
+        <div aria-hidden="true" className="skeleton h-9 w-44" />
+        <div aria-hidden="true" className="skeleton mt-6 h-44 rounded-xl" />
+        <div aria-hidden="true" className="skeleton mt-4 h-64 rounded-xl" />
+      </SkeletonRegion>
     );
   }
 
@@ -398,7 +372,7 @@ export default function WalletClient({
             banner.kind === "success"
               ? "border border-success/30 bg-success/10 text-cream"
               : banner.kind === "pending"
-                ? "border border-gold/30 bg-gold/10 text-gold"
+                ? "border border-pending/30 bg-pending/10 text-pending"
                 : "border border-error/30 bg-error/10 text-error"
           }`}
         >
@@ -440,13 +414,13 @@ export default function WalletClient({
       ) : (
         <>
           {/* Balance */}
-          <section className="mt-6 rounded-2xl border border-line bg-[linear-gradient(135deg,rgba(249,115,22,0.16)_0%,#161211_58%)] p-6 sm:p-7">
+          <section className="mt-6 rounded-2xl border border-line bg-raised p-6 sm:p-7">
             <div>
               <p className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.18em] text-accent">
                 <WalletIcon className="h-4 w-4" /> Wallet balance
               </p>
               <p className="money mt-2 text-[40px] font-extrabold leading-none tracking-tight text-cream sm:text-5xl">
-                <StaticBalance balanceKobo={balanceKobo} />
+                <BalanceCountUp balanceKobo={balanceKobo} />
               </p>
               <p className="mt-2.5 truncate text-sm text-muted">
                 {email}
@@ -510,6 +484,14 @@ export default function WalletClient({
                   );
                 })}
               </div>
+              <button
+                type="button"
+                className="btn-ghost mt-3 w-full sm:hidden"
+                aria-haspopup="dialog"
+                onClick={() => setAmountSheetOpen(true)}
+              >
+                Choose a quick amount
+              </button>
               <div className="mt-4">
                 <label className="label" htmlFor="wallet-amount">
                   Amount (₦)
@@ -548,17 +530,17 @@ export default function WalletClient({
                   ) : null}
                 </p>
               </div>
-              <button
-                disabled={busy || !amountValid}
+              <AsyncButton
+                busy={busy}
+                busyLabel="Processing…"
+                disabled={!amountValid}
                 className="btn-primary mt-5 w-full py-3.5 text-[15px]"
               >
                 <LockIcon className="h-4 w-4" />
-                {busy
-                  ? "Processing…"
-                  : amountValid
-                    ? `Top up ${formatNgn(amountNgn)} with Paystack`
-                    : "Top up with Paystack"}
-              </button>
+                {amountValid
+                  ? `Top up ${formatNgn(amountNgn)} with Paystack`
+                  : "Top up with Paystack"}
+              </AsyncButton>
               <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs leading-relaxed text-muted">
                 <ShieldIcon className="h-3.5 w-3.5 shrink-0 text-accent" />
                 Wallet money can only be spent in this store and never expires.
@@ -592,7 +574,7 @@ export default function WalletClient({
           </div>
         ) : (
           <ul className="mt-4 space-y-2.5">
-            {transactions.map((txn) => {
+            {transactions.map((txn, i) => {
               const credit = txn.amountKobo > 0;
               const row = (
                 <>
@@ -646,7 +628,15 @@ export default function WalletClient({
                 </>
               );
               return (
-                <li key={txn.id}>
+                <li
+                  key={txn.id}
+                  className={i < 8 ? "stagger-item" : undefined}
+                  style={
+                    i < 8
+                      ? ({ "--stagger-delay": `${i * 30}ms` } as React.CSSProperties)
+                      : undefined
+                  }
+                >
                   {txn.orderCode ? (
                     <Link
                       href={`/account/orders/${encodeURIComponent(txn.orderCode)}`}
@@ -666,17 +656,47 @@ export default function WalletClient({
         )}
         {wallet?.hasMore && transactions.length > 0 ? (
           <div className="mt-5 text-center">
-            <button
+            <AsyncButton
               type="button"
               onClick={loadMore}
-              disabled={loadingMore}
+              busy={loadingMore}
+              busyLabel="Loading…"
               className="btn-ghost px-6 py-3 disabled:bg-raised disabled:text-faint"
             >
-              {loadingMore ? "Loading…" : "Load older activity"}
-            </button>
+              Load older activity
+            </AsyncButton>
           </div>
         ) : null}
       </section>
+      <BottomSheet
+        open={amountSheetOpen}
+        onClose={() => setAmountSheetOpen(false)}
+        title="Choose top-up amount"
+      >
+        <div className="grid grid-cols-2 gap-2.5" role="group" aria-label="Quick top-up amounts">
+          {QUICK_AMOUNTS.map((quick) => (
+            <button
+              key={quick}
+              type="button"
+              aria-pressed={amountNgn === quick}
+              onClick={() => {
+                setAmount(String(quick));
+                setAmountSheetOpen(false);
+                document
+                  .getElementById("top-up")
+                  ?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }}
+              className={`chip money min-h-12 px-3 text-base ${amountNgn === quick ? "chip-active" : ""}`}
+            >
+              {formatNgn(quick)}
+            </button>
+          ))}
+        </div>
+        <p className="mt-3 text-center text-[13px] text-muted">
+          Or enter any whole amount from {formatNgn(MIN_DEPOSIT)} to{" "}
+          {formatNgn(MAX_DEPOSIT)} in the form.
+        </p>
+      </BottomSheet>
     </div>
   );
 }

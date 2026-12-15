@@ -1,7 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { CheckIcon, CopyIcon } from "./icons";
+import { useToast } from "./Toast";
 export default function CopyButton({ text }: { text: string }) {
+  const toast = useToast();
   const [done, setDone] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Clear the reset timer on unmount / repeat taps so it never sets
@@ -20,15 +22,17 @@ export default function CopyButton({ text }: { text: string }) {
         try {
           await navigator.clipboard.writeText(text);
         } catch {
+          toast.error("Copy failed — select the text and copy it manually.");
           return; /* clipboard unavailable: do not claim success */
         }
+        toast.success("Copied to clipboard.");
         setDone(true);
         if (timer.current) clearTimeout(timer.current);
         timer.current = setTimeout(() => setDone(false), 2000);
       }}
     >
       {done ? (
-        <CheckIcon className="h-3.5 w-3.5" />
+        <CheckIcon className="tick-pop h-3.5 w-3.5" />
       ) : (
         <CopyIcon className="h-3.5 w-3.5" />
       )}
