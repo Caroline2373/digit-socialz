@@ -23,9 +23,13 @@ export default {
         lift: "0 18px 44px rgba(0,0,0,.45)",
       },
       keyframes: {
+        // NOTE: no transform here. A retained transform (animation fill
+        // "both") makes the wrapper a containing block for fixed
+        // descendants, collapsing the full-screen auth shell to a
+        // zero-height strip — login/signup rendered invisibly.
         pageIn: {
-          from: { opacity: "0", transform: "translateY(10px)" },
-          to: { opacity: "1", transform: "translateY(0)" },
+          from: { opacity: "0" },
+          to: { opacity: "1" },
         },
         fadeIn: { from: { opacity: "0" }, to: { opacity: "1" } },
         drawerIn: {

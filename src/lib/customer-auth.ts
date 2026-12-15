@@ -218,6 +218,10 @@ function signupError(status: number, json: any): AuthResult {
     return { ok: false, status: 400, error: "That password was not accepted. Use at least 8 characters and try again." };
   if (msg.includes("email") && (msg.includes("invalid") || msg.includes("format")))
     return { ok: false, status: 400, error: "Enter a valid email address." };
+  if (msg.includes("confirmation") || msg.includes("sending") || msg.includes("smtp") || msg.includes("email rate"))
+    return { ok: false, status: 502, error: "We could not send the confirmation email. Please wait a few minutes and try again, or message support on WhatsApp." };
+  if (msg.includes("not authorized") || msg.includes("unauthorized") || status === 401 || status === 403 && msg.includes("api"))
+    return { ok: false, status: 502, error: "Account sign-up is temporarily unavailable. Please try again later or message support on WhatsApp." };
   if (msg.includes("signups not allowed") || msg.includes("signup is disabled"))
     return { ok: false, status: 403, error: "Account sign-up is currently unavailable. Please try again later." };
   return { ok: false, status: 400, error: "Could not create your account. Please check your details and try again." };

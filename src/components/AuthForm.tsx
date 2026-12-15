@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRightIcon, BoltIcon, HeadsetIcon, LockIcon, ShieldIcon } from "./icons";
 import { whatsappLink } from "@/lib/data";
 
@@ -14,9 +14,9 @@ import { whatsappLink } from "@/lib/data";
  */
 export function AuthShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="fixed inset-0 z-[60] overflow-y-auto bg-ink">
-      <div aria-hidden className="pointer-events-none fixed -right-32 -top-32 h-96 w-96 rounded-full bg-flame-600/20 blur-3xl" />
-      <div aria-hidden className="pointer-events-none fixed -bottom-40 -left-32 h-96 w-96 rounded-full bg-amber-500/10 blur-3xl" />
+    <div className="fixed left-0 top-0 z-[60] h-[100dvh] w-full overflow-y-auto bg-ink">
+      <div aria-hidden className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full bg-flame-600/20 blur-3xl" />
+      <div aria-hidden className="pointer-events-none absolute -bottom-40 -left-32 h-96 w-96 rounded-full bg-amber-500/10 blur-3xl" />
       <div className="relative mx-auto flex min-h-full w-full max-w-xl flex-col px-5 py-6 sm:px-8">
         <div className="flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2" aria-label="Digit Socialz home">
@@ -32,7 +32,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
             Back to site
           </Link>
         </div>
-        <div className="flex flex-1 flex-col justify-center py-10">{children}</div>
+        <div className="flex flex-1 flex-col justify-center py-6">{children}</div>
         <p className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 pb-2 text-[11px] font-semibold text-zinc-500">
           <span className="inline-flex items-center gap-1.5"><LockIcon className="h-3.5 w-3.5 text-flame-400" /> Secure Paystack payment</span>
           <span className="inline-flex items-center gap-1.5"><BoltIcon className="h-3.5 w-3.5 text-flame-400" /> Instant delivery</span>
@@ -48,7 +48,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
 }
 
 const inputCls =
-  "h-[54px] w-full rounded-2xl border border-white/[.1] bg-white/[.04] px-4 text-base text-white placeholder-zinc-400 outline-none transition duration-300 focus:border-flame-500/70 focus:bg-white/[.06] focus:ring-4 focus:ring-flame-500/15";
+  "h-[54px] w-full rounded-2xl border border-white/20 bg-white/[.06] px-4 text-base text-white placeholder-zinc-400 outline-none transition duration-300 focus:border-flame-500/70 focus:bg-white/[.06] focus:ring-4 focus:ring-flame-500/15";
 const labelCls = "mb-2 block text-[13px] font-bold text-zinc-300";
 
 export default function AuthForm({
@@ -72,6 +72,11 @@ export default function AuthForm({
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
+  const alertRef = useRef<HTMLDivElement>(null);
+  // Errors/info must never be missed below the fold on a phone.
+  useEffect(() => {
+    if (error || info) alertRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [error, info]);
 
   const phoneValid = /^(\+?234|0)?\d{10}$/.test(phone.replace(/[\s-]/g, ""));
 
@@ -161,7 +166,7 @@ export default function AuthForm({
   );
 
   const alerts = (
-    <>
+    <div ref={alertRef} className="space-y-3 empty:hidden">
       {error && (
         <p role="alert" className="rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-300">
           {error}
@@ -172,7 +177,7 @@ export default function AuthForm({
           {info}
         </p>
       )}
-    </>
+    </div>
   );
 
   return (
@@ -258,7 +263,7 @@ export default function AuthForm({
             </div>
             <div>
               <label htmlFor="auth-phone" className={labelCls}>Phone / WhatsApp number</label>
-              <div className="flex overflow-hidden rounded-2xl border border-white/[.1] bg-white/[.04] transition duration-300 focus-within:border-flame-500/70 focus-within:ring-4 focus-within:ring-flame-500/15">
+              <div className="flex overflow-hidden rounded-2xl border border-white/20 bg-white/[.06] transition duration-300 focus-within:border-flame-500/70 focus-within:ring-4 focus-within:ring-flame-500/15">
                 <span className="grid shrink-0 place-items-center border-r border-white/[.08] bg-white/[.03] px-4 text-[15px] font-bold text-zinc-300">
                   +234
                 </span>
