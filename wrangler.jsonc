@@ -21,7 +21,12 @@
   ],
   "observability": {
     "enabled": true
-  }
+  },
+  // CRITICAL: plain-text vars are managed in the Cloudflare dashboard.
+  // Without keep_vars, every wrangler deploy deletes dashboard vars
+  // (secrets survive, vars don't) — this wiped SUPABASE_URL etc. on
+  // the 2026-12-15 wallet deploy. Never remove this.
+  "keep_vars": true
   // No R2/KV/D1 bindings: the store is fully dynamic (force-dynamic
   // pages, Supabase for data) and uses the static-assets incremental
   // cache — see open-next.config.ts. Nothing extra to provision.

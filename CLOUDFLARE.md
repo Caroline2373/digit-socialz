@@ -57,6 +57,11 @@ Settings → Variables and Secrets**. Add secrets as type **Secret**,
 the rest as plain text. Also add the `NEXT_PUBLIC_*` ones as
 **build variables** if the dashboard separates build/runtime vars.
 
+> ⚠️ `wrangler.jsonc` sets `"keep_vars": true` — never remove it.
+> Without it, every deploy deletes plain-text dashboard variables
+> (secrets survive), which silently broke Supabase/Paystack-public/
+> email config on 2026-12-15 until the vars were re-added.
+
 | Name | Type | Notes |
 | --- | --- | --- |
 | `NEXT_PUBLIC_SITE_NAME` | text | `Digit Socialz` |
