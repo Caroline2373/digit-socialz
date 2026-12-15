@@ -7,7 +7,7 @@ import { deliveriesForOrder, findVariant, getOrderForEmail } from "@/lib/store";
 import type { OrderStatus } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Order details — Digit Socialz" };
+export const metadata = { title: "Order details" };
 
 const STATUS_LABEL: Record<OrderStatus, string> = {
   pending_payment: "Pending payment",
@@ -18,11 +18,11 @@ const STATUS_LABEL: Record<OrderStatus, string> = {
 };
 
 const STATUS_CLASS: Record<OrderStatus, string> = {
-  pending_payment: "border-amber-200 bg-amber-50 text-amber-700",
-  paid: "border-zinc-200 bg-zinc-50 text-zinc-700",
-  delivered: "border-emerald-200 bg-emerald-50 text-emerald-700",
-  failed: "border-red-200 bg-red-50 text-red-700",
-  refunded: "border-zinc-200 bg-zinc-50 text-zinc-700",
+  pending_payment: "bg-amber-400/10 text-amber-300 ring-amber-400/25",
+  paid: "bg-sky-400/10 text-sky-300 ring-sky-400/25",
+  delivered: "bg-flame-500/15 text-flame-300 ring-flame-500/30",
+  failed: "bg-red-500/10 text-red-300 ring-red-500/25",
+  refunded: "bg-white/[.06] text-zinc-300 ring-white/10",
 };
 
 const formatDate = (iso: string) =>
@@ -66,17 +66,17 @@ export default async function AccountOrderPage({
   );
 
   return (
-    <div className="mx-auto max-w-3xl py-10 sm:py-14">
-      <Link href="/account" className="text-sm font-medium text-zinc-500 hover:text-zinc-900">
-        ← Back to my account
+    <div className="mx-auto max-w-3xl pt-6 sm:pt-8">
+      <Link href="/account" className="text-sm font-bold text-zinc-400 transition hover:text-flame-300">
+        ← Back to My purchases
       </Link>
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">
+        <h1 className="text-2xl font-extrabold tracking-tight text-white">
           Order {order.id}
         </h1>
         <span
-          className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${STATUS_CLASS[order.status]}`}
+          className={`inline-flex rounded-full px-3 py-1 text-xs font-extrabold ring-1 ring-inset ${STATUS_CLASS[order.status]}`}
         >
           {STATUS_LABEL[order.status]}
         </span>
@@ -86,33 +86,33 @@ export default async function AccountOrderPage({
       </p>
 
       <div className="card mt-6 p-6">
-        <h2 className="font-semibold tracking-tight text-zinc-900">Items</h2>
-        <ul className="mt-4 divide-y divide-zinc-100">
+        <h2 className="font-extrabold tracking-tight text-white">Items</h2>
+        <ul className="mt-4 divide-y divide-white/[.06]">
           {order.items.map((item, idx) => (
             <li key={`${item.variantId}-${idx}`} className="flex items-start justify-between gap-4 py-3">
               <div>
-                <p className="text-sm font-medium text-zinc-900">
+                <p className="text-sm font-bold text-white">
                   {item.productName} · {item.variantLabel}
                 </p>
                 <p className="text-sm text-zinc-500">
                   {formatNgn(item.unitPriceNgn)} × {item.qty}
                 </p>
               </div>
-              <p className="text-sm font-medium text-zinc-900">
+              <p className="text-sm font-bold text-white">
                 {formatNgn(item.unitPriceNgn * item.qty)}
               </p>
             </li>
           ))}
         </ul>
-        <div className="mt-2 flex items-center justify-between border-t border-zinc-200 pt-4">
-          <p className="text-sm font-medium text-zinc-600">Total</p>
-          <p className="font-semibold text-zinc-900">{formatNgn(order.totalNgn)}</p>
+        <div className="mt-2 flex items-center justify-between border-t border-white/[.07] pt-4">
+          <p className="text-sm font-semibold text-zinc-400">Total</p>
+          <p className="font-extrabold text-white">{formatNgn(order.totalNgn)}</p>
         </div>
       </div>
 
       {deliveryViews.length > 0 ? (
         <div className="mt-8">
-          <h2 className="text-lg font-semibold tracking-tight text-zinc-900">
+          <h2 className="text-lg font-extrabold tracking-tight text-white">
             Your delivered account{deliveryViews.length > 1 ? "s" : ""}
           </h2>
           <p className="mt-1 text-sm text-zinc-500">
@@ -126,7 +126,7 @@ export default async function AccountOrderPage({
           </div>
         </div>
       ) : (
-        <div className="card mt-8 p-6 text-sm text-zinc-600">
+        <div className="card mt-8 p-6 text-sm leading-relaxed text-zinc-400">
           {order.status === "pending_payment"
             ? "Payment has not been confirmed yet. Once it is, your account details will appear here and be emailed to you."
             : order.status === "failed"
@@ -141,7 +141,7 @@ export default async function AccountOrderPage({
           href={whatsappLink(`Hi! I need help with order ${order.id}.`)}
           target="_blank"
           rel="noreferrer"
-          className="font-medium text-zinc-900 underline underline-offset-2"
+          className="font-extrabold text-flame-400 transition hover:text-flame-300"
         >
           {WHATSAPP_DISPLAY}
         </a>

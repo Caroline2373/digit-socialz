@@ -1,17 +1,16 @@
 /**
- * Clean product visual: initials on a soft tinted tile.
- * Replaces the old oversized emoji-on-gradient art. Tint is derived
- * deterministically from the product name so it is stable per product.
+ * Vibrant brand tile: product initials on a rich gradient.
+ * Deterministic per product name so colours stay stable.
  */
-const TINTS = [
-  "bg-emerald-50 text-emerald-800",
-  "bg-teal-50 text-teal-800",
-  "bg-sky-50 text-sky-800",
-  "bg-indigo-50 text-indigo-800",
-  "bg-violet-50 text-violet-800",
-  "bg-rose-50 text-rose-800",
-  "bg-amber-50 text-amber-800",
-  "bg-lime-50 text-lime-800",
+const GRADIENTS = [
+  "from-orange-500 via-flame-500 to-amber-400",
+  "from-rose-500 via-orange-500 to-amber-400",
+  "from-violet-600 via-fuchsia-500 to-orange-400",
+  "from-sky-500 via-blue-600 to-violet-600",
+  "from-emerald-500 via-teal-500 to-sky-500",
+  "from-fuchsia-600 via-pink-500 to-orange-400",
+  "from-amber-500 via-orange-600 to-red-500",
+  "from-indigo-500 via-violet-600 to-fuchsia-500",
 ];
 
 export function initials(name: string): string {
@@ -21,23 +20,27 @@ export function initials(name: string): string {
   return (words[0][0] + words[1][0]).toUpperCase();
 }
 
-export function tintFor(name: string): string {
+export function gradientFor(name: string): string {
   let h = 0;
   for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return TINTS[h % TINTS.length];
+  return GRADIENTS[h % GRADIENTS.length];
 }
+
+/** Back-compat alias (older imports). */
+export const tintFor = gradientFor;
 
 export default function ProductTile({
   name, size = "md", className = "",
 }: { name: string; size?: "sm" | "md" | "lg"; className?: string }) {
   const dims =
-    size === "lg" ? "h-24 w-24 rounded-3xl text-4xl" :
-    size === "sm" ? "h-11 w-11 rounded-xl text-sm" :
-    "h-16 w-16 rounded-2xl text-xl";
+    size === "lg" ? "h-24 w-24 rounded-[1.7rem] text-4xl" :
+    size === "sm" ? "h-10 w-10 rounded-xl text-[13px]" :
+    "h-14 w-14 rounded-2xl text-lg";
   return (
     <span aria-hidden="true"
-      className={`grid shrink-0 place-items-center font-bold tracking-tight ${dims} ${tintFor(name)} ${className}`}>
-      {initials(name)}
+      className={`relative grid shrink-0 place-items-center overflow-hidden bg-gradient-to-br font-extrabold tracking-tight text-white shadow-card ring-1 ring-white/20 ${dims} ${gradientFor(name)} ${className}`}>
+      <span className="pointer-events-none absolute -right-3 -top-4 h-10 w-10 rounded-full bg-white/25 blur-md" />
+      <span className="relative drop-shadow-sm">{initials(name)}</span>
     </span>
   );
 }

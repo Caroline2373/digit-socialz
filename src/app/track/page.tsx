@@ -34,16 +34,16 @@ export default function TrackPage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl py-12 sm:py-16">
+    <div className="mx-auto max-w-2xl py-10 sm:py-14">
       <div className="text-center">
-        <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-emerald-50 text-emerald-700">
+        <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br from-flame-500 to-amber-400 text-white shadow-glow">
           <PackageIcon className="h-7 w-7" />
         </span>
-        <h1 className="mt-5 text-3xl font-bold tracking-tight text-zinc-950">Track your order</h1>
-        <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-zinc-500 sm:text-base">
+        <h1 className="mt-5 text-3xl font-extrabold tracking-tight text-white">Track your order</h1>
+        <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-zinc-400 sm:text-base">
           Enter your order ID and the email you paid with to view your delivery again.
           Logged-in customers can also find every order in{" "}
-          <Link href="/account" className="font-semibold text-emerald-700">their account</Link>.
+          <Link href="/account" className="font-extrabold text-flame-400 transition hover:text-flame-300">My purchases</Link>.
         </p>
       </div>
 
@@ -54,31 +54,31 @@ export default function TrackPage() {
                  value={orderId} onChange={(e) => setOrderId(e.target.value)} />
         </div>
         <div>
-          <label className="label" htmlFor="tr-email">Email used at checkout</label>
+          <label className="label" htmlFor="tr-email">Account email</label>
           <input id="tr-email" required type="email" className="input mt-1.5" placeholder="you@example.com"
                  value={email} onChange={(e) => setEmail(e.target.value)} />
         </div>
         {error && (
-          <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">{error}</p>
+          <p role="alert" className="rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-300">{error}</p>
         )}
-        <button disabled={busy} className="btn-accent w-full py-3.5">
+        <button disabled={busy} className="btn-primary w-full py-3.5 text-[15px]">
           {busy ? "Searching…" : "Find my order"}
         </button>
       </form>
 
       {result && (
-        <div className="card mt-4 p-5 sm:p-6">
+        <div className="card mt-4 animate-pop p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="font-mono text-sm font-bold text-zinc-950">{result.id}</p>
-            <span className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${
-              result.status === "delivered" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
+            <p className="font-mono text-sm font-extrabold text-white">{result.id}</p>
+            <span className={`rounded-full px-3 py-1 text-xs font-extrabold capitalize ring-1 ring-inset ${
+              result.status === "delivered" ? "bg-flame-500/15 text-flame-300 ring-flame-500/30" : "bg-amber-400/10 text-amber-300 ring-amber-400/25"}`}>
               {result.status.replace(/_/g, " ")}
             </span>
           </div>
           <p className="mt-1.5 text-sm text-zinc-500">
             {new Date(result.createdAt).toLocaleString("en-NG")} · {formatNgn(result.totalNgn)}
           </p>
-          <ul className="mt-4 space-y-1.5 border-t border-zinc-100 pt-4 text-sm text-zinc-700">
+          <ul className="mt-4 space-y-1.5 border-t border-white/[.07] pt-4 text-sm text-zinc-300">
             {result.items.map((i, n) => (
               <li key={n} className="flex justify-between gap-3">
                 <span>{i.productName} · {i.variantLabel}</span>
@@ -94,9 +94,9 @@ export default function TrackPage() {
             </div>
           )}
           {result.status !== "delivered" && (
-            <p className="mt-5 rounded-xl bg-zinc-50 px-4 py-3 text-sm leading-relaxed text-zinc-600">
+            <p className="mt-5 rounded-2xl bg-white/[.03] px-4 py-3 text-sm leading-relaxed text-zinc-400 ring-1 ring-inset ring-white/[.07]">
               Not delivered yet. If you have paid, give it a minute, then{" "}
-              <a className="font-semibold text-emerald-700" target="_blank" rel="noreferrer"
+              <a className="font-extrabold text-flame-400 transition hover:text-flame-300" target="_blank" rel="noreferrer"
                  href={whatsappLink(`Hi! My order ${result.id} hasn't been delivered.`)}>
                 message WhatsApp support ({WHATSAPP_DISPLAY})
               </a>.

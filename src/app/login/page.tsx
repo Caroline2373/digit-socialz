@@ -3,14 +3,15 @@ import AuthForm from "@/components/AuthForm";
 import { getCurrentCustomer, hasRefreshCookie, isDemoAuth, safeNextPath } from "@/lib/customer-auth";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Log in — Digit Socialz" };
+export const metadata = { title: "Log in" };
 
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string; reason?: string }>;
 }) {
-  const next = safeNextPath((await searchParams).next);
+  const params = await searchParams;
+  const next = safeNextPath(params.next);
   const customer = await getCurrentCustomer();
   if (customer) redirect(next);
   // Access cookie expired but refresh cookie remains: silently renew
@@ -19,8 +20,15 @@ export default async function LoginPage({
     redirect(`/api/auth/refresh?next=${encodeURIComponent(next)}`);
 
   return (
-    <div className="mx-auto max-w-md py-10 sm:py-14">
-      <AuthForm mode="login" next={next} demo={isDemoAuth()} />
-    </div>
+      <AuthForm
+        mode="login"
+        next={next}
+        demo={isDemoAuth()}
+        notice={
+          params.reason === "signin"
+            ? "Sign in to browse products — prices and checkout are for members."
+            : undefined
+        }
+      />
   );
 }

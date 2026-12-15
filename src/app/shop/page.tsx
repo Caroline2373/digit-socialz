@@ -1,14 +1,40 @@
 import { Suspense } from "react";
 import { listProducts, stockByVariant } from "@/lib/store";
+import { requireCustomer } from "@/lib/customer-auth";
 import ShopClient from "@/components/ShopClient";
 import { publicProduct } from "@/lib/data";
 
 export const dynamic = "force-dynamic"; // admin edits must show immediately
+export const metadata = { title: "Shop" };
 
 export default async function ShopPage() {
+  await requireCustomer("/shop"); // sign-in wall: browsing is members-only
   const [products, stock] = await Promise.all([listProducts(), stockByVariant()]);
   const stockBySlug = Object.fromEntries(
-    products.map((p) => [p.slug, p.variants.some((v) => v.active && (stock[v.id] ?? 0) > 0)])
+    products.map((p) => [
+      p.slug,
+      p.variants.filter((v) => v.active).reduce((s, v) => s + (stock[v.id] ?? 0), 0),
+    ])
   );
-  return <Suspense><ShopClient products={products.map(publicProduct)} stockBySlug={stockBySlug} /></Suspense>;
+  return (
+    <Suspense
+      fallback={
+        <div className="pt-8" aria-label="Loading shop">
+          <div className="skeleton h-9 w-72 max-w-full rounded-2xl" />
+          <div className="skeleton mt-5 h-12 rounded-full" />
+          <div className="mt-6 grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="card space-y-3 p-4">
+                <div className="skeleton h-10 w-10 rounded-xl" />
+                <div className="skeleton h-4 w-3/4" />
+                <div className="skeleton h-6 w-20" />
+              </div>
+            ))}
+          </div>
+        </div>
+      }
+    >
+      <ShopClient products={products.map(publicProduct)} stockBySlug={stockBySlug} />
+    </Suspense>
+  );
 }

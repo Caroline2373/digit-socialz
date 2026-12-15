@@ -45,7 +45,8 @@ npm run dev                  # http://localhost:3000
 ```
 
 Try the full automation in demo mode:
-1. Open the shop → pick **CapCut Pro → 1 Month → Buy Now**
+1. Register / log in (browsing and ordering are members-only), then
+   open the shop → pick **CapCut Pro → 1 Month → Buy Now**
 2. Fill name/email/WhatsApp → **Pay** (demo mode simulates success)
 3. You land on the order page with the delivered (demo) account details;
    the same delivery is emailed (logged to the server console in demo)
@@ -59,17 +60,17 @@ Production build check: `npm run build && npm start`
 
 | Route | What it does |
 |---|---|
-| `/` | Hero, trust badges, categories, featured/best sellers, how-it-works, reviews, FAQ |
-| `/shop` | Search + category filter + sorting (live catalog) |
-| `/product/[slug]` | Plan/duration variants, live stock, warranty, Buy Now / Add to Cart |
-| `/cart`, `/checkout` | Cart, order summary, customer details, payment (live prices) |
+| `/` | Public front door: hero, categories, locked product preview (sign in to view prices), how-it-works, FAQ |
+| `/shop` | **Sign-in required.** Search + category filter + sorting (live catalog) |
+| `/product/[slug]` | **Sign-in required.** Plan/duration variants, live stock, warranty, Buy Now / Add to Bag |
+| `/cart`, `/checkout` | **Sign-in required.** Bag, order summary, customer details, payment (live prices) |
 | `/order/[id]` | Order success + delivered credentials (email must match) |
 | `/track` | Order lookup by Order ID + email |
 | `/admin` | Password-gated: **product/price manager**, stats, add-stock form, orders |
-| `GET /api/products` | Public live catalog (active products, stock counts) |
+| `GET /api/products` | Live catalog (active products, stock counts) — **sign-in required (401 otherwise)** |
 | `GET/POST /api/admin/products` | Admin: list all products / create product |
 | `PUT/PATCH/DELETE /api/admin/products/[slug]` | Admin: edit product/plans/prices, toggle active/featured, delete |
-| `POST /api/orders` | Create pending order (prices taken from live catalog) |
+| `POST /api/orders` | Create pending order — **sign-in required**, order email must match the account (prices from live catalog) |
 | `POST /api/paystack/initialize` | Start Paystack checkout (demo flag when no key) |
 | `POST /api/paystack/verify` | Verify payment → auto-deliver by email + order page (idempotent) |
 | `POST /api/paystack/webhook` | Paystack webhook → auto-deliver even if tab closed |
@@ -314,17 +315,23 @@ are in place.
 - [ ] Import `Caroline2373/digit-socialz` into Netlify + first deploy
 - [ ] Domain name (optional at first; free `*.netlify.app` works)
 - [ ] Warranty/replacement policy wording per product
-- [ ] Real customer reviews to replace the placeholder ones
 
 ## Customer accounts (Supabase Auth)
 
-Customers can optionally create an account (`/signup`, `/login`,
-`/account`) to see their order history and re-view delivered account
-details at `/account/orders/<order-id>`. Guest checkout is unchanged
-and still available. **No schema change is needed**: orders are linked
-to accounts by email address, so past guest orders placed with the
-same email appear in the account automatically (checkout always
-lowercases the email; matching is case-insensitive). Auth runs
+**Sign-in is required to browse and buy.** The home page is the public
+front door (product prices stay locked behind a sign-in preview), while
+`/shop`, `/product/*`, `/cart` and `/checkout` redirect signed-out
+visitors to `/login?next=<original path>` and return them after login
+or registration. `GET /api/products` and `POST /api/orders` enforce the
+same wall server-side (401 when signed out), and the order email must
+match the account email. `/track` stays accessible with order ID +
+email so customers can always reach a delivery. Accounts (`/signup`,
+`/login`, `/account` = My purchases with All/Pending/Completed/
+Cancelled tabs) show order history and delivered details at
+`/account/orders/<order-id>`. **No schema change is needed**: orders
+are linked to accounts by email address, so any older orders placed
+with the same email appear automatically (matching is
+case-insensitive). Auth runs
 server-side against the Supabase Auth (GoTrue) REST API using the
 existing `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` env vars — no
 new env vars, and the secret key never reaches the browser. Sessions

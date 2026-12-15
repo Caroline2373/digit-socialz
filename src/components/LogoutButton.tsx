@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { LogoutIcon } from "./icons";
 
 /** Logs the customer out (clears session cookies) and navigates away. */
 export default function LogoutButton({
@@ -25,7 +26,7 @@ export default function LogoutButton({
 
   return (
     <button type="button" className={className} onClick={onLogout} disabled={busy}>
-      {busy ? "Logging out..." : "Log out"}
+      <LogoutIcon className="h-4 w-4" /> {busy ? "Logging out…" : "Log out"}
     </button>
   );
 }

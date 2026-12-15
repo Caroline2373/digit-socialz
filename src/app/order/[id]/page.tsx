@@ -30,16 +30,16 @@ export default async function OrderPage({
 
   if (!order || !authorized) return (
     <div className="mx-auto max-w-md py-20 text-center">
-      <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-zinc-100 text-zinc-500">
+      <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-flame-500/12 text-flame-400 ring-1 ring-inset ring-flame-500/20">
         <PackageIcon className="h-7 w-7" />
       </span>
-      <h1 className="mt-5 text-2xl font-bold tracking-tight text-zinc-950">We couldn&apos;t open that order</h1>
+      <h1 className="mt-5 text-2xl font-extrabold tracking-tight text-white">We couldn&apos;t open that order</h1>
       <p className="mt-2 text-sm leading-relaxed text-zinc-500">
         Check your order ID and email on the tracking page, or message WhatsApp support
         ({WHATSAPP_DISPLAY}) with your payment receipt.
       </p>
       <div className="mt-6 flex flex-wrap justify-center gap-3">
-        <Link href="/track" className="btn-accent px-6 py-3">Track order</Link>
+        <Link href="/track" className="btn-primary px-6 py-3">Track order</Link>
         <a target="_blank" rel="noreferrer" href={whatsappLink(`Hi! I need help with order ${id}.`)} className="btn-ghost px-6 py-3">
           WhatsApp support
         </a>
@@ -56,40 +56,40 @@ export default async function OrderPage({
   })));
 
   return (
-    <div className="mx-auto max-w-2xl py-12 sm:py-16">
+    <div className="mx-auto max-w-2xl py-10 sm:py-14">
       <div className="text-center">
         <span className={`mx-auto grid h-16 w-16 place-items-center rounded-full ${
-          delivered ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-600"}`}>
+          delivered ? "bg-gradient-to-br from-flame-500 to-amber-400 text-white shadow-glow" : "bg-amber-400/10 text-amber-300 ring-1 ring-inset ring-amber-400/25"}`}>
           {delivered ? <CheckIcon className="h-8 w-8" /> : <ClockIcon className="h-8 w-8" />}
         </span>
-        <h1 className="mt-5 text-3xl font-bold tracking-tight text-zinc-950">
+        <h1 className="mt-5 text-3xl font-extrabold tracking-tight text-white">
           {delivered ? "Payment successful — delivered" : "Order received"}
         </h1>
         <p className="mt-2.5 text-sm text-zinc-500">
-          Order <b className="font-mono font-semibold text-zinc-950">{order.id}</b> · {formatNgn(order.totalNgn)} ·{" "}
-          <span className={`font-semibold capitalize ${delivered ? "text-emerald-700" : "text-amber-600"}`}>
+          Order <b className="font-mono font-extrabold text-white">{order.id}</b> · {formatNgn(order.totalNgn)} ·{" "}
+          <span className={`font-semibold capitalize ${delivered ? "text-flame-300" : "text-amber-300"}`}>
             {order.status.replace(/_/g, " ")}
           </span>
         </p>
         {delivered && (
           <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-zinc-500">
             Your login details are below and were emailed to {order.email} — check your inbox and spam folder.
-            You can re-open them anytime from your account or the Track Order page.
+            You can re-open them anytime from My purchases or the Track Order page.
           </p>
         )}
       </div>
 
       <div className="card mt-8 p-5 sm:p-6">
-        <h2 className="text-sm font-semibold text-zinc-950">Order summary</h2>
-        <ul className="mt-3 space-y-1.5 text-sm text-zinc-700">
+        <h2 className="text-sm font-extrabold text-white">Order summary</h2>
+        <ul className="mt-3 space-y-1.5 text-sm text-zinc-300">
           {order.items.map((i, n) => (
             <li key={n} className="flex justify-between gap-3">
               <span>{i.productName} · {i.variantLabel} × {i.qty}</span>
-              <span className="font-medium text-zinc-950">{formatNgn(i.unitPriceNgn * i.qty)}</span>
+              <span className="font-extrabold text-white">{formatNgn(i.unitPriceNgn * i.qty)}</span>
             </li>
           ))}
         </ul>
-        <div className="mt-3.5 flex justify-between border-t border-zinc-100 pt-3.5 text-sm font-bold text-zinc-950">
+        <div className="mt-3.5 flex justify-between border-t border-white/[.07] pt-3.5 text-sm font-extrabold text-white">
           <span>Total</span><span>{formatNgn(order.totalNgn)}</span>
         </div>
       </div>
@@ -106,7 +106,7 @@ export default async function OrderPage({
 
       {!delivered && (
         <div className="card mt-4 p-6 text-center">
-          <p className="text-sm leading-relaxed text-zinc-600">
+          <p className="text-sm leading-relaxed text-zinc-400">
             We are waiting for payment confirmation. If you have already paid, refresh in a minute
             or check the tracking page.
           </p>
@@ -115,10 +115,10 @@ export default async function OrderPage({
       )}
 
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
-        <Link href="/account" className="btn-ghost py-3">View in my account</Link>
-        <Link href="/shop" className="btn-accent py-3">Continue shopping</Link>
+        <Link href="/account" className="btn-ghost py-3">View in My purchases</Link>
+        <Link href="/shop" className="btn-primary py-3">Continue shopping</Link>
       </div>
-      <p className="mt-5 text-center text-xs leading-relaxed text-zinc-400">
+      <p className="mt-5 text-center text-xs leading-relaxed text-zinc-500">
         Keep your order ID <b className="font-mono">{order.id}</b> safe — you will need it for warranty support.
         Questions? WhatsApp {WHATSAPP_DISPLAY}.
       </p>

@@ -28,12 +28,12 @@ export default function DeliveryBox({ title, secret }: { title: string; secret: 
   }
 
   return (
-    <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4">
+    <div className="rounded-[1.4rem] border border-flame-500/25 bg-flame-500/[.06] p-4">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm font-semibold text-zinc-900">{title}</p>
+        <p className="text-sm font-extrabold text-white">{title}</p>
         <button type="button" onClick={copy}
-          className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition active:scale-[.97] ${
-            copied ? "bg-emerald-700 text-white" : "bg-zinc-950 text-white hover:bg-zinc-800"}`}>
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold transition duration-300 active:scale-95 ${
+            copied ? "bg-gradient-to-r from-flame-500 to-amber-500 text-white shadow-glow" : "bg-white text-zinc-950 hover:bg-flame-500 hover:text-white"}`}>
           {copied ? <CheckIcon className="h-3.5 w-3.5" /> : <CopyIcon className="h-3.5 w-3.5" />}
           {copied ? "Copied" : "Copy"}
         </button>
@@ -41,7 +41,7 @@ export default function DeliveryBox({ title, secret }: { title: string; secret: 
       <textarea readOnly rows={rows} value={secret} aria-label={`${title} login details`}
         onClick={(e) => e.currentTarget.select()}
         onFocus={(e) => e.currentTarget.select()}
-        className="mt-3 w-full resize-none rounded-xl border border-zinc-200 bg-white px-3.5 py-3 font-mono text-[13px] leading-relaxed text-zinc-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15" />
+        className="mt-3 w-full resize-none rounded-2xl border border-white/[.1] bg-black/40 px-3.5 py-3 font-mono text-[13px] leading-relaxed text-flame-100 outline-none transition focus:border-flame-500/60 focus:ring-4 focus:ring-flame-500/15" />
       <p className="mt-2 text-xs text-zinc-500">Tap the box to select all, or use Copy. Keep these details private.</p>
     </div>
   );

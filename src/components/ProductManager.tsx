@@ -36,7 +36,7 @@ const GRADIENTS: [string, string][] = [
 const blankDraft = (): Draft => ({
   name: "", category: "AI Tools", tagline: "", description: "",
   features: "Delivered to your email instantly\nReplacement warranty included",
-  emoji: "🛍️", gradient: GRADIENTS[0][0], badge: "", rating: "5.0",
+  emoji: "🛍", gradient: GRADIENTS[0][0], badge: "", rating: "5.0",
   sales: "0", warrantyDays: "30",
   deliveryNote: "Delivered to your email instantly after payment.",
   active: true, featured: false,
@@ -101,28 +101,28 @@ export default function ProductManager({
     try {
       if (draft.slug) await call(`/api/admin/products/${draft.slug}`, "PUT", payload);
       else await call("/api/admin/products", "POST", payload);
-      setMsg(`✅ Saved "${draft.name}" — the shop now shows the updated product/prices.`);
+      setMsg(`Saved "${draft.name}" — the shop now shows the updated product/prices.`);
       setDraft(null);
       await refresh();
-    } catch (err) { setMsg(`❌ ${err instanceof Error ? err.message : "Failed"}`); }
+    } catch (err) { setMsg(`${err instanceof Error ? err.message : "Failed"}`); }
   }
 
   async function toggle(p: Product, field: "active" | "featured") {
     try {
       await call(`/api/admin/products/${p.slug}`, "PATCH", { [field]: !p[field] });
-      setMsg(`✅ ${p.name} is now ${field === "active" ? (p.active ? "hidden from the shop" : "live in the shop") : (p.featured ? "unfeatured" : "featured on the home page")}.`);
+      setMsg(`${p.name} is now ${field === "active" ? (p.active ? "hidden from the shop" : "live in the shop") : (p.featured ? "unfeatured" : "featured on the home page")}.`);
       await refresh();
-    } catch (err) { setMsg(`❌ ${err instanceof Error ? err.message : "Failed"}`); }
+    } catch (err) { setMsg(`${err instanceof Error ? err.message : "Failed"}`); }
   }
 
   async function remove(p: Product) {
     if (!confirm(`Delete "${p.name}" permanently? Its unsold stock will also be removed. To hide it temporarily instead, use Deactivate.`)) return;
     try {
       await call(`/api/admin/products/${p.slug}`, "DELETE");
-      setMsg(`🗑️ Deleted "${p.name}".`);
+      setMsg(`Deleted "${p.name}".`);
       if (draft?.slug === p.slug) setDraft(null);
       await refresh();
-    } catch (err) { setMsg(`❌ ${err instanceof Error ? err.message : "Failed"}`); }
+    } catch (err) { setMsg(`${err instanceof Error ? err.message : "Failed"}`); }
   }
 
   const set = (patch: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...patch } : d));
@@ -133,50 +133,50 @@ export default function ProductManager({
     <section className="card mt-6 p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-extrabold">🛍️ Products & prices (admin-managed)</h2>
+          <h2 className="text-lg font-extrabold">🛍Products & prices (admin-managed)</h2>
           <p className="mt-1 text-sm text-zinc-500">
             Add products, change prices, hide or feature items — changes appear in the shop immediately.
             New plans start with 0 stock; add accounts with the stock form below.
           </p>
         </div>
         <button className="btn-primary" onClick={() => { setDraft(blankDraft()); setMsg(""); }}>
-          ➕ New product
+          New product
         </button>
       </div>
-      {msg && <p className="mt-4 rounded-xl bg-zinc-50 px-4 py-3 text-sm font-semibold">{msg}</p>}
+      {msg && <p className="mt-4 rounded-xl bg-white/[.03] px-4 py-3 text-sm font-semibold">{msg}</p>}
 
       <div className="mt-5 space-y-3">
         {products.map((p) => (
-          <div key={p.slug} className={`rounded-2xl border border-zinc-200 p-4 ${p.active ? "" : "opacity-55"}`}>
+          <div key={p.slug} className={`rounded-2xl border border-white/[.08] p-4 ${p.active ? "" : "opacity-55"}`}>
             <div className="flex flex-wrap items-center gap-3">
               <span className={`grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br text-2xl ${p.gradient}`}>{p.emoji}</span>
               <div className="min-w-0 flex-1">
                 <p className="font-bold">
                   {p.name}{" "}
-                  {!p.active && <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-600">HIDDEN</span>}{" "}
-                  {p.featured && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-600">★ FEATURED</span>}
+                  {!p.active && <span className="rounded-full bg-red-500/10 px-2 py-0.5 text-[11px] font-bold text-red-400">HIDDEN</span>}{" "}
+                  {p.featured && <span className="rounded-full bg-amber-400/10 px-2 py-0.5 text-[11px] font-bold text-amber-300">FEATURED</span>}
                 </p>
                 <p className="text-xs text-zinc-500">{p.category} · /product/{p.slug}</p>
               </div>
               <div className="flex flex-wrap gap-2 text-sm">
-                <button className="btn-ghost px-3 py-1.5" disabled={busy} onClick={() => setDraft(toDraft(p))}>✏️ Edit</button>
+                <button className="btn-ghost px-3 py-1.5" disabled={busy} onClick={() => setDraft(toDraft(p))}>Edit</button>
                 <button className="btn-ghost px-3 py-1.5" disabled={busy} onClick={() => toggle(p, "featured")}>
                   {p.featured ? "Unfeature" : "★ Feature"}
                 </button>
                 <button className="btn-ghost px-3 py-1.5" disabled={busy} onClick={() => toggle(p, "active")}>
                   {p.active ? "Deactivate" : "Activate"}
                 </button>
-                <button className="rounded-xl border border-red-400/40 bg-red-500/10 px-3 py-1.5 font-semibold text-red-200" disabled={busy} onClick={() => remove(p)}>
+                <button className="rounded-xl border border-red-400/40 bg-red-500/100/10 px-3 py-1.5 font-semibold text-red-200" disabled={busy} onClick={() => remove(p)}>
                   Delete
                 </button>
               </div>
             </div>
             <div className="mt-3 flex flex-wrap gap-2 text-xs">
               {p.variants.map((v) => (
-                <span key={v.id} className={`rounded-full px-2.5 py-1 font-semibold ${v.active ? "bg-zinc-100" : "bg-zinc-50 text-zinc-500 line-through"}`}>
+                <span key={v.id} className={`rounded-full px-2.5 py-1 font-semibold ${v.active ? "bg-white/[.05]" : "bg-white/[.03] text-zinc-500 line-through"}`}>
                   {v.label}: {formatNgn(v.priceNgn)}
                   {v.compareAtNgn ? ` (was ${formatNgn(v.compareAtNgn)})` : ""} · stock {stock[v.id] ?? 0}
-                  {(stock[v.id] ?? 0) <= 2 && v.active ? " ⚠️" : ""}
+                  {(stock[v.id] ?? 0) <= 2 && v.active ? " ⚠" : ""}
                 </span>
               ))}
             </div>
@@ -186,8 +186,8 @@ export default function ProductManager({
       </div>
 
       {draft && (
-        <form onSubmit={save} className="mt-6 space-y-4 rounded-2xl border border-emerald-600/40 bg-emerald-50 p-5">
-          <h3 className="text-lg font-extrabold">{draft.slug ? `✏️ Edit ${draft.name}` : "➕ New product"}</h3>
+        <form onSubmit={save} className="mt-6 space-y-4 rounded-2xl border border-flame-500/40 bg-flame-500/[.06] p-5">
+          <h3 className="text-lg font-extrabold">{draft.slug ? `Edit ${draft.name}` : "New product"}</h3>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="text-sm font-bold">Product name *
               <input required className="input mt-1.5" placeholder="e.g. CapCut Pro" value={draft.name}
@@ -258,12 +258,12 @@ export default function ProductManager({
               <h4 className="font-extrabold">Plans & prices (₦) *</h4>
               <button type="button" className="btn-ghost px-3 py-1.5 text-sm"
                       onClick={() => set({ variants: [...draft.variants, { label: "3 Months", durationDays: "90", priceNgn: "", compareAtNgn: "", active: true }] })}>
-                ➕ Add plan
+                Add plan
               </button>
             </div>
             <div className="mt-3 space-y-3">
               {draft.variants.map((v, i) => (
-                <div key={i} className="grid items-end gap-2 rounded-xl border border-zinc-200 p-3 sm:grid-cols-[1fr_90px_120px_120px_auto]">
+                <div key={i} className="grid items-end gap-2 rounded-xl border border-white/[.08] p-3 sm:grid-cols-[1fr_90px_120px_120px_auto]">
                   <label className="text-xs font-bold text-zinc-500">Plan label
                     <input required className="input mt-1" placeholder="1 Month" value={v.label}
                            onChange={(e) => setVariant(i, { label: e.target.value })} />
@@ -285,7 +285,7 @@ export default function ProductManager({
                     <label className="flex items-center gap-1">
                       <input type="checkbox" checked={v.active} onChange={(e) => setVariant(i, { active: e.target.checked })} /> on
                     </label>
-                    <button type="button" aria-label="Remove plan" className="text-red-600"
+                    <button type="button" aria-label="Remove plan" className="text-red-400"
                             onClick={() => set({ variants: draft.variants.filter((_, n) => n !== i) })}>✕</button>
                   </div>
                 </div>

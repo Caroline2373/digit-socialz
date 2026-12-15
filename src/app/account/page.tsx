@@ -1,34 +1,14 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import LogoutButton from "@/components/LogoutButton";
+import PurchasesClient from "@/components/PurchasesClient";
 import { getCurrentCustomer, hasRefreshCookie, isDemoAuth } from "@/lib/customer-auth";
 import { formatNgn } from "@/lib/data";
 import { listOrdersByEmail } from "@/lib/store";
-import type { Order, OrderStatus } from "@/lib/types";
+import type { Order } from "@/lib/types";
+import { BoltIcon, ReceiptIcon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "My account — Digit Socialz" };
-
-const STATUS_LABEL: Record<OrderStatus, string> = {
-  pending_payment: "Pending payment",
-  paid: "Paid",
-  delivered: "Delivered",
-  failed: "Failed",
-  refunded: "Refunded",
-};
-
-const STATUS_CLASS: Record<OrderStatus, string> = {
-  pending_payment: "border-amber-200 bg-amber-50 text-amber-700",
-  paid: "border-zinc-200 bg-zinc-50 text-zinc-700",
-  delivered: "border-emerald-200 bg-emerald-50 text-emerald-700",
-  failed: "border-red-200 bg-red-50 text-red-700",
-  refunded: "border-zinc-200 bg-zinc-50 text-zinc-700",
-};
-
-const formatDate = (iso: string) =>
-  new Intl.DateTimeFormat("en-GB", {
-    day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Lagos",
-  }).format(new Date(iso));
+export const metadata = { title: "My purchases" };
 
 const itemsSummary = (order: Order) =>
   order.items
@@ -40,7 +20,7 @@ export default async function AccountPage() {
   if (!customer) {
     // Access cookie expired but refresh cookie remains: renew silently.
     if (await hasRefreshCookie()) redirect("/api/auth/refresh?next=/account");
-    redirect("/login?next=/account");
+    redirect("/login?next=/account&reason=signin");
   }
 
   let orders: Order[] = [];
@@ -52,69 +32,80 @@ export default async function AccountPage() {
     loadError = true;
   }
 
+  const delivered = orders.filter((o) => o.status === "delivered");
+  const totalSpent = delivered.reduce((s, o) => s + o.totalNgn, 0);
+  const initial = (customer.name || customer.email).slice(0, 1).toUpperCase();
+
   return (
-    <div className="mx-auto max-w-3xl py-10 sm:py-14">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">My account</h1>
-          <p className="mt-1 text-sm text-zinc-500">
-            {customer.name ? `${customer.name} · ` : ""}{customer.email}
-          </p>
-          {isDemoAuth() && (
-            <p className="mt-1 text-sm text-zinc-500">
-              Demo mode: accounts are stored in memory only.
-            </p>
-          )}
+    <div className="mx-auto max-w-3xl pt-6 sm:pt-8">
+      {/* Profile hero */}
+      <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-flame-700 via-flame-500 to-amber-500 p-6 shadow-glow sm:p-7">
+        <span aria-hidden className="pointer-events-none absolute -right-14 -top-16 h-52 w-52 rounded-full bg-white/20 blur-3xl" />
+        <span aria-hidden className="pointer-events-none absolute -bottom-20 -left-8 h-44 w-44 rounded-full bg-black/20 blur-3xl" />
+        <div className="relative flex flex-wrap items-center gap-4">
+          <span className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-black/25 text-2xl font-black text-white ring-2 ring-white/40 backdrop-blur-sm">
+            {initial}
+          </span>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-2xl font-extrabold tracking-tight text-white">
+              {customer.name || "My purchases"}
+            </h1>
+            <p className="truncate text-sm font-medium text-white/85">{customer.email}</p>
+            {isDemoAuth() && (
+              <p className="mt-0.5 text-xs font-medium text-white/75">
+                Demo mode: accounts are stored in memory only.
+              </p>
+            )}
+          </div>
+          <LogoutButton redirectTo="/"
+            className="inline-flex items-center gap-1.5 rounded-full bg-black/25 px-4 py-2.5 text-sm font-bold text-white ring-1 ring-inset ring-white/30 backdrop-blur-sm transition duration-300 hover:bg-black/40 active:scale-95 disabled:opacity-60" />
         </div>
-        <LogoutButton redirectTo="/" />
+        <div className="relative mt-6 grid grid-cols-3 gap-2.5 text-center">
+          {[
+            [String(orders.length), "Orders"],
+            [String(delivered.length), "Delivered"],
+            [formatNgn(totalSpent), "Total spent"],
+          ].map(([big, small]) => (
+            <div key={small} className="rounded-2xl bg-black/20 px-2 py-3 ring-1 ring-inset ring-white/20 backdrop-blur-sm">
+              <p className="truncate text-base font-extrabold text-white sm:text-lg">{big}</p>
+              <p className="mt-0.5 text-[11px] font-semibold text-white/80">{small}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <div className="mt-8 flex items-end justify-between gap-3">
+        <div>
+          <h2 className="flex items-center gap-2 text-[22px] font-extrabold tracking-tight text-white">
+            <ReceiptIcon className="h-5 w-5 text-flame-400" /> My purchases
+          </h2>
+          <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
+            Every order placed with {customer.email} lives here. Tap one to re-open its delivery.
+          </p>
+        </div>
+        <p className="hidden shrink-0 items-center gap-1 text-[12px] font-bold text-flame-300 sm:inline-flex">
+          <BoltIcon className="h-3.5 w-3.5" /> Instant delivery
+        </p>
       </div>
 
-      <h2 className="mt-10 text-lg font-semibold tracking-tight text-zinc-900">Order history</h2>
-      <p className="mt-1 text-sm text-zinc-500">
-        Orders placed with {customer.email} appear here, including guest
-        checkouts with the same email.
-      </p>
-
-      {loadError ? (
-        <div className="card mt-6 p-6 text-sm text-zinc-600">
-          We could not load your orders right now. Please refresh in a
-          moment — your delivered accounts are also in your email.
-        </div>
-      ) : orders.length === 0 ? (
-        <div className="card mt-6 p-8 text-center">
-          <p className="font-semibold text-zinc-900">No orders yet</p>
-          <p className="mx-auto mt-1 max-w-sm text-sm text-zinc-500">
-            When you buy with this email, your orders and delivered
-            accounts will show up here.
-          </p>
-          <Link href="/shop" className="btn-primary mt-5">Browse the shop</Link>
-        </div>
-      ) : (
-        <ul className="mt-6 space-y-3">
-          {orders.map((order) => (
-            <li key={order.id}>
-              <Link
-                href={`/account/orders/${encodeURIComponent(order.id)}`}
-                className="card block p-5 transition hover:border-zinc-300"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-semibold text-zinc-900">{order.id}</p>
-                  <span
-                    className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${STATUS_CLASS[order.status]}`}
-                  >
-                    {STATUS_LABEL[order.status]}
-                  </span>
-                </div>
-                <p className="mt-1 text-sm text-zinc-600">{itemsSummary(order)}</p>
-                <p className="mt-2 text-sm text-zinc-500">
-                  {formatDate(order.createdAt)} ·{" "}
-                  <span className="font-medium text-zinc-900">{formatNgn(order.totalNgn)}</span>
-                </p>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+      <div className="mt-4">
+        {loadError ? (
+          <div className="card p-6 text-sm leading-relaxed text-zinc-400">
+            We could not load your orders right now. Please refresh in a
+            moment — your delivered accounts are also in your email.
+          </div>
+        ) : (
+          <PurchasesClient
+            orders={orders.map((o) => ({
+              id: o.id,
+              status: o.status,
+              totalNgn: o.totalNgn,
+              createdAt: o.createdAt,
+              summary: itemsSummary(o),
+            }))}
+          />
+        )}
+      </div>
     </div>
   );
 }

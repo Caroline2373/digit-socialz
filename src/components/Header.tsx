@@ -1,18 +1,37 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useCart } from "./CartProvider";
 import { SITE_NAME, whatsappLink } from "@/lib/data";
-import { CartIcon, UserIcon } from "./icons";
+import {
+  BagIcon, BoltIcon, ChatIcon, ChevronRightIcon, GridIcon, HeadsetIcon,
+  HomeIcon, MenuIcon, PackageIcon, ReceiptIcon, SearchIcon, ShieldIcon,
+  UserIcon, XIcon,
+} from "./icons";
+
+function Logo({ onClick }: { onClick?: () => void }) {
+  return (
+    <Link href="/" onClick={onClick} className="flex shrink-0 items-center gap-2" aria-label={`${SITE_NAME} home`}>
+      <span className="relative grid h-9 w-9 place-items-center overflow-hidden rounded-xl bg-gradient-to-br from-flame-600 via-flame-500 to-amber-400 text-[15px] font-black text-white shadow-glow">
+        D
+        <span className="pointer-events-none absolute -right-2 -top-3 h-6 w-6 rounded-full bg-white/30 blur-md" />
+      </span>
+      <span className="text-[17px] font-extrabold tracking-tight text-white">
+        Digit<span className="bg-gradient-to-r from-flame-400 to-amber-400 bg-clip-text text-transparent">Socialz</span>
+      </span>
+    </Link>
+  );
+}
 
 export default function Header() {
   const { count } = useCart();
   const pathname = usePathname();
+  const router = useRouter();
   const [email, setEmail] = useState<string | null>(null);
+  const [drawer, setDrawer] = useState(false);
+  const [query, setQuery] = useState("");
 
-  // Account state for the header. The ds_user cookie is only a UI hint;
-  // /api/auth/me is the source of truth.
   useEffect(() => {
     let live = true;
     fetch("/api/auth/me")
@@ -22,58 +41,222 @@ export default function Header() {
     return () => { live = false; };
   }, [pathname]);
 
-  const nav = [
-    { href: "/shop", label: "Shop" },
-    { href: "/track", label: "Track order" },
+  useEffect(() => { setDrawer(false); }, [pathname]);
+  useEffect(() => {
+    document.body.style.overflow = drawer ? "hidden" : "";
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setDrawer(false); };
+    window.addEventListener("keydown", onKey);
+    return () => { document.body.style.overflow = ""; window.removeEventListener("keydown", onKey); };
+  }, [drawer]);
+
+  const submitSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    router.push(query.trim() ? `/shop?q=${encodeURIComponent(query.trim())}` : "/shop");
+  };
+
+  const isActive = (href: string) =>
+    href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+
+  const drawerLinks = [
+    { href: "/", label: "Home", icon: HomeIcon },
+    { href: "/shop", label: "Shop products", icon: GridIcon },
+    { href: "/account", label: "My purchases", icon: ReceiptIcon },
+    { href: "/cart", label: "My bag", icon: BagIcon },
+    { href: "/track", label: "Track an order", icon: PackageIcon },
   ];
-  const linkCls = (href: string) =>
-    `text-sm font-medium transition hover:text-zinc-950 ${pathname === href ? "text-zinc-950" : "text-zinc-500"}`;
+
+  const tabs = [
+    { href: "/", label: "Home", icon: HomeIcon },
+    { href: "/shop", label: "Shop", icon: GridIcon },
+    { href: "/cart", label: "Bag", icon: BagIcon, badge: count },
+    { href: "/account", label: "Purchases", icon: ReceiptIcon },
+    { href: whatsappLink("Hi Digit Socialz! I need support."), label: "Support", icon: HeadsetIcon, external: true },
+  ];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-zinc-200 bg-white/90 backdrop-blur">
-      <div className="bg-emerald-800 px-4 py-1.5 text-center text-[11px] font-medium tracking-wide text-emerald-50 sm:text-xs">
-        Instant delivery to your email · Secure checkout with Paystack
-      </div>
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4">
-        <Link href="/" className="flex items-center gap-2.5" aria-label={`${SITE_NAME} home`}>
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-zinc-950 text-[13px] font-bold text-white">D</span>
-          <span className="text-[17px] font-bold tracking-tight text-zinc-950">{SITE_NAME}</span>
-        </Link>
-        <nav className="hidden items-center gap-7 md:flex" aria-label="Main">
-          {nav.map((n) => <Link key={n.href} href={n.href} className={linkCls(n.href)}>{n.label}</Link>)}
-          <a href={whatsappLink("Hi! I need help with an order.")} target="_blank" rel="noreferrer"
-             className="text-sm font-medium text-zinc-500 transition hover:text-zinc-950">Support</a>
-        </nav>
-        <div className="flex items-center gap-2">
-          {email ? (
-            <Link href="/account" title={email}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm font-semibold text-zinc-800 transition hover:bg-zinc-50">
-              <UserIcon className="h-4 w-4" />
-              <span className="hidden max-w-[140px] truncate sm:inline">{email}</span>
-              <span className="sm:hidden">Account</span>
-            </Link>
-          ) : (
-            <Link href="/login"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-sm font-semibold text-zinc-800 transition hover:bg-zinc-50">
-              <UserIcon className="h-4 w-4" /> Log in
-            </Link>
-          )}
-          <Link href="/cart" aria-label={`Cart, ${count} item${count === 1 ? "" : "s"}`}
-            className="relative inline-flex items-center gap-1.5 rounded-xl bg-zinc-950 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-zinc-800">
-            <CartIcon className="h-4 w-4" />
-            <span className="hidden sm:inline">Cart</span>
-            {count > 0 && (
-              <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-emerald-600 px-1 text-[11px] font-bold text-white">{count}</span>
+    <>
+      <header className="sticky top-0 z-40 border-b border-white/[.06] bg-ink/85 backdrop-blur-xl">
+        <div className="mx-auto flex h-[60px] max-w-7xl items-center gap-2.5 px-3.5 sm:gap-4 sm:px-6">
+          <button type="button" className="icon-btn" aria-label="Open menu" aria-expanded={drawer}
+            onClick={() => setDrawer(true)}>
+            <MenuIcon className="h-5 w-5" />
+          </button>
+          <Logo />
+
+          <form onSubmit={submitSearch} className="relative mx-2 hidden min-w-0 flex-1 md:block" role="search">
+            <SearchIcon className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-zinc-500" />
+            <input value={query} onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search CapCut, ChatGPT, Netflix, Canva…"
+              aria-label="Search products"
+              className="h-11 w-full rounded-full border border-white/[.08] bg-white/[.04] pl-11 pr-4 text-sm text-white placeholder-zinc-500 outline-none transition duration-300 focus:border-flame-500/60 focus:bg-white/[.06] focus:ring-4 focus:ring-flame-500/15" />
+          </form>
+
+          <nav className="ml-auto hidden items-center gap-1 lg:flex" aria-label="Main">
+            {[
+              { href: "/shop", label: "Shop" },
+              { href: "/account", label: "Purchases" },
+              { href: "/track", label: "Track order" },
+            ].map((n) => (
+              <Link key={n.href} href={n.href}
+                className={`rounded-full px-3.5 py-2 text-sm font-semibold transition duration-300 ${
+                  isActive(n.href) ? "bg-white/[.07] text-white" : "text-zinc-400 hover:text-white"}`}>
+                {n.label}
+              </Link>
+            ))}
+          </nav>
+
+          <div className="ml-auto flex items-center gap-2 lg:ml-0">
+            <a href={whatsappLink("Hi Digit Socialz! I need support.")} target="_blank" rel="noreferrer"
+              className="icon-btn hidden sm:grid" aria-label="WhatsApp support">
+              <ChatIcon className="h-5 w-5" />
+            </a>
+            {email ? (
+              <Link href="/account" title={email}
+                className="inline-flex h-10 items-center gap-2 rounded-full border border-white/[.08] bg-white/[.04] pl-1.5 pr-3.5 text-sm font-semibold text-white transition duration-300 hover:border-flame-500/50 active:scale-95">
+                <span className="grid h-7 w-7 place-items-center rounded-full bg-gradient-to-br from-flame-500 to-amber-400 text-[11px] font-black text-white">
+                  {email.slice(0, 1).toUpperCase()}
+                </span>
+                <span className="hidden max-w-[130px] truncate md:inline">{email}</span>
+                <span className="md:hidden">Account</span>
+              </Link>
+            ) : (
+              <>
+                <Link href="/login"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/[.1] bg-white/[.04] px-4 text-sm font-bold text-white transition duration-300 hover:border-flame-500/60 active:scale-95">
+                  <UserIcon className="h-4 w-4" /> Log in
+                </Link>
+                <Link href="/signup"
+                  className="hidden h-10 items-center rounded-full bg-gradient-to-r from-flame-600 via-flame-500 to-amber-500 px-4 text-sm font-extrabold text-white shadow-glow transition duration-300 hover:brightness-110 active:scale-95 sm:inline-flex">
+                  Register
+                </Link>
+              </>
             )}
-          </Link>
+            <Link href="/cart" aria-label={`Bag, ${count} item${count === 1 ? "" : "s"}`} className="icon-btn">
+              <BagIcon className="h-5 w-5" />
+              {count > 0 && (
+                <span className="absolute -right-1 -top-1 grid h-5 min-w-5 animate-pop place-items-center rounded-full bg-gradient-to-r from-flame-500 to-amber-500 px-1 text-[11px] font-black text-white shadow-glow">
+                  {count}
+                </span>
+              )}
+            </Link>
+          </div>
         </div>
-      </div>
-      <nav className="flex items-center gap-6 border-t border-zinc-100 px-4 py-2 md:hidden" aria-label="Mobile">
-        {nav.map((n) => <Link key={n.href} href={n.href} className={linkCls(n.href)}>{n.label}</Link>)}
-        <a href={whatsappLink("Hi! I need help with an order.")} target="_blank" rel="noreferrer"
-           className="text-sm font-medium text-zinc-500">Support</a>
-        <Link href="/account" className={linkCls("/account")}>My orders</Link>
+
+        {/* Mobile search */}
+        <div className="px-3.5 pb-3 md:hidden">
+          <form onSubmit={submitSearch} className="relative" role="search">
+            <SearchIcon className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-zinc-500" />
+            <input value={query} onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search CapCut, ChatGPT, Netflix…"
+              aria-label="Search products"
+              className="h-11 w-full rounded-full border border-white/[.08] bg-white/[.04] pl-11 pr-4 text-sm text-white placeholder-zinc-500 outline-none transition duration-300 focus:border-flame-500/60 focus:ring-4 focus:ring-flame-500/15" />
+          </form>
+        </div>
+      </header>
+
+      {/* Slide-in drawer */}
+      {drawer && (
+        <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Menu">
+          <button type="button" aria-label="Close menu" onClick={() => setDrawer(false)}
+            className="absolute inset-0 animate-fade bg-black/70 backdrop-blur-sm" />
+          <aside className="absolute inset-y-0 left-0 flex w-[86vw] max-w-[340px] animate-drawer flex-col overflow-y-auto border-r border-white/[.08] bg-coal p-5 shadow-lift">
+            <div className="flex items-center justify-between">
+              <Logo onClick={() => setDrawer(false)} />
+              <button type="button" className="icon-btn" aria-label="Close menu" onClick={() => setDrawer(false)}>
+                <XIcon className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="relative mt-6 overflow-hidden rounded-3xl bg-gradient-to-br from-flame-700 via-flame-500 to-amber-500 p-5 shadow-glow">
+              <span className="pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full bg-white/20 blur-2xl" />
+              <p className="relative inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[.16em] text-white/85">
+                <BoltIcon className="h-3.5 w-3.5" /> Instant delivery
+              </p>
+              <p className="relative mt-2 text-xl font-extrabold leading-tight tracking-tight text-white">
+                Premium accounts.<br />Delivered in seconds.
+              </p>
+              <p className="relative mt-1.5 text-[13px] leading-relaxed text-white/85">
+                Pay securely, get your login by email + order page.
+              </p>
+            </div>
+
+            <nav className="mt-6 space-y-1" aria-label="Drawer">
+              {drawerLinks.map(({ href, label, icon: Icon }) => (
+                <Link key={href} href={href} onClick={() => setDrawer(false)}
+                  className={`flex items-center gap-3 rounded-2xl px-3.5 py-3 text-[15px] font-semibold transition duration-300 ${
+                    isActive(href) ? "bg-flame-500/12 text-white ring-1 ring-inset ring-flame-500/25" : "text-zinc-300 hover:bg-white/[.05] hover:text-white"}`}>
+                  <Icon className={`h-5 w-5 ${isActive(href) ? "text-flame-400" : "text-zinc-500"}`} />
+                  <span className="flex-1">{label}</span>
+                  {href === "/cart" && count > 0 && (
+                    <span className="grid h-5 min-w-5 place-items-center rounded-full bg-flame-500 px-1 text-[11px] font-black text-white">{count}</span>
+                  )}
+                  <ChevronRightIcon className="h-4 w-4 text-zinc-600" />
+                </Link>
+              ))}
+              <a href={whatsappLink("Hi Digit Socialz! I need support.")} target="_blank" rel="noreferrer"
+                className="flex items-center gap-3 rounded-2xl px-3.5 py-3 text-[15px] font-semibold text-zinc-300 transition duration-300 hover:bg-white/[.05] hover:text-white">
+                <HeadsetIcon className="h-5 w-5 text-zinc-500" />
+                <span className="flex-1">Help &amp; support</span>
+                <ChevronRightIcon className="h-4 w-4 text-zinc-600" />
+              </a>
+            </nav>
+
+            <div className="mt-auto pt-8">
+              {email ? (
+                <Link href="/account" onClick={() => setDrawer(false)}
+                  className="flex items-center gap-3 rounded-3xl border border-white/[.08] bg-white/[.04] p-4 transition hover:border-flame-500/40">
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-flame-500 to-amber-400 text-base font-black text-white">
+                    {email.slice(0, 1).toUpperCase()}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-bold text-white">{email}</span>
+                    <span className="block text-xs text-zinc-500">View purchases &amp; deliveries</span>
+                  </span>
+                  <ChevronRightIcon className="h-4 w-4 shrink-0 text-zinc-500" />
+                </Link>
+              ) : (
+                <div className="grid grid-cols-2 gap-2.5">
+                  <Link href="/login" onClick={() => setDrawer(false)} className="btn-ghost py-3">Log in</Link>
+                  <Link href="/signup" onClick={() => setDrawer(false)} className="btn-primary py-3">Register</Link>
+                </div>
+              )}
+              <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-[11px] font-medium text-zinc-500">
+                <ShieldIcon className="h-3.5 w-3.5 text-flame-400" />
+                Secure Paystack checkout · Replacement warranty
+              </p>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* Mobile bottom tab bar */}
+      <nav aria-label="Mobile"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[.07] bg-coal/92 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
+        <div className="grid grid-cols-5">
+          {tabs.map(({ href, label, icon: Icon, badge, external }) => {
+            const active = !external && isActive(href);
+            const cls = `relative flex flex-col items-center gap-0.5 py-2.5 text-[10px] font-bold transition duration-300 active:scale-95 ${
+              active ? "text-flame-400" : "text-zinc-500"}`;
+            const inner = (
+              <>
+                {active && <span className="absolute top-0 h-0.5 w-8 rounded-full bg-gradient-to-r from-flame-500 to-amber-400" />}
+                <span className="relative">
+                  <Icon className="h-[22px] w-[22px]" />
+                  {badge ? (
+                    <span className="absolute -right-2.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-flame-500 px-0.5 text-[9px] font-black text-white">{badge}</span>
+                  ) : null}
+                </span>
+                {label}
+              </>
+            );
+            return external ? (
+              <a key={label} href={href} target="_blank" rel="noreferrer" className={cls}>{inner}</a>
+            ) : (
+              <Link key={label} href={href} className={cls} aria-current={active ? "page" : undefined}>{inner}</Link>
+            );
+          })}
+        </div>
       </nav>
-    </header>
+    </>
   );
 }

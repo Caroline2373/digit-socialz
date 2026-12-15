@@ -21,10 +21,10 @@ export function AdminLogin() {
           setError(json.error || "Wrong password.");
         }
       }}>
-        <h1 className="text-2xl font-extrabold">🔐 Admin login</h1>
+        <h1 className="text-2xl font-extrabold">Admin login</h1>
         <p className="text-sm text-zinc-500">Enter the admin password (<code>ADMIN_PASSWORD</code>). On the live site, admin stays disabled until that is set in Netlify environment variables.</p>
         <input type="password" required className="input" placeholder="Admin password" value={password} onChange={(e) => setPassword(e.target.value)} />
-        {error && <p className="text-sm font-semibold text-red-600">{error}</p>}
+        {error && <p className="text-sm font-semibold text-red-400">{error}</p>}
         <button className="btn-primary w-full py-3">Log in</button>
       </form>
     </div>
@@ -44,10 +44,10 @@ export function AddStockForm({ products }: { products: Product[] }) {
         body: JSON.stringify({ variantId, secrets }),
       });
       const json = await res.json();
-      if (res.ok) { setMsg(`✅ Added ${json.added} item(s) to stock.`); setSecrets(""); router.refresh(); }
-      else setMsg(`❌ ${json.error}`);
+      if (res.ok) { setMsg(`Added ${json.added} item(s) to stock.`); setSecrets(""); router.refresh(); }
+      else setMsg(`${json.error}`);
     }}>
-      <h2 className="text-lg font-extrabold">➕ Add stock (accounts to auto-deliver)</h2>
+      <h2 className="text-lg font-extrabold">Add stock (accounts to auto-deliver)</h2>
       <select className="input" value={variantId} onChange={(e) => setVariantId(e.target.value)}>
         {products.map((p) => (
           <optgroup key={p.slug} label={p.name}>

@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { cleanEnv, isSupabaseConfigured } from "./supabase";
 
 /**
@@ -10,9 +11,9 @@ import { cleanEnv, isSupabaseConfigured } from "./supabase";
  * The key is never exported and never reaches the browser; the browser
  * only ever holds httpOnly session cookies set by our API routes.
  * Orders are linked to accounts purely by email address (createOrder
- * lowercases it), so no schema change is needed: a customer who checks
- * out as a guest with the same email they later sign up with will see
- * those orders in /account.
+ * lowercases it), so no schema change is needed. Browsing and ordering
+ * require sign-in (see requireCustomer); any older guest orders placed
+ * with the same email still appear in /account after sign-up.
  *
  * Demo mode (Supabase env absent): accounts live in an in-memory map
  * on globalThis (salted scrypt password hashes only — never plaintext)
@@ -30,6 +31,7 @@ import { cleanEnv, isSupabaseConfigured } from "./supabase";
 export interface Customer {
   email: string;
   name?: string;
+  phone?: string;
 }
 
 export type AuthResult =
@@ -174,7 +176,9 @@ async function gotrue(
 const gotrueErrorMessage = (json: any): string =>
   String(json?.msg || json?.message || json?.error_description || json?.error || "");
 
-function customerFromGoTrueUser(user: any, fallbackEmail: string, fallbackName?: string): Customer {
+function customerFromGoTrueUser(
+  user: any, fallbackEmail: string, fallbackName?: string, fallbackPhone?: string
+): Customer {
   const email = normalizeEmail(user?.email) || fallbackEmail;
   const metaName =
     typeof user?.user_metadata?.full_name === "string"
@@ -182,8 +186,24 @@ function customerFromGoTrueUser(user: any, fallbackEmail: string, fallbackName?:
       : typeof user?.user_metadata?.name === "string"
         ? user.user_metadata.name.trim()
         : "";
+  const metaPhone =
+    typeof user?.user_metadata?.phone === "string"
+      ? user.user_metadata.phone.trim()
+      : "";
   const name = metaName || fallbackName?.trim() || undefined;
-  return { email, ...(name ? { name } : {}) };
+  const phone = metaPhone || fallbackPhone?.trim() || undefined;
+  return { email, ...(name ? { name } : {}), ...(phone ? { phone } : {}) };
+}
+
+/** Normalise a Nigerian phone number to +234… form ("" when invalid). */
+export function normalizePhone(v: unknown): string {
+  if (typeof v !== "string") return "";
+  const digits = v.replace(/[^\d+]/g, "");
+  if (/^\+234\d{10}$/.test(digits)) return digits;
+  if (/^234\d{10}$/.test(digits)) return `+${digits}`;
+  if (/^0\d{10}$/.test(digits)) return `+234${digits.slice(1)}`;
+  if (/^\d{10}$/.test(digits)) return `+234${digits}`;
+  return "";
 }
 
 /** Map a GoTrue signup failure to a friendly, non-leaky message. */
@@ -199,15 +219,15 @@ function signupError(status: number, json: any): AuthResult {
   if (msg.includes("email") && (msg.includes("invalid") || msg.includes("format")))
     return { ok: false, status: 400, error: "Enter a valid email address." };
   if (msg.includes("signups not allowed") || msg.includes("signup is disabled"))
-    return { ok: false, status: 403, error: "Account sign-up is currently unavailable. You can still check out as a guest." };
+    return { ok: false, status: 403, error: "Account sign-up is currently unavailable. Please try again later." };
   return { ok: false, status: 400, error: "Could not create your account. Please check your details and try again." };
 }
 
-async function supabaseSignup(name: string, email: string, password: string): Promise<AuthResult> {
+async function supabaseSignup(name: string, email: string, password: string, phone: string): Promise<AuthResult> {
   let r: GoTrueResponse;
   try {
     r = await gotrue("signup", {
-      body: { email, password, ...(name ? { data: { full_name: name } } : {}) },
+      body: { email, password, data: { ...(name ? { full_name: name } : {}), ...(phone ? { phone } : {}) } },
     });
   } catch (e) {
     console.error("[customer-auth] signup request failed:", e instanceof Error ? e.message : e);
@@ -220,7 +240,7 @@ async function supabaseSignup(name: string, email: string, password: string): Pr
   // bare user object / {user: {...}} with no session when the customer
   // must confirm their email first (confirmation ON).
   const user = r.json?.user ?? (r.json?.id || r.json?.email ? r.json : null);
-  const customer = customerFromGoTrueUser(user, email, name || undefined);
+  const customer = customerFromGoTrueUser(user, email, name || undefined, phone || undefined);
   if (r.json?.access_token && r.json?.refresh_token) {
     await setSessionCookies(r.json, customer.email);
     return { ok: true, user: customer };
@@ -288,7 +308,7 @@ async function refreshSession(refreshToken: string): Promise<Customer | null> {
  * ============================================================ */
 
 interface DemoAuthDB {
-  users: Map<string, { name?: string; salt: string; hash: string }>;
+  users: Map<string, { name?: string; phone?: string; salt: string; hash: string }>;
   sessions: Map<string, string>; // token -> email
 }
 
@@ -298,19 +318,20 @@ const demoAuth: DemoAuthDB = (g.__demoAuthDb ??= { users: new Map(), sessions: n
 const hashPassword = (password: string, salt: string) =>
   crypto.scryptSync(password, salt, 64).toString("hex");
 
-async function demoSignup(name: string, email: string, password: string): Promise<AuthResult> {
+async function demoSignup(name: string, email: string, password: string, phone: string): Promise<AuthResult> {
   if (demoAuth.users.has(email))
     return { ok: false, status: 409, error: "An account with this email may already exist. Try logging in instead." };
   const salt = crypto.randomBytes(16).toString("hex");
   demoAuth.users.set(email, {
     ...(name ? { name } : {}),
+    ...(phone ? { phone } : {}),
     salt,
     hash: hashPassword(password, salt),
   });
   const token = crypto.randomBytes(32).toString("hex");
   demoAuth.sessions.set(token, email);
   await setDemoCookies(token, email);
-  return { ok: true, user: { email, ...(name ? { name } : {}) } };
+  return { ok: true, user: { email, ...(name ? { name } : {}), ...(phone ? { phone } : {}) } };
 }
 
 async function demoLogin(email: string, password: string): Promise<AuthResult> {
@@ -326,7 +347,7 @@ async function demoLogin(email: string, password: string): Promise<AuthResult> {
   const token = crypto.randomBytes(32).toString("hex");
   demoAuth.sessions.set(token, email);
   await setDemoCookies(token, email);
-  return { ok: true, user: { email, ...(record.name ? { name: record.name } : {}) } };
+  return { ok: true, user: { email, ...(record.name ? { name: record.name } : {}), ...(record.phone ? { phone: record.phone } : {}) } };
 }
 
 function demoCurrentCustomer(token: string | undefined): Customer | null {
@@ -335,7 +356,7 @@ function demoCurrentCustomer(token: string | undefined): Customer | null {
   if (!email) return null;
   const record = demoAuth.users.get(email);
   if (!record) return null;
-  return { email, ...(record.name ? { name: record.name } : {}) };
+  return { email, ...(record.name ? { name: record.name } : {}), ...(record.phone ? { phone: record.phone } : {}) };
 }
 
 /* ============================================================
@@ -343,9 +364,12 @@ function demoCurrentCustomer(token: string | undefined): Customer | null {
  * ============================================================ */
 
 export async function signupCustomer(input: {
-  name?: unknown; email?: unknown; password?: unknown;
+  name?: unknown; email?: unknown; password?: unknown; phone?: unknown;
 }): Promise<AuthResult> {
   const name = typeof input.name === "string" ? input.name.trim().slice(0, 80) : "";
+  const phone = normalizePhone(input.phone);
+  if (input.phone !== undefined && input.phone !== "" && !phone)
+    return { ok: false, status: 400, error: "Enter a valid Nigerian phone number (e.g. 0803 123 4567)." };
   const email = normalizeEmail(input.email);
   const password = typeof input.password === "string" ? input.password : "";
   if (!isValidEmail(email))
@@ -354,7 +378,7 @@ export async function signupCustomer(input: {
     return { ok: false, status: 400, error: "Password must be at least 8 characters." };
   if (password.length > 128)
     return { ok: false, status: 400, error: "Password is too long (128 characters maximum)." };
-  return isDemoAuth() ? demoSignup(name, email, password) : supabaseSignup(name, email, password);
+  return isDemoAuth() ? demoSignup(name, email, password, phone) : supabaseSignup(name, email, password, phone);
 }
 
 export async function loginCustomer(input: {
@@ -412,4 +436,72 @@ export async function getCurrentCustomer(
     await clearAuthCookies(); // stale/revoked session: clean slate
   }
   return null;
+}
+
+/**
+ * Sign-in wall for browsing/ordering. Server components call this
+ * before rendering shop/product/cart/checkout: unauthenticated
+ * visitors go to /login?next=<path> (with a friendly reason), and a
+ * merely-expired access cookie silently renews via the refresh bounce.
+ */
+export async function requireCustomer(nextPath: string): Promise<Customer> {
+  const customer = await getCurrentCustomer();
+  if (customer) return customer;
+  const next = safeNextPath(nextPath, "/shop");
+  if (await hasRefreshCookie())
+    redirect(`/api/auth/refresh?next=${encodeURIComponent(next)}`);
+  redirect(`/login?next=${encodeURIComponent(next)}&reason=signin`);
+}
+
+/**
+ * Password recovery. Always reports success (never reveals whether an
+ * account exists). Production sends Supabase Auth's recovery email,
+ * linking back to /reset-password on this site. Demo mode has no
+ * mailer, so it is a no-op success — the page says so honestly.
+ */
+export async function requestPasswordReset(emailInput: unknown): Promise<{ demo: boolean }> {
+  const email = normalizeEmail(emailInput);
+  if (isDemoAuth() || !isValidEmail(email)) return { demo: isDemoAuth() };
+  const site = cleanEnv(process.env.NEXT_PUBLIC_SITE_URL).replace(/\/+$/, "");
+  const redirect = site ? `?redirect_to=${encodeURIComponent(`${site}/reset-password`)}` : "";
+  try {
+    const r = await gotrue(`recover${redirect}`, { body: { email } });
+    if (r.status < 200 || r.status >= 300)
+      console.error(`[customer-auth] recover failed (${r.status})`);
+  } catch (e) {
+    console.error("[customer-auth] recover request failed:", e instanceof Error ? e.message : e);
+  }
+  return { demo: false };
+}
+
+/** Set a new password using the access token from a recovery email link. */
+export async function resetPasswordWithToken(
+  accessToken: unknown, password: unknown
+): Promise<{ ok: true } | { ok: false; error: string; status: number }> {
+  if (typeof password !== "string" || password.length < 8)
+    return { ok: false, status: 400, error: "Password must be at least 8 characters." };
+  if (password.length > 128)
+    return { ok: false, status: 400, error: "Password is too long (128 characters maximum)." };
+  if (isDemoAuth())
+    return { ok: false, status: 400, error: "Password reset is not available in demo mode." };
+  if (typeof accessToken !== "string" || accessToken.length < 20)
+    return { ok: false, status: 400, error: "This reset link is invalid or has expired. Request a new one." };
+  try {
+    const key = serviceKey();
+    const res = await fetch(`${supabaseUrl()}/auth/v1/user`, {
+      method: "PUT",
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ password }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (res.status >= 200 && res.status < 300) return { ok: true };
+    return { ok: false, status: 400, error: "This reset link is invalid or has expired. Request a new one." };
+  } catch {
+    return { ok: false, status: 502, error: "Could not reach the account service. Please try again." };
+  }
 }

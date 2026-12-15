@@ -4,9 +4,9 @@ import type { Product } from "@/lib/types";
 import { findVariantIn } from "@/lib/data";
 
 /**
- * Live catalog for client pages (cart/checkout): fetches /api/products
- * so admin product/price edits are reflected immediately, instead of
- * baking prices into the client bundle.
+ * Live catalogue for signed-in client pages (bag/checkout): fetches
+ * /api/products (sign-in required) so admin product/price edits are
+ * reflected immediately, instead of baking prices into the bundle.
  */
 export function useCatalog() {
   const [products, setProducts] = useState<Product[] | null>(null);

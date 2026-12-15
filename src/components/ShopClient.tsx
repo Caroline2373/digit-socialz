@@ -4,68 +4,151 @@ import { useSearchParams } from "next/navigation";
 import type { Product } from "@/lib/types";
 import { minPrice } from "@/lib/data";
 import ProductCard from "./ProductCard";
-import { SearchIcon } from "./icons";
+import { BoltIcon, SearchIcon, SlidersIcon, XIcon } from "./icons";
 
-export default function ShopClient({ products, stockBySlug }: { products: Product[]; stockBySlug: Record<string, boolean> }) {
+export default function ShopClient({
+  products, stockBySlug,
+}: {
+  products: Product[];
+  stockBySlug: Record<string, number>;
+}) {
   const categories = ["All", ...new Set(products.map((p) => p.category))];
   const params = useSearchParams();
   const initialCat = params.get("cat");
-  const [cat, setCat] = useState(initialCat && categories.includes(initialCat) ? initialCat : "All");
-  const [q, setQ] = useState("");
+  const [cat, setCat] = useState(
+    initialCat && categories.includes(initialCat) ? initialCat : "All"
+  );
+  const [q, setQ] = useState(params.get("q") ?? "");
   const [sort, setSort] = useState("featured");
+  const [inStockOnly, setInStockOnly] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const results = useMemo(() => {
-    const list = products.filter((p) =>
-      (cat === "All" || p.category === cat) &&
-      (p.name + " " + p.tagline + " " + p.category).toLowerCase().includes(q.trim().toLowerCase()));
+    const list = products.filter(
+      (p) =>
+        (cat === "All" || p.category === cat) &&
+        (!inStockOnly || (stockBySlug[p.slug] ?? 0) > 0) &&
+        (p.name + " " + p.tagline + " " + p.category)
+          .toLowerCase()
+          .includes(q.trim().toLowerCase())
+    );
     if (sort === "price-asc") return [...list].sort((a, b) => minPrice(a) - minPrice(b));
     if (sort === "price-desc") return [...list].sort((a, b) => minPrice(b) - minPrice(a));
     if (sort === "name") return [...list].sort((a, b) => a.name.localeCompare(b.name));
-    return [...list].sort((a, b) => Number(b.featured) - Number(a.featured));
-  }, [products, cat, q, sort]);
+    return [...list].sort(
+      (a, b) =>
+        Number((stockBySlug[b.slug] ?? 0) > 0) - Number((stockBySlug[a.slug] ?? 0) > 0) ||
+        Number(b.featured) - Number(a.featured)
+    );
+  }, [products, cat, q, sort, inStockOnly, stockBySlug]);
+
+  const inStockCount = products.filter((p) => (stockBySlug[p.slug] ?? 0) > 0).length;
 
   return (
-    <div className="py-10 sm:py-12">
-      <p className="eyebrow">Catalog</p>
-      <h1 className="mt-1.5 text-3xl font-bold tracking-tight text-zinc-950">Shop all products</h1>
-      <p className="mt-2 max-w-xl text-sm leading-relaxed text-zinc-500 sm:text-base">
-        Every order is delivered to your email and order page automatically after payment, with a replacement warranty.
-      </p>
-
-      <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-        <label className="relative flex-1">
-          <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-zinc-400" />
-          <input className="input pl-10" placeholder="Search products…" value={q}
-                 onChange={(e) => setQ(e.target.value)} aria-label="Search products" />
-        </label>
-        <select className="input sm:w-52" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort products">
-          <option value="featured">Featured</option>
-          <option value="price-asc">Price: low to high</option>
-          <option value="price-desc">Price: high to low</option>
-          <option value="name">Name A–Z</option>
-        </select>
+    <div className="pt-5 sm:pt-7">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-[28px] font-extrabold tracking-tight text-white sm:text-4xl">
+            Shop{" "}
+            <span className="bg-gradient-to-r from-flame-400 to-amber-400 bg-clip-text text-transparent">
+              premium accounts
+            </span>
+          </h1>
+          <p className="mt-1.5 flex items-center gap-1.5 text-[13px] font-medium text-zinc-500">
+            <BoltIcon className="h-3.5 w-3.5 text-flame-400" />
+            {inStockCount} of {products.length} products in stock · instant delivery after payment
+          </p>
+        </div>
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Filter by category">
+      {/* Pill search + filter */}
+      <div className="mt-5 flex gap-2.5">
+        <label className="relative min-w-0 flex-1">
+          <SearchIcon className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-zinc-500" />
+          <input
+            className="h-12 w-full rounded-full border border-white/[.08] bg-white/[.04] pl-11 pr-10 text-sm text-white placeholder-zinc-500 outline-none transition duration-300 focus:border-flame-500/60 focus:bg-white/[.06] focus:ring-4 focus:ring-flame-500/15"
+            placeholder="Search CapCut, ChatGPT, Netflix…"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            aria-label="Search products"
+          />
+          {q && (
+            <button type="button" aria-label="Clear search" onClick={() => setQ("")}
+              className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-zinc-500 transition hover:bg-white/[.06] hover:text-white">
+              <XIcon className="h-4 w-4" />
+            </button>
+          )}
+        </label>
+        <button type="button" onClick={() => setFiltersOpen((v) => !v)}
+          aria-expanded={filtersOpen}
+          className={`inline-flex h-12 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-bold transition duration-300 active:scale-95 ${
+            filtersOpen || inStockOnly || sort !== "featured"
+              ? "border-flame-500/60 bg-flame-500/12 text-flame-300"
+              : "border-white/[.08] bg-white/[.04] text-zinc-200 hover:border-flame-500/40"
+          }`}>
+          <SlidersIcon className="h-[18px] w-[18px]" />
+          <span className="hidden sm:inline">Filters</span>
+        </button>
+      </div>
+
+      {filtersOpen && (
+        <div className="card mt-3 flex animate-pop flex-wrap items-center gap-2.5 p-3.5">
+          <select className="input h-11 w-auto flex-1 rounded-full py-0 sm:max-w-[220px]"
+            value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort products">
+            <option value="featured">Sort: Featured</option>
+            <option value="price-asc">Price: low to high</option>
+            <option value="price-desc">Price: high to low</option>
+            <option value="name">Name A–Z</option>
+          </select>
+          <button type="button" aria-pressed={inStockOnly}
+            onClick={() => setInStockOnly((v) => !v)}
+            className={`chip py-2.5 ${inStockOnly ? "chip-active" : ""}`}>
+            In stock only
+          </button>
+          {(q || cat !== "All" || inStockOnly || sort !== "featured") && (
+            <button type="button"
+              onClick={() => { setQ(""); setCat("All"); setInStockOnly(false); setSort("featured"); }}
+              className="text-sm font-bold text-flame-400 transition hover:text-flame-300">
+              Clear all
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Category chips */}
+      <div className="no-scrollbar -mx-3.5 mt-4 flex gap-2 overflow-x-auto px-3.5 pb-1 sm:mx-0 sm:px-0"
+        role="group" aria-label="Filter by category">
         {categories.map((c) => (
           <button key={c} onClick={() => setCat(c)} aria-pressed={cat === c}
-            className={`chip ${cat === c ? "border-zinc-950 bg-zinc-950 font-semibold text-white" : ""}`}>{c}</button>
+            className={`chip ${cat === c ? "chip-active" : ""}`}>
+            {c === "All" ? "All products" : c}
+          </button>
         ))}
       </div>
 
-      <p className="mt-5 text-sm text-zinc-500">
-        {results.length} product{results.length === 1 ? "" : "s"}{cat !== "All" ? ` in ${cat}` : ""}
+      <p className="mt-4 text-[13px] font-medium text-zinc-500" aria-live="polite">
+        {results.length} product{results.length === 1 ? "" : "s"}
+        {cat !== "All" ? ` in ${cat}` : ""}
+        {q.trim() ? ` matching “${q.trim()}”` : ""}
       </p>
 
       {results.length === 0 ? (
         <div className="card mt-4 px-6 py-14 text-center">
-          <p className="font-semibold text-zinc-950">No products match your search</p>
+          <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-flame-500/12 text-flame-400 ring-1 ring-inset ring-flame-500/20">
+            <SearchIcon className="h-5 w-5" />
+          </span>
+          <p className="mt-4 font-extrabold text-white">No products match your search</p>
           <p className="mt-1 text-sm text-zinc-500">Try a different name or category.</p>
-          <button className="btn-ghost mt-5" onClick={() => { setQ(""); setCat("All"); }}>Clear filters</button>
+          <button className="btn-ghost mt-5"
+            onClick={() => { setQ(""); setCat("All"); setInStockOnly(false); }}>
+            Clear filters
+          </button>
         </div>
       ) : (
-        <div className="mt-4 grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 lg:grid-cols-3">
-          {results.map((p) => <ProductCard key={p.slug} product={p} inStock={!!stockBySlug[p.slug]} />)}
+        <div className="mt-3 grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4">
+          {results.map((p) => (
+            <ProductCard key={p.slug} product={p} stockCount={stockBySlug[p.slug] ?? 0} />
+          ))}
         </div>
       )}
     </div>

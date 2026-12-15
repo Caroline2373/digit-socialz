@@ -18,14 +18,14 @@ export default async function AdminPage() {
       <h1 className="text-3xl font-extrabold">{SITE_NAME} — Admin dashboard</h1>
       <p className="mt-1 text-zinc-500">
         Payments: {paymentsNotConfigured()
-          ? <span className="font-bold text-red-600">NOT CONFIGURED — checkout closed until PAYSTACK_SECRET_KEY is set in Netlify</span>
+          ? <span className="font-bold text-red-400">NOT CONFIGURED — checkout closed until PAYSTACK_SECRET_KEY is set in Netlify</span>
           : isDemoPayments()
-            ? <span className="font-bold text-amber-600">DEMO MODE (set PAYSTACK_SECRET_KEY in Netlify for real payments)</span>
-            : <span className="font-bold text-emerald-700">LIVE via Paystack</span>}
+            ? <span className="font-bold text-amber-300">DEMO MODE (set PAYSTACK_SECRET_KEY in Netlify for real payments)</span>
+            : <span className="font-bold text-flame-300">LIVE via Paystack</span>}
         {" · "}Data store: {isSupabaseMode()
-          ? <span className="font-bold text-emerald-700">Supabase — product edits, stock and orders are permanent</span>
-          : <span className="font-bold text-amber-600">in-memory demo — product edits/orders reset on restart until Supabase env vars are set</span>}
-        {" · "}Delivery: <span className="font-bold text-emerald-700">email + order page only</span>
+          ? <span className="font-bold text-flame-300">Supabase — product edits, stock and orders are permanent</span>
+          : <span className="font-bold text-amber-300">in-memory demo — product edits/orders reset on restart until Supabase env vars are set</span>}
+        {" · "}Delivery: <span className="font-bold text-flame-300">email + order page only</span>
       </p>
 
       <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-6">
@@ -51,7 +51,7 @@ export default async function AdminPage() {
       </div>
 
       <section className="card mt-6 overflow-x-auto p-6">
-        <h2 className="text-lg font-extrabold">🧾 Recent orders</h2>
+        <h2 className="text-lg font-extrabold">Recent orders</h2>
         {orders.length === 0 ? (
           <p className="mt-3 text-zinc-500">No orders yet. Place a test order from the shop to see the automation work.</p>
         ) : (
@@ -59,12 +59,12 @@ export default async function AdminPage() {
             <thead><tr className="text-zinc-500"><th className="pb-2">Order</th><th>Customer</th><th>Items</th><th>Total</th><th>Status</th><th>Date</th></tr></thead>
             <tbody>
               {orders.map((o) => (
-                <tr key={o.id} className="border-t border-zinc-200">
+                <tr key={o.id} className="border-t border-white/[.08]">
                   <td className="py-2 pr-2 font-mono font-bold">{o.id}</td>
                   <td className="pr-2">{o.customerName}<br /><span className="text-xs text-zinc-500">{o.email} · {o.whatsapp}</span></td>
                   <td className="pr-2">{o.items.map((i) => `${i.productName} ${i.variantLabel} ×${i.qty}`).join(", ")}</td>
                   <td className="pr-2">{formatNgn(o.totalNgn)}</td>
-                  <td className={o.status === "delivered" ? "font-bold text-emerald-700" : "font-bold text-amber-600"}>{o.status}</td>
+                  <td className={o.status === "delivered" ? "font-bold text-flame-300" : "font-bold text-amber-300"}>{o.status}</td>
                   <td className="text-zinc-500">{new Date(o.createdAt).toLocaleString("en-NG")}</td>
                 </tr>
               ))}
