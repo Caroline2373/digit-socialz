@@ -1,4 +1,4 @@
-import crypto from "crypto";
+import { hmacHex, randomHex, timingSafeEqualStr } from "./crypto-util";
 import { cookies } from "next/headers";
 
 /**
@@ -22,23 +22,19 @@ export const isAdminConfigured = (): boolean => adminPassword() !== null;
 
 // When admin is disabled, key the token with a per-process random
 // secret so no cookie value can ever match.
-const disabledSecret = crypto.randomBytes(32).toString("hex");
-const token = () =>
-  crypto
-    .createHmac("sha256", adminPassword() ?? disabledSecret)
-    .update("admin-session-v1")
-    .digest("hex");
+const disabledSecret = randomHex(32);
+const token = (): Promise<string> =>
+  hmacHex("SHA-256", adminPassword() ?? disabledSecret, "admin-session-v1");
 
 export function checkPassword(pw: string): boolean {
   const expected = adminPassword();
   if (!expected) return false; // admin disabled until ADMIN_PASSWORD is set
-  const a = Buffer.from(pw), b = Buffer.from(expected);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
+  return timingSafeEqualStr(pw, expected);
 }
 export const adminCookieValue = token;
 
 export async function isAdmin(): Promise<boolean> {
   if (!isAdminConfigured()) return false;
   const c = await cookies();
-  return c.get("admin_session")?.value === token();
+  return c.get("admin_session")?.value === (await token());
 }

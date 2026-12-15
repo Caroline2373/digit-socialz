@@ -1,0 +1,19 @@
+# Digit Socialz — Cloudflare env var NAMES only (no values here).
+# Local Workers preview: copy to .dev.vars and fill in (gitignored).
+# Production: set the same names in Cloudflare dashboard ->
+# Workers & Pages -> digit-socialz -> Settings -> Variables and Secrets
+# (mark secrets as "Secret"), or `npx wrangler secret put NAME`.
+# Full instructions: CLOUDFLARE.md. Value guidance: .env.example.
+
+NEXT_PUBLIC_SITE_NAME=
+NEXT_PUBLIC_SITE_URL=
+NEXT_PUBLIC_WHATSAPP_NUMBER=
+NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY=
+PAYSTACK_SECRET_KEY=
+ALLOW_DEMO_MODE=
+SUPABASE_URL=
+SUPABASE_SERVICE_ROLE_KEY=
+ADMIN_PASSWORD=
+BREVO_API_KEY=
+RESEND_API_KEY=
+EMAIL_FROM=

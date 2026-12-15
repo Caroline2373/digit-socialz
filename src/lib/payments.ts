@@ -1,4 +1,4 @@
-import crypto from "crypto";
+import { hmacHex, timingSafeEqualStr } from "./crypto-util";
 import type { Order } from "./types";
 import { fulfillOrder, setOrderStatus } from "./store";
 import { sendDeliveryEmail } from "./notify";
@@ -70,11 +70,11 @@ export async function verifyAndFulfill(order: Order) {
 }
 
 /** Paystack signs webhooks with HMAC-SHA512 of the raw body. */
-export function verifyWebhookSignature(rawBody: string, signature: string | null): boolean {
+export async function verifyWebhookSignature(
+  rawBody: string,
+  signature: string | null
+): Promise<boolean> {
   if (!process.env.PAYSTACK_SECRET_KEY || !signature) return false;
-  const expected = crypto
-    .createHmac("sha512", process.env.PAYSTACK_SECRET_KEY)
-    .update(rawBody)
-    .digest("hex");
-  return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signature));
+  const expected = await hmacHex("SHA-512", process.env.PAYSTACK_SECRET_KEY, rawBody);
+  return timingSafeEqualStr(expected, signature);
 }

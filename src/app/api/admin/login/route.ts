@@ -15,7 +15,7 @@ export async function POST(req: Request) {
   const res = NextResponse.json({ ok: true });
   // Secure cookie on HTTPS (Netlify), but still allow local http testing.
   const proto = req.headers.get("x-forwarded-proto") || new URL(req.url).protocol.replace(":", "");
-  res.cookies.set("admin_session", adminCookieValue(), {
+  res.cookies.set("admin_session", await adminCookieValue(), {
     httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 7,
     secure: proto === "https",
   });

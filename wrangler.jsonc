@@ -1,0 +1,30 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Digit Socialz on Cloudflare Workers via @opennextjs/cloudflare.
+  // See CLOUDFLARE.md for the full runbook. Netlify stays as backup
+  // (netlify.toml is untouched).
+  "main": ".open-next/worker.js",
+  "name": "digit-socialz",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  // Self-reference service binding (service name must match worker name).
+  // Used by OpenNext for cache revalidation / image handling.
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "digit-socialz"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+  // No R2/KV/D1 bindings: the store is fully dynamic (force-dynamic
+  // pages, Supabase for data) and uses the static-assets incremental
+  // cache — see open-next.config.ts. Nothing extra to provision.
+  // Env vars/secrets are set in the Cloudflare dashboard (or
+  // `wrangler secret put`), never in this file. Names: .dev.vars.example
+}

@@ -1,4 +1,4 @@
-import crypto from "crypto";
+import { pbkdf2Hex, randomHex, timingSafeEqualStr } from "./crypto-util";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cleanEnv, isSupabaseConfigured } from "./supabase";
@@ -16,7 +16,7 @@ import { cleanEnv, isSupabaseConfigured } from "./supabase";
  * with the same email still appear in /account after sign-up.
  *
  * Demo mode (Supabase env absent): accounts live in an in-memory map
- * on globalThis (salted scrypt password hashes only — never plaintext)
+ * on globalThis (salted PBKDF2 password hashes only — never plaintext)
  * and reset on restart, mirroring the demo data store.
  *
  * Cookies:
@@ -308,7 +308,7 @@ async function refreshSession(refreshToken: string): Promise<Customer | null> {
 
 /* ============================================================
  * DEMO MODE — in-memory users + sessions (reset on restart).
- * Passwords are stored only as salted scrypt hashes.
+ * Passwords are stored only as salted PBKDF2 hashes (Web Crypto; demo mode only).
  * ============================================================ */
 
 interface DemoAuthDB {
@@ -319,20 +319,20 @@ interface DemoAuthDB {
 const g = globalThis as unknown as { __demoAuthDb?: DemoAuthDB };
 const demoAuth: DemoAuthDB = (g.__demoAuthDb ??= { users: new Map(), sessions: new Map() });
 
-const hashPassword = (password: string, salt: string) =>
-  crypto.scryptSync(password, salt, 64).toString("hex");
+const hashPassword = (password: string, salt: string): Promise<string> =>
+  pbkdf2Hex(password, salt);
 
 async function demoSignup(name: string, email: string, password: string, phone: string): Promise<AuthResult> {
   if (demoAuth.users.has(email))
     return { ok: false, status: 409, error: "An account with this email may already exist. Try logging in instead." };
-  const salt = crypto.randomBytes(16).toString("hex");
+  const salt = randomHex(16);
   demoAuth.users.set(email, {
     ...(name ? { name } : {}),
     ...(phone ? { phone } : {}),
     salt,
-    hash: hashPassword(password, salt),
+    hash: await hashPassword(password, salt),
   });
-  const token = crypto.randomBytes(32).toString("hex");
+  const token = randomHex(32);
   demoAuth.sessions.set(token, email);
   await setDemoCookies(token, email);
   return { ok: true, user: { email, ...(name ? { name } : {}), ...(phone ? { phone } : {}) } };
@@ -341,14 +341,11 @@ async function demoSignup(name: string, email: string, password: string, phone: 
 async function demoLogin(email: string, password: string): Promise<AuthResult> {
   const record = demoAuth.users.get(email);
   // Hash even when the user does not exist so timing does not reveal it.
-  const candidate = Buffer.from(hashPassword(password, record?.salt ?? "demo-dummy-salt"), "hex");
-  const expected = Buffer.from(record?.hash ?? "0".repeat(128), "hex");
-  const match =
-    Boolean(record) &&
-    candidate.length === expected.length &&
-    crypto.timingSafeEqual(candidate, expected);
+  const candidate = await hashPassword(password, record?.salt ?? "demo-dummy-salt");
+  const expected = record?.hash ?? "0".repeat(128);
+  const match = Boolean(record) && timingSafeEqualStr(candidate, expected);
   if (!match || !record) return { ok: false, status: 401, error: "Invalid email or password." };
-  const token = crypto.randomBytes(32).toString("hex");
+  const token = randomHex(32);
   demoAuth.sessions.set(token, email);
   await setDemoCookies(token, email);
   return { ok: true, user: { email, ...(record.name ? { name: record.name } : {}), ...(record.phone ? { phone: record.phone } : {}) } };

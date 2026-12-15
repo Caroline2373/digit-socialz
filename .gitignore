@@ -4,3 +4,8 @@ node_modules/
 !.env.example
 *.log
 .DS_Store
+.open-next/
+.wrangler/
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
