@@ -89,7 +89,7 @@ export default function PurchasesClient({
   return (
     <div>
       <div
-        className="no-scrollbar -mx-3.5 flex gap-2 overflow-x-auto px-3.5 pb-1 sm:mx-0 sm:px-0"
+        className="no-scrollbar -mx-3.5 flex gap-2 overflow-x-auto px-3.5 pb-1 pr-16 sm:mx-0 sm:px-0"
         role="tablist"
         aria-label="Filter purchases by status"
       >
@@ -185,7 +185,7 @@ export default function PurchasesClient({
                   </span>
                   <span className="mt-0.5 block text-[13px] text-zinc-500">
                     {formatDate(order.createdAt)} ·{" "}
-                    <span className="font-extrabold text-zinc-200">
+                    <span className="money font-extrabold text-zinc-200">
                       {formatNgn(order.totalNgn)}
                     </span>
                   </span>

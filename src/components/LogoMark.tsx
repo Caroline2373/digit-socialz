@@ -1,5 +1,5 @@
 /**
- * Digit Socialz "D" brand tile: glowing, bevelled, 3D.
+ * Digit Socialz "D" brand orb: glowing, bevelled, 3D.
  * All depth is painted with layered gradients + shadows on this
  * one small element (see .logo-mark in globals.css) — no blur
  * filters, no backdrop layers, no infinite animation, so it is

@@ -110,7 +110,7 @@ function WalletIcon({ className = "h-5 w-5" }: { className?: string }) {
  * and, combined with the gradient/shadow card, corrupted tiles on
  * low-end Android while scrolling. Paint once, never animate money. */
 function AnimatedBalance({ balanceKobo }: { balanceKobo: number }) {
-  return <span className="tabular-nums">{formatKobo(balanceKobo)}</span>;
+  return <span className="money">{formatKobo(balanceKobo)}</span>;
 }
 
 type Banner = { kind: "success" | "pending" | "error"; message: string } | null;
@@ -440,21 +440,21 @@ export default function WalletClient({
       ) : (
         <>
           {/* Balance */}
-          <section className="mt-6 rounded-3xl bg-gradient-to-br from-flame-500 via-flame-600 to-flame-700 p-6 shadow-flame sm:p-7">
+          <section className="hero-card mt-6 p-6 sm:p-7">
             <div>
-              <p className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.18em] text-[#ece3db]">
+              <p className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.18em] text-flame-300">
                 <WalletIcon className="h-4 w-4" /> Wallet balance
               </p>
-              <p className="mt-2 text-[40px] font-black leading-none tracking-tight text-white sm:text-5xl">
+              <p className="money mt-2 text-[40px] font-black leading-none text-white sm:text-5xl">
                 <AnimatedBalance balanceKobo={balanceKobo} />
               </p>
-              <p className="mt-2.5 truncate text-sm font-medium text-[#ece3db]">
+              <p className="mt-2.5 truncate text-sm text-zinc-400">
                 {email}
                 {wallet?.demo ? " · Demo wallet (resets on restart)" : ""}
               </p>
               <div className="mt-6 flex flex-wrap gap-2.5">
                 {returnTo && returnTo !== "/account/wallet" ? (
-                  <Link href={returnTo} className="btn-white px-5 py-3">
+                  <Link href={returnTo} className="btn-primary px-5 py-3">
                     {returnTo === "/checkout" ? "Back to checkout" : "Continue"}
                     <ArrowRightIcon className="h-4 w-4" />
                   </Link>
@@ -463,8 +463,8 @@ export default function WalletClient({
                   href="/shop"
                   className={
                     returnTo && returnTo !== "/account/wallet"
-                      ? "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#090807] px-5 py-3 text-sm font-bold text-white hover:bg-[#060505]"
-                      : "btn-white px-5 py-3"
+                      ? "btn-ghost px-5 py-3"
+                      : "btn-primary px-5 py-3"
                   }
                 >
                   <BoltIcon className="h-4 w-4" /> Order now

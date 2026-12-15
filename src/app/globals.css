@@ -43,6 +43,26 @@ body {
   .instant-pill { @apply inline-flex items-center gap-1 rounded-full border border-flame-500/40 bg-flame-500/15 px-2.5 py-[3px] text-[10px] font-extrabold uppercase tracking-wide text-flame-300; }
   .icon-btn { @apply relative grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-white/[.08] bg-white/[.04] text-zinc-200 transition duration-150 hover:border-flame-500/60 hover:text-white active:scale-90; }
   .skeleton { border-radius: 16px; background: #241c15; user-select: none; animation: skeletonPulse 1.4s ease-in-out infinite; }
+  /* Premium dark hero: rich near-black with a warm flame wash in
+     one corner + gradient border glow, instead of a flat orange
+     slab. Static paint only (linear gradients, one shadow). */
+  .hero-card {
+    border-radius: 24px;
+    border: 1px solid rgba(249,93,22,.32);
+    background:
+      linear-gradient(135deg, rgba(249,93,22,.20) 0%, rgba(249,93,22,0) 46%),
+      linear-gradient(160deg, #221710 0%, #16100c 55%, #100c09 100%);
+    box-shadow: 0 18px 40px rgba(0,0,0,.45), 0 0 0 1px rgba(255,176,32,.06), 0 10px 32px rgba(249,93,22,.14), inset 0 1px 0 rgba(255,214,170,.14);
+  }
+  .avatar-orb {
+    border-radius: 999px; color: #fff; font-weight: 900; line-height: 1;
+    background:
+      linear-gradient(180deg, rgba(255,255,255,.38) 0%, rgba(255,255,255,0) 46%),
+      linear-gradient(145deg, #ffb020 0%, #f95d16 42%, #ea430c 72%, #b92c05 100%);
+    border: 1px solid rgba(255,214,170,.65);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.75), inset 0 -3px 0 rgba(122,32,2,.55), inset 0 -8px 12px rgba(122,32,2,.35), 0 4px 10px rgba(0,0,0,.5), 0 6px 18px rgba(249,93,22,.5), 0 0 22px rgba(249,93,22,.45);
+    text-shadow: 0 1px 0 rgba(122,32,2,.8), 0 2px 3px rgba(122,32,2,.55);
+  }
 }
 
 /* Brand "D" tile: glowing + 3D. Depth comes from layered paint
@@ -59,7 +79,7 @@ body {
   display: grid;
   flex-shrink: 0;
   place-items: center;
-  border-radius: 12px;
+  border-radius: 999px;
   color: #fff;
   font-weight: 900;
   line-height: 1;
@@ -71,7 +91,7 @@ body {
     inset 0 1px 0 rgba(255,255,255,.75),
     inset 0 -3px 0 rgba(122,32,2,.55),
     inset 0 -8px 12px rgba(122,32,2,.35),
-    0 3px 0 #7a2002,
+    0 3px 7px rgba(0,0,0,.55),
     0 6px 14px rgba(249,93,22,.55),
     0 0 18px rgba(249,93,22,.65),
     0 0 34px rgba(249,93,22,.35);
@@ -83,8 +103,8 @@ body {
   /* Glossy dome highlight across the top half. */
   content: "";
   position: absolute;
-  inset: 2px 2px 52% 2px;
-  border-radius: 10px 10px 999px 999px;
+  inset: 3px 5px 55% 5px;
+  border-radius: 999px;
   background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.06));
   pointer-events: none;
 }
@@ -92,7 +112,7 @@ body {
   /* Bright rim light along the bottom edge (the bevel catch). */
   content: "";
   position: absolute;
-  left: 6px; right: 6px; bottom: 2px;
+  left: 22%; right: 22%; bottom: 3px;
   height: 2px;
   border-radius: 999px;
   background: rgba(255,196,130,.85);
@@ -105,7 +125,7 @@ a:hover .logo-mark, button:hover .logo-mark {
     inset 0 1px 0 rgba(255,255,255,.85),
     inset 0 -3px 0 rgba(122,32,2,.55),
     inset 0 -8px 12px rgba(122,32,2,.35),
-    0 4px 0 #7a2002,
+    0 5px 9px rgba(0,0,0,.55),
     0 8px 18px rgba(249,93,22,.65),
     0 0 24px rgba(249,93,22,.8),
     0 0 44px rgba(249,93,22,.45);
@@ -115,7 +135,7 @@ a:active .logo-mark, button:active .logo-mark {
   box-shadow:
     inset 0 1px 0 rgba(255,255,255,.6),
     inset 0 -2px 0 rgba(122,32,2,.55),
-    0 1px 0 #7a2002,
+    0 1px 4px rgba(0,0,0,.55),
     0 3px 8px rgba(249,93,22,.5),
     0 0 14px rgba(249,93,22,.55);
 }
@@ -193,3 +213,8 @@ html[data-low-end] *, html[data-low-end] *::before, html[data-low-end] *::after 
 html[data-low-end] .btn-loading::after,
 html[data-low-end] :where(button, a)[aria-busy="true"]::after,
 html[data-low-end] .animate-spin { animation: spin .7s linear infinite !important; }
+
+/* Currency: keep ₦ (U+20A6) out of the display face. Space Grotesk
+   has no naira glyph, so browsers fell back mid-number and the sign
+   looked struck-through. DM Sans/system stack renders it cleanly. */
+.money { font-family: var(--font-body), "DM Sans", ui-sans-system, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: 0; }

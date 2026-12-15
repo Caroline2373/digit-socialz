@@ -57,7 +57,7 @@ export default function OpenGraphImage() {
           style={{
             width: 72,
             height: 72,
-            borderRadius: 18,
+            borderRadius: 999,
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -65,7 +65,7 @@ export default function OpenGraphImage() {
               "linear-gradient(145deg, #ffb020 0%, #f95d16 42%, #ea430c 72%, #b92c05 100%)",
             border: "2px solid rgba(255,214,170,0.65)",
             boxShadow:
-              "inset 0 2px 0 rgba(255,255,255,0.75), inset 0 -6px 0 rgba(122,32,2,0.55), 0 6px 0 #7a2002, 0 0 36px rgba(249,93,22,0.75), 0 0 72px rgba(249,93,22,0.4)",
+              "inset 0 2px 0 rgba(255,255,255,0.75), inset 0 -6px 0 rgba(122,32,2,0.55), 0 6px 14px rgba(0,0,0,0.55), 0 0 36px rgba(249,93,22,0.75), 0 0 72px rgba(249,93,22,0.4)",
             textShadow: "0 2px 0 rgba(122,32,2,0.8)",
             fontSize: 40,
             fontWeight: 900,

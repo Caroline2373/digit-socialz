@@ -246,7 +246,7 @@ export default function Header() {
                 title={email}
                 className="inline-flex h-11 items-center gap-2 rounded-lg border border-[#2a231c] bg-[#14110e] pl-1.5 pr-3.5 text-sm font-semibold text-white hover:border-[#934a1e] "
               >
-                <span className="grid h-7 w-7 place-items-center rounded-full bg-gradient-to-br from-flame-400 to-flame-700 text-[11px] font-black text-white">
+                <span className="avatar-orb grid h-7 w-7 place-items-center text-[11px]">
                   {email.slice(0, 1).toUpperCase()}
                 </span>
                 <span className="hidden max-w-[130px] truncate md:inline">
@@ -331,8 +331,8 @@ export default function Header() {
               </button>
             </div>
 
-            <div className="mt-6 rounded-3xl bg-gradient-to-br from-flame-500 via-flame-600 to-flame-700 p-5 shadow-flame">
-              <p className="relative inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[.16em] text-[#ece3db]">
+            <div className="hero-card mt-6 p-5">
+              <p className="relative inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[.16em] text-flame-300">
                 <BoltIcon className="h-3.5 w-3.5" /> Automatic delivery
               </p>
               <p className="relative mt-2 text-xl font-extrabold leading-tight tracking-tight text-white">
@@ -340,7 +340,7 @@ export default function Header() {
                 <br />
                 Logins without the wait.
               </p>
-              <p className="relative mt-1.5 text-[13px] leading-relaxed text-[#ece3db]">
+              <p className="relative mt-1.5 text-[13px] leading-relaxed text-zinc-400">
                 Pay by card or transfer; your details arrive by email and stay
                 in your purchases.
               </p>
@@ -390,7 +390,7 @@ export default function Header() {
                   onClick={() => setDrawer(false)}
                   className="flex items-center gap-3 rounded-3xl border border-[#2a231c] bg-[#14110e] p-4 hover:border-[#7d3f1a]"
                 >
-                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-flame-400 to-flame-700 text-base font-black text-white shadow-flame">
+                  <span className="avatar-orb grid h-11 w-11 shrink-0 place-items-center text-base">
                     {email.slice(0, 1).toUpperCase()}
                   </span>
                   <span className="min-w-0 flex-1">
