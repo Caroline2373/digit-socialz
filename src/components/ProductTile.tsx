@@ -39,8 +39,8 @@ export default function ProductTile({
   return (
     <span aria-hidden="true"
       className={`relative grid shrink-0 place-items-center overflow-hidden bg-gradient-to-br font-extrabold tracking-tight text-white shadow-card ring-1 ring-white/20 ${dims} ${gradientFor(name)} ${className}`}>
-      <span className="pointer-events-none absolute -right-3 -top-4 h-10 w-10 rounded-lg bg-white/25 blur-md" />
-      <span className="relative drop-shadow-sm">{initials(name)}</span>
+      <span className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_85%_0%,rgba(255,255,255,.35),transparent_60%)]" />
+      <span className="relative">{initials(name)}</span>
     </span>
   );
 }

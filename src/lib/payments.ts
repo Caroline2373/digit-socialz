@@ -3,7 +3,7 @@ import type { Delivery, Order } from "./types";
 import { fulfillOrder, setOrderStatus, stockByVariant } from "./store";
 import { sendDeliveryEmail } from "./notify";
 import {
-  creditWallet, debitWallet, formatKobo, getWallet, getWalletTransactionByReference,
+  creditWallet, debitWallet, formatKobo, getWalletBalanceKobo, getWalletTransactionByReference,
   InsufficientBalanceError, markWalletTransactionFailed,
   WalletSetupPendingError,
 } from "./wallet";
@@ -63,6 +63,7 @@ export async function initializePayment(order: Order, callbackUrl: string) {
   const res = await fetch(`${PAYSTACK_API}/transaction/initialize`, {
     method: "POST",
     headers: paystackHeaders(),
+    signal: AbortSignal.timeout(15_000),
     body: JSON.stringify({
       email: order.email,
       amount: order.totalNgn * 100, // Paystack amount is in kobo
@@ -95,10 +96,24 @@ export async function verifyAndFulfill(order: Order) {
   if (!isDemoPayments()) {
     const res = await fetch(`${PAYSTACK_API}/transaction/verify/${encodeURIComponent(order.reference)}`, {
       headers: { Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}` },
+      cache: "no-store",
+      signal: AbortSignal.timeout(15_000),
     });
-    const json = await res.json();
-    const ok = json.status && json.data?.status === "success" && json.data.amount >= order.totalNgn * 100;
+    const json = await res.json().catch(() => null);
+    // Same strictness as wallet-deposit confirmation: the verified
+    // transaction must be THIS order's reference, in NGN, for at
+    // least the order total (amount >=, not ==, so a customer who
+    // somehow overpaid is still delivered; underpayment never is).
+    const ok = json?.status && json.data?.status === "success" &&
+      json.data.reference === order.reference &&
+      String(json.data.currency ?? "").toUpperCase() === "NGN" &&
+      Number(json.data.amount) >= order.totalNgn * 100;
     if (!ok) {
+      // Inconclusive (Paystack unreachable / unknown reference):
+      // do NOT mark failed — the webhook retry or a later verify
+      // must still be able to deliver a genuinely paid order.
+      if (!json?.status || !json.data)
+        throw new Error("Could not confirm payment with Paystack yet. Please try again in a moment.");
       await setOrderStatus(order, "failed");
       throw new Error("Payment not successful");
     }
@@ -136,6 +151,7 @@ export async function initializeWalletDeposit(input: {
   const res = await fetch(`${PAYSTACK_API}/transaction/initialize`, {
     method: "POST",
     headers: paystackHeaders(),
+    signal: AbortSignal.timeout(15_000),
     body: JSON.stringify({
       email: input.email,
       amount: amountKobo,
@@ -202,10 +218,10 @@ export async function confirmWalletDeposit(
   if (pending && expectedOwnerId && pending.userId !== expectedOwnerId)
     throw new WalletDepositMismatchError("That deposit does not belong to this account.");
   if (pending?.status === "successful") {
-    const wallet = await getWallet(pending.userId).catch(() => null);
+    const balanceKobo = await getWalletBalanceKobo(pending.userId).catch(() => null);
     return {
       status: "successful", reference, amountKobo: pending.amountKobo,
-      balanceKobo: wallet?.balanceKobo ?? pending.balanceAfterKobo ?? 0,
+      balanceKobo: balanceKobo ?? pending.balanceAfterKobo ?? 0,
       alreadyApplied: true,
     };
   }
@@ -228,17 +244,21 @@ export async function confirmWalletDeposit(
 
   const res = await fetch(
     `${PAYSTACK_API}/transaction/verify/${encodeURIComponent(reference)}`,
-    { headers: { Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}` }, cache: "no-store" }
+    {
+      headers: { Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}` },
+      cache: "no-store", signal: AbortSignal.timeout(15_000),
+    }
   );
   const json = await res.json().catch(() => null);
   const data = json?.status ? json.data : null;
   if (!data) {
     // Paystack does not know / cannot confirm this reference yet.
     // Never mark failed on an inconclusive answer.
-    const wallet = pending ? await getWallet(pending.userId).catch(() => null) : null;
+    const balanceKobo = pending
+      ? await getWalletBalanceKobo(pending.userId).catch(() => null) : null;
     return {
       status: "pending", reference, amountKobo: pending?.amountKobo ?? 0,
-      balanceKobo: wallet?.balanceKobo ?? 0, alreadyApplied: false,
+      balanceKobo: balanceKobo ?? 0, alreadyApplied: false,
     };
   }
 
@@ -259,17 +279,19 @@ export async function confirmWalletDeposit(
   if (data.status === "failed" || data.status === "abandoned" || data.status === "reversed") {
     if (pending?.status === "pending")
       await markWalletTransactionFailed(reference, pending.userId).catch(() => null);
-    const wallet = ownerId ? await getWallet(ownerId).catch(() => null) : null;
+    const balanceKobo = ownerId
+      ? await getWalletBalanceKobo(ownerId).catch(() => null) : null;
     return {
       status: "failed", reference, amountKobo: expectedAmountKobo,
-      balanceKobo: wallet?.balanceKobo ?? 0, alreadyApplied: false,
+      balanceKobo: balanceKobo ?? 0, alreadyApplied: false,
     };
   }
   if (data.status !== "success") {
-    const wallet = ownerId ? await getWallet(ownerId).catch(() => null) : null;
+    const balanceKobo = ownerId
+      ? await getWalletBalanceKobo(ownerId).catch(() => null) : null;
     return {
       status: "pending", reference, amountKobo: expectedAmountKobo,
-      balanceKobo: wallet?.balanceKobo ?? 0, alreadyApplied: false,
+      balanceKobo: balanceKobo ?? 0, alreadyApplied: false,
     };
   }
 

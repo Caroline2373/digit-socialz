@@ -1,6 +1,6 @@
 /**
  * Skeleton placeholder primitives for route loading.tsx files.
- * Styling (dark panel shimmer, sharp radius, reduced-motion off)
+ * Styling (dark panel opacity pulse, sharp radius, reduced-motion off)
  * lives in the .skeleton class in globals.css.
  *
  * Usage: wrap a loading screen in <SkeletonRegion label="Loading shop">

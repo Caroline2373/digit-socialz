@@ -3,11 +3,12 @@
 @tailwind utilities;
 
 :root { color-scheme: dark; }
-/* scrollbar-gutter: reserve the scrollbar track so navigating between a
-   tall page and a short one (or a skeleton and loaded content) does not
-   shift the whole layout sideways when the scrollbar appears/disappears. */
-html { scroll-behavior: smooth; scroll-padding-top: 8.5rem; scrollbar-gutter: stable; }
-@media (min-width: 768px) { html { scroll-padding-top: 5rem; } }
+html { scroll-behavior: smooth; scroll-padding-top: 8.5rem; }
+/* scrollbar-gutter only where scrollbars take layout space (desktop):
+   reserve the track so tall/short page navigations do not shift layout
+   sideways. On phones the scrollbar is an overlay, and reserving a
+   gutter there only narrows the page and adds a compositing edge. */
+@media (min-width: 768px) { html { scroll-padding-top: 5rem; scrollbar-gutter: stable; } }
 section[id], [id]:target { scroll-margin-top: 8.5rem; }
 @media (min-width: 768px) { section[id], [id]:target { scroll-margin-top: 5rem; } }
 body {
@@ -47,56 +48,40 @@ body {
   .icon-btn { @apply relative grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-white/[.08] bg-white/[.04] text-zinc-200 transition duration-300 hover:border-flame-500/50 hover:text-white active:scale-95; }
   /* Skeleton placeholder block. Sharp 8px radius matches the site's
      corner system; callers override with rounded-* utilities (utilities
-     layer wins over components). Shimmer is disabled under reduced
-     motion below, leaving a flat panel-coloured block. */
-  .skeleton { border-radius: 8px; background: linear-gradient(100deg, #171310 40%, #261d16 50%, #171310 60%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; user-select: none; }
+     layer wins over components). Opacity pulse only: the old
+     background-position shimmer repainted every skeleton block on
+     every frame, which on low-end Android steals raster time from
+     scrolling and leaves stale tiles behind. Opacity is composited.
+     Disabled under reduced motion below (flat panel-coloured block). */
+  .skeleton { border-radius: 8px; background: #211a14; animation: skeleton-pulse 1.2s ease-in-out infinite alternate; user-select: none; }
 }
 
-@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@keyframes skeleton-pulse { from { opacity: .45; } to { opacity: 1; } }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* ------------------------------------------------------------------ */
-/* Page transitions                                                    */
+/* Page transition                                                     */
 /*                                                                     */
-/* Two layers, both progressive enhancement:                           */
-/* 1. Cross-document View Transitions (@view-transition) for full      */
-/*    navigations (reloads, plain-anchor hops) where supported.        */
-/* 2. The template.tsx entrance animation (.page-enter) for App        */
-/*    Router client navigations, which never trigger layer 1.          */
+/* Deliberately NO cross-document View Transitions (@view-transition)  */
+/* and no transform on the page wrapper. Root view-transition          */
+/* snapshots capture the whole viewport — including the sticky         */
+/* header / fixed tab bar — and on Android Chrome those snapshots      */
+/* (especially over backdrop-filter chrome and large blur layers)      */
+/* can be left behind as duplicated/ghosted elements at scroll         */
+/* offsets while the real page scrolls underneath. The template.tsx    */
+/* entrance below is opacity-only, so it never creates a containing    */
+/* block for fixed descendants and never forces a repaint of the       */
+/* page content; the browser only composites alpha.                    */
 /*                                                                     */
 /* Fixed chrome (sticky header, bottom tab bar, drawer, WhatsApp       */
-/* float) is rendered by SiteChrome OUTSIDE template.tsx, so the       */
-/* entrance transform can never become its containing block. The       */
-/* header/tab bar also explicitly opt out of view-transition naming    */
-/* (data-vt in Header.tsx): they stay part of the root snapshot, and   */
-/* since the chrome is identical on both pages its crossfade is        */
-/* invisible — naming them would instead ghost the header over the     */
-/* standalone auth screens, which have no chrome.                      */
+/* float) is rendered by SiteChrome OUTSIDE template.tsx, and auth     */
+/* routes skip the wrapper entirely in PageTransition, so the          */
+/* standalone auth shell is never inside an animated ancestor.         */
 /* ------------------------------------------------------------------ */
-@media (prefers-reduced-motion: no-preference) {
-  @view-transition { navigation: auto; }
-  ::view-transition-old(root) { animation: vt-out .22s ease-out both; }
-  ::view-transition-new(root) { animation: vt-in .28s cubic-bezier(.22,1,.36,1) both; }
-}
-@keyframes vt-out { to { opacity: 0; } }
-@keyframes vt-in {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: none; }
-}
-[data-vt="header"], [data-vt="tabbar"] { view-transition-name: none; }
-
-/* Template entrance. CRITICAL: fill-mode is `backwards` only and the
-   end keyframe is transform:none, and PageTransition removes the class
-   on animationend. A retained transform (fill both/forwards) would
-   make this wrapper a containing block for position:fixed descendants
-   — that is exactly what collapsed the auth shell previously (see the
-   pageIn note in tailwind.config.ts). Auth routes skip the wrapper
-   entirely in PageTransition, so the fixed auth overlay is never
-   inside a transformed ancestor, even mid-animation. */
-.page-enter { animation: page-enter .26s cubic-bezier(.22,1,.36,1) backwards; }
+.page-enter { animation: page-enter .18s ease-out backwards; }
 @keyframes page-enter {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: none; }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 /* ------------------------------------------------------------------ */
@@ -105,12 +90,16 @@ body {
 /* Tailwind active:/transition utilities always win; this only fills   */
 /* in plain buttons/links that define no press state of their own.     */
 /* ------------------------------------------------------------------ */
-:where(button, a[href], [role="button"]) {
+/* Buttons only: putting a transform transition + press scale on every
+   link also scaled whole card-sized links (wallet/purchase rows) on
+   tap, repainting their shadows; links styled as buttons (.btn-*)
+   carry their own transition utilities and are unaffected. */
+:where(button, [role="button"]) {
   transition: transform .16s cubic-bezier(.22,1,.36,1), opacity .16s ease;
 }
-:where(button, a[href], [role="button"]):active { transform: scale(.98); }
-:where(button, a[href], [role="button"]):disabled,
-:where(button, a[href], [role="button"])[aria-disabled="true"] { transform: none; }
+:where(button, [role="button"]):active { transform: scale(.98); }
+:where(button, [role="button"]):disabled,
+:where(button, [role="button"])[aria-disabled="true"] { transform: none; }
 
 /* Loading button: add .btn-loading (or set aria-busy="true") and a
    spinner appears after the label. Restricted to button/link/.btn-*
@@ -147,14 +136,13 @@ input, select, textarea { font-size: 16px; }
     animation-iteration-count: 1 !important;
   }
   html { scroll-behavior: auto; }
-  /* No page transition, no press movement, no shimmer. The loading
-     spinner stays as a static ring so the busy state is still visible.
-     (View Transitions are already gated behind no-preference above.) */
+  /* No page transition, no press movement, no skeleton pulse. The
+     loading spinner stays as a static ring so the busy state is
+     still visible. */
   .page-enter { animation: none; }
-  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
   /* !important so Tailwind active scale/translate utilities on
      individual buttons are also stilled, not just the global rule. */
-  :where(button, a[href], [role="button"]):active { transform: none !important; }
+  :where(button, [role="button"]):active { transform: none !important; }
   .skeleton { animation: none; }
 }
 

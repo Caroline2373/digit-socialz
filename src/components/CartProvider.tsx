@@ -14,10 +14,27 @@ const Ctx = createContext<CartCtx | null>(null);
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [lines, setLines] = useState<CartLine[]>([]);
+  const [hydrated, setHydrated] = useState(false);
   useEffect(() => {
-    try { setLines(JSON.parse(localStorage.getItem("cart") || "[]")); } catch {}
+    try {
+      const parsed = JSON.parse(localStorage.getItem("cart") || "[]");
+      // Validate: a corrupted/legacy value must not crash the badge
+      // count or checkout (NaN totals, missing variant ids).
+      if (Array.isArray(parsed))
+        setLines(parsed.filter(
+          (l): l is CartLine =>
+            l && typeof l.variantId === "string" &&
+            Number.isFinite(l.qty) && l.qty > 0
+        ));
+    } catch {}
+    setHydrated(true);
   }, []);
-  useEffect(() => { localStorage.setItem("cart", JSON.stringify(lines)); }, [lines]);
+  useEffect(() => {
+    // Never write before the stored cart has been read: the initial
+    // empty state would otherwise overwrite it on mount.
+    if (!hydrated) return;
+    try { localStorage.setItem("cart", JSON.stringify(lines)); } catch {}
+  }, [lines, hydrated]);
 
   const value = useMemo<CartCtx>(() => ({
     lines,

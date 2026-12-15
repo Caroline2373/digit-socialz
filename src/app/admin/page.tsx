@@ -13,15 +13,32 @@ export const metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function AdminPage() {
+const ORDERS_PAGE = 100;
+
+export default async function AdminPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ orders?: string }>;
+}) {
   if (!(await isAdmin())) return <AdminLogin />;
-  const [stats, orders, products, stock, walletTotals] = await Promise.all([
-    adminStats(), listOrders(), listProducts({ includeInactive: true }), stockByVariant(),
+  // Recent-orders table pages at 100 (was up to 500 rows rendered);
+  // ?orders=200,300,… via "Show more" below. Dashboard totals come
+  // from admin_stats(), so they are unaffected by the page size.
+  const ordersLimit = Math.min(
+    500,
+    Math.max(ORDERS_PAGE, Math.round(Number((await searchParams).orders)) || ORDERS_PAGE)
+  );
+  const [stats, ordersPage, products, stock, walletTotals] = await Promise.all([
+    // One extra row tells us whether a "show more" page exists.
+    adminStats(), listOrders({ limit: Math.min(500, ordersLimit + 1) }),
+    listProducts({ includeInactive: true }), stockByVariant(),
     // Wallet visibility only; setup-pending until wallet.sql is run.
     getAdminWalletTotals().catch(() => ({
       setupPending: true, totalBalanceKobo: 0, walletCount: 0,
     })),
   ]);
+  const hasMoreOrders = ordersPage.length > ordersLimit;
+  const orders = ordersPage.slice(0, ordersLimit);
 
   return (
     <div className="py-10">
@@ -88,6 +105,21 @@ export default async function AdminPage() {
             </tbody>
           </table>
         )}
+        {hasMoreOrders ? (
+          <p className="mt-4">
+            <a href={`/admin?orders=${ordersLimit + ORDERS_PAGE}`}
+              className="btn-ghost px-5 py-2.5">
+              Show more orders
+            </a>
+            <span className="ml-3 text-xs text-zinc-500">
+              Showing the {orders.length} most recent orders.
+            </span>
+          </p>
+        ) : orders.length > 0 ? (
+          <p className="mt-4 text-xs text-zinc-500">
+            Showing the {orders.length} most recent order{orders.length === 1 ? "" : "s"}.
+          </p>
+        ) : null}
       </section>
     </div>
   );

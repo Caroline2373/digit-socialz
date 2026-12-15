@@ -5,6 +5,7 @@ import {
   WalletDepositMismatchError,
 } from "@/lib/payments";
 import { walletOwnerId, WalletSetupPendingError } from "@/lib/wallet";
+import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,19 @@ export async function POST(req: Request) {
   const reference = typeof body?.reference === "string" ? body.reference.trim() : "";
   if (!/^wdep_[A-Za-z0-9_-]+$/.test(reference))
     return NextResponse.json({ error: "Invalid deposit reference." }, { status: 400 });
+
+  // Light rate limit (per-isolate): verify calls Paystack's API.
+  // Generous — a customer refreshing while a deposit confirms is
+  // legitimate, and crediting is idempotent by reference anyway.
+  const blocked = enforceRateLimits([
+    { key: `wallet-verify:user:${customer.id ?? customer.email}`, rule: { limit: 60, windowMs: 15 * 60_000 } },
+    { key: `wallet-verify:ip:${clientIp(req)}`, rule: { limit: 120, windowMs: 15 * 60_000 } },
+  ]);
+  if (blocked)
+    return rateLimitedResponse(
+      blocked,
+      "Too many verification attempts. Please wait a few minutes and refresh your wallet."
+    );
 
   const ownerId = walletOwnerId(customer);
   if (!ownerId)

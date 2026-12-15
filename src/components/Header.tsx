@@ -28,7 +28,7 @@ function Logo({ onClick }: { onClick?: () => void }) {
     <Link href="/" onClick={onClick} className="flex shrink-0 items-center gap-2" aria-label={`${SITE_NAME} home`}>
       <span className="relative grid h-9 w-9 place-items-center overflow-hidden rounded-xl bg-gradient-to-br from-flame-600 via-flame-500 to-amber-400 text-[15px] font-black text-white shadow-glow">
         D
-        <span className="pointer-events-none absolute -right-2 -top-3 h-6 w-6 rounded-lg bg-white/30 blur-md" />
+        <span aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_85%_0%,rgba(255,255,255,.45),transparent_65%)]" />
       </span>
       <span className="text-[17px] font-extrabold tracking-tight text-white">
         Digit<span className="bg-gradient-to-r from-flame-400 to-amber-400 bg-clip-text text-transparent">Socialz</span>
@@ -48,18 +48,30 @@ export default function Header() {
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const wasDrawerOpen = useRef(false);
 
+  /* Re-check on navigation only while signed out: that is how the
+     header picks up the session right after the login redirect.
+     Once signed in, refetching on every page change is wasted
+     network/render work (logout is a full-page reload, so a stale
+     signed-in header cannot survive an account switch). */
+  const emailRef = useRef<string | null>(null);
   useEffect(() => {
+    if (emailRef.current) return;
     let live = true;
     fetch("/api/auth/me")
       .then((r) => r.json())
-      .then((j) => { if (live) setEmail(j?.user?.email ?? null); })
+      .then((j) => {
+        if (!live) return;
+        emailRef.current = j?.user?.email ?? null;
+        setEmail(emailRef.current);
+      })
       .catch(() => { if (live) setEmail(null); });
     return () => { live = false; };
   }, [pathname]);
 
   useEffect(() => { setDrawer(false); }, [pathname]);
   useEffect(() => {
-    document.body.style.overflow = drawer ? "hidden" : "";
+    if (!drawer) return;
+    document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setDrawer(false); };
     window.addEventListener("keydown", onKey);
     return () => { document.body.style.overflow = ""; window.removeEventListener("keydown", onKey); };
@@ -112,8 +124,10 @@ export default function Header() {
 
   return (
     <>
-      {/* data-vt: opts out of view-transition naming (see globals.css) */}
-      <header data-vt="header" className="sticky top-0 z-40 border-b border-white/[.06] bg-ink/85 backdrop-blur-xl">
+      {/* Solid background, no backdrop-filter: blurring everything
+          scrolling under sticky/fixed chrome forces a full-width
+          repaint per scroll frame on Android and ghosts stale tiles. */}
+      <header className="sticky top-0 z-40 border-b border-white/[.06] bg-ink">
         <div className="mx-auto flex h-[60px] max-w-7xl items-center gap-2.5 px-3.5 sm:gap-4 sm:px-6">
           <button type="button" ref={menuBtnRef} className="icon-btn" aria-label="Open menu" aria-expanded={drawer} aria-controls="site-drawer"
             onClick={() => setDrawer(true)}>
@@ -197,7 +211,7 @@ export default function Header() {
       {drawer && (
         <div id="site-drawer" className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Menu">
           <div aria-hidden="true" onClick={() => setDrawer(false)}
-            className="absolute inset-0 animate-fade bg-black/70 backdrop-blur-sm" />
+            className="absolute inset-0 animate-fade bg-black/80" />
           <aside className="absolute inset-y-0 left-0 flex w-[86vw] max-w-[340px] animate-drawer flex-col overflow-y-auto border-r border-white/[.08] bg-coal p-5 shadow-lift">
             <div className="flex items-center justify-between">
               <Logo onClick={() => setDrawer(false)} />
@@ -207,7 +221,7 @@ export default function Header() {
             </div>
 
             <div className="relative mt-6 overflow-hidden rounded-3xl bg-gradient-to-br from-flame-700 via-flame-500 to-amber-500 p-5 shadow-glow">
-              <span className="pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-lg bg-white/20 blur-2xl" />
+              <span aria-hidden className="pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full" style={{ background: "radial-gradient(closest-side, rgba(255,255,255,.22), transparent)" }} />
               <p className="relative inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[.16em] text-white/85">
                 <BoltIcon className="h-3.5 w-3.5" /> Automatic delivery
               </p>
@@ -270,8 +284,8 @@ export default function Header() {
       )}
 
       {/* Mobile bottom tab bar */}
-      <nav aria-label="Mobile" data-vt="tabbar"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[.07] bg-coal/92 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
+      <nav aria-label="Mobile"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[.07] bg-coal pb-[env(safe-area-inset-bottom)] md:hidden">
         <div className="grid grid-cols-5">
           {tabs.map(({ href, label, icon: Icon, badge, external }) => {
             const active = !external && isActive(href);

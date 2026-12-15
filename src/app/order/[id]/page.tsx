@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { deliveriesForOrder, findVariant, getOrder } from "@/lib/store";
+import { deliveriesForOrder, findVariants, getOrder } from "@/lib/store";
 import { WHATSAPP_DISPLAY, formatNgn, whatsappLink } from "@/lib/data";
 import { verifyAndFulfill } from "@/lib/payments";
 import DeliveryBox from "@/components/DeliveryBox";
@@ -54,11 +54,14 @@ export default async function OrderPage({
 
   const deliveries = await deliveriesForOrder(order.id);
   const delivered = order.status === "delivered";
-  const deliveryViews = await Promise.all(deliveries.map(async (d) => ({
+  // One catalog load for all deliveries (was one per delivery).
+  const foundByVariant = await findVariants(
+    deliveries.map((d) => d.variantId), { includeInactive: true });
+  const deliveryViews = deliveries.map((d) => ({
     d,
-    found: await findVariant(d.variantId, { includeInactive: true }),
+    found: foundByVariant.get(d.variantId) ?? null,
     item: order.items.find((i) => i.variantId === d.variantId),
-  })));
+  }));
 
   return (
     <div className="mx-auto max-w-2xl py-10 sm:py-14">

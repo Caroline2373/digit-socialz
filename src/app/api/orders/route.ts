@@ -6,6 +6,7 @@ import {
   InsufficientBalanceError, walletOwnerId, WalletSetupPendingError,
 } from "@/lib/wallet";
 import type { PaymentMethod } from "@/lib/types";
+import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -50,6 +51,19 @@ export async function POST(req: Request) {
       );
     if (!Array.isArray(items) || items.length === 0)
       return NextResponse.json({ error: "Your bag is empty." }, { status: 400 });
+
+    // Rate limit (per-isolate): order creation writes rows and, for
+    // wallet payment, debits money. Generous for real shoppers
+    // (incl. shared CGNAT IPs), tight enough to stop scripted abuse.
+    const blocked = enforceRateLimits([
+      { key: `order:user:${customer.id ?? customer.email}`, rule: { limit: 30, windowMs: 60 * 60_000 } },
+      { key: `order:ip:${clientIp(req)}`, rule: { limit: 90, windowMs: 60 * 60_000 } },
+    ]);
+    if (blocked)
+      return rateLimitedResponse(
+        blocked,
+        "Too many orders in a short time. Please wait a few minutes and try again, or message support on WhatsApp."
+      );
 
     const ownerId = walletOwnerId(customer);
     if (paymentMethod === "wallet" && !ownerId) {

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getOrderByReference } from "@/lib/store";
 import { verifyAndFulfill } from "@/lib/payments";
+import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,16 @@ export const dynamic = "force-dynamic";
  * rejected here so they can never be "verified" without a debit.
  */
 export async function POST(req: Request) {
+  // Light rate limit (per-isolate): verify calls Paystack's API and
+  // triggers fulfilment. Idempotent, so this only stops hammering.
+  const blocked = enforceRateLimits([
+    { key: `paystack-verify:ip:${clientIp(req)}`, rule: { limit: 60, windowMs: 15 * 60_000 } },
+  ]);
+  if (blocked)
+    return rateLimitedResponse(
+      blocked,
+      "Too many verification attempts. Please wait a few minutes and try again."
+    );
   try {
     const { reference } = await req.json();
     if (typeof reference === "string" && reference.startsWith("wdep_"))

@@ -6,6 +6,12 @@ export const runtime = "nodejs";
 
 /** POST /api/auth/logout -> { ok: true }; clears all auth cookies. */
 export async function POST() {
-  await logoutCustomer();
+  try {
+    await logoutCustomer();
+  } catch (e) {
+    // Cookies are cleared best-effort inside logoutCustomer; a
+    // failure must still answer JSON, never an HTML 500.
+    console.error("[auth] logout failed:", e instanceof Error ? e.message : e);
+  }
   return NextResponse.json({ ok: true });
 }

@@ -35,6 +35,8 @@ interface WalletData {
   balanceNgn: number;
   message?: string;
   transactions: WalletTxn[];
+  hasMore?: boolean;
+  nextOffset?: number;
 }
 
 const QUICK_AMOUNTS = [1000, 2500, 5000, 10000, 20000];
@@ -145,8 +147,15 @@ export default function WalletClient({
   );
   const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [verifying, setVerifying] = useState(Boolean(initialReference));
-  const verifiedRef = useRef(false);
+  /* Cache the verify request itself, not a "done" flag: under
+     StrictMode double-effects the first run is cleaned up (live =
+     false) while its fetch is in flight, and a boolean guard made
+     the second run skip verification entirely — no banner, stale
+     balance racing the credit. Both runs now await one request
+     (verification is idempotent server-side regardless). */
+  const verifyPromiseRef = useRef<Promise<any> | null>(null);
 
   const loadWallet = useCallback(async () => {
     const res = await fetch("/api/wallet", { cache: "no-store" });
@@ -156,19 +165,54 @@ export default function WalletClient({
     return json as WalletData;
   }, []);
 
+  // Older history pages (50 at a time). Offset paging can repeat a
+  // row if a new transaction lands between pages — dedupe by id.
+  const loadMore = useCallback(async () => {
+    if (!wallet?.hasMore || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const offset = wallet.nextOffset ?? wallet.transactions.length;
+      const res = await fetch(`/api/wallet?offset=${offset}`, { cache: "no-store" });
+      const json = (await res.json().catch(() => ({}))) as WalletData & { error?: string };
+      if (!res.ok) throw new Error(json.error || "Could not load older activity.");
+      setWallet((w) => {
+        if (!w) return w;
+        const seen = new Set(w.transactions.map((t) => t.id));
+        return {
+          ...w,
+          balanceKobo: json.balanceKobo ?? w.balanceKobo,
+          balanceNgn: json.balanceNgn ?? w.balanceNgn,
+          transactions: [
+            ...w.transactions,
+            ...(json.transactions ?? []).filter((t) => !seen.has(t.id)),
+          ],
+          hasMore: json.hasMore ?? false,
+          nextOffset: json.nextOffset ?? offset,
+        };
+      });
+    } catch (e) {
+      setBanner({
+        kind: "error",
+        message: e instanceof Error ? e.message : "Could not load older activity.",
+      });
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [wallet, loadingMore]);
+
   useEffect(() => {
     let live = true;
     (async () => {
       try {
-        if (initialReference && !verifiedRef.current) {
-          verifiedRef.current = true;
-          const res = await fetch("/api/wallet/verify", {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ reference: initialReference }),
-          });
-          const json = await res.json().catch(() => ({}));
+        if (initialReference) {
+          if (!verifyPromiseRef.current)
+            verifyPromiseRef.current = fetch("/api/wallet/verify", {
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ reference: initialReference }),
+            }).then(async (res) => ({ ok: res.ok, json: await res.json().catch(() => ({})) }));
+          const { ok, json } = await verifyPromiseRef.current;
           if (!live) return;
-          if (res.ok && json.status === "successful") {
+          if (ok && json.status === "successful") {
             setBanner({
               kind: "success",
               message: `Deposit successful — ${formatNgn(json.amountNgn)} added to your wallet.`,
@@ -357,8 +401,8 @@ export default function WalletClient({
         <>
           {/* Balance */}
           <section className="relative mt-6 overflow-hidden rounded-xl bg-gradient-to-br from-flame-700 via-flame-500 to-amber-500 p-6 shadow-glow sm:p-7">
-            <span aria-hidden className="pointer-events-none absolute -right-14 -top-16 h-52 w-52 rounded-lg bg-white/20 blur-3xl" />
-            <span aria-hidden className="pointer-events-none absolute -bottom-20 -left-8 h-44 w-44 rounded-lg bg-black/20 blur-3xl" />
+            <span aria-hidden className="pointer-events-none absolute -right-14 -top-16 h-52 w-52 rounded-full" style={{ background: "radial-gradient(closest-side, rgba(255,255,255,.22), transparent)" }} />
+            <span aria-hidden className="pointer-events-none absolute -bottom-20 -left-8 h-44 w-44 rounded-full" style={{ background: "radial-gradient(closest-side, rgba(0,0,0,.22), transparent)" }} />
             <div className="relative">
               <p className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.18em] text-white/85">
                 <WalletIcon className="h-4 w-4" /> Wallet balance
@@ -380,7 +424,7 @@ export default function WalletClient({
                 <Link
                   href="/shop"
                   className={returnTo && returnTo !== "/account/wallet"
-                    ? "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-black/25 px-5 py-3 text-sm font-bold text-white ring-1 ring-inset ring-white/30 backdrop-blur-sm transition duration-300 hover:bg-black/40 active:scale-95"
+                    ? "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-black/35 px-5 py-3 text-sm font-bold text-white ring-1 ring-inset ring-white/30 transition duration-300 hover:bg-black/50 active:scale-95"
                     : "btn-white px-5 py-3"}
                 >
                   <BoltIcon className="h-4 w-4" /> Order now
@@ -521,11 +565,11 @@ export default function WalletClient({
                 </>
               );
               return (
-                <li key={txn.id} className="animate-fade">
+                <li key={txn.id}>
                   {txn.orderCode ? (
                     <Link
                       href={`/account/orders/${encodeURIComponent(txn.orderCode)}`}
-                      className="card flex items-center gap-3.5 p-4 transition duration-300 hover:-translate-y-0.5 hover:border-flame-500/40 sm:p-5"
+                      className="card flex items-center gap-3.5 p-4 transition duration-300 sm:hover:-translate-y-0.5 hover:border-flame-500/40 sm:p-5"
                     >
                       {row}
                     </Link>
@@ -537,6 +581,18 @@ export default function WalletClient({
             })}
           </ul>
         )}
+        {wallet?.hasMore && transactions.length > 0 ? (
+          <div className="mt-5 text-center">
+            <button
+              type="button"
+              onClick={loadMore}
+              disabled={loadingMore}
+              className="btn-ghost px-6 py-3 disabled:opacity-60"
+            >
+              {loadingMore ? "Loading…" : "Load older activity"}
+            </button>
+          </div>
+        ) : null}
       </section>
     </div>
   );

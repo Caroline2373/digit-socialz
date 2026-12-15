@@ -9,6 +9,7 @@ import {
   createPendingDeposit, markWalletTransactionFailed, walletOwnerId,
   WALLET_MAX_DEPOSIT_NGN, WALLET_MIN_DEPOSIT_NGN, WalletSetupPendingError,
 } from "@/lib/wallet";
+import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +43,19 @@ export async function POST(req: Request) {
       { status: 400 }
     );
   }
+
+  // Rate limit (per-isolate): each deposit creates a pending ledger
+  // row + a Paystack transaction. Recorded only after auth +
+  // amount validation, so typos don't burn quota.
+  const blocked = enforceRateLimits([
+    { key: `deposit:user:${customer.id ?? customer.email}`, rule: { limit: 15, windowMs: 60 * 60_000 } },
+    { key: `deposit:ip:${clientIp(req)}`, rule: { limit: 45, windowMs: 60 * 60_000 } },
+  ]);
+  if (blocked)
+    return rateLimitedResponse(
+      blocked,
+      "Too many top-up attempts. Please wait a while and try again."
+    );
 
   const ownerId = walletOwnerId(customer);
   if (!ownerId) {

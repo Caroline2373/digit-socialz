@@ -17,7 +17,9 @@ import { SITE_NAME, WHATSAPP_DISPLAY, whatsappLink } from "./data";
  *     arbitrary customers from a VERIFIED domain (EMAIL_FROM on
  *     that domain). The onboarding@resend.dev test sender only
  *     delivers to the Resend account owner's own inbox.
- *  3. Neither set        -> logs to the server console (demo mode).
+ *  3. Neither set        -> demo mode: logs to the server console
+ *     in development only. In production the delivery secret is
+ *     NEVER logged (platform logs are not a delivery channel).
  * See README "Email delivery" for the exact setup steps.
  */
 
@@ -59,6 +61,7 @@ export async function sendDeliveryEmail(order: Order, deliveries: Delivery[]) {
         "Content-Type": "application/json",
         Accept: "application/json",
       },
+      signal: AbortSignal.timeout(15_000),
       body: JSON.stringify({
         sender,
         to: [{ email: order.email, name: order.customerName }],
@@ -71,7 +74,15 @@ export async function sendDeliveryEmail(order: Order, deliveries: Delivery[]) {
   }
 
   if (!process.env.RESEND_API_KEY) {
-    console.log(`[demo-email] To: ${order.email}\nSubject: ${subject}\n${body}`);
+    if (process.env.NODE_ENV === "production") {
+      // Misconfiguration, not demo: never write delivered secrets
+      // to platform logs. The order page still shows the delivery.
+      console.error(
+        `[email] No email provider configured — delivery email for order ${order.id} was NOT sent. Set BREVO_API_KEY + EMAIL_FROM.`
+      );
+    } else {
+      console.log(`[demo-email] To: ${order.email}\nSubject: ${subject}\n${body}`);
+    }
     return { sent: false, demo: true, provider: "demo" as const };
   }
   const res = await fetch("https://api.resend.com/emails", {
@@ -80,6 +91,7 @@ export async function sendDeliveryEmail(order: Order, deliveries: Delivery[]) {
       Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
       "Content-Type": "application/json",
     },
+    signal: AbortSignal.timeout(15_000),
     body: JSON.stringify({
       from: process.env.EMAIL_FROM || "orders@example.com",
       to: [order.email],

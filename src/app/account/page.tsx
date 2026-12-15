@@ -30,21 +30,22 @@ export default async function AccountPage() {
   }
 
   const ownerId = walletOwnerId(customer);
-  let orders: Order[] = [];
-  let loadError = false;
-  try {
+  // Orders + wallet summary in parallel (was sequential round trips).
+  // Each fails independently: wallet trouble never blocks purchases.
+  const [ordersResult, wallet] = await Promise.all([
     // Account-id orders + legacy guest orders for this email only.
-    orders = await listOrdersForCustomer({ id: ownerId, email: customer.email });
-  } catch (e) {
-    console.error("[account] listOrdersForCustomer failed:", e instanceof Error ? e.message : e);
-    loadError = true;
-  }
-
-  // Wallet summary (never blocks the purchases list).
-  const wallet = await getWallet(ownerId, customer.email).catch((e) => {
-    console.error("[account] getWallet failed:", e instanceof Error ? e.message : e);
-    return null;
-  });
+    listOrdersForCustomer({ id: ownerId, email: customer.email })
+      .then((orders) => ({ orders, loadError: false }))
+      .catch((e) => {
+        console.error("[account] listOrdersForCustomer failed:", e instanceof Error ? e.message : e);
+        return { orders: [] as Order[], loadError: true };
+      }),
+    getWallet(ownerId, customer.email).catch((e) => {
+      console.error("[account] getWallet failed:", e instanceof Error ? e.message : e);
+      return null;
+    }),
+  ]);
+  const { orders, loadError } = ordersResult;
 
   const delivered = orders.filter((o) => o.status === "delivered");
   const totalSpent = delivered.reduce((s, o) => s + o.totalNgn, 0);
@@ -54,10 +55,10 @@ export default async function AccountPage() {
     <div className="mx-auto max-w-3xl pt-6 sm:pt-8">
       {/* Profile hero */}
       <section className="relative overflow-hidden rounded-xl bg-gradient-to-br from-flame-700 via-flame-500 to-amber-500 p-6 shadow-glow sm:p-7">
-        <span aria-hidden className="pointer-events-none absolute -right-14 -top-16 h-52 w-52 rounded-lg bg-white/20 blur-3xl" />
-        <span aria-hidden className="pointer-events-none absolute -bottom-20 -left-8 h-44 w-44 rounded-lg bg-black/20 blur-3xl" />
+        <span aria-hidden className="pointer-events-none absolute -right-14 -top-16 h-52 w-52 rounded-full" style={{ background: "radial-gradient(closest-side, rgba(255,255,255,.22), transparent)" }} />
+        <span aria-hidden className="pointer-events-none absolute -bottom-20 -left-8 h-44 w-44 rounded-full" style={{ background: "radial-gradient(closest-side, rgba(0,0,0,.22), transparent)" }} />
         <div className="relative flex flex-wrap items-center gap-4">
-          <span className="grid h-16 w-16 shrink-0 place-items-center rounded-lg bg-black/25 text-2xl font-black text-white ring-2 ring-white/40 backdrop-blur-sm">
+          <span className="grid h-16 w-16 shrink-0 place-items-center rounded-lg bg-black/35 text-2xl font-black text-white ring-2 ring-white/40">
             {initial}
           </span>
           <div className="min-w-0 flex-1">
@@ -72,7 +73,7 @@ export default async function AccountPage() {
             )}
           </div>
           <LogoutButton redirectTo="/"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-black/25 px-4 py-2.5 text-sm font-bold text-white ring-1 ring-inset ring-white/30 backdrop-blur-sm transition duration-300 hover:bg-black/40 active:scale-95 disabled:opacity-60" />
+            className="inline-flex items-center gap-1.5 rounded-lg bg-black/35 px-4 py-2.5 text-sm font-bold text-white ring-1 ring-inset ring-white/30 transition duration-300 hover:bg-black/50 active:scale-95 disabled:opacity-60" />
         </div>
         <div className="relative mt-6 grid grid-cols-3 gap-2.5 text-center">
           {[
@@ -80,7 +81,7 @@ export default async function AccountPage() {
             [String(delivered.length), "Delivered"],
             [formatNgn(totalSpent), "Total spent"],
           ].map(([big, small]) => (
-            <div key={small} className="rounded-2xl bg-black/20 px-2 py-3 ring-1 ring-inset ring-white/20 backdrop-blur-sm">
+            <div key={small} className="rounded-2xl bg-black/30 px-2 py-3 ring-1 ring-inset ring-white/20">
               <p className="truncate text-base font-extrabold text-white sm:text-lg">{big}</p>
               <p className="mt-0.5 text-[11px] font-semibold text-white/80">{small}</p>
             </div>
@@ -91,7 +92,7 @@ export default async function AccountPage() {
       {/* Wallet summary */}
       <Link
         href="/account/wallet"
-        className="card group mt-4 flex items-center gap-4 p-5 transition duration-300 hover:-translate-y-0.5 hover:border-flame-500/40 sm:p-6"
+        className="card group mt-4 flex items-center gap-4 p-5 transition duration-300 sm:hover:-translate-y-0.5 hover:border-flame-500/40 sm:p-6"
       >
         <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-flame-500 to-amber-400 text-white ring-1 ring-inset ring-white/20">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"

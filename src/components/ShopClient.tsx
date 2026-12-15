@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { Product } from "@/lib/types";
 import { minPrice } from "@/lib/data";
@@ -12,13 +12,33 @@ export default function ShopClient({
   products: Product[];
   stockBySlug: Record<string, number>;
 }) {
-  const categories = ["All", ...new Set(products.map((p) => p.category))];
-  const params = useSearchParams();
-  const initialCat = params.get("cat");
-  const [cat, setCat] = useState(
-    initialCat && categories.includes(initialCat) ? initialCat : "All"
+  const categories = useMemo(
+    () => ["All", ...new Set(products.map((p) => p.category))],
+    [products]
   );
-  const [q, setQ] = useState(params.get("q") ?? "");
+  const params = useSearchParams();
+  const paramCat = params.get("cat");
+  const paramQ = params.get("q") ?? "";
+  const [cat, setCat] = useState(
+    paramCat && categories.includes(paramCat) ? paramCat : "All"
+  );
+  const [q, setQ] = useState(paramQ);
+  /* Filtering runs on a debounced copy so each keystroke does not
+     re-render the whole product grid; the input itself stays
+     immediate. Header/hero search are submit-only, so they need
+     no debounce. */
+  const [debouncedQ, setDebouncedQ] = useState(paramQ);
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQ(q), 150);
+    return () => clearTimeout(t);
+  }, [q]);
+  /* A header search while already on /shop only changes the URL —
+     sync state from it, or the new query would silently do nothing.
+     (Typing does not change the URL, so this never fights the user.) */
+  useEffect(() => { setQ(paramQ); setDebouncedQ(paramQ); }, [paramQ]);
+  useEffect(() => {
+    if (paramCat && categories.includes(paramCat)) setCat(paramCat);
+  }, [paramCat, categories]);
   const [sort, setSort] = useState("featured");
   const [inStockOnly, setInStockOnly] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -30,7 +50,7 @@ export default function ShopClient({
         (!inStockOnly || (stockBySlug[p.slug] ?? 0) > 0) &&
         (p.name + " " + p.tagline + " " + p.category)
           .toLowerCase()
-          .includes(q.trim().toLowerCase())
+          .includes(debouncedQ.trim().toLowerCase())
     );
     if (sort === "price-asc") return [...list].sort((a, b) => minPrice(a) - minPrice(b));
     if (sort === "price-desc") return [...list].sort((a, b) => minPrice(b) - minPrice(a));
@@ -40,7 +60,7 @@ export default function ShopClient({
         Number((stockBySlug[b.slug] ?? 0) > 0) - Number((stockBySlug[a.slug] ?? 0) > 0) ||
         Number(b.featured) - Number(a.featured)
     );
-  }, [products, cat, q, sort, inStockOnly, stockBySlug]);
+  }, [products, cat, debouncedQ, sort, inStockOnly, stockBySlug]);
 
   const inStockCount = products.filter((p) => (stockBySlug[p.slug] ?? 0) > 0).length;
 
@@ -127,7 +147,7 @@ export default function ShopClient({
       <p className="mt-4 text-[13px] font-medium text-zinc-500" aria-live="polite">
         {results.length} product{results.length === 1 ? "" : "s"}
         {cat !== "All" ? ` in ${cat}` : ""}
-        {q.trim() ? ` matching “${q.trim()}”` : ""}
+        {debouncedQ.trim() ? ` matching “${debouncedQ.trim()}”` : ""}
       </p>
 
       {results.length === 0 ? (

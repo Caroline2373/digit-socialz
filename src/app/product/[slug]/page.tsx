@@ -62,12 +62,12 @@ export default async function ProductPage({
       <div className="mt-4 grid gap-5 lg:grid-cols-2 lg:gap-8">
         <div>
           <div className={`relative grid h-60 place-items-center overflow-hidden rounded-xl border border-white/[.08] bg-gradient-to-br sm:h-80 ${gradientFor(product.name)}`}>
-            <span className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-lg bg-white/25 blur-3xl" />
-            <span className="pointer-events-none absolute -bottom-24 -left-10 h-56 w-56 rounded-lg bg-black/25 blur-3xl" />
+            <span aria-hidden className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full" style={{ background: "radial-gradient(closest-side, rgba(255,255,255,.28), transparent)" }} />
+            <span aria-hidden className="pointer-events-none absolute -bottom-24 -left-10 h-56 w-56 rounded-full" style={{ background: "radial-gradient(closest-side, rgba(0,0,0,.28), transparent)" }} />
             <ProductTile name={product.name} size="lg"
-              className="relative h-28 w-28 animate-floaty bg-black/25 text-5xl shadow-lift ring-1 ring-white/30 backdrop-blur-sm" />
+              className="relative h-28 w-28 bg-black/35 text-5xl shadow-lift ring-1 ring-white/30" />
             {product.badge && (
-              <span className="absolute left-4 top-4 rounded-lg bg-black/35 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wide text-white ring-1 ring-inset ring-white/30 backdrop-blur-sm">
+              <span className="absolute left-4 top-4 rounded-lg bg-black/45 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wide text-white ring-1 ring-inset ring-white/30">
                 {product.badge}
               </span>
             )}

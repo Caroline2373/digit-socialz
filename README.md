@@ -355,7 +355,10 @@ One-time setup for accounts + wallet:
    `TURNSTILE_SECRET_KEY` (runtime secret) are set — see
    `.env.example` / `CLOUDFLARE.md`. `/api/health` reports
    `turnstileConfigured`.
-3. **Wallet**: run `supabase/wallet.sql` once in the SQL Editor
+3. **Wallet**: run `supabase/wallet.sql` once in the SQL Editor.
+   Also run `supabase/perf-indexes.sql` once (idempotent database
+   indexes for orders/wallet/catalog queries; optional but
+   recommended as order volume grows; included in `schema.sql`)
    (idempotent; also included at the end of `supabase/schema.sql` for
    fresh installs). It adds `wallets` + `wallet_transactions` (signed
    ledger, unique reference per entry, atomic credit/debit RPCs that

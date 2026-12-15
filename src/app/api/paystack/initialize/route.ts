@@ -1,11 +1,20 @@
 import { NextResponse } from "next/server";
 import { getOrder } from "@/lib/store";
 import { initializePayment } from "@/lib/payments";
+import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 /** POST /api/paystack/initialize { orderId } -> { demo, reference, authorizationUrl } */
 export async function POST(req: Request) {
+  const blocked = enforceRateLimits([
+    { key: `paystack-init:ip:${clientIp(req)}`, rule: { limit: 60, windowMs: 15 * 60_000 } },
+  ]);
+  if (blocked)
+    return rateLimitedResponse(
+      blocked,
+      "Too many payment attempts. Please wait a few minutes and try again."
+    );
   try {
     const { orderId } = await req.json();
     const order = await getOrder(orderId || "");

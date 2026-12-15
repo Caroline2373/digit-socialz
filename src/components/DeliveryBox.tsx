@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CheckIcon, CopyIcon } from "./icons";
 
 /**
@@ -9,6 +9,8 @@ import { CheckIcon, CopyIcon } from "./icons";
  */
 export default function DeliveryBox({ title, secret }: { title: string; secret: string }) {
   const [copied, setCopied] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   const rows = Math.min(6, Math.max(2, secret.split("\n").length));
 
   async function copy() {
@@ -16,15 +18,24 @@ export default function DeliveryBox({ title, secret }: { title: string; secret: 
       await navigator.clipboard.writeText(secret);
     } catch {
       // Fallback for older browsers / denied clipboard permission.
+      // The temporary textarea holds the secret, so it must be
+      // removed even if execCommand throws, and kept off-layout so
+      // appending it cannot shift the page or scroll position.
       const ta = document.createElement("textarea");
       ta.value = secret;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
       document.body.appendChild(ta);
-      ta.select();
-      document.execCommand("copy");
-      ta.remove();
+      try {
+        ta.select();
+        document.execCommand("copy");
+      } finally {
+        ta.remove();
+      }
     }
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setCopied(false), 2000);
   }
 
   return (

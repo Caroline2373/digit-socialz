@@ -11,6 +11,17 @@ export const runtime = "nodejs";
  * handlers may set cookies, server components may not).
  */
 export async function GET() {
-  const user = await getCurrentCustomer({ allowRefresh: true });
-  return NextResponse.json({ user, demo: isDemoAuth() });
+  try {
+    const user = await getCurrentCustomer({ allowRefresh: true });
+    return NextResponse.json(
+      { user, demo: isDemoAuth() },
+      { headers: { "Cache-Control": "private, no-store" } }
+    );
+  } catch (e) {
+    console.error("[auth] me failed:", e instanceof Error ? e.message : e);
+    return NextResponse.json(
+      { user: null, demo: isDemoAuth(), error: "Could not check your session." },
+      { status: 500, headers: { "Cache-Control": "private, no-store" } }
+    );
+  }
 }

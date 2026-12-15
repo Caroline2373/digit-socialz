@@ -249,13 +249,24 @@ function ensureSeeded(): Promise<void> {
   return seedPromise;
 }
 
-async function sbCatalog(includeInactive: boolean): Promise<Product[]> {
+/** Clamp caller-supplied pagination to sane bounds. */
+export const clampLimitOffset = (
+  limit: number | undefined, offset: number | undefined,
+  defaultLimit: number, maxLimit: number
+) => ({
+  limit: Math.min(maxLimit, Math.max(1, Math.round(limit ?? defaultLimit) || defaultLimit)),
+  offset: Math.max(0, Math.round(offset ?? 0) || 0),
+});
+
+async function sbCatalog(
+  includeInactive: boolean, limit = 1000, offset = 0
+): Promise<Product[]> {
   await ensureSeeded();
   const rows = await sbSelect("products", {
     select: "*,variants(*)",
     order: "position.asc,created_at.asc",
     ...(includeInactive ? {} : { active: "eq.true" }),
-    limit: "1000",
+    limit: String(limit), offset: String(offset),
   });
   return rows.map(rowToProduct);
 }
@@ -295,18 +306,28 @@ function markCatalogDown(where: string, e: unknown) {
 const seedCatalog = (includeInactive: boolean): Product[] =>
   structuredClone(includeInactive ? SEED_PRODUCTS : SEED_PRODUCTS.filter((p) => p.active));
 
-export async function listProducts(opts: { includeInactive?: boolean } = {}): Promise<Product[]> {
+/**
+ * Catalog list. Default = whole catalog (capped at 1000), which is
+ * what the shop/cart/admin need: it is small and admin-managed, and
+ * cart variant lookup needs every plan. Optional limit/offset exist
+ * for API callers that want pages; no UI paginates the catalog.
+ */
+export async function listProducts(
+  opts: { includeInactive?: boolean; limit?: number; offset?: number } = {}
+): Promise<Product[]> {
+  const { limit, offset } = clampLimitOffset(opts.limit, opts.offset, 1000, 1000);
   if (isSupabaseMode()) {
-    if (catalogDown()) return seedCatalog(!!opts.includeInactive);
+    if (catalogDown())
+      return seedCatalog(!!opts.includeInactive).slice(offset, offset + limit);
     try {
-      return await sbCatalog(!!opts.includeInactive);
+      return await sbCatalog(!!opts.includeInactive, limit, offset);
     } catch (e) {
       markCatalogDown("listProducts", e);
-      return seedCatalog(!!opts.includeInactive);
+      return seedCatalog(!!opts.includeInactive).slice(offset, offset + limit);
     }
   }
   const list = opts.includeInactive ? demoDb.products : demoDb.products.filter((p) => p.active);
-  return structuredClone(list);
+  return structuredClone(list.slice(offset, offset + limit));
 }
 
 export async function getProduct(
@@ -339,6 +360,28 @@ export async function findVariant(variantId: string, opts: { includeInactive?: b
   if (!found) return null;
   if (!opts.includeInactive && (!found.product.active || !found.variant.active)) return null;
   return found;
+}
+
+/**
+ * Batch version of findVariant: ONE catalog load for many plan ids.
+ * Delivery views previously called findVariant per delivery, and
+ * each call re-queried the whole catalog (N+1). Returns a Map keyed
+ * by variant id; missing/inactive plans are simply absent.
+ */
+export async function findVariants(
+  variantIds: string[], opts: { includeInactive?: boolean } = {}
+) {
+  const out = new Map<string, NonNullable<ReturnType<typeof findVariantIn>>>();
+  const unique = [...new Set(variantIds.filter(Boolean))];
+  if (unique.length === 0) return out;
+  const catalog = await listProducts({ includeInactive: true });
+  for (const id of unique) {
+    const found = findVariantIn(catalog, id);
+    if (!found) continue;
+    if (!opts.includeInactive && (!found.product.active || !found.variant.active)) continue;
+    out.set(id, found);
+  }
+  return out;
 }
 
 export async function createProduct(input: any): Promise<Product> {
@@ -380,13 +423,17 @@ export async function updateProduct(slug: string, input: any): Promise<Product> 
   if (!row) throw new Error("Product not found.");
   await sbUpdate("products", { id: `eq.${row.id}` }, productRow(updated, row.position ?? 0));
   await sbUpsert("variants", updated.variants.map((v, i) => variantRow(row.id, v, i)), "sku");
-  for (const sku of removedIds) {
-    const old = (row.variants ?? []).find((v: any) => v.sku === sku);
-    if (!old) continue;
-    await sbDelete("inventory_items", { variant_id: `eq.${old.id}`, status: "eq.available" });
+  // Removed plans: two batched deletes (was two queries per plan).
+  const removedUuids = (row.variants ?? [])
+    .filter((v: any) => removedIds.includes(v.sku))
+    .map((v: any) => v.id);
+  if (removedUuids.length) {
+    await sbDelete("inventory_items", {
+      variant_id: `in.(${removedUuids.join(",")})`, status: "eq.available",
+    });
     // order_items/deliveries keep name/sku snapshots; their variant_id
     // FK is ON DELETE SET NULL, so history survives this delete.
-    await sbDelete("variants", { id: `eq.${old.id}` });
+    await sbDelete("variants", { id: `in.(${removedUuids.join(",")})` });
   }
   return updated;
 }
@@ -577,25 +624,40 @@ export async function getOrderByReference(ref: string): Promise<Order | undefine
   return [...demoDb.orders.values()].find((o) => o.reference === ref);
 }
 
-export async function listOrders(): Promise<Order[]> {
+/**
+ * Admin order list, newest first. Default page = 500 (as before);
+ * the admin page asks for smaller pages with "show more".
+ */
+export async function listOrders(
+  page: { limit?: number; offset?: number } = {}
+): Promise<Order[]> {
+  const { limit, offset } = clampLimitOffset(page.limit, page.offset, 500, 500);
   if (isSupabaseMode()) {
     await ensureSeeded();
     const rows = await sbSelect("orders", {
-      select: "*,order_items(*)", order: "created_at.desc", limit: "500",
+      select: "*,order_items(*)", order: "created_at.desc",
+      limit: String(limit), offset: String(offset),
     });
     return rows.map(rowToOrder);
   }
-  return [...demoDb.orders.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return [...demoDb.orders.values()]
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(offset, offset + limit);
 }
 
 export async function deliveriesForOrder(orderId: string): Promise<Delivery[]> {
   if (isSupabaseMode()) {
-    const row = await sbOrderRow({ order_code: `eq.${orderId.trim().toUpperCase()}` });
-    if (!row) return [];
-    const rows = await sbSelect("deliveries", {
-      select: "*", order_id: `eq.${row.id}`, order: "delivered_at.asc",
+    // One query (embedded deliveries) instead of order lookup +
+    // deliveries lookup.
+    const rows = await sbSelect("orders", {
+      select: "order_code,deliveries(*)",
+      order_code: `eq.${orderId.trim().toUpperCase()}`, limit: "1",
     });
-    return rows.map((r: any) => rowToDelivery(r, row.order_code));
+    const row = rows[0];
+    if (!row) return [];
+    return [...(row.deliveries ?? [])]
+      .sort((a: any, b: any) => String(a.delivered_at).localeCompare(String(b.delivered_at)))
+      .map((r: any) => rowToDelivery(r, row.order_code));
   }
   return demoDb.deliveries.filter((d) => d.orderId === orderId);
 }
@@ -740,9 +802,12 @@ export async function adminStats(): Promise<AdminStats> {
  * but ilike also catches any legacy mixed-case rows. LIKE wildcards in
  * the email (% _ \) are escaped so they match literally.
  */
-export async function listOrdersByEmail(email: string): Promise<Order[]> {
+export async function listOrdersByEmail(
+  email: string, page: { limit?: number; offset?: number } = {}
+): Promise<Order[]> {
   const normalized = email.trim().toLowerCase();
   if (!normalized) return [];
+  const { limit, offset } = clampLimitOffset(page.limit, page.offset, 200, 200);
   if (isSupabaseMode()) {
     await ensureSeeded();
     const pattern = normalized.replace(/[\\%_]/g, (ch) => `\\${ch}`);
@@ -750,13 +815,14 @@ export async function listOrdersByEmail(email: string): Promise<Order[]> {
       select: "*,order_items(*)",
       email: `ilike.${pattern}`,
       order: "created_at.desc",
-      limit: "200",
+      limit: String(limit), offset: String(offset),
     });
     return rows.map(rowToOrder);
   }
   return [...demoDb.orders.values()]
     .filter((o) => o.email.trim().toLowerCase() === normalized)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(offset, offset + limit)
     .map((o) => structuredClone(o));
 }
 
@@ -801,29 +867,43 @@ const orderBelongsToCustomer = (order: Order, customer: OrderCustomerRef): boole
   return order.email.trim().toLowerCase() === customer.email.trim().toLowerCase();
 };
 
-export async function listOrdersForCustomer(customer: OrderCustomerRef): Promise<Order[]> {
+/**
+ * Customer order history, newest first. Default page = 200 (as
+ * before — the account page's tab counts/total-spent are computed
+ * from this list, so it deliberately loads the capped history and
+ * paginates rendering client-side). limit/offset are available
+ * for callers that want true server pages.
+ */
+export async function listOrdersForCustomer(
+  customer: OrderCustomerRef, page: { limit?: number; offset?: number } = {}
+): Promise<Order[]> {
   const email = customer.email.trim().toLowerCase();
   if (!email && !customer.id) return [];
+  const { limit, offset } = clampLimitOffset(page.limit, page.offset, 200, 200);
   if (!isSupabaseMode()) {
     return [...demoDb.orders.values()]
       .filter((o) => orderBelongsToCustomer(o, customer))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(offset, offset + limit)
       .map((o) => structuredClone(o));
   }
   await ensureSeeded();
   try {
     const pattern = email.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+    // Two sources are merged, so fetch offset+limit from each and
+    // slice after merging — a plain offset on each would skip rows.
+    const fetchLimit = String(offset + limit);
     const [byId, legacyByEmail] = await Promise.all([
       customer.id && UUID_RE.test(customer.id)
         ? sbSelect("orders", {
             select: "*,order_items(*)", user_id: `eq.${customer.id}`,
-            order: "created_at.desc", limit: "200",
+            order: "created_at.desc", limit: fetchLimit,
           })
         : Promise.resolve([] as any[]),
       email
         ? sbSelect("orders", {
             select: "*,order_items(*)", email: `ilike.${pattern}`,
-            user_id: "is.null", order: "created_at.desc", limit: "200",
+            user_id: "is.null", order: "created_at.desc", limit: fetchLimit,
           })
         : Promise.resolve([] as any[]),
     ]);
@@ -832,12 +912,12 @@ export async function listOrdersForCustomer(customer: OrderCustomerRef): Promise
       .map(rowToOrder)
       .filter((o) => (seen.has(o.id) ? false : (seen.add(o.id), true)))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      .slice(0, 200);
+      .slice(offset, offset + limit);
   } catch (e) {
     // Pre-migration database (no user_id column): fall back to the
     // legacy email match so order history keeps working until
     // supabase/wallet.sql is run.
-    if (isMissingOrderWalletColumns(e)) return listOrdersByEmail(email);
+    if (isMissingOrderWalletColumns(e)) return listOrdersByEmail(email, { limit, offset });
     throw e;
   }
 }

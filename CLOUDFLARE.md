@@ -154,7 +154,9 @@ Note Netlify free credits reset monthly (300/month; balance was
    `supabase/wallet.sql` once (idempotent). Until it runs, the wallet
    page shows "being set up", wallet checkout is disabled, and
    Paystack checkout is unaffected. `/api/health` reports
-   `walletReady: true` afterwards.
+   `walletReady: true` afterwards. Also run
+   `supabase/perf-indexes.sql` once (idempotent indexes; optional,
+   recommended as orders grow).
 3. **Supabase Auth:** turn **Confirm email OFF** (registration now
    creates confirmed accounts server-side + auto-login, protected by
    Turnstile; the setting no longer blocks sign-up either way).

@@ -42,13 +42,20 @@ const formatDate = (iso: string) =>
     day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Lagos",
   }).format(new Date(iso));
 
+// Render in pages so a long history doesn't build hundreds of DOM
+// rows at once. The full (server-capped) list is already loaded —
+// tab counts need it — so this pages rendering, not fetching.
+const PAGE_SIZE = 25;
+
 export default function PurchasesClient({ orders }: { orders: PurchaseSummary[] }) {
   const [tab, setTab] = useState<Tab>("all");
+  const [shown, setShown] = useState(PAGE_SIZE);
   const counts = useMemo(
     () => Object.fromEntries(TABS.map((t) => [t.key, orders.filter((o) => t.match(o.status)).length])),
     [orders]
   );
   const visible = orders.filter((o) => TABS.find((t) => t.key === tab)!.match(o.status));
+  const page = visible.slice(0, shown);
 
   return (
     <div>
@@ -56,7 +63,7 @@ export default function PurchasesClient({ orders }: { orders: PurchaseSummary[] 
         role="tablist" aria-label="Filter purchases by status">
         {TABS.map((t) => (
           <button key={t.key} role="tab" aria-selected={tab === t.key}
-            onClick={() => setTab(t.key)}
+            onClick={() => { setTab(t.key); setShown(PAGE_SIZE); }}
             className={`chip ${tab === t.key ? "chip-active" : ""}`}>
             {t.label}
             <span className={`ml-1.5 rounded-lg px-1.5 py-px text-[10px] font-black ${
@@ -85,17 +92,17 @@ export default function PurchasesClient({ orders }: { orders: PurchaseSummary[] 
               Browse the shop <ArrowRightIcon className="h-4 w-4" />
             </Link>
           ) : (
-            <button type="button" onClick={() => setTab("all")} className="btn-ghost mt-5 px-6 py-3">
+            <button type="button" onClick={() => { setTab("all"); setShown(PAGE_SIZE); }} className="btn-ghost mt-5 px-6 py-3">
               View all purchases
             </button>
           )}
         </div>
       ) : (
         <ul className="mt-4 space-y-2.5">
-          {visible.map((order) => (
-            <li key={order.id} className="animate-fade">
+          {page.map((order) => (
+            <li key={order.id}>
               <Link href={`/account/orders/${encodeURIComponent(order.id)}`}
-                className="card group flex items-center gap-3.5 p-4 transition duration-300 hover:-translate-y-0.5 hover:border-flame-500/40 sm:p-5">
+                className="card group flex items-center gap-3.5 p-4 transition duration-300 sm:hover:-translate-y-0.5 hover:border-flame-500/40 sm:p-5">
                 <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl ring-1 ring-inset ${
                   order.status === "delivered"
                     ? "bg-gradient-to-br from-flame-500 to-amber-400 text-white ring-white/20"
@@ -122,6 +129,14 @@ export default function PurchasesClient({ orders }: { orders: PurchaseSummary[] 
           ))}
         </ul>
       )}
+      {visible.length > shown ? (
+        <div className="mt-5 text-center">
+          <button type="button" onClick={() => setShown((n) => n + PAGE_SIZE)}
+            className="btn-ghost px-6 py-3">
+            Load more purchases ({visible.length - shown} older)
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

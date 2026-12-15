@@ -127,3 +127,60 @@ export function recordRateLimit(
 export function __resetRateLimitsForTests(): void {
   buckets.clear();
 }
+
+/**
+ * Caller IP from platform headers (same logic as the signup route):
+ * cf-connecting-ip is set by Cloudflare and cannot be spoofed
+ * through it; x-forwarded-for's first hop is what Netlify/most
+ * proxies provide. Only ever used for rate limiting, never for
+ * authorization. Returns "unknown" so header-less callers still
+ * share one bounded bucket instead of bypassing the limit.
+ */
+export function clientIp(req: Request): string {
+  const candidates = [
+    req.headers.get("cf-connecting-ip"),
+    req.headers.get("x-forwarded-for")?.split(",")[0],
+    req.headers.get("x-real-ip"),
+  ];
+  for (const c of candidates) {
+    const ip = c?.trim();
+    if (ip && ip.length <= 45 && /^[0-9a-fA-F:.]+$/.test(ip)) return ip;
+  }
+  return "unknown";
+}
+
+/**
+ * Check several buckets and, only if ALL allow, record the attempt
+ * in each. Synchronous check→record (no await between), so
+ * concurrent requests in one isolate cannot all slip through the
+ * gap the signup route has around its captcha verify. Returns the
+ * blocking result (with retryAfterSeconds) or null when allowed.
+ * Per-isolate best effort, as documented at the top of this file.
+ */
+export function enforceRateLimits(
+  entries: { key: string; rule: RateLimitRule }[]
+): RateLimitResult | null {
+  for (const { key, rule } of entries) {
+    const result = checkRateLimit(key, rule);
+    if (!result.allowed) return result;
+  }
+  for (const { key, rule } of entries) recordRateLimit(key, rule);
+  return null;
+}
+
+/** Standard 429 JSON body + Retry-After header for a blocked result. */
+export function rateLimitedResponse(
+  blocked: RateLimitResult,
+  message = "Too many attempts. Please wait a few minutes and try again."
+): Response {
+  return new Response(
+    JSON.stringify({ error: message, retryAfterSeconds: blocked.retryAfterSeconds }),
+    {
+      status: 429,
+      headers: {
+        "Content-Type": "application/json",
+        "Retry-After": String(blocked.retryAfterSeconds),
+      },
+    }
+  );
+}

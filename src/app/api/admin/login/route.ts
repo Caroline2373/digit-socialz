@@ -1,9 +1,21 @@
 import { NextResponse } from "next/server";
 import { adminCookieValue, checkPassword, isAdminConfigured } from "@/lib/admin-auth";
+import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
+// One shared admin password: brute-force brake (per-isolate).
+const IP_RULE = { limit: 10, windowMs: 15 * 60_000 }; // 10 / IP / 15 min
+
 export async function POST(req: Request) {
+  const blocked = enforceRateLimits([
+    { key: `admin-login:ip:${clientIp(req)}`, rule: IP_RULE },
+  ]);
+  if (blocked)
+    return rateLimitedResponse(
+      blocked,
+      "Too many login attempts. Please wait a few minutes and try again."
+    );
   if (!isAdminConfigured())
     return NextResponse.json(
       { error: "Admin password not configured. Set ADMIN_PASSWORD in Netlify environment variables and redeploy." },

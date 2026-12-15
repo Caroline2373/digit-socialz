@@ -1,3 +1,4 @@
+import { memo } from "react";
 import Link from "next/link";
 import type { Product } from "@/lib/types";
 import { formatNgn, minPrice } from "@/lib/data";
@@ -9,7 +10,7 @@ import { BoltIcon } from "./icons";
  * stock count and a Buy button — compact 2-col on mobile, sharper
  * corners and hard offset shadow per the originality redesign.
  */
-export default function ProductCard({
+function ProductCard({
   product, stockCount = 0, locked = false,
 }: {
   product: Product;
@@ -20,7 +21,7 @@ export default function ProductCard({
   const inStock = stockCount > 0;
   const href = locked ? "/login?next=/shop" : `/product/${product.slug}`;
   return (
-    <article className="group relative flex flex-col rounded-xl border border-white/[.07] bg-panel p-3.5 shadow-card transition duration-300 hover:-translate-y-1 hover:border-flame-500/40 hover:shadow-lift sm:p-4">
+    <article className="group relative flex flex-col rounded-xl border border-white/[.07] bg-panel p-3.5 shadow-card transition duration-300 sm:hover:-translate-y-1 hover:border-flame-500/40 sm:hover:shadow-lift sm:p-4">
       <div className="flex items-start justify-between gap-2">
         <ProductTile name={product.name} size="sm" className="transition duration-300 group-hover:scale-105" />
         {inStock ? (
@@ -63,3 +64,7 @@ export default function ProductCard({
     </article>
   );
 }
+
+/* Memoized: shop filtering re-renders the grid on every debounced
+   keystroke; cards whose product/stock props are unchanged skip. */
+export default memo(ProductCard);

@@ -253,24 +253,45 @@ function requireOwner(ownerId: string | null): string {
   return ownerId;
 }
 
+/** Default wallet-history page size (newest first). */
+export const WALLET_TXN_PAGE_SIZE = 50;
+const clampPage = (limit?: number, offset?: number) => ({
+  limit: Math.min(100, Math.max(1, Math.round(limit ?? WALLET_TXN_PAGE_SIZE) || WALLET_TXN_PAGE_SIZE)),
+  offset: Math.max(0, Math.round(offset ?? 0) || 0),
+});
+
+/**
+ * Wallet balance + one page of history (newest first).
+ * Backward compatible: no page args = first 50 transactions, as
+ * before, plus hasMore/nextOffset for "load more". One extra row
+ * is fetched to know whether an older page exists without a
+ * separate count query. Offset paging can repeat a row if a new
+ * transaction lands between pages; clients dedupe by id.
+ */
 export async function getWallet(
-  ownerId: string | null, email = ""
+  ownerId: string | null, email = "",
+  page: { limit?: number; offset?: number } = {}
 ): Promise<WalletSummary> {
   const demo = isWalletDemoMode();
+  const { limit, offset } = clampPage(page.limit, page.offset);
   if (!ownerId || (!demo && !isUuid(ownerId))) {
     return {
       setupPending: true, demo, balanceKobo: 0, balanceNgn: 0, transactions: [],
+      hasMore: false, nextOffset: offset,
       message: WALLET_SETUP_PENDING_MSG,
     };
   }
   if (demo) {
     const w = demoWallet(ownerId, email);
+    const sorted = [...w.transactions]
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const rows = sorted.slice(offset, offset + limit);
     return {
       setupPending: false, demo, balanceKobo: w.balanceKobo,
       balanceNgn: w.balanceKobo / 100,
-      transactions: [...w.transactions]
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-        .slice(0, 50).map(cloneTxn),
+      transactions: rows.map(cloneTxn),
+      hasMore: sorted.length > offset + rows.length,
+      nextOffset: offset + rows.length,
     };
   }
   try {
@@ -281,21 +302,50 @@ export async function getWallet(
       }),
       sbSelect("wallet_transactions", {
         select: "*", user_id: `eq.${ownerId}`,
-        order: "created_at.desc", limit: "50",
+        order: "created_at.desc",
+        limit: String(limit + 1), offset: String(offset),
       }),
     ]);
     const balanceKobo = Number(walletRows[0]?.balance_kobo ?? 0);
+    const hasMore = txnRows.length > limit;
+    const rows = hasMore ? txnRows.slice(0, limit) : txnRows;
     return {
       setupPending: false, demo, balanceKobo, balanceNgn: balanceKobo / 100,
-      transactions: txnRows.map(rowToTransaction),
+      transactions: rows.map(rowToTransaction),
+      hasMore, nextOffset: offset + rows.length,
     };
   } catch (e) {
     if (isWalletSetupError(e)) {
       return {
         setupPending: true, demo, balanceKobo: 0, balanceNgn: 0, transactions: [],
+        hasMore: false, nextOffset: offset,
         message: WALLET_SETUP_PENDING_MSG,
       };
     }
+    throw e;
+  }
+}
+
+/**
+ * Balance only (one indexed PK lookup, no history page). Used by
+ * deposit confirmation, which previously loaded 50 transactions
+ * just to report the balance. Null when the wallet does not exist
+ * yet / schema is not installed; throws on real DB errors.
+ */
+export async function getWalletBalanceKobo(
+  ownerId: string | null
+): Promise<number | null> {
+  if (!ownerId) return null;
+  if (isWalletDemoMode())
+    return demoDb.wallets.get(ownerId)?.balanceKobo ?? 0;
+  if (!isUuid(ownerId)) return null;
+  try {
+    const rows = await sbSelect("wallets", {
+      select: "balance_kobo", user_id: `eq.${ownerId}`, limit: "1",
+    });
+    return rows[0] ? Number(rows[0].balance_kobo ?? 0) : 0;
+  } catch (e) {
+    if (isWalletSetupError(e)) return null;
     throw e;
   }
 }
@@ -447,14 +497,25 @@ export async function getAdminWalletTotals(): Promise<{
     return { setupPending: false, totalBalanceKobo: total, walletCount: demoDb.wallets.size };
   }
   try {
-    const rows = await sbSelect("wallets", {
-      select: "balance_kobo", limit: "10000",
-    });
-    return {
-      setupPending: false,
-      totalBalanceKobo: rows.reduce((s: number, r: any) => s + Number(r.balance_kobo ?? 0), 0),
-      walletCount: rows.length,
-    };
+    // Page through balances in bounded chunks (previously one
+    // 10,000-row fetch that silently undercounted beyond that).
+    // PostgREST aggregates are disabled by default on Supabase, so
+    // summing client-side in chunks is the no-new-SQL option; the
+    // wallet count here is customers, not transactions.
+    const CHUNK = 1000;
+    let totalBalanceKobo = 0;
+    let walletCount = 0;
+    for (let offset = 0; ; offset += CHUNK) {
+      const rows = await sbSelect("wallets", {
+        select: "balance_kobo", order: "user_id.asc",
+        limit: String(CHUNK), offset: String(offset),
+      });
+      totalBalanceKobo += rows.reduce(
+        (s: number, r: any) => s + Number(r.balance_kobo ?? 0), 0);
+      walletCount += rows.length;
+      if (rows.length < CHUNK) break;
+    }
+    return { setupPending: false, totalBalanceKobo, walletCount };
   } catch (e) {
     if (isWalletSetupError(e))
       return { setupPending: true, totalBalanceKobo: 0, walletCount: 0 };

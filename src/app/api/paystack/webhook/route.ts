@@ -57,11 +57,21 @@ export async function POST(req: Request) {
     }
   } catch (e) {
     console.error("[webhook]", e);
-    if (isWalletDeposit && !(e instanceof WalletDepositMismatchError)) {
-      // Ask Paystack to retry: the customer paid, and the credit
-      // must land once the transient problem (or wallet setup) is
-      // resolved. Setup-pending is the common case pre-migration.
-      return NextResponse.json({ error: "Wallet credit pending — please retry" }, { status: 500 });
+    if (event.event === "charge.success" &&
+        !(e instanceof WalletDepositMismatchError)) {
+      // Ask Paystack to retry: the customer paid, and the credit /
+      // delivery must land once the transient problem (DB blip,
+      // wallet setup pending, stock being restocked) is resolved.
+      // Previously only wallet deposits retried; a transient order
+      // fulfilment failure was acknowledged and delivery depended
+      // on the buyer returning to verify. Fulfilment and wallet
+      // credit are both idempotent, so retries are safe. A
+      // permanent mismatch is logged above and acknowledged —
+      // retrying it would never succeed.
+      return NextResponse.json(
+        { error: isWalletDeposit ? "Wallet credit pending — please retry" : "Order fulfilment pending — please retry" },
+        { status: 500 }
+      );
     }
   }
   return NextResponse.json({ received: true });

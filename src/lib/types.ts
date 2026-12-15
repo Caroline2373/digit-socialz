@@ -117,5 +117,9 @@ export interface WalletSummary {
   balanceKobo: number;
   balanceNgn: number;
   transactions: WalletTransaction[];
+  /** Pagination (newest first): true when older transactions exist
+   *  beyond this page; pass nextOffset as the next offset. */
+  hasMore?: boolean;
+  nextOffset?: number;
   message?: string;
 }

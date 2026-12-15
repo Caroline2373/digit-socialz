@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import DeliveryBox from "@/components/DeliveryBox";
 import { getCurrentCustomer, hasRefreshCookie } from "@/lib/customer-auth";
 import { WHATSAPP_DISPLAY, formatNgn, whatsappLink } from "@/lib/data";
-import { deliveriesForOrder, findVariant, getOrderForCustomer } from "@/lib/store";
+import { deliveriesForOrder, findVariants, getOrderForCustomer } from "@/lib/store";
 import type { OrderStatus } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -56,18 +56,19 @@ export default async function AccountOrderPage({
   if (!order) notFound();
 
   const deliveries = await deliveriesForOrder(order.id);
-  const deliveryViews = await Promise.all(
-    deliveries.map(async (d) => {
-      const found = await findVariant(d.variantId, { includeInactive: true });
-      const item = order.items.find((i) => i.variantId === d.variantId);
-      const title = found
-        ? `${found.product.name} · ${found.variant.label}`
-        : item
-          ? `${item.productName} · ${item.variantLabel}`
-          : "Delivered account";
-      return { d, title };
-    })
-  );
+  // One catalog load for all deliveries (was one per delivery).
+  const foundByVariant = await findVariants(
+    deliveries.map((d) => d.variantId), { includeInactive: true });
+  const deliveryViews = deliveries.map((d) => {
+    const found = foundByVariant.get(d.variantId);
+    const item = order.items.find((i) => i.variantId === d.variantId);
+    const title = found
+      ? `${found.product.name} · ${found.variant.label}`
+      : item
+        ? `${item.productName} · ${item.variantLabel}`
+        : "Delivered account";
+    return { d, title };
+  });
 
   return (
     <div className="mx-auto max-w-3xl pt-6 sm:pt-8">
