@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { isAdmin } from "@/lib/admin-auth";
 import { deleteProduct, updateProduct } from "@/lib/store";
 import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
+import { logAdminAudit } from "@/lib/admin-audit";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,15 @@ export async function PUT(req: Request, { params }: { params: Promise<{ slug: st
   if (blocked) return rateLimitedResponse(blocked);
   try {
     const { slug } = await params;
-    const product = await updateProduct(slug, await req.json());
+    const body = await req.json();
+    const product = await updateProduct(slug, body);
+    const logoRemoved =
+      body && typeof body === "object" && "logoUrl" in body && !body.logoUrl;
+    await logAdminAudit(
+      req,
+      logoRemoved ? "product_logo_removed" : "product_updated",
+      `${product.name} (${slug})`
+    );
     return NextResponse.json({ ok: true, product });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Failed";
@@ -39,6 +48,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ slug:
   try {
     const { slug } = await params;
     await deleteProduct(slug);
+    await logAdminAudit(req, "product_deleted", slug);
     return NextResponse.json({ ok: true });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Failed";

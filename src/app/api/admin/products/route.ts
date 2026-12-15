@@ -2,11 +2,12 @@ import { NextResponse } from "next/server";
 import { isAdmin } from "@/lib/admin-auth";
 import { createProduct, listProducts, stockByVariant } from "@/lib/store";
 import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
+import { logAdminAudit } from "@/lib/admin-audit";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Admin product management (auth-gated, same session as /admin).
+ * Admin product management (auth-gated, same session as /ds-control).
  * GET  /api/admin/products  -> all products incl. inactive + stock counts
  * POST /api/admin/products  -> create product { name, category, ..., variants[] }
  * With Supabase env vars set these write to Supabase products/variants
@@ -41,6 +42,7 @@ export async function POST(req: Request) {
   if (blocked) return rateLimitedResponse(blocked);
   try {
     const product = await createProduct(await req.json());
+    await logAdminAudit(req, "product_created", `${product.name} (${product.slug})`);
     return NextResponse.json({ ok: true, product }, { status: 201 });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Failed" }, { status: 400 });

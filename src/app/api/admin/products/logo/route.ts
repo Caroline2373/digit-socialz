@@ -3,6 +3,7 @@ import { isAdmin } from "@/lib/admin-auth";
 import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
 import { isSupabaseMode, slugify } from "@/lib/store";
 import { sbStorage, supabasePublicObjectUrl } from "@/lib/supabase";
+import { logAdminAudit } from "@/lib/admin-audit";
 
 export const dynamic = "force-dynamic";
 
@@ -143,6 +144,7 @@ export async function POST(req: Request) {
       let binary = "";
       for (let i = 0; i < bytes.length; i += 0x8000)
         binary += String.fromCharCode(...bytes.slice(i, i + 0x8000));
+      await logAdminAudit(req, "product_logo_uploaded", `demo ${kind.ext}`);
       return NextResponse.json({
         ok: true,
         demo: true,
@@ -173,6 +175,7 @@ export async function POST(req: Request) {
         { status: 502 }
       );
     }
+    await logAdminAudit(req, "product_logo_uploaded", objectPath);
     return NextResponse.json({
       ok: true,
       logoUrl: supabasePublicObjectUrl(BUCKET, objectPath),

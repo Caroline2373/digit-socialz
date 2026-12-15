@@ -15,7 +15,7 @@ Tailwind CSS, hosted on **Netlify** (switched from Vercel on
 - Delivery: **email + order page only**
 - Payments: **Paystack** (owner already has an account)
 - Products & prices: **entered and changed anytime by the admin** in
-  `/admin` — nothing is hardcoded
+  `/ds-control` — nothing is hardcoded
 - Hosting: **Netlify** (import the GitHub repo
   `Caroline2373/digit-socialz`; sign up to Netlify with GitHub)
 
@@ -51,7 +51,7 @@ Try the full automation in demo mode:
 3. You land on the order page with the delivered (demo) account details;
    the same delivery is emailed (logged to the server console in demo)
 4. Copy the **Order ID**, then test **Track Order** with that ID + email
-5. Visit **/admin** (demo password: `change-me-admin`) to manage
+5. Visit **/ds-control** (demo password: `change-me-admin`) to manage
    products/prices, see the order, revenue, stock, and add real stock
 
 Production build check: `npm run build && npm start`
@@ -66,7 +66,7 @@ Production build check: `npm run build && npm start`
 | `/cart`, `/checkout` | **Sign-in required.** Bag, order summary, customer details, payment (live prices) |
 | `/order/[id]` | Order success + delivered credentials (email must match) |
 | `/track` | Order lookup by Order ID + email |
-| `/admin` | Password-gated: **product/price manager**, stats, add-stock form, orders |
+| `/ds-control` | Password-gated: **product/price manager**, stats, add-stock form, orders |
 | `GET /api/products` | Live catalog (active products, stock counts) — **sign-in required (401 otherwise)** |
 | `GET/POST /api/admin/products` | Admin: list all products / create product |
 | `PUT/PATCH/DELETE /api/admin/products/[slug]` | Admin: edit product/plans/prices, toggle active/featured, delete |
@@ -94,7 +94,7 @@ Key code:
 
 ## Managing products & prices (admin)
 
-Products and prices are **not hardcoded**. In **/admin → Products & prices**:
+Products and prices are **not hardcoded**. In **/ds-control → Products & prices**:
 
 - **New product** — name, category (type a new one anytime), tagline,
   description, "what you get" list, product logo (below), badge, warranty days,
@@ -131,7 +131,43 @@ Every change reflects **immediately** on the home page, shop, product
 pages, cart and checkout, and new orders always charge the current
 admin price. With Supabase connected (below) edits are **permanent**;
 in demo mode they live in server memory and reset on restart. The
-/admin header always shows which mode you're in.
+The /ds-control header always shows which mode you're in.
+
+## Admin security
+
+The dashboard lives at **`/ds-control`** (the old `/admin` address
+returns 404 and nothing on the public site links to it). Layers:
+
+- **Password** — `ADMIN_PASSWORD` (strong + unique; admin is
+  disabled in production until it is set). Login is rate-limited
+  and protected by Turnstile when the Turnstile keys are set.
+- **Two-factor (TOTP)** — sign in once with the password and the
+  dashboard shows a setup panel: add Digit Socialz to an
+  authenticator app (tap the link or type the secret), test the
+  6-digit code, then save the secret in the host as a secret named
+  `ADMIN_TOTP_SECRET`. From then on, login needs password + code.
+  Lost the authenticator? Clear `ADMIN_TOTP_SECRET` in the host to
+  reset to password-only, then set it up again. Optional recovery
+  codes: put comma-separated SHA-256 hashes of offline codes in
+  `ADMIN_TOTP_RECOVERY_HASHES`; a recovery code can replace the
+  6-digit code once (remove its hash after use).
+- **Session** — httpOnly, SameSite=Strict, Secure cookie that
+  expires by itself within 12 hours. Log out from the dashboard
+  header.
+- **Audit log** — run `supabase/admin-audit.sql` once in the
+  Supabase SQL Editor; logins, product changes, stock additions
+  and logo uploads are then recorded (IPs hashed) and shown at
+  the bottom of the dashboard. Until then it silently no-ops.
+- **Login alerts** — set `ADMIN_ALERT_EMAIL` to get an email
+  (via the configured Brevo/Resend provider) on every successful
+  admin login. Unset = no alerts.
+- **Headers** — CSP (self + Turnstile/Paystack only),
+  frame-ancestors 'none', nosniff, Referrer-Policy,
+  Permissions-Policy and HSTS on every route.
+- Also turn on 2FA for the Cloudflare, GitHub, Supabase and
+  Paystack accounts themselves — those are the master keys.
+  Cloudflare Access in front of `/ds-control` is a good extra
+  door once the custom domain is connected.
 
 ## Delivery rules
 
@@ -203,7 +239,7 @@ key into chat, code, or GitHub — only into Netlify env vars
    vars only take effect on a new deployment.
 6. Open the site once. On first request the example catalog (9
    products, placeholder prices, **zero stock** — nothing fake is
-   sellable) is seeded into Supabase exactly once. Then in **/admin**:
+   sellable) is seeded into Supabase exactly once. Then in **/ds-control**:
    confirm the header says "Data store: Supabase — … permanent",
    edit prices/products or delete the examples (deleted examples
    never come back), and load real stock with the Add stock form.
@@ -298,7 +334,7 @@ no publish directory to set).
    deploy) — changes only apply to new deploys.
 6. Set the Paystack webhook to
    `https://YOUR-SITE.netlify.app/api/paystack/webhook`, run a test
-   purchase end-to-end, add real products/prices/stock in `/admin`,
+   purchase end-to-end, add real products/prices/stock in `/ds-control`,
    then add a custom domain under **Domain management** when ready.
 
 ⚠️ The site is safe to deploy publicly before keys exist (admin
@@ -312,11 +348,11 @@ are in place.
 - [x] Store name: **Digit Socialz**
 - [x] WhatsApp support number: **09017020999** (support only)
 - [x] Delivery channel: **email + order page only**
-- [x] Products/prices admin-managed in `/admin` (not hardcoded)
+- [x] Products/prices admin-managed in `/ds-control` (not hardcoded)
 - [x] Paystack + GitHub accounts exist; hosting switched to Netlify (2026-12-14)
 - [x] Supabase data layer implemented in code (auto-switches on env vars)
 - [ ] Supabase project created + `supabase/schema.sql` run + 2 env vars in Netlify + redeploy
-- [ ] Enter real products/plans/prices in `/admin` + load real stock
+- [ ] Enter real products/plans/prices in `/ds-control` + load real stock
 - [ ] Paystack test keys in Netlify → test purchase → live keys + webhook (Netlify domain)
 - [x] Email providers implemented in code: Brevo + Resend
       (auto-selected by env vars; Brevo wins if both set)

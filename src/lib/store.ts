@@ -21,7 +21,7 @@ import type { Delivery, InventoryItem, Order, OrderItem, OrderStatus, PaymentMet
  * testing works with zero setup.
  *
  * The catalog lives in the store, not a static file, so the admin can
- * create/edit/deactivate products and change prices in /admin anytime
+ * create/edit/deactivate products and change prices in /ds-control anytime
  * and the storefront reflects it immediately. SEED_PRODUCTS is only the
  * initial example catalog (see ensureSeeded below).
  */
@@ -161,8 +161,8 @@ function seedDemo(): DemoDB {
         inventory.push({
           id: `inv-${v.id}-${i}`,
           variantId: v.id,
-          // Clearly-fake demo credentials. Real stock is added in /admin.
-          secret: `DEMO ACCOUNT — ${p.name} ${v.label}\nEmail: demo${i}@example.com\nPassword: demo-password-${i}\n(Placeholder only — add real stock in /admin)`,
+          // Clearly-fake demo credentials. Real stock is added in /ds-control.
+          secret: `DEMO ACCOUNT — ${p.name} ${v.label}\nEmail: demo${i}@example.com\nPassword: demo-password-${i}\n(Placeholder only — add real stock in /ds-control)`,
           status: "available",
           createdAt: new Date().toISOString(),
         });

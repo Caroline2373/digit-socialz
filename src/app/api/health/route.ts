@@ -3,6 +3,7 @@ import {
   cleanEnv, isSupabaseConfigured, sbSelect, supabaseDiagnostics, SupabaseError,
 } from "@/lib/supabase";
 import { turnstileConfigured } from "@/lib/turnstile";
+import { isTotpConfigured } from "@/lib/totp";
 
 export const dynamic = "force-dynamic";
 
@@ -128,6 +129,8 @@ export async function GET() {
     {
       ok: supabaseOk !== false,
       adminConfigured: Boolean(process.env.ADMIN_PASSWORD?.replace(/[\r\n]+$/, "")),
+      // Boolean only — the TOTP secret itself is never reported.
+      adminTotpConfigured: isTotpConfigured(),
       supabaseConfigured,
       supabase: supabaseDiagnostics(),
       supabaseOk,

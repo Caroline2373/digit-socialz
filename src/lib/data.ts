@@ -4,7 +4,7 @@ import type { Product } from "./types";
  * ============================================================
  *  Digit Socialz — seed catalog + site config
  * ============================================================
- * Products and prices are managed by the ADMIN in /admin
+ * Products and prices are managed by the ADMIN in /ds-control
  * (create / edit / deactivate products, change prices anytime).
  * The products below are only the initial seed examples: loaded
  * on first boot in demo mode (with fake demo stock), and seeded

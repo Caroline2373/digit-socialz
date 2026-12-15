@@ -102,3 +102,53 @@ export async function sendDeliveryEmail(order: Order, deliveries: Delivery[]) {
   if (!res.ok) console.error("[email] Resend error", res.status, await res.text());
   return { sent: res.ok, demo: false, provider: "resend" as const };
 }
+
+/**
+ * Admin security alert (e.g. successful dashboard login).
+ * Only sent when ADMIN_ALERT_EMAIL is set; uses the same Brevo /
+ * Resend provider as delivery email. Best-effort: callers must
+ * never fail a login because an alert could not be sent.
+ */
+export async function sendAdminAlertEmail(subject: string, body: string) {
+  const to = (process.env.ADMIN_ALERT_EMAIL || "").trim();
+  if (!to) return { sent: false, skipped: true as const };
+  try {
+    if (process.env.BREVO_API_KEY) {
+      const sender = parseSender(process.env.EMAIL_FROM);
+      if (!sender.email) return { sent: false, skipped: false as const };
+      const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+        method: "POST",
+        headers: {
+          "api-key": process.env.BREVO_API_KEY,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        signal: AbortSignal.timeout(10_000),
+        body: JSON.stringify({ sender, to: [{ email: to }], subject, textContent: body }),
+      });
+      if (!res.ok) console.error("[email] admin alert Brevo error", res.status);
+      return { sent: res.ok, skipped: false as const };
+    }
+    if (process.env.RESEND_API_KEY) {
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        signal: AbortSignal.timeout(10_000),
+        body: JSON.stringify({
+          from: process.env.EMAIL_FROM || "orders@example.com",
+          to: [to],
+          subject,
+          text: body,
+        }),
+      });
+      if (!res.ok) console.error("[email] admin alert Resend error", res.status);
+      return { sent: res.ok, skipped: false as const };
+    }
+  } catch (e) {
+    console.error("[email] admin alert failed:", e instanceof Error ? e.message : e);
+  }
+  return { sent: false, skipped: false as const };
+}

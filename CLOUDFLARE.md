@@ -72,6 +72,9 @@ the rest as plain text. Also add the `NEXT_PUBLIC_*` ones as
 | `SUPABASE_URL` | text | same as Netlify |
 | `SUPABASE_SERVICE_ROLE_KEY` | **secret** | same as Netlify |
 | `ADMIN_PASSWORD` | **secret** | same as Netlify |
+| `ADMIN_TOTP_SECRET` | **secret** | two-factor secret from the /ds-control setup panel (add after testing the code) |
+| `ADMIN_TOTP_RECOVERY_HASHES` | **secret** | optional recovery-code SHA-256 hashes, comma-separated |
+| `ADMIN_ALERT_EMAIL` | plain | optional: email alert on admin login |
 | `BREVO_API_KEY` | **secret** | same as Netlify |
 | `EMAIL_FROM` | text | same as Netlify |
 | `RESEND_API_KEY` | secret | only if used (currently Brevo) |
@@ -163,3 +166,17 @@ Note Netlify free credits reset monthly (300/month; balance was
 4. Deploy, then check `/api/health`: `turnstileConfigured: true`,
    `walletReady: true`. Test a real sign-up, a small wallet deposit,
    and a wallet purchase before announcing.
+
+## 9. Admin security rollout
+
+1. Deploy, then sign in at `/ds-control` (the old `/admin` is 404).
+2. Follow the two-factor setup panel in the dashboard: add to an
+   authenticator app, test the code, then add the secret in
+   Workers → digit-socialz → Settings → Variables and Secrets as
+   a **Secret** named `ADMIN_TOTP_SECRET`. Next login needs
+   password + 6-digit code. `/api/health` shows
+   `adminTotpConfigured: true` (boolean only, never the secret).
+3. Run `supabase/admin-audit.sql` once in Supabase for the audit log.
+4. Optional: set `ADMIN_ALERT_EMAIL` for login alert emails.
+5. Lost authenticator: delete `ADMIN_TOTP_SECRET` in Cloudflare to
+   reset to password-only, sign in, set up again.

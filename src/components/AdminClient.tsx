@@ -1,10 +1,78 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Product } from "@/lib/types";
 
-export function AdminLogin() {
+/* Turnstile widget for admin login (action "admin-login").
+   Same explicit-render lifecycle as the sign-up widget: parent
+   remounts via key to reset after a failed attempt. */
+function AdminTurnstile({
+  siteKey,
+  onToken,
+}: {
+  siteKey: string;
+  onToken: (token: string | null) => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const onTokenRef = useRef(onToken);
+  onTokenRef.current = onToken;
+  useEffect(() => {
+    let cancelled = false;
+    let widgetId: string | undefined;
+    const render = () => {
+      if (cancelled || !ref.current || !window.turnstile) return;
+      ref.current.innerHTML = "";
+      widgetId = window.turnstile.render(ref.current, {
+        sitekey: siteKey,
+        theme: "auto",
+        action: "admin-login",
+        size: "flexible",
+        callback: (t: string) => onTokenRef.current(t),
+        "expired-callback": () => onTokenRef.current(null),
+        "timeout-callback": () => onTokenRef.current(null),
+        "error-callback": () => onTokenRef.current(null),
+      });
+    };
+    if (window.turnstile) render();
+    else {
+      const script = document.createElement("script");
+      script.src =
+        "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      script.async = true;
+      script.defer = true;
+      script.onload = render;
+      document.head.appendChild(script);
+    }
+    return () => {
+      cancelled = true;
+      if (widgetId && window.turnstile) {
+        try { window.turnstile.remove(widgetId); } catch { /* gone */ }
+      }
+      if (ref.current) ref.current.innerHTML = "";
+    };
+  }, [siteKey]);
+  return (
+    <div>
+      <p className="label mb-2">Security check</p>
+      <div className="flex min-h-[65px] w-full min-w-0 max-w-full items-center justify-center overflow-x-auto rounded-lg border border-line bg-tile px-2 py-2">
+        <div ref={ref} className="w-full" />
+      </div>
+    </div>
+  );
+}
+
+export function AdminLogin({
+  totpEnabled = false,
+  turnstileSiteKey = "",
+}: {
+  totpEnabled?: boolean;
+  turnstileSiteKey?: string;
+}) {
   const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [token, setToken] = useState<string | null>(null);
+  const [widgetKey, setWidgetKey] = useState(0);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const router = useRouter();
   return (
@@ -13,24 +81,41 @@ export function AdminLogin() {
         className="card space-y-4 p-6 sm:p-8"
         onSubmit={async (e) => {
           e.preventDefault();
-          const res = await fetch("/api/admin/login", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ password }),
-          });
-          if (res.ok) router.refresh();
-          else {
+          if (busy) return;
+          if (turnstileSiteKey && !token) {
+            setError("Please complete the security check first.");
+            return;
+          }
+          setBusy(true);
+          setError("");
+          try {
+            const res = await fetch("/api/admin/login", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ password, code, turnstileToken: token }),
+            });
+            if (res.ok) {
+              router.refresh();
+              return;
+            }
             const json = await res.json().catch(() => ({}));
-            setError(json.error || "Wrong password.");
+            setError(json.error || "Login failed. Please try again.");
+          } catch {
+            setError("Network error. Please try again.");
+          } finally {
+            setBusy(false);
+            setToken(null);
+            setWidgetKey((k) => k + 1); // tokens are single-use
           }
         }}
       >
         <p className="eyebrow">Admin</p>
         <h1 className="text-2xl font-extrabold tracking-tight text-cream">Admin login</h1>
         <p className="text-sm text-muted">
-          Enter the admin password (<code>ADMIN_PASSWORD</code>). On the live
-          site, admin stays disabled until that is set in Netlify environment
-          variables.
+          Enter the admin password
+          {totpEnabled ? " and the 6-digit code from your authenticator app" : ""}.
+          On the live site, admin stays disabled until{" "}
+          <code>ADMIN_PASSWORD</code> is set in the host environment variables.
         </p>
         <div>
           <label htmlFor="admin-password" className="label mb-2 block">
@@ -39,23 +124,196 @@ export function AdminLogin() {
           <input
             id="admin-password"
             type="password"
-          required
-          autoComplete="current-password"
-          aria-label="Admin password"
-          className="input"
-          placeholder="Admin password"
-          value={password}
+            required
+            autoComplete="current-password"
+            aria-label="Admin password"
+            className="input"
+            placeholder="Admin password"
+            value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
         </div>
+        {totpEnabled && (
+          <div>
+            <label htmlFor="admin-code" className="label mb-2 block">
+              Authenticator code
+            </label>
+            <input
+              id="admin-code"
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              aria-label="Authenticator code"
+              className="input"
+              placeholder="6-digit code (or recovery code)"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+            />
+          </div>
+        )}
+        {turnstileSiteKey && (
+          <AdminTurnstile key={widgetKey} siteKey={turnstileSiteKey} onToken={setToken} />
+        )}
         {error && (
           <p role="alert" className="text-sm font-semibold text-error">
             {error}
           </p>
         )}
-        <button className="btn-primary w-full py-3">Log in</button>
+        <button className="btn-primary w-full py-3" disabled={busy}>
+          {busy ? "Checking…" : "Log in"}
+        </button>
       </form>
     </div>
+  );
+}
+
+export function AdminLogoutButton() {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      type="button"
+      className="btn-ghost px-4 py-2 text-sm"
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        await fetch("/api/admin/logout", { method: "POST" }).catch(() => {});
+        router.refresh();
+      }}
+    >
+      Log out
+    </button>
+  );
+}
+
+/**
+ * One-time two-factor setup, shown in the dashboard until
+ * ADMIN_TOTP_SECRET is set. Generates a secret server-side, the
+ * owner adds it to an authenticator app (tap the link on the
+ * phone, or type the secret), proves it with a test code, then
+ * pastes the secret into the host env as ADMIN_TOTP_SECRET.
+ */
+export function TotpSetupPanel() {
+  const [secret, setSecret] = useState("");
+  const [otpauth, setOtpauth] = useState("");
+  const [code, setCode] = useState("");
+  const [msg, setMsg] = useState("");
+  const [verified, setVerified] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const grouped = secret.replace(/(.{4})/g, "$1 ").trim();
+
+  return (
+    <section className="card mt-6 space-y-4 border-accent/40 p-5 sm:p-6">
+      <h2 className="text-lg font-extrabold tracking-tight text-cream">
+        Turn on two-factor login (recommended)
+      </h2>
+      <p className="text-sm leading-relaxed text-muted">
+        Right now the password alone opens this dashboard. With two-factor,
+        login also needs a 6-digit code from an authenticator app
+        (Google Authenticator, Microsoft Authenticator, Authy…), so a
+        leaked password is not enough.
+      </p>
+      {!secret ? (
+        <button
+          type="button"
+          className="btn-primary px-5 py-2.5"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            setMsg("");
+            const res = await fetch("/api/admin/totp-setup", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ action: "generate" }),
+            });
+            const json = await res.json().catch(() => ({}));
+            setBusy(false);
+            if (res.ok) {
+              setSecret(json.secret);
+              setOtpauth(json.otpauthUrl);
+            } else setMsg(json.error || "Could not start setup. Please try again.");
+          }}
+        >
+          {busy ? "Generating…" : "Set up two-factor"}
+        </button>
+      ) : (
+        <div className="space-y-4">
+          <ol className="list-decimal space-y-3 pl-5 text-sm leading-relaxed text-muted">
+            <li>
+              On your phone,{" "}
+              <a href={otpauth} className="font-bold text-accent underline underline-offset-4">
+                tap here to add Digit Socialz to your authenticator app
+              </a>
+              , or add it manually with this secret key:
+              <span className="mt-2 flex flex-wrap items-center gap-2">
+                <code className="break-all rounded-lg border border-line bg-raised px-3 py-2 font-mono text-sm font-bold text-cream">
+                  {grouped}
+                </code>
+                <button
+                  type="button"
+                  className="btn-ghost px-3 py-1.5 text-xs"
+                  onClick={() => navigator.clipboard?.writeText(secret).catch(() => {})}
+                >
+                  Copy secret
+                </button>
+              </span>
+            </li>
+            <li>Enter the current 6-digit code from the app to prove it works:</li>
+          </ol>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              aria-label="Test authenticator code"
+              className="input w-44"
+              placeholder="6-digit code"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+            />
+            <button
+              type="button"
+              className="btn-ghost px-4 py-2.5"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                setMsg("");
+                const res = await fetch("/api/admin/totp-setup", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ action: "verify", secret, code }),
+                });
+                const json = await res.json().catch(() => ({}));
+                setBusy(false);
+                if (res.ok) setVerified(true);
+                else setMsg(json.error || "That code does not match.");
+              }}
+            >
+              Test code
+            </button>
+          </div>
+          {verified && (
+            <div className="rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm leading-relaxed text-cream" role="status">
+              <p className="font-bold text-success">Code verified — one last step:</p>
+              <p className="mt-1">
+                In Cloudflare, open your Worker → Settings → Variables and
+                Secrets → add a <strong>Secret</strong> named{" "}
+                <code className="font-mono font-bold">ADMIN_TOTP_SECRET</code>{" "}
+                with the secret key above as the value, then deploy/save.
+                From the next login, password + code are both required.
+                Keep the secret private — never send it in chat.
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+      {msg && (
+        <p role="alert" className="text-sm font-semibold text-error">
+          {msg}
+        </p>
+      )}
+    </section>
   );
 }
 
