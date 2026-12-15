@@ -80,12 +80,12 @@ export default function CheckoutPage() {
     return (
       <div className="mx-auto max-w-4xl pt-8" aria-label="Loading checkout">
         <div className="skeleton h-9 w-44" />
-        <div className="skeleton mt-6 h-72 rounded-[1.6rem]" />
+        <div className="skeleton mt-6 h-72 rounded-xl" />
       </div>
     );
   if (detailed.length === 0) return (
     <div className="mx-auto max-w-md py-20 text-center">
-      <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-flame-500/12 text-flame-400 ring-1 ring-inset ring-flame-500/20">
+      <span className="mx-auto grid h-16 w-16 place-items-center rounded-lg bg-flame-500/12 text-flame-400 ring-1 ring-inset ring-flame-500/20">
         <BagIcon className="h-7 w-7" />
       </span>
       <h1 className="mt-5 text-2xl font-extrabold tracking-tight text-white">Nothing to check out yet</h1>

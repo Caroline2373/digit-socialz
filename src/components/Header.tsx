@@ -15,7 +15,7 @@ function Logo({ onClick }: { onClick?: () => void }) {
     <Link href="/" onClick={onClick} className="flex shrink-0 items-center gap-2" aria-label={`${SITE_NAME} home`}>
       <span className="relative grid h-9 w-9 place-items-center overflow-hidden rounded-xl bg-gradient-to-br from-flame-600 via-flame-500 to-amber-400 text-[15px] font-black text-white shadow-glow">
         D
-        <span className="pointer-events-none absolute -right-2 -top-3 h-6 w-6 rounded-full bg-white/30 blur-md" />
+        <span className="pointer-events-none absolute -right-2 -top-3 h-6 w-6 rounded-lg bg-white/30 blur-md" />
       </span>
       <span className="text-[17px] font-extrabold tracking-tight text-white">
         Digit<span className="bg-gradient-to-r from-flame-400 to-amber-400 bg-clip-text text-transparent">Socialz</span>
@@ -97,7 +97,7 @@ export default function Header() {
             <input type="search" autoComplete="off" enterKeyHint="search" value={query} onChange={(e) => setQuery(e.target.value)}
               placeholder="Search CapCut, ChatGPT, Netflix, Canva…"
               aria-label="Search products"
-              className="h-11 w-full rounded-full border border-white/[.08] bg-white/[.04] pl-11 pr-4 text-base text-white placeholder-zinc-400 outline-none transition duration-300 focus:border-flame-500/60 focus:bg-white/[.06] focus:ring-4 focus:ring-flame-500/15" />
+              className="h-11 w-full rounded-lg border border-white/[.08] bg-white/[.04] pl-11 pr-4 text-base text-white placeholder-zinc-400 outline-none transition duration-300 focus:border-flame-500/60 focus:bg-white/[.06] focus:ring-4 focus:ring-flame-500/15" />
           </form>
 
           <nav className="ml-auto hidden items-center gap-1 lg:flex" aria-label="Main">
@@ -107,7 +107,7 @@ export default function Header() {
               { href: "/track", label: "Track order" },
             ].map((n) => (
               <Link key={n.href} href={n.href} aria-current={isActive(n.href) ? "page" : undefined}
-                className={`inline-flex min-h-11 items-center rounded-full px-3.5 py-2 text-sm font-semibold transition duration-300 ${
+                className={`inline-flex min-h-11 items-center rounded-lg px-3.5 py-2 text-sm font-semibold transition duration-300 ${
                   isActive(n.href) ? "bg-white/[.07] text-white" : "text-zinc-400 hover:text-white"}`}>
                 {n.label}
               </Link>
@@ -121,7 +121,7 @@ export default function Header() {
             </a>
             {email ? (
               <Link href="/account" title={email}
-                className="inline-flex h-11 items-center gap-2 rounded-full border border-white/[.08] bg-white/[.04] pl-1.5 pr-3.5 text-sm font-semibold text-white transition duration-300 hover:border-flame-500/50 active:scale-95">
+                className="inline-flex h-11 items-center gap-2 rounded-lg border border-white/[.08] bg-white/[.04] pl-1.5 pr-3.5 text-sm font-semibold text-white transition duration-300 hover:border-flame-500/50 active:scale-95">
                 <span className="grid h-7 w-7 place-items-center rounded-full bg-gradient-to-br from-flame-500 to-amber-400 text-[11px] font-black text-white">
                   {email.slice(0, 1).toUpperCase()}
                 </span>
@@ -131,11 +131,11 @@ export default function Header() {
             ) : (
               <>
                 <Link href="/login"
-                  className="inline-flex h-11 items-center gap-1.5 rounded-full border border-white/[.1] bg-white/[.04] px-4 text-sm font-bold text-white transition duration-300 hover:border-flame-500/60 active:scale-95">
+                  className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-white/[.1] bg-white/[.04] px-4 text-sm font-bold text-white transition duration-300 hover:border-flame-500/60 active:scale-95">
                   <UserIcon className="h-4 w-4" /> Log in
                 </Link>
                 <Link href="/signup"
-                  className="hidden h-11 items-center rounded-full bg-gradient-to-r from-flame-600 via-flame-500 to-amber-500 px-4 text-sm font-extrabold text-white shadow-glow transition duration-300 hover:brightness-110 active:scale-95 sm:inline-flex">
+                  className="hidden h-11 items-center rounded-lg bg-gradient-to-r from-flame-600 via-flame-500 to-amber-500 px-4 text-sm font-extrabold text-white shadow-glow transition duration-300 hover:brightness-110 active:scale-95 sm:inline-flex">
                   Register
                 </Link>
               </>
@@ -158,7 +158,7 @@ export default function Header() {
             <input type="search" autoComplete="off" enterKeyHint="search" value={query} onChange={(e) => setQuery(e.target.value)}
               placeholder="Search CapCut, ChatGPT, Netflix…"
               aria-label="Search products"
-              className="h-11 w-full rounded-full border border-white/[.08] bg-white/[.04] pl-11 pr-4 text-base text-white placeholder-zinc-400 outline-none transition duration-300 focus:border-flame-500/60 focus:ring-4 focus:ring-flame-500/15" />
+              className="h-11 w-full rounded-lg border border-white/[.08] bg-white/[.04] pl-11 pr-4 text-base text-white placeholder-zinc-400 outline-none transition duration-300 focus:border-flame-500/60 focus:ring-4 focus:ring-flame-500/15" />
           </form>
         </div>
       </header>
@@ -177,15 +177,15 @@ export default function Header() {
             </div>
 
             <div className="relative mt-6 overflow-hidden rounded-3xl bg-gradient-to-br from-flame-700 via-flame-500 to-amber-500 p-5 shadow-glow">
-              <span className="pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full bg-white/20 blur-2xl" />
+              <span className="pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-lg bg-white/20 blur-2xl" />
               <p className="relative inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[.16em] text-white/85">
-                <BoltIcon className="h-3.5 w-3.5" /> Instant delivery
+                <BoltIcon className="h-3.5 w-3.5" /> Automatic delivery
               </p>
               <p className="relative mt-2 text-xl font-extrabold leading-tight tracking-tight text-white">
-                Premium accounts.<br />Delivered in seconds.
+                Naira prices.<br />Logins without the wait.
               </p>
               <p className="relative mt-1.5 text-[13px] leading-relaxed text-white/85">
-                Pay securely, get your login by email + order page.
+                Pay by card or transfer; your details arrive by email and stay in your purchases.
               </p>
             </div>
 
@@ -249,7 +249,7 @@ export default function Header() {
               active ? "text-flame-400" : "text-zinc-400"}`;
             const inner = (
               <>
-                {active && <span className="absolute top-0 h-0.5 w-8 rounded-full bg-gradient-to-r from-flame-500 to-amber-400" />}
+                {active && <span className="absolute top-0 h-0.5 w-8 rounded-lg bg-gradient-to-r from-flame-500 to-amber-400" />}
                 <span className="relative">
                   <Icon className="h-[22px] w-[22px]" />
                   {badge ? (

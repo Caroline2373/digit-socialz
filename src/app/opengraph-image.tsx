@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-export const alt = "Digit Socialz — Premium accounts. Instant delivery.";
+export const alt = "Digit Socialz — accounts in naira, delivered automatically.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -109,16 +109,16 @@ export default function OpenGraphImage() {
               letterSpacing: -2,
             }}
           >
-            <span>Premium accounts.</span>
-            <span style={{ color: "#f95d16" }}>Instant delivery.</span>
+            <span>Accounts in naira.</span>
+            <span style={{ color: "#f95d16" }}>Delivered automatically.</span>
           </div>
           <div style={{ display: "flex", fontSize: 28, color: "#d4d4d8", lineHeight: 1.4 }}>
-            AI tools, CapCut Pro, design and streaming accounts at Nigerian prices.
+            AI tools, CapCut Pro, design and streaming accounts — priced for Nigeria.
           </div>
         </div>
 
         <div style={{ display: "flex", gap: 14 }}>
-          {["Instant email delivery", "Replacement warranty", "Paystack secure checkout"].map(
+          {["Automatic email delivery", "Replacement warranty", "Paystack secure checkout"].map(
             (label) => (
               <div
                 key={label}

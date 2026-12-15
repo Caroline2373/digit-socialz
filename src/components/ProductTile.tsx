@@ -33,13 +33,13 @@ export default function ProductTile({
   name, size = "md", className = "",
 }: { name: string; size?: "sm" | "md" | "lg"; className?: string }) {
   const dims =
-    size === "lg" ? "h-24 w-24 rounded-[1.7rem] text-4xl" :
-    size === "sm" ? "h-10 w-10 rounded-xl text-[13px]" :
-    "h-14 w-14 rounded-2xl text-lg";
+    size === "lg" ? "h-24 w-24 rounded-xl text-4xl" :
+    size === "sm" ? "h-10 w-10 rounded-md text-[13px]" :
+    "h-14 w-14 rounded-lg text-lg";
   return (
     <span aria-hidden="true"
       className={`relative grid shrink-0 place-items-center overflow-hidden bg-gradient-to-br font-extrabold tracking-tight text-white shadow-card ring-1 ring-white/20 ${dims} ${gradientFor(name)} ${className}`}>
-      <span className="pointer-events-none absolute -right-3 -top-4 h-10 w-10 rounded-full bg-white/25 blur-md" />
+      <span className="pointer-events-none absolute -right-3 -top-4 h-10 w-10 rounded-lg bg-white/25 blur-md" />
       <span className="relative drop-shadow-sm">{initials(name)}</span>
     </span>
   );

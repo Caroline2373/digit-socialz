@@ -59,7 +59,7 @@ export default function PurchasesClient({ orders }: { orders: PurchaseSummary[] 
             onClick={() => setTab(t.key)}
             className={`chip ${tab === t.key ? "chip-active" : ""}`}>
             {t.label}
-            <span className={`ml-1.5 rounded-full px-1.5 py-px text-[10px] font-black ${
+            <span className={`ml-1.5 rounded-lg px-1.5 py-px text-[10px] font-black ${
               tab === t.key ? "bg-black/20 text-white" : "bg-white/[.07] text-zinc-400"}`}>
               {counts[t.key] ?? 0}
             </span>
@@ -69,7 +69,7 @@ export default function PurchasesClient({ orders }: { orders: PurchaseSummary[] 
 
       {visible.length === 0 ? (
         <div className="card mt-4 px-6 py-14 text-center">
-          <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-flame-500/12 text-flame-400 ring-1 ring-inset ring-flame-500/20">
+          <span className="mx-auto grid h-12 w-12 place-items-center rounded-lg bg-flame-500/12 text-flame-400 ring-1 ring-inset ring-flame-500/20">
             <ReceiptIcon className="h-5 w-5" />
           </span>
           <p className="mt-4 font-extrabold text-white">
@@ -106,7 +106,7 @@ export default function PurchasesClient({ orders }: { orders: PurchaseSummary[] 
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="font-extrabold tracking-tight text-white">{order.id}</span>
-                    <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ring-1 ring-inset ${STATUS_CLASS[order.status]}`}>
+                    <span className={`inline-flex rounded-lg px-2.5 py-0.5 text-[11px] font-extrabold ring-1 ring-inset ${STATUS_CLASS[order.status]}`}>
                       {STATUS_LABEL[order.status]}
                     </span>
                   </span>

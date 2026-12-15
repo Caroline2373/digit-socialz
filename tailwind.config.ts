@@ -15,12 +15,21 @@ export default {
         },
       },
       fontFamily: {
-        sans: ["var(--font-inter)","Inter", "ui-sans-system", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
+        sans: ["var(--font-body)","DM Sans", "ui-sans-system", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
+        display: ["var(--font-display)","Space Grotesk", "var(--font-body)", "sans-serif"],
       },
+      // Originality redesign: deliberately sharper corner system
+      // (8–14px) instead of the previous soft 24–32px rounding.
+      borderRadius: {
+        none: "0", sm: "6px", DEFAULT: "10px", md: "8px", lg: "10px",
+        xl: "12px", "2xl": "14px", "3xl": "14px", full: "999px",
+      },
+      // Hard offset shadows (print-like) instead of soft blurred glows.
       boxShadow: {
-        card: "0 10px 30px rgba(0,0,0,.28)",
-        glow: "0 12px 40px rgba(249,93,22,.30)",
-        lift: "0 18px 44px rgba(0,0,0,.45)",
+        card: "4px 4px 0 rgba(0,0,0,.45)",
+        glow: "5px 5px 0 rgba(194,50,12,.55)",
+        lift: "7px 7px 0 rgba(0,0,0,.55)",
+        inset: "inset 0 1px 0 rgba(255,255,255,.05)",
       },
       keyframes: {
         // NOTE: no transform here. A retained transform (animation fill

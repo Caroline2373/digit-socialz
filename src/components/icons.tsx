@@ -1,10 +1,14 @@
-/** Inline SVG icon set (stroke style) — no emoji in the UI. */
+/**
+ * Inline SVG icon set — original drawings in a consistent style:
+ * 1.5px outline, square line caps and mitred joins (a deliberate
+ * change from the previous round-cap 1.8px set). No emoji in the UI.
+ */
 type P = { className?: string };
 const base = (path: React.ReactNode) =>
   function Icon({ className = "h-5 w-5" }: P) {
     return (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
-        strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"
+        strokeLinecap="square" strokeLinejoin="miter" className={className} aria-hidden="true">
         {path}
       </svg>
     );

@@ -15,7 +15,7 @@ export default function AboutPage() {
     <LegalPage
       eyebrow="Company"
       title="About Digit Socialz"
-      intro="Digit Socialz is a Nigerian digital store for premium accounts. We make popular AI tools, editing, design and streaming subscriptions available at naira prices, and we deliver them automatically — the moment your payment is confirmed, day or night."
+      intro="Digit Socialz is a Nigerian shop for the subscriptions people here actually use — AI assistants, video-editing and design software, and streaming. Everything is priced in naira, paid through Paystack, and handed over automatically the moment payment is confirmed."
     >
       <LegalSection heading="What we sell">
         <p>

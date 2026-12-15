@@ -153,8 +153,8 @@ export default function ProductManager({
               <div className="min-w-0 flex-1">
                 <p className="font-bold">
                   {p.name}{" "}
-                  {!p.active && <span className="rounded-full bg-red-500/10 px-2 py-0.5 text-[11px] font-bold text-red-400">HIDDEN</span>}{" "}
-                  {p.featured && <span className="rounded-full bg-amber-400/10 px-2 py-0.5 text-[11px] font-bold text-amber-300">FEATURED</span>}
+                  {!p.active && <span className="rounded-lg bg-red-500/10 px-2 py-0.5 text-[11px] font-bold text-red-400">HIDDEN</span>}{" "}
+                  {p.featured && <span className="rounded-lg bg-amber-400/10 px-2 py-0.5 text-[11px] font-bold text-amber-300">FEATURED</span>}
                 </p>
                 <p className="text-xs text-zinc-500">{p.category} · /product/{p.slug}</p>
               </div>
@@ -173,7 +173,7 @@ export default function ProductManager({
             </div>
             <div className="mt-3 flex flex-wrap gap-2 text-xs">
               {p.variants.map((v) => (
-                <span key={v.id} className={`rounded-full px-2.5 py-1 font-semibold ${v.active ? "bg-white/[.05]" : "bg-white/[.03] text-zinc-500 line-through"}`}>
+                <span key={v.id} className={`rounded-lg px-2.5 py-1 font-semibold ${v.active ? "bg-white/[.05]" : "bg-white/[.03] text-zinc-500 line-through"}`}>
                   {v.label}: {formatNgn(v.priceNgn)}
                   {v.compareAtNgn ? ` (was ${formatNgn(v.compareAtNgn)})` : ""} · stock {stock[v.id] ?? 0}
                   {(stock[v.id] ?? 0) <= 2 && v.active ? " ⚠" : ""}

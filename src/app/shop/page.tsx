@@ -6,7 +6,7 @@ import { publicProduct } from "@/lib/data";
 
 export const dynamic = "force-dynamic"; // admin edits must show immediately
 export const metadata = {
-  title: "Shop Premium Accounts",
+  title: "The Shelf — Accounts in Naira",
   description:
     "Browse premium AI tools, CapCut Pro, design and streaming accounts at Nigerian prices. Members see live prices and stock, pay with Paystack and get instant delivery.",
   alternates: { canonical: "/shop" },
@@ -28,7 +28,7 @@ export default async function ShopPage() {
       fallback={
         <div className="pt-8" aria-label="Loading shop">
           <div className="skeleton h-9 w-72 max-w-full rounded-2xl" />
-          <div className="skeleton mt-5 h-12 rounded-full" />
+          <div className="skeleton mt-5 h-12 rounded-lg" />
           <div className="mt-6 grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4">
             {[0, 1, 2, 3].map((i) => (
               <div key={i} className="card space-y-3 p-4">

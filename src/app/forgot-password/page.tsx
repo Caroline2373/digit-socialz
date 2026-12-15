@@ -51,8 +51,8 @@ export default function ForgotPasswordPage() {
         </p>
 
         {sent ? (
-          <div className="mt-8 animate-pop rounded-[1.6rem] border border-flame-500/25 bg-flame-500/[.07] p-6 text-center">
-            <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br from-flame-500 to-amber-400 text-white shadow-glow">
+          <div className="mt-8 animate-pop rounded-xl border border-flame-500/25 bg-flame-500/[.07] p-6 text-center">
+            <span className="mx-auto grid h-14 w-14 place-items-center rounded-lg bg-gradient-to-br from-flame-500 to-amber-400 text-white shadow-glow">
               <MailIcon className="h-6 w-6" />
             </span>
             <p className="mt-4 text-lg font-extrabold text-white">Check your inbox</p>

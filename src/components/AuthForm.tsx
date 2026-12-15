@@ -20,14 +20,14 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
   // SiteChrome), so a plain full-height section scrolls naturally.
   return (
     <div className="relative min-h-[100dvh] w-full overflow-x-clip bg-ink">
-      <div aria-hidden className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full bg-flame-600/20 blur-3xl" />
-      <div aria-hidden className="pointer-events-none absolute -bottom-40 -left-32 h-96 w-96 rounded-full bg-amber-500/10 blur-3xl" />
+      <div aria-hidden className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-lg bg-flame-600/20 blur-3xl" />
+      <div aria-hidden className="pointer-events-none absolute -bottom-40 -left-32 h-96 w-96 rounded-lg bg-amber-500/10 blur-3xl" />
       <div className="relative mx-auto flex min-h-[100dvh] w-full max-w-xl flex-col px-5 py-6 sm:px-8">
         <div className="flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2" aria-label="Digit Socialz home">
             <span className="relative grid h-9 w-9 place-items-center overflow-hidden rounded-xl bg-gradient-to-br from-flame-600 via-flame-500 to-amber-400 text-[15px] font-black text-white shadow-glow">
               D
-              <span className="pointer-events-none absolute -right-2 -top-3 h-6 w-6 rounded-full bg-white/30 blur-md" />
+              <span className="pointer-events-none absolute -right-2 -top-3 h-6 w-6 rounded-lg bg-white/30 blur-md" />
             </span>
             <span className="text-[17px] font-extrabold tracking-tight text-white">
               Digit<span className="bg-gradient-to-r from-flame-400 to-amber-400 bg-clip-text text-transparent">Socialz</span>
@@ -40,7 +40,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
         <div className="flex flex-1 flex-col justify-center py-6">{children}</div>
         <p className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 pb-2 text-[11px] font-semibold text-zinc-500">
           <span className="inline-flex items-center gap-1.5"><LockIcon className="h-3.5 w-3.5 text-flame-400" /> Secure Paystack payment</span>
-          <span className="inline-flex items-center gap-1.5"><BoltIcon className="h-3.5 w-3.5 text-flame-400" /> Instant delivery</span>
+          <span className="inline-flex items-center gap-1.5"><BoltIcon className="h-3.5 w-3.5 text-flame-400" /> Automatic delivery</span>
           <a href={whatsappLink("Hi Digit Socialz! I need support.")} target="_blank" rel="noreferrer"
              className="inline-flex items-center gap-1.5 transition hover:text-zinc-300">
             <HeadsetIcon className="h-3.5 w-3.5 text-flame-400" /> WhatsApp support
@@ -158,7 +158,7 @@ export default function AuthForm({
           value={password} onChange={(e) => setPassword(e.target.value)} required />
         <button type="button" onClick={() => setShowPassword((v) => !v)}
           aria-label={showPassword ? "Hide password" : "Show password"}
-          className="absolute right-2 top-1/2 grid min-h-11 -translate-y-1/2 place-items-center rounded-full px-3 py-1 text-[11px] font-black tracking-wider text-zinc-400 transition hover:text-flame-300">
+          className="absolute right-2 top-1/2 grid min-h-11 -translate-y-1/2 place-items-center rounded-lg px-3 py-1 text-[11px] font-black tracking-wider text-zinc-400 transition hover:text-flame-300">
           {showPassword ? "HIDE" : "SHOW"}
         </button>
       </div>
@@ -198,8 +198,8 @@ export default function AuthForm({
               <span>Step {step} of 2</span>
               <span>{step === 1 ? "Your details" : "Set a password"}</span>
             </div>
-            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[.08]" role="progressbar" aria-label="Registration progress" aria-valuemin={1} aria-valuemax={2} aria-valuenow={step}>
-              <div className="h-full rounded-full bg-gradient-to-r from-flame-600 via-flame-500 to-amber-400 transition-all duration-500"
+            <div className="mt-2 h-1.5 overflow-hidden rounded-lg bg-white/[.08]" role="progressbar" aria-label="Registration progress" aria-valuemin={1} aria-valuemax={2} aria-valuenow={step}>
+              <div className="h-full rounded-lg bg-gradient-to-r from-flame-600 via-flame-500 to-amber-400 transition-all duration-500"
                 style={{ width: step === 1 ? "50%" : "100%" }} />
             </div>
           </div>
@@ -208,17 +208,17 @@ export default function AuthForm({
         <h1 className="mt-4 text-[42px] font-extrabold leading-[1.05] tracking-tight text-white sm:text-5xl">
           {isSignup ? (
             step === 1 ? (
-              <>Let&apos;s get you{" "}
-                <span className="bg-gradient-to-r from-flame-400 to-amber-400 bg-clip-text text-transparent">started.</span>
+              <>Your shelf, your{" "}
+                <span className="text-flame-400">logins, kept safe.</span>
               </>
             ) : (
-              <>Almost{" "}
-                <span className="bg-gradient-to-r from-flame-400 to-amber-400 bg-clip-text text-transparent">there.</span>
+              <>One password{" "}
+                <span className="text-flame-400">to finish.</span>
               </>
             )
           ) : (
-            <>Welcome{" "}
-              <span className="bg-gradient-to-r from-flame-400 to-amber-400 bg-clip-text text-transparent">back.</span>
+            <>Good to see{" "}
+              <span className="text-flame-400">you again.</span>
             </>
           )}
         </h1>

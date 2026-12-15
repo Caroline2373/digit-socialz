@@ -35,7 +35,7 @@ export default async function OrderPage({
 
   if (!order || !authorized) return (
     <div className="mx-auto max-w-md py-20 text-center">
-      <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-flame-500/12 text-flame-400 ring-1 ring-inset ring-flame-500/20">
+      <span className="mx-auto grid h-16 w-16 place-items-center rounded-lg bg-flame-500/12 text-flame-400 ring-1 ring-inset ring-flame-500/20">
         <PackageIcon className="h-7 w-7" />
       </span>
       <h1 className="mt-5 text-2xl font-extrabold tracking-tight text-white">We couldn&apos;t open that order</h1>
@@ -63,7 +63,7 @@ export default async function OrderPage({
   return (
     <div className="mx-auto max-w-2xl py-10 sm:py-14">
       <div className="text-center">
-        <span className={`mx-auto grid h-16 w-16 place-items-center rounded-full ${
+        <span className={`mx-auto grid h-16 w-16 place-items-center rounded-lg ${
           delivered ? "bg-gradient-to-br from-flame-500 to-amber-400 text-white shadow-glow" : "bg-amber-400/10 text-amber-300 ring-1 ring-inset ring-amber-400/25"}`}>
           {delivered ? <CheckIcon className="h-8 w-8" /> : <ClockIcon className="h-8 w-8" />}
         </span>

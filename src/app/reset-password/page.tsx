@@ -67,8 +67,8 @@ export default function ResetPasswordPage() {
         </h1>
 
         {done ? (
-          <div className="mt-8 animate-pop rounded-[1.6rem] border border-flame-500/25 bg-flame-500/[.07] p-6 text-center">
-            <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br from-flame-500 to-amber-400 text-white shadow-glow">
+          <div className="mt-8 animate-pop rounded-xl border border-flame-500/25 bg-flame-500/[.07] p-6 text-center">
+            <span className="mx-auto grid h-14 w-14 place-items-center rounded-lg bg-gradient-to-br from-flame-500 to-amber-400 text-white shadow-glow">
               <CheckIcon className="h-6 w-6" />
             </span>
             <p className="mt-4 text-lg font-extrabold text-white">Password updated</p>
@@ -80,7 +80,7 @@ export default function ResetPasswordPage() {
             </Link>
           </div>
         ) : checked && !token ? (
-          <div className="mt-8 rounded-[1.6rem] border border-white/[.08] bg-white/[.03] p-6 text-center">
+          <div className="mt-8 rounded-xl border border-white/[.08] bg-white/[.03] p-6 text-center">
             <p className="font-extrabold text-white">This reset link is invalid or has expired</p>
             <p className="mx-auto mt-1.5 max-w-sm text-sm leading-relaxed text-zinc-400">
               Request a fresh link and open it soon after it arrives.
@@ -103,7 +103,7 @@ export default function ResetPasswordPage() {
                   value={password} onChange={(e) => setPassword(e.target.value)} />
                 <button type="button" onClick={() => setShowPassword((v) => !v)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute right-2 top-1/2 grid min-h-11 -translate-y-1/2 place-items-center rounded-full px-3 py-1 text-[11px] font-black tracking-wider text-zinc-400 transition hover:text-flame-300">
+                  className="absolute right-2 top-1/2 grid min-h-11 -translate-y-1/2 place-items-center rounded-lg px-3 py-1 text-[11px] font-black tracking-wider text-zinc-400 transition hover:text-flame-300">
                   {showPassword ? "HIDE" : "SHOW"}
                 </button>
               </div>

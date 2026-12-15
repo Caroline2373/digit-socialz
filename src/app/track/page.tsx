@@ -36,7 +36,7 @@ export default function TrackPage() {
   return (
     <div className="mx-auto max-w-2xl py-10 sm:py-14">
       <div className="text-center">
-        <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br from-flame-500 to-amber-400 text-white shadow-glow">
+        <span className="mx-auto grid h-14 w-14 place-items-center rounded-lg bg-gradient-to-br from-flame-500 to-amber-400 text-white shadow-glow">
           <PackageIcon className="h-7 w-7" />
         </span>
         <h1 className="mt-5 text-3xl font-extrabold tracking-tight text-white">Track your order</h1>
@@ -82,7 +82,7 @@ export default function TrackPage() {
         <div className="card mt-4 animate-pop p-5 sm:p-6" aria-live="polite">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-mono text-sm font-extrabold text-white">{result.id}</p>
-            <span className={`rounded-full px-3 py-1 text-xs font-extrabold capitalize ring-1 ring-inset ${
+            <span className={`rounded-lg px-3 py-1 text-xs font-extrabold capitalize ring-1 ring-inset ${
               result.status === "delivered" ? "bg-flame-500/15 text-flame-300 ring-flame-500/30" : "bg-amber-400/10 text-amber-300 ring-amber-400/25"}`}>
               {result.status.replace(/_/g, " ")}
             </span>

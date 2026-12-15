@@ -1,16 +1,19 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { DM_Sans, Space_Grotesk } from "next/font/google";
 
-const inter = Inter({ subsets: ["latin"], weight: ["400","500","600","700","800","900"], display: "swap", variable: "--font-inter" });
+// Originality redesign font pairing: Space Grotesk for display
+// headings, DM Sans for body/UI (replaces the previous Inter-only set).
+const display = Space_Grotesk({ subsets: ["latin"], weight: ["500","600","700"], display: "swap", variable: "--font-display" });
+const body = DM_Sans({ subsets: ["latin"], weight: ["400","500","700","900"], display: "swap", variable: "--font-body" });
 import "./globals.css";
 import SiteChrome from "@/components/SiteChrome";
 import { CartProvider } from "@/components/CartProvider";
 import { SITE_NAME } from "@/lib/data";
 import { SITE_URL } from "@/lib/site";
 
-const TITLE = `${SITE_NAME} — Premium Accounts, Instant Delivery`;
+const TITLE = `${SITE_NAME} — AI, Editing & Streaming Accounts in Naira`;
 const DESCRIPTION =
-  "AI tools, CapCut Pro, design and streaming accounts at Nigerian prices. Sign in, pay securely with Paystack, and get instant delivery to your email and order page — with replacement warranty.";
+  "Digit Socialz sells AI tool, CapCut Pro, design and streaming accounts in Nigeria, priced in naira. Pay with Paystack and your login is delivered automatically to your email and order page, with replacement warranty.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -75,11 +78,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en-GB" className={inter.variable}>
+    <html lang="en-GB" className={`${display.variable} ${body.variable}`}>
       <body className="flex min-h-screen flex-col">
         <a
           href="#main"
-          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[100] focus:rounded-full focus:bg-flame-500 focus:px-5 focus:py-2.5 focus:text-sm focus:font-extrabold focus:text-white focus:shadow-glow focus:outline-none focus:ring-4 focus:ring-flame-500/40"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-flame-500 focus:px-5 focus:py-2.5 focus:text-sm focus:font-extrabold focus:text-white focus:shadow-glow focus:outline-none focus:ring-4 focus:ring-flame-500/40"
         >
           Skip to content
         </a>

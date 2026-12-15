@@ -5,7 +5,7 @@ export default function CopyButton({ text }: { text: string }) {
   const [done, setDone] = useState(false);
   return (
     <button type="button"
-      className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/[.1] bg-white/[.04] px-4 py-1.5 text-xs font-extrabold text-zinc-200 transition duration-300 hover:border-flame-500/50 hover:text-white active:scale-95"
+      className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-white/[.1] bg-white/[.04] px-4 py-1.5 text-xs font-extrabold text-zinc-200 transition duration-300 hover:border-flame-500/50 hover:text-white active:scale-95"
       onClick={async () => {
         try { await navigator.clipboard.writeText(text); } catch { /* clipboard unavailable */ }
         setDone(true); setTimeout(() => setDone(false), 2000);

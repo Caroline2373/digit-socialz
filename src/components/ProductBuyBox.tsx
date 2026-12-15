@@ -65,13 +65,13 @@ export default function ProductBuyBox({
           <p className="pb-1.5 text-sm font-medium text-zinc-500 line-through">{formatNgn(variant.compareAtNgn)}</p>
         )}
         {save > 0 && (
-          <span className="mb-1.5 rounded-full bg-flame-500/15 px-2.5 py-1 text-xs font-extrabold text-flame-300 ring-1 ring-inset ring-flame-500/30">
+          <span className="mb-1.5 rounded-lg bg-flame-500/15 px-2.5 py-1 text-xs font-extrabold text-flame-300 ring-1 ring-inset ring-flame-500/30">
             Save {save}%
           </span>
         )}
       </div>
       <p className={`mt-2 inline-flex items-center gap-1.5 text-sm font-semibold ${available ? "text-flame-300" : "text-red-400"}`}>
-        <span className={`h-1.5 w-1.5 rounded-full ${available ? "animate-pulse bg-flame-400" : "bg-red-400"}`} />
+        <span className={`h-1.5 w-1.5 rounded-lg ${available ? "animate-pulse bg-flame-400" : "bg-red-400"}`} />
         {available
           ? "In stock — delivered to your email instantly"
           : "Sold out — check back soon or ask on WhatsApp"}

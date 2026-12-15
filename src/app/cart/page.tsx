@@ -18,15 +18,15 @@ export default function CartPage() {
     return (
       <div className="mx-auto max-w-3xl pt-8" aria-label="Loading your bag">
         <div className="skeleton h-9 w-44" />
-        <div className="skeleton mt-6 h-28 rounded-[1.6rem]" />
-        <div className="skeleton mt-3 h-44 rounded-[1.6rem]" />
+        <div className="skeleton mt-6 h-28 rounded-xl" />
+        <div className="skeleton mt-3 h-44 rounded-xl" />
       </div>
     );
 
   if (detailed.length === 0)
     return (
       <div className="mx-auto max-w-md py-20 text-center">
-        <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-flame-500/12 text-flame-400 ring-1 ring-inset ring-flame-500/20">
+        <span className="mx-auto grid h-16 w-16 place-items-center rounded-lg bg-flame-500/12 text-flame-400 ring-1 ring-inset ring-flame-500/20">
           <BagIcon className="h-7 w-7" />
         </span>
         <h1 className="mt-5 text-2xl font-extrabold tracking-tight text-white">Your bag is empty</h1>
@@ -59,16 +59,16 @@ export default function CartPage() {
               </p>
               <p className="mt-0.5 font-extrabold text-white">{formatNgn(found!.variant.priceNgn * qty)}</p>
             </div>
-            <div className="flex items-center gap-1 rounded-full border border-white/[.08] bg-white/[.03] p-1">
+            <div className="flex items-center gap-1 rounded-lg border border-white/[.08] bg-white/[.03] p-1">
               <button aria-label={`Decrease quantity of ${found!.product.name}`}
-                className="grid h-9 w-9 place-items-center rounded-full font-bold text-zinc-300 transition hover:bg-white/[.08] active:scale-90"
+                className="grid h-9 w-9 place-items-center rounded-lg font-bold text-zinc-300 transition hover:bg-white/[.08] active:scale-90"
                 onClick={() => setQty(variantId, qty - 1)}>−</button>
               <span className="w-5 text-center text-sm font-extrabold text-white" aria-label={`Quantity ${qty}`}>{qty}</span>
               <button aria-label={`Increase quantity of ${found!.product.name}`}
-                className="grid h-9 w-9 place-items-center rounded-full font-bold text-zinc-300 transition hover:bg-white/[.08] active:scale-90"
+                className="grid h-9 w-9 place-items-center rounded-lg font-bold text-zinc-300 transition hover:bg-white/[.08] active:scale-90"
                 onClick={() => setQty(variantId, qty + 1)}>+</button>
             </div>
-            <button className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-zinc-400 transition hover:bg-red-500/10 hover:text-red-400 active:scale-90"
+            <button className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-zinc-400 transition hover:bg-red-500/10 hover:text-red-400 active:scale-90"
               onClick={() => remove(variantId)} aria-label={`Remove ${found!.product.name}`}>
               <XIcon className="h-4 w-4" />
             </button>

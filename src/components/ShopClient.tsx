@@ -49,14 +49,11 @@ export default function ShopClient({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-[28px] font-extrabold tracking-tight text-white sm:text-4xl">
-            Shop{" "}
-            <span className="bg-gradient-to-r from-flame-400 to-amber-400 bg-clip-text text-transparent">
-              premium accounts
-            </span>
+            The <span className="text-flame-400">shelf</span>
           </h1>
           <p className="mt-1.5 flex items-center gap-1.5 text-[13px] font-medium text-zinc-500">
             <BoltIcon className="h-3.5 w-3.5 text-flame-400" />
-            {inStockCount} of {products.length} products in stock · instant delivery after payment
+            {inStockCount} of {products.length} products in stock · delivered automatically after payment
           </p>
         </div>
       </div>
@@ -67,7 +64,7 @@ export default function ShopClient({
           <SearchIcon className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-zinc-500" />
           <input
             type="search" autoComplete="off" enterKeyHint="search"
-            className="h-12 w-full rounded-full border border-white/[.08] bg-white/[.04] pl-11 pr-12 text-base text-white placeholder-zinc-400 outline-none transition duration-300 focus:border-flame-500/60 focus:bg-white/[.06] focus:ring-4 focus:ring-flame-500/15"
+            className="h-12 w-full rounded-lg border border-white/[.08] bg-white/[.04] pl-11 pr-12 text-base text-white placeholder-zinc-400 outline-none transition duration-300 focus:border-flame-500/60 focus:bg-white/[.06] focus:ring-4 focus:ring-flame-500/15"
             placeholder="Search CapCut, ChatGPT, Netflix…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -75,14 +72,14 @@ export default function ShopClient({
           />
           {q && (
             <button type="button" aria-label="Clear search" onClick={() => setQ("")}
-              className="absolute right-1 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-zinc-400 transition hover:bg-white/[.06] hover:text-white">
+              className="absolute right-1 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-lg text-zinc-400 transition hover:bg-white/[.06] hover:text-white">
               <XIcon className="h-4 w-4" />
             </button>
           )}
         </label>
         <button type="button" onClick={() => setFiltersOpen((v) => !v)}
           aria-expanded={filtersOpen} aria-controls="shop-filters"
-          className={`inline-flex h-12 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-bold transition duration-300 active:scale-95 ${
+          className={`inline-flex h-12 shrink-0 items-center gap-2 rounded-lg border px-4 text-sm font-bold transition duration-300 active:scale-95 ${
             filtersOpen || inStockOnly || sort !== "featured"
               ? "border-flame-500/60 bg-flame-500/12 text-flame-300"
               : "border-white/[.08] bg-white/[.04] text-zinc-200 hover:border-flame-500/40"
@@ -94,7 +91,7 @@ export default function ShopClient({
 
       {filtersOpen && (
         <div id="shop-filters" className="card mt-3 flex animate-pop flex-wrap items-center gap-2.5 p-3.5">
-          <select className="input h-11 w-auto flex-1 rounded-full py-0 sm:max-w-[220px]"
+          <select className="input h-11 w-auto flex-1 rounded-lg py-0 sm:max-w-[220px]"
             value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort products">
             <option value="featured">Sort: Featured</option>
             <option value="price-asc">Price: low to high</option>
@@ -135,7 +132,7 @@ export default function ShopClient({
 
       {results.length === 0 ? (
         <div className="card mt-4 px-6 py-14 text-center">
-          <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-flame-500/12 text-flame-400 ring-1 ring-inset ring-flame-500/20">
+          <span className="mx-auto grid h-12 w-12 place-items-center rounded-lg bg-flame-500/12 text-flame-400 ring-1 ring-inset ring-flame-500/20">
             <SearchIcon className="h-5 w-5" />
           </span>
           <p className="mt-4 font-extrabold text-white">No products match your search</p>

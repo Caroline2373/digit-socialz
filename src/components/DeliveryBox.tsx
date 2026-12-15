@@ -28,11 +28,11 @@ export default function DeliveryBox({ title, secret }: { title: string; secret: 
   }
 
   return (
-    <div className="rounded-[1.4rem] border border-flame-500/25 bg-flame-500/[.06] p-4">
+    <div className="rounded-xl border border-flame-500/25 bg-flame-500/[.06] p-4">
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm font-extrabold text-white">{title}</p>
         <button type="button" onClick={copy}
-          className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-extrabold transition duration-300 active:scale-95 ${
+          className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-extrabold transition duration-300 active:scale-95 ${
             copied ? "bg-gradient-to-r from-flame-500 to-amber-500 text-white shadow-glow" : "bg-white text-zinc-950 hover:bg-flame-500 hover:text-white"}`}>
           {copied ? <CheckIcon className="h-3.5 w-3.5" /> : <CopyIcon className="h-3.5 w-3.5" />}
           {copied ? "Copied" : "Copy"}

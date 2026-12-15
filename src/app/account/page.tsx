@@ -43,11 +43,11 @@ export default async function AccountPage() {
   return (
     <div className="mx-auto max-w-3xl pt-6 sm:pt-8">
       {/* Profile hero */}
-      <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-flame-700 via-flame-500 to-amber-500 p-6 shadow-glow sm:p-7">
-        <span aria-hidden className="pointer-events-none absolute -right-14 -top-16 h-52 w-52 rounded-full bg-white/20 blur-3xl" />
-        <span aria-hidden className="pointer-events-none absolute -bottom-20 -left-8 h-44 w-44 rounded-full bg-black/20 blur-3xl" />
+      <section className="relative overflow-hidden rounded-xl bg-gradient-to-br from-flame-700 via-flame-500 to-amber-500 p-6 shadow-glow sm:p-7">
+        <span aria-hidden className="pointer-events-none absolute -right-14 -top-16 h-52 w-52 rounded-lg bg-white/20 blur-3xl" />
+        <span aria-hidden className="pointer-events-none absolute -bottom-20 -left-8 h-44 w-44 rounded-lg bg-black/20 blur-3xl" />
         <div className="relative flex flex-wrap items-center gap-4">
-          <span className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-black/25 text-2xl font-black text-white ring-2 ring-white/40 backdrop-blur-sm">
+          <span className="grid h-16 w-16 shrink-0 place-items-center rounded-lg bg-black/25 text-2xl font-black text-white ring-2 ring-white/40 backdrop-blur-sm">
             {initial}
           </span>
           <div className="min-w-0 flex-1">
@@ -62,7 +62,7 @@ export default async function AccountPage() {
             )}
           </div>
           <LogoutButton redirectTo="/"
-            className="inline-flex items-center gap-1.5 rounded-full bg-black/25 px-4 py-2.5 text-sm font-bold text-white ring-1 ring-inset ring-white/30 backdrop-blur-sm transition duration-300 hover:bg-black/40 active:scale-95 disabled:opacity-60" />
+            className="inline-flex items-center gap-1.5 rounded-lg bg-black/25 px-4 py-2.5 text-sm font-bold text-white ring-1 ring-inset ring-white/30 backdrop-blur-sm transition duration-300 hover:bg-black/40 active:scale-95 disabled:opacity-60" />
         </div>
         <div className="relative mt-6 grid grid-cols-3 gap-2.5 text-center">
           {[
