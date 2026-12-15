@@ -65,6 +65,44 @@ export async function GET() {
       ? "resend"
       : "none";
 
+  // Brevo live probe: validate API key + check EMAIL_FROM is a verified,
+  // active sender (the two usual reasons delivery mail silently fails).
+  let emailOk: boolean | null = null;
+  let emailError: { status?: number; message: string } | undefined;
+  let emailSenderVerified: boolean | undefined;
+  if (emailProvider === "brevo") {
+    const apiKey = cleanEnv(process.env.BREVO_API_KEY)!;
+    const fromRaw = cleanEnv(process.env.EMAIL_FROM) || "";
+    const fromEmail = (fromRaw.match(/<([^<>]+)>/)?.[1] || fromRaw).trim().toLowerCase();
+    try {
+      const res = await fetch("https://api.brevo.com/v3/senders", {
+        headers: { "api-key": apiKey, Accept: "application/json" },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!res.ok) {
+        emailOk = false;
+        emailError = { status: res.status, message: sanitise(await res.text()) };
+      } else {
+        const data = (await res.json()) as {
+          senders?: { email?: string; active?: boolean }[];
+        };
+        const match = (data.senders || []).find(
+          (s) => (s.email || "").toLowerCase() === fromEmail
+        );
+        emailSenderVerified = Boolean(match?.active);
+        emailOk = emailSenderVerified;
+        if (!match) emailError = { message: "EMAIL_FROM is not a Brevo sender" };
+        else if (!match.active)
+          emailError = { message: "Brevo sender exists but is not verified/active" };
+      }
+    } catch (e) {
+      emailOk = false;
+      emailError = {
+        message: sanitise(e instanceof Error ? `${e.name}: ${e.message}` : String(e)),
+      };
+    }
+  }
+
   return NextResponse.json(
     {
       ok: supabaseOk !== false,
@@ -78,6 +116,9 @@ export async function GET() {
       emailConfigured: emailProvider !== "none",
       emailProvider,
       emailFromSet: Boolean(cleanEnv(process.env.EMAIL_FROM)),
+      emailOk,
+      ...(emailSenderVerified !== undefined ? { emailSenderVerified } : {}),
+      ...(emailError ? { emailError } : {}),
       siteUrlSet: Boolean(cleanEnv(process.env.NEXT_PUBLIC_SITE_URL)),
     },
     { headers: { "Cache-Control": "no-store" } }
