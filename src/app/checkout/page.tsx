@@ -8,6 +8,24 @@ import { useCatalog } from "@/components/useCatalog";
 import ProductTile from "@/components/ProductTile";
 import { BagIcon, BoltIcon, LockIcon, ShieldIcon } from "@/components/icons";
 
+function WalletIcon({ className = "h-5 w-5" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"
+      strokeLinecap="square" strokeLinejoin="miter" className={className} aria-hidden="true">
+      <path d="M3 7a2 2 0 0 1 2-2h13a1 1 0 0 1 1 1v2" />
+      <path d="M3 7v10a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2z" />
+      <path d="M16.5 14h.01" strokeWidth="2.5" />
+    </svg>
+  );
+}
+
+type PaymentMethod = "paystack" | "wallet";
+interface WalletState {
+  loading: boolean;
+  setupPending: boolean;
+  balanceNgn: number | null;
+}
+
 export default function CheckoutPage() {
   const { lines, clear } = useCart();
   const router = useRouter();
@@ -15,6 +33,10 @@ export default function CheckoutPage() {
   const [accountEmail, setAccountEmail] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("paystack");
+  const [wallet, setWallet] = useState<WalletState>({
+    loading: true, setupPending: false, balanceNgn: null,
+  });
   const { findVariant, loading } = useCatalog();
   const detailed = lines.map((l) => ({ ...l, found: findVariant(l.variantId) })).filter((l) => l.found);
   const total = detailed.reduce((s, l) => s + l.found!.variant.priceNgn * l.qty, 0);
@@ -38,16 +60,58 @@ export default function CheckoutPage() {
     return () => { live = false; };
   }, []);
 
+  // Wallet balance for the payment-method choice. If the wallet is
+  // still being set up (or cannot load), that option is disabled and
+  // Paystack checkout carries on unaffected.
+  useEffect(() => {
+    let live = true;
+    fetch("/api/wallet", { cache: "no-store" })
+      .then(async (r) => {
+        const j = await r.json().catch(() => ({}));
+        if (!live) return;
+        if (r.ok && !j.setupPending)
+          setWallet({ loading: false, setupPending: false, balanceNgn: j.balanceNgn ?? 0 });
+        else
+          setWallet({ loading: false, setupPending: true, balanceNgn: null });
+      })
+      .catch(() => {
+        if (live) setWallet({ loading: false, setupPending: true, balanceNgn: null });
+      });
+    return () => { live = false; };
+  }, []);
+
+  const walletBalance = wallet.balanceNgn;
+  const walletInsufficient =
+    paymentMethod === "wallet" && walletBalance !== null && walletBalance < total;
+  const walletShortBy =
+    walletBalance !== null ? Math.max(0, total - walletBalance) : 0;
+
   async function pay(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true); setError("");
     try {
       const orderRes = await fetch("/api/orders", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, items: lines }),
+        body: JSON.stringify({ ...form, items: lines, paymentMethod }),
       });
       const order = await orderRes.json();
-      if (!orderRes.ok) throw new Error(order.error || "Could not create order");
+      if (!orderRes.ok) {
+        // Server is authoritative on balance: refresh what we show.
+        if (typeof order.balanceNgn === "number")
+          setWallet({ loading: false, setupPending: false, balanceNgn: order.balanceNgn });
+        if (order.setupPending) {
+          setWallet({ loading: false, setupPending: true, balanceNgn: null });
+          setPaymentMethod("paystack");
+        }
+        throw new Error(order.error || "Could not create order");
+      }
+
+      if (paymentMethod === "wallet") {
+        // Already debited + delivered server-side.
+        clear();
+        router.push(`/order/${order.id}?email=${encodeURIComponent(form.email)}`);
+        return;
+      }
 
       const initRes = await fetch("/api/paystack/initialize", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -133,15 +197,108 @@ export default function CheckoutPage() {
                    value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} />
             <p id="co-wa-note" className="mt-1.5 text-xs text-zinc-400">For support only — delivery goes to your email and order page.</p>
           </div>
+          <fieldset>
+            <legend className="label">Payment method</legend>
+            <div className="mt-2 grid gap-2.5 sm:grid-cols-2">
+              <label className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border p-4 transition duration-200 ${
+                paymentMethod === "paystack"
+                  ? "border-flame-500/70 bg-flame-500/10"
+                  : "border-white/10 bg-white/[.03] hover:border-flame-500/40"
+              }`}>
+                <input
+                  type="radio" name="payment-method" value="paystack"
+                  checked={paymentMethod === "paystack"}
+                  onChange={() => setPaymentMethod("paystack")}
+                  className="mt-1 h-4 w-4 shrink-0 accent-[#f95d16]"
+                />
+                <span className="min-w-0">
+                  <span className="flex items-center gap-1.5 font-extrabold text-white">
+                    <LockIcon className="h-4 w-4 text-flame-400" /> Paystack
+                  </span>
+                  <span className="mt-0.5 block text-[13px] leading-relaxed text-zinc-400">
+                    Card or bank transfer
+                  </span>
+                </span>
+              </label>
+              <label className={`flex min-h-11 items-start gap-3 rounded-xl border p-4 transition duration-200 ${
+                wallet.setupPending || wallet.loading
+                  ? "cursor-not-allowed border-white/[.07] bg-white/[.02] opacity-70"
+                  : paymentMethod === "wallet"
+                    ? "cursor-pointer border-flame-500/70 bg-flame-500/10"
+                    : "cursor-pointer border-white/10 bg-white/[.03] hover:border-flame-500/40"
+              }`}>
+                <input
+                  type="radio" name="payment-method" value="wallet"
+                  checked={paymentMethod === "wallet"}
+                  disabled={wallet.setupPending || wallet.loading}
+                  onChange={() => setPaymentMethod("wallet")}
+                  className="mt-1 h-4 w-4 shrink-0 accent-[#f95d16]"
+                />
+                <span className="min-w-0">
+                  <span className="flex items-center gap-1.5 font-extrabold text-white">
+                    <WalletIcon className="h-4 w-4 text-flame-400" /> Wallet
+                  </span>
+                  <span className="mt-0.5 block text-[13px] leading-relaxed text-zinc-400">
+                    {wallet.loading
+                      ? "Loading balance…"
+                      : wallet.setupPending
+                        ? "Wallet is being set up — pay with Paystack for now."
+                        : <>Balance{" "}
+                            <b className="font-bold tabular-nums text-zinc-100">
+                              {formatNgn(walletBalance ?? 0)}
+                            </b>
+                            {" "}· one-tap payment
+                          </>}
+                  </span>
+                </span>
+              </label>
+            </div>
+            {paymentMethod === "wallet" && !wallet.setupPending && walletBalance !== null && (
+              walletInsufficient ? (
+                <p role="status" className="mt-3 rounded-2xl bg-amber-400/10 px-4 py-3 text-sm leading-relaxed text-amber-200 ring-1 ring-inset ring-amber-400/25">
+                  Your wallet balance ({formatNgn(walletBalance)}) is{" "}
+                  <b className="font-bold">{formatNgn(walletShortBy)} short</b> for this order.{" "}
+                  <Link
+                    href="/account/wallet?return=/checkout"
+                    className="font-extrabold text-amber-100 underline underline-offset-2 transition hover:text-white"
+                  >
+                    Top up your wallet
+                  </Link>{" "}
+                  — your bag will be saved here — or pay with Paystack instead.
+                </p>
+              ) : (
+                <p role="status" className="mt-3 rounded-2xl bg-flame-500/10 px-4 py-3 text-sm leading-relaxed text-zinc-300 ring-1 ring-inset ring-flame-500/20">
+                  {formatNgn(total)} will be taken from your wallet, leaving{" "}
+                  <b className="font-bold tabular-nums text-white">
+                    {formatNgn(walletBalance - total)}
+                  </b>. Delivery is instant, as always.
+                </p>
+              )
+            )}
+          </fieldset>
           {error && (
             <p role="alert" className="rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-300">{error}</p>
           )}
-          <button disabled={busy} className="btn-primary w-full py-3.5 text-[15px]">
-            <LockIcon className="h-4 w-4" />
-            {busy ? "Processing…" : `Pay ${formatNgn(total)} securely`}
+          <button
+            disabled={busy || walletInsufficient}
+            className="btn-primary w-full py-3.5 text-[15px]"
+          >
+            {paymentMethod === "wallet"
+              ? <WalletIcon className="h-4 w-4" />
+              : <LockIcon className="h-4 w-4" />}
+            {busy
+              ? "Processing…"
+              : paymentMethod === "wallet"
+                ? walletInsufficient
+                  ? `Top up ${formatNgn(walletShortBy)} more to pay from wallet`
+                  : `Pay ${formatNgn(total)} from wallet`
+                : `Pay ${formatNgn(total)} securely`}
           </button>
           <p className="text-center text-xs leading-relaxed text-zinc-500">
-            Card &amp; bank transfer via Paystack. By paying you agree to the warranty terms on the product page.
+            {paymentMethod === "wallet"
+              ? "Paid instantly from your wallet balance. "
+              : "Card & bank transfer via Paystack. "}
+            By paying you agree to the warranty terms on the product page.
           </p>
         </form>
 

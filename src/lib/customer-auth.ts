@@ -15,6 +15,15 @@ import { cleanEnv, isSupabaseConfigured } from "./supabase";
  * require sign-in (see requireCustomer); any older guest orders placed
  * with the same email still appear in /account after sign-up.
  *
+ * Signup does NOT use the public /signup endpoint and never sends a
+ * confirmation email: the server creates the user through the GoTrue
+ * Admin API with email_confirm:true, then immediately logs them in
+ * with a password grant (see supabaseSignup). Because of that, the
+ * Supabase dashboard "Confirm email" setting no longer blocks or
+ * delays registration — but it should still be turned OFF, so no
+ * other/future signup path can silently reintroduce confirmation
+ * emails (and the email rate limits that come with them).
+ *
  * Demo mode (Supabase env absent): accounts live in an in-memory map
  * on globalThis (salted PBKDF2 password hashes only — never plaintext)
  * and reset on restart, mirroring the demo data store.
@@ -29,15 +38,27 @@ import { cleanEnv, isSupabaseConfigured } from "./supabase";
  */
 
 export interface Customer {
+  /**
+   * Stable account id. Production: the Supabase Auth user id (UUID).
+   * Demo: deterministic `demo:<email>`, so the same demo account
+   * keeps the same id across restarts. Use this — not email — as the
+   * key for anything account-owned (wallet, etc.); email remains the
+   * link for order history.
+   */
+  id: string;
   email: string;
   name?: string;
   phone?: string;
 }
 
+/** Form field an auth error belongs to, for inline display. */
+export type AuthField = "name" | "email" | "phone" | "password" | "turnstile" | "form";
+
 export type AuthResult =
+  // needsConfirmation is kept in the type for caller compatibility
+  // only: signup auto-logs-in and NEVER returns it as true anymore.
   | { ok: true; user: Customer; needsConfirmation?: false }
-  | { ok: true; user?: Customer; needsConfirmation: true }
-  | { ok: false; error: string; status: number };
+  | { ok: false; error: string; status: number; field?: AuthField };
 
 export const DS_ACCESS_COOKIE = "ds_access";
 export const DS_REFRESH_COOKIE = "ds_refresh";
@@ -176,10 +197,17 @@ async function gotrue(
 const gotrueErrorMessage = (json: any): string =>
   String(json?.msg || json?.message || json?.error_description || json?.error || "");
 
+/**
+ * Build a Customer from a GoTrue user object. Returns null when the
+ * object lacks a usable id or email — callers must treat that as an
+ * auth failure rather than inventing an unstable id.
+ */
 function customerFromGoTrueUser(
   user: any, fallbackEmail: string, fallbackName?: string, fallbackPhone?: string
-): Customer {
+): Customer | null {
+  const id = typeof user?.id === "string" ? user.id.trim() : "";
   const email = normalizeEmail(user?.email) || fallbackEmail;
+  if (!id || !email) return null;
   const metaName =
     typeof user?.user_metadata?.full_name === "string"
       ? user.user_metadata.full_name.trim()
@@ -192,7 +220,7 @@ function customerFromGoTrueUser(
       : "";
   const name = metaName || fallbackName?.trim() || undefined;
   const phone = metaPhone || fallbackPhone?.trim() || undefined;
-  return { email, ...(name ? { name } : {}), ...(phone ? { phone } : {}) };
+  return { id, email, ...(name ? { name } : {}), ...(phone ? { phone } : {}) };
 }
 
 /** Normalise a Nigerian phone number to +234… form ("" when invalid). */
@@ -206,75 +234,164 @@ export function normalizePhone(v: unknown): string {
   return "";
 }
 
-/** Map a GoTrue signup failure to a friendly, non-leaky message. */
+/**
+ * Map a GoTrue Admin-API create-user failure to a friendly message
+ * with the form field it belongs to. GoTrue signals these via HTTP
+ * status (409/422 for duplicates, 422 for weak passwords), an
+ * `error_code` (email_exists, weak_password, validation_failed, …)
+ * and/or a human `msg` — check all three, shapes vary by version.
+ * Note: a 409 necessarily reveals the email is registered. That is a
+ * deliberate UX choice (the customer is told to log in instead);
+ * Turnstile + rate limiting on the signup route are what keep it
+ * from becoming a bulk account-enumeration oracle.
+ */
 function signupError(status: number, json: any): AuthResult {
   const msg = gotrueErrorMessage(json).toLowerCase();
-  console.error(`[customer-auth] signup failed (${status}): ${gotrueErrorMessage(json) || "unknown"}`);
-  if (status === 429 || msg.includes("rate limit"))
-    return { ok: false, status: 429, error: "Too many attempts. Please wait a few minutes and try again." };
-  if (msg.includes("already registered") || msg.includes("already exists"))
-    return { ok: false, status: 409, error: "An account with this email may already exist. Try logging in instead." };
-  if (msg.includes("password"))
-    return { ok: false, status: 400, error: "That password was not accepted. Use at least 8 characters and try again." };
-  if (msg.includes("email") && (msg.includes("invalid") || msg.includes("format")))
-    return { ok: false, status: 400, error: "Enter a valid email address." };
-  if (msg.includes("confirmation") || msg.includes("sending") || msg.includes("smtp") || msg.includes("email rate"))
-    return { ok: false, status: 502, error: "We could not send the confirmation email. Please wait a few minutes and try again, or message support on WhatsApp." };
-  if (msg.includes("not authorized") || msg.includes("unauthorized") || status === 401 || status === 403 && msg.includes("api"))
-    return { ok: false, status: 502, error: "Account sign-up is temporarily unavailable. Please try again later or message support on WhatsApp." };
-  if (msg.includes("signups not allowed") || msg.includes("signup is disabled"))
-    return { ok: false, status: 403, error: "Account sign-up is currently unavailable. Please try again later." };
-  return { ok: false, status: 400, error: "Could not create your account. Please check your details and try again." };
+  const code = String(json?.error_code || json?.code || "").toLowerCase();
+  console.error(
+    `[customer-auth] admin signup failed (${status}${code ? ` ${code}` : ""}): ${gotrueErrorMessage(json) || "unknown"}`
+  );
+  if (status === 429 || msg.includes("rate limit") || code.includes("rate_limit"))
+    return { ok: false, status: 429, field: "form", error: "Too many attempts. Please wait a few minutes and try again." };
+  if (
+    status === 409 ||
+    code === "email_exists" || code === "user_already_exists" ||
+    msg.includes("already registered") || msg.includes("already exists") ||
+    msg.includes("already been registered")
+  )
+    return { ok: false, status: 409, field: "email", error: "An account with this email already exists. Try logging in instead." };
+  if (code === "weak_password" || msg.includes("password"))
+    return { ok: false, status: 400, field: "password", error: "That password was not accepted. Use at least 8 characters, mixing letters and numbers, and try again." };
+  if (
+    code.includes("email") ||
+    (msg.includes("email") && (msg.includes("invalid") || msg.includes("format") || msg.includes("unable to validate")))
+  )
+    return { ok: false, status: 400, field: "email", error: "Enter a valid email address." };
+  if (status === 401 || status === 403 || msg.includes("not authorized") || msg.includes("unauthorized") || msg.includes("api key")) {
+    // Our service key was rejected (wrong key pasted, or a
+    // publishable key where the secret/service_role key belongs).
+    // Never fall back to the public confirmation-email signup flow.
+    const key = serviceKey();
+    const format = key.startsWith("sb_secret_") ? "sb_secret"
+      : key.startsWith("sb_publishable_") ? "sb_publishable (WRONG KEY)"
+      : key.startsWith("eyJ") ? "legacy_jwt" : "other";
+    console.error(`[customer-auth] admin API unauthorized; SUPABASE_SERVICE_ROLE_KEY format: ${format}`);
+    return { ok: false, status: 502, field: "form", error: "Account sign-up is temporarily unavailable. Please try again later or message support on WhatsApp." };
+  }
+  return { ok: false, status: 400, field: "form", error: "Could not create your account. Please check your details and try again." };
 }
 
-async function supabaseSignup(name: string, email: string, password: string, phone: string): Promise<AuthResult> {
-  let r: GoTrueResponse;
-  try {
-    r = await gotrue("signup", {
-      body: { email, password, data: { ...(name ? { full_name: name } : {}), ...(phone ? { phone } : {}) } },
-    });
-  } catch (e) {
-    console.error("[customer-auth] signup request failed:", e instanceof Error ? e.message : e);
-    return { ok: false, status: 502, error: "Could not reach the account service. Please try again in a moment." };
-  }
-  if (r.status < 200 || r.status >= 300) return signupError(r.status, r.json);
+type PasswordGrantResult =
+  | { ok: true; customer: Customer }
+  | { ok: false; status: number; msg: string; code: string };
 
-  // Shapes: {access_token, refresh_token, expires_in, user} when a
-  // session is issued immediately (email confirmation OFF), or the
-  // bare user object / {user: {...}} with no session when the customer
-  // must confirm their email first (confirmation ON).
-  const user = r.json?.user ?? (r.json?.id || r.json?.email ? r.json : null);
-  const customer = customerFromGoTrueUser(user, email, name || undefined, phone || undefined);
-  if (r.json?.access_token && r.json?.refresh_token) {
-    await setSessionCookies(r.json, customer.email);
-    return { ok: true, user: customer };
-  }
-  return { ok: true, user: customer, needsConfirmation: true };
-}
-
-async function supabaseLogin(email: string, password: string): Promise<AuthResult> {
+/**
+ * Password-grant login against GoTrue; on success sets the session
+ * cookies. Shared by login and by signup's auto-login step. Error
+ * mapping is left to callers (login must stay generic; signup knows
+ * the account was just created and can be specific).
+ */
+async function passwordGrant(
+  email: string, password: string, fallbackName?: string, fallbackPhone?: string
+): Promise<PasswordGrantResult> {
   let r: GoTrueResponse;
   try {
     r = await gotrue("token?grant_type=password", { body: { email, password } });
   } catch (e) {
-    console.error("[customer-auth] login request failed:", e instanceof Error ? e.message : e);
-    return { ok: false, status: 502, error: "Could not reach the account service. Please try again in a moment." };
+    console.error("[customer-auth] password grant failed:", e instanceof Error ? e.message : e);
+    return { ok: false, status: 502, msg: "network", code: "" };
   }
   if (r.status >= 200 && r.status < 300 && r.json?.access_token && r.json?.refresh_token) {
-    const customer = customerFromGoTrueUser(r.json.user, email);
-    await setSessionCookies(r.json, customer.email);
-    return { ok: true, user: customer };
+    const customer = customerFromGoTrueUser(r.json.user, email, fallbackName, fallbackPhone);
+    if (customer) {
+      await setSessionCookies(r.json, customer.email);
+      return { ok: true, customer };
+    }
+    console.error("[customer-auth] password grant returned a session without a usable user id/email");
+    return { ok: false, status: 502, msg: "malformed session", code: "" };
   }
-  const msg = gotrueErrorMessage(r.json).toLowerCase();
-  if (r.status === 429 || msg.includes("rate limit"))
-    return { ok: false, status: 429, error: "Too many attempts. Please wait a few minutes and try again." };
-  if (msg.includes("email not confirmed") || msg.includes("not confirmed"))
+  return {
+    ok: false,
+    status: r.status,
+    msg: gotrueErrorMessage(r.json).toLowerCase(),
+    code: String(r.json?.error_code || r.json?.code || "").toLowerCase(),
+  };
+}
+
+/**
+ * Create the account via the GoTrue Admin API and auto-login.
+ *
+ * POST /auth/v1/admin/users with the service key (headers handled by
+ * gotrue(): `apikey` only for new sb_secret_ keys — they are not
+ * JWTs and GoTrue's gateway rejects them as Bearer tokens — plus
+ * `Authorization: Bearer` for legacy eyJ service_role keys).
+ * email_confirm:true marks the address confirmed at creation, so no
+ * confirmation email is sent and the dashboard "Confirm email"
+ * setting cannot block registration (still recommend turning it
+ * OFF — see file header). Name/phone go in user_metadata only:
+ * a top-level `phone` would enrol the number in phone-auth
+ * uniqueness/confirmation semantics, which we do not want.
+ *
+ * There is deliberately NO fallback to the public /signup endpoint:
+ * if the admin call fails we surface the error instead of silently
+ * switching the customer into a confirmation-email flow.
+ */
+async function supabaseSignup(name: string, email: string, password: string, phone: string): Promise<AuthResult> {
+  let r: GoTrueResponse;
+  try {
+    r = await gotrue("admin/users", {
+      body: {
+        email,
+        password,
+        email_confirm: true,
+        user_metadata: {
+          ...(name ? { full_name: name } : {}),
+          ...(phone ? { phone } : {}),
+        },
+      },
+    });
+  } catch (e) {
+    console.error("[customer-auth] admin signup request failed:", e instanceof Error ? e.message : e);
+    return { ok: false, status: 502, field: "form", error: "Could not reach the account service. Please try again in a moment." };
+  }
+  if (r.status < 200 || r.status >= 300) return signupError(r.status, r.json);
+
+  // Account created and confirmed. Log straight in so the customer
+  // lands in the store, not on a "check your email" screen.
+  const grant = await passwordGrant(email, password, name || undefined, phone || undefined);
+  if (grant.ok) {
+    // Prefer the admin response's id (authoritative) if the grant's
+    // user object somehow disagreed; they are the same account.
+    const created = customerFromGoTrueUser(r.json, email, name || undefined, phone || undefined);
+    return { ok: true, user: created ?? grant.customer };
+  }
+  // The account exists but auto-login failed (transient/rate limit).
+  // Say so plainly — retrying signup would now hit "already exists".
+  console.error(`[customer-auth] auto-login after signup failed (${grant.status}): ${grant.msg || grant.code || "unknown"}`);
+  return {
+    ok: false,
+    status: 502,
+    field: "form",
+    error: "Your account was created, but we could not log you in automatically. Please log in with your new password.",
+  };
+}
+
+async function supabaseLogin(email: string, password: string): Promise<AuthResult> {
+  const grant = await passwordGrant(email, password);
+  if (grant.ok) return { ok: true, user: grant.customer };
+  if (grant.status === 429 || grant.msg.includes("rate limit") || grant.code.includes("rate_limit"))
+    return { ok: false, status: 429, field: "form", error: "Too many attempts. Please wait a few minutes and try again." };
+  if (grant.status === 502)
+    return { ok: false, status: 502, field: "form", error: "Could not reach the account service. Please try again in a moment." };
+  if (grant.msg.includes("email not confirmed") || grant.msg.includes("not confirmed") || grant.code === "email_not_confirmed")
+    // Only possible for accounts created before admin-API signup
+    // (new accounts are confirmed at creation).
     return {
-      ok: false, status: 403,
-      error: "Please confirm your email first — check your inbox (and spam folder) for the confirmation link, then log in.",
+      ok: false, status: 403, field: "form",
+      error: "Please confirm your email first — check your inbox (and spam folder) for the confirmation link, then log in. Still stuck? Message support on WhatsApp.",
     };
   // Generic on purpose: never reveal whether the email exists.
-  return { ok: false, status: 401, error: "Invalid email or password." };
+  return { ok: false, status: 401, field: "form", error: "Invalid email or password." };
 }
 
 async function validateAccessToken(accessToken: string): Promise<Customer | null> {
@@ -296,7 +413,7 @@ async function refreshSession(refreshToken: string): Promise<Customer | null> {
     });
     if (r.status >= 200 && r.status < 300 && r.json?.access_token && r.json?.refresh_token) {
       const customer = customerFromGoTrueUser(r.json.user, "");
-      if (!customer.email) return null;
+      if (!customer) return null;
       await setSessionCookies(r.json, customer.email);
       return customer;
     }
@@ -319,12 +436,15 @@ interface DemoAuthDB {
 const g = globalThis as unknown as { __demoAuthDb?: DemoAuthDB };
 const demoAuth: DemoAuthDB = (g.__demoAuthDb ??= { users: new Map(), sessions: new Map() });
 
+/** Deterministic demo id: same email → same id, even after restart. */
+const demoCustomerId = (email: string): string => `demo:${email}`;
+
 const hashPassword = (password: string, salt: string): Promise<string> =>
   pbkdf2Hex(password, salt);
 
 async function demoSignup(name: string, email: string, password: string, phone: string): Promise<AuthResult> {
   if (demoAuth.users.has(email))
-    return { ok: false, status: 409, error: "An account with this email may already exist. Try logging in instead." };
+    return { ok: false, status: 409, field: "email", error: "An account with this email already exists. Try logging in instead." };
   const salt = randomHex(16);
   demoAuth.users.set(email, {
     ...(name ? { name } : {}),
@@ -335,7 +455,7 @@ async function demoSignup(name: string, email: string, password: string, phone: 
   const token = randomHex(32);
   demoAuth.sessions.set(token, email);
   await setDemoCookies(token, email);
-  return { ok: true, user: { email, ...(name ? { name } : {}), ...(phone ? { phone } : {}) } };
+  return { ok: true, user: { id: demoCustomerId(email), email, ...(name ? { name } : {}), ...(phone ? { phone } : {}) } };
 }
 
 async function demoLogin(email: string, password: string): Promise<AuthResult> {
@@ -344,11 +464,11 @@ async function demoLogin(email: string, password: string): Promise<AuthResult> {
   const candidate = await hashPassword(password, record?.salt ?? "demo-dummy-salt");
   const expected = record?.hash ?? "0".repeat(128);
   const match = Boolean(record) && timingSafeEqualStr(candidate, expected);
-  if (!match || !record) return { ok: false, status: 401, error: "Invalid email or password." };
+  if (!match || !record) return { ok: false, status: 401, field: "form", error: "Invalid email or password." };
   const token = randomHex(32);
   demoAuth.sessions.set(token, email);
   await setDemoCookies(token, email);
-  return { ok: true, user: { email, ...(record.name ? { name: record.name } : {}), ...(record.phone ? { phone: record.phone } : {}) } };
+  return { ok: true, user: { id: demoCustomerId(email), email, ...(record.name ? { name: record.name } : {}), ...(record.phone ? { phone: record.phone } : {}) } };
 }
 
 function demoCurrentCustomer(token: string | undefined): Customer | null {
@@ -357,7 +477,7 @@ function demoCurrentCustomer(token: string | undefined): Customer | null {
   if (!email) return null;
   const record = demoAuth.users.get(email);
   if (!record) return null;
-  return { email, ...(record.name ? { name: record.name } : {}), ...(record.phone ? { phone: record.phone } : {}) };
+  return { id: demoCustomerId(email), email, ...(record.name ? { name: record.name } : {}), ...(record.phone ? { phone: record.phone } : {}) };
 }
 
 /* ============================================================
@@ -370,15 +490,15 @@ export async function signupCustomer(input: {
   const name = typeof input.name === "string" ? input.name.trim().slice(0, 80) : "";
   const phone = normalizePhone(input.phone);
   if (input.phone !== undefined && input.phone !== "" && !phone)
-    return { ok: false, status: 400, error: "Enter a valid Nigerian phone number (e.g. 0803 123 4567)." };
+    return { ok: false, status: 400, field: "phone", error: "Enter a valid Nigerian phone number (e.g. 0803 123 4567)." };
   const email = normalizeEmail(input.email);
   const password = typeof input.password === "string" ? input.password : "";
   if (!isValidEmail(email))
-    return { ok: false, status: 400, error: "Enter a valid email address." };
+    return { ok: false, status: 400, field: "email", error: "Enter a valid email address." };
   if (password.length < 8)
-    return { ok: false, status: 400, error: "Password must be at least 8 characters." };
+    return { ok: false, status: 400, field: "password", error: "Password must be at least 8 characters." };
   if (password.length > 128)
-    return { ok: false, status: 400, error: "Password is too long (128 characters maximum)." };
+    return { ok: false, status: 400, field: "password", error: "Password is too long (128 characters maximum)." };
   return isDemoAuth() ? demoSignup(name, email, password, phone) : supabaseSignup(name, email, password, phone);
 }
 
@@ -388,7 +508,7 @@ export async function loginCustomer(input: {
   const email = normalizeEmail(input.email);
   const password = typeof input.password === "string" ? input.password : "";
   if (!isValidEmail(email) || !password || password.length > 128)
-    return { ok: false, status: 401, error: "Invalid email or password." };
+    return { ok: false, status: 401, field: "form", error: "Invalid email or password." };
   return isDemoAuth() ? demoLogin(email, password) : supabaseLogin(email, password);
 }
 

@@ -1,11 +1,13 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import LogoutButton from "@/components/LogoutButton";
 import PurchasesClient from "@/components/PurchasesClient";
 import { getCurrentCustomer, hasRefreshCookie, isDemoAuth } from "@/lib/customer-auth";
 import { formatNgn } from "@/lib/data";
-import { listOrdersByEmail } from "@/lib/store";
+import { listOrdersForCustomer } from "@/lib/store";
+import { formatKobo, getWallet, walletOwnerId } from "@/lib/wallet";
 import type { Order } from "@/lib/types";
-import { BoltIcon, ReceiptIcon } from "@/components/icons";
+import { ArrowRightIcon, BoltIcon, ReceiptIcon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
@@ -27,14 +29,22 @@ export default async function AccountPage() {
     redirect("/login?next=/account&reason=signin");
   }
 
+  const ownerId = walletOwnerId(customer);
   let orders: Order[] = [];
   let loadError = false;
   try {
-    orders = await listOrdersByEmail(customer.email);
+    // Account-id orders + legacy guest orders for this email only.
+    orders = await listOrdersForCustomer({ id: ownerId, email: customer.email });
   } catch (e) {
-    console.error("[account] listOrdersByEmail failed:", e instanceof Error ? e.message : e);
+    console.error("[account] listOrdersForCustomer failed:", e instanceof Error ? e.message : e);
     loadError = true;
   }
+
+  // Wallet summary (never blocks the purchases list).
+  const wallet = await getWallet(ownerId, customer.email).catch((e) => {
+    console.error("[account] getWallet failed:", e instanceof Error ? e.message : e);
+    return null;
+  });
 
   const delivered = orders.filter((o) => o.status === "delivered");
   const totalSpent = delivered.reduce((s, o) => s + o.totalNgn, 0);
@@ -78,13 +88,46 @@ export default async function AccountPage() {
         </div>
       </section>
 
+      {/* Wallet summary */}
+      <Link
+        href="/account/wallet"
+        className="card group mt-4 flex items-center gap-4 p-5 transition duration-300 hover:-translate-y-0.5 hover:border-flame-500/40 sm:p-6"
+      >
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-flame-500 to-amber-400 text-white ring-1 ring-inset ring-white/20">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"
+            strokeLinecap="square" strokeLinejoin="miter" className="h-6 w-6" aria-hidden="true">
+            <path d="M3 7a2 2 0 0 1 2-2h13a1 1 0 0 1 1 1v2" />
+            <path d="M3 7v10a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2z" />
+            <path d="M16.5 14h.01" strokeWidth="2.5" />
+          </svg>
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[11px] font-extrabold uppercase tracking-[.18em] text-flame-400">
+            My wallet
+          </span>
+          <span className="mt-0.5 block truncate text-xl font-extrabold tracking-tight tabular-nums text-white">
+            {!wallet || wallet.setupPending
+              ? "Being set up"
+              : formatKobo(wallet.balanceKobo)}
+          </span>
+          <span className="block text-[13px] text-zinc-500">
+            {!wallet || wallet.setupPending
+              ? "Wallet top-ups are on the way — Paystack checkout works as normal."
+              : "Top up once, then pay for orders in one tap at checkout."}
+          </span>
+        </span>
+        <span className="inline-flex shrink-0 items-center gap-1 text-sm font-extrabold text-flame-300 transition group-hover:text-flame-200">
+          Open wallet <ArrowRightIcon className="h-4 w-4 transition duration-300 group-hover:translate-x-0.5" />
+        </span>
+      </Link>
+
       <div className="mt-8 flex items-end justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 text-[22px] font-extrabold tracking-tight text-white">
             <ReceiptIcon className="h-5 w-5 text-flame-400" /> My purchases
           </h2>
           <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
-            Every order placed with {customer.email} lives here. Tap one to re-open its delivery.
+            Every order on your account lives here. Tap one to re-open its delivery.
           </p>
         </div>
         <p className="hidden shrink-0 items-center gap-1 text-[12px] font-bold text-flame-300 sm:inline-flex">

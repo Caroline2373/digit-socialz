@@ -328,45 +328,56 @@ match the account email. `/track` stays accessible with order ID +
 email so customers can always reach a delivery. Accounts (`/signup`,
 `/login`, `/account` = My purchases with All/Pending/Completed/
 Cancelled tabs) show order history and delivered details at
-`/account/orders/<order-id>`. **No schema change is needed**: orders
-are linked to accounts by email address, so any older orders placed
-with the same email appear automatically (matching is
-case-insensitive). Auth runs
+`/account/orders/<order-id>`. Orders record the account user id (see wallet setup below); older
+guest orders still match by email so early history is kept. Auth runs
 server-side against the Supabase Auth (GoTrue) REST API using the
-existing `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` env vars — no
-new env vars, and the secret key never reaches the browser. Sessions
+existing `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` env vars, and
+the secret key never reaches the browser. Sessions
 are httpOnly cookies (`ds_access`, `ds_refresh`) plus a non-httpOnly
 `ds_user` email hint cookie for header/checkout prefill (UI only,
 never trusted for authorization).
 
-One-time Supabase dashboard setup (after the database steps above):
+One-time setup for accounts + wallet:
 
-1. **Authentication → URL Configuration**: set **Site URL** to
-   `https://digit-socialz.netlify.app` (update it if you add a custom
-   domain) and add the same URL under **Redirect URLs**
-   (`https://digit-socialz.netlify.app/**` also works). Confirmation
-   emails link back to this URL.
-2. **Authentication → Providers → Email**: make sure the Email
-   provider is enabled, then choose the **Confirm email** setting:
-   - **Confirm email ON** (Supabase default): after signing up, the
-     customer must click the confirmation link in their inbox before
-     they can log in. The signup page tells them to check their email.
-     Safer (proves they own the address, which also protects order
-     history), but adds a step — and confirmation emails are sent by
-     Supabase's built-in mailer, which is rate-limited on the free
-     plan, so heavy sign-up volume may need custom SMTP
-     (Authentication → Emails / SMTP settings).
-   - **Confirm email OFF**: signup logs the customer in immediately,
-     no email step. Smoother, but anyone can register an email they
-     do not own and then see orders placed with that email — weigh
-     this against the value of the delivered credentials.
-3. Nothing else to configure: password minimum is enforced at 8
-   characters by the site (you can raise it under Authentication →
-   Providers → Email → password requirements if desired).
+1. **Authentication → URL Configuration**: set **Site URL** to the
+   live store URL (update it when the custom domain connects) and add
+   the same URL under **Redirect URLs** (`<site>/**` also works).
+   Password-reset emails link back to this URL.
+2. **Authentication → Providers → Email**: Email provider enabled,
+   **Confirm email OFF**. Registration no longer sends a confirmation
+   link: the server creates the account already confirmed (Supabase
+   Admin API, `email_confirm: true`) and logs the customer straight
+   in. Spam sign-ups are blocked by **Cloudflare Turnstile** instead —
+   verified server-side on every sign-up, plus rate limits
+   (10/IP/15 min, 3/email/hour; per-instance best-effort, Turnstile is
+   the primary defence). Production sign-up **fails closed** until
+   `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (build + runtime variable) and
+   `TURNSTILE_SECRET_KEY` (runtime secret) are set — see
+   `.env.example` / `CLOUDFLARE.md`. `/api/health` reports
+   `turnstileConfigured`.
+3. **Wallet**: run `supabase/wallet.sql` once in the SQL Editor
+   (idempotent; also included at the end of `supabase/schema.sql` for
+   fresh installs). It adds `wallets` + `wallet_transactions` (signed
+   ledger, unique reference per entry, atomic credit/debit RPCs that
+   can never overdraw or double-credit) and `orders.user_id` /
+   `orders.payment_method`. Until it runs, the wallet page shows
+   "being set up" and wallet checkout is disabled; Paystack checkout
+   is unaffected. `/api/health` reports `walletReady`.
+   Deposits (₦100–₦500,000) go through Paystack and credit the wallet
+   only after server-side verification (verify endpoint + webhook,
+   idempotent by reference). Checkout can pay from wallet balance;
+   insufficient balance blocks with a top-up prompt, and a fulfilment
+   failure after a debit auto-refunds the wallet.
+4. **Order-history binding**: new orders record the account's user id
+   and are shown only to that account. Legacy guest orders
+   (`user_id` null, placed before accounts existed) still match by
+   email so early customers keep their history — the residual risk is
+   that whoever registers that email first can see those old orders;
+   every new order is id-bound.
 
 **Demo mode** (no `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY`):
 signup/login/logout and `/account` still work locally, but accounts
-are stored in server memory only (salted scrypt password hashes,
+are stored in server memory only (salted PBKDF2 password hashes,
 `ds_demo` session cookie) and reset on restart. The login/signup
 pages show a "Demo mode" note in this state. Never rely on demo
 accounts on the public site — connect Supabase first.

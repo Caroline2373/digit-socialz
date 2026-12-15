@@ -8,12 +8,25 @@ export const dynamic = "force-dynamic";
  * POST /api/paystack/verify { reference }
  * Confirms payment with Paystack (auto-approves in demo mode),
  * then atomically allocates stock and delivers. Idempotent.
+ * Wallet deposits verify via /api/wallet/verify instead; wallet
+ * orders are already debited + delivered by /api/orders and are
+ * rejected here so they can never be "verified" without a debit.
  */
 export async function POST(req: Request) {
   try {
     const { reference } = await req.json();
+    if (typeof reference === "string" && reference.startsWith("wdep_"))
+      return NextResponse.json(
+        { error: "That is a wallet deposit reference — verify it from your wallet page." },
+        { status: 400 }
+      );
     const order = await getOrderByReference(reference || "");
     if (!order) return NextResponse.json({ error: "Order not found" }, { status: 404 });
+    if (order.paymentMethod === "wallet" && order.status !== "delivered")
+      return NextResponse.json(
+        { error: "This order is paid from the wallet — it cannot be verified with Paystack." },
+        { status: 400 }
+      );
     await verifyAndFulfill(order);
     return NextResponse.json({ ok: true, orderId: order.id, status: order.status });
   } catch (e) {

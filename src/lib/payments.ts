@@ -1,10 +1,15 @@
 import { hmacHex, timingSafeEqualStr } from "./crypto-util";
-import type { Order } from "./types";
-import { fulfillOrder, setOrderStatus } from "./store";
+import type { Delivery, Order } from "./types";
+import { fulfillOrder, setOrderStatus, stockByVariant } from "./store";
 import { sendDeliveryEmail } from "./notify";
+import {
+  creditWallet, debitWallet, formatKobo, getWallet, getWalletTransactionByReference,
+  InsufficientBalanceError, markWalletTransactionFailed,
+  WalletSetupPendingError,
+} from "./wallet";
 
 /**
- * Paystack integration.
+ * Paystack integration + wallet checkout.
  * - With PAYSTACK_SECRET_KEY set: real initialize/verify/webhook flow.
  * - Without it, local dev: DEMO MODE — initialize returns a demo flag
  *   and the verify step "succeeds" so the full automated delivery can
@@ -13,6 +18,13 @@ import { sendDeliveryEmail } from "./notify";
  *   ALLOW_DEMO_MODE=true is set explicitly. Otherwise initialize/
  *   verify fail with "payments not configured yet" instead of
  *   delivering stock for free on the public site.
+ *
+ * Wallet deposits ride the same Paystack flow with
+ * metadata.purpose = "wallet_deposit"; the pending ledger row is
+ * created BEFORE initialize (see /api/wallet/deposit) and credited
+ * exactly once by verify and/or webhook, whichever lands first.
+ * Wallet order payments never touch Paystack: debit -> fulfil, with
+ * an automatic refund credit if fulfilment fails after the debit.
  */
 
 export const allowDemoMode = () =>
@@ -23,23 +35,46 @@ export const PAYMENTS_NOT_CONFIGURED_MSG =
   "Payments are not configured yet — checkout is not open. Please try again later or contact support on WhatsApp.";
 const PAYSTACK_API = "https://api.paystack.co";
 
+const paystackHeaders = () => ({
+  Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`,
+  "Content-Type": "application/json",
+});
+
+/** Paystack metadata sometimes round-trips as a JSON string. */
+export function parsePaystackMetadata(raw: unknown): Record<string, unknown> {
+  if (raw && typeof raw === "object" && !Array.isArray(raw))
+    return raw as Record<string, unknown>;
+  if (typeof raw === "string" && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+    } catch { /* not JSON: no metadata */ }
+  }
+  return {};
+}
+
 export async function initializePayment(order: Order, callbackUrl: string) {
+  if (order.paymentMethod === "wallet")
+    throw new Error("This order is paid from the wallet — no Paystack payment is needed.");
   if (paymentsNotConfigured()) throw new Error(PAYMENTS_NOT_CONFIGURED_MSG);
   if (isDemoPayments()) {
     return { demo: true as const, reference: order.reference, authorizationUrl: null };
   }
   const res = await fetch(`${PAYSTACK_API}/transaction/initialize`, {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`,
-      "Content-Type": "application/json",
-    },
+    headers: paystackHeaders(),
     body: JSON.stringify({
       email: order.email,
       amount: order.totalNgn * 100, // Paystack amount is in kobo
+      currency: "NGN",
       reference: order.reference,
       callback_url: callbackUrl,
-      metadata: { orderId: order.id, customerName: order.customerName, whatsapp: order.whatsapp },
+      metadata: {
+        purpose: "order",
+        orderId: order.id,
+        ...(order.userId ? { user_id: order.userId } : {}),
+        customerName: order.customerName, whatsapp: order.whatsapp,
+      },
     }),
   });
   const json = await res.json();
@@ -50,6 +85,12 @@ export async function initializePayment(order: Order, callbackUrl: string) {
 /** Verify with Paystack (or auto-approve in demo), then auto-deliver. */
 export async function verifyAndFulfill(order: Order) {
   if (order.status === "delivered") return { alreadyDelivered: true };
+  // A wallet order must only ever be fulfilled by checkoutWithWallet
+  // after a real debit. Without this guard, demo auto-approve (or a
+  // stray Paystack verify call) could deliver a wallet order whose
+  // debit failed — stock for free.
+  if (order.paymentMethod === "wallet")
+    throw new Error("This order is paid from the wallet — it cannot be verified with Paystack.");
   if (paymentsNotConfigured()) throw new Error(PAYMENTS_NOT_CONFIGURED_MSG);
   if (!isDemoPayments()) {
     const res = await fetch(`${PAYSTACK_API}/transaction/verify/${encodeURIComponent(order.reference)}`, {
@@ -77,4 +118,315 @@ export async function verifyWebhookSignature(
   if (!process.env.PAYSTACK_SECRET_KEY || !signature) return false;
   const expected = await hmacHex("SHA-512", process.env.PAYSTACK_SECRET_KEY, rawBody);
   return timingSafeEqualStr(expected, signature);
+}
+
+/* ============================================================
+ * Wallet deposits via Paystack
+ * ============================================================ */
+
+export async function initializeWalletDeposit(input: {
+  email: string; amountNgn: number; reference: string;
+  userId: string; callbackUrl: string;
+}) {
+  if (paymentsNotConfigured()) throw new Error(PAYMENTS_NOT_CONFIGURED_MSG);
+  if (isDemoPayments()) {
+    return { demo: true as const, reference: input.reference, authorizationUrl: null };
+  }
+  const amountKobo = input.amountNgn * 100;
+  const res = await fetch(`${PAYSTACK_API}/transaction/initialize`, {
+    method: "POST",
+    headers: paystackHeaders(),
+    body: JSON.stringify({
+      email: input.email,
+      amount: amountKobo,
+      currency: "NGN",
+      reference: input.reference,
+      callback_url: input.callbackUrl,
+      metadata: {
+        purpose: "wallet_deposit",
+        user_id: input.userId,
+        email: input.email,
+        amount: amountKobo,
+        amount_kobo: amountKobo,
+        amount_ngn: input.amountNgn,
+      },
+    }),
+  });
+  const json = await res.json();
+  if (!json.status) throw new Error(json.message || "Paystack initialize failed");
+  return {
+    demo: false as const, reference: input.reference,
+    authorizationUrl: json.data.authorization_url as string,
+  };
+}
+
+export interface WalletDepositConfirmation {
+  status: "successful" | "pending" | "failed";
+  reference: string;
+  amountKobo: number;
+  balanceKobo: number;
+  alreadyApplied: boolean;
+}
+
+/** Permanent mismatch (paid, but not creditable as-is): log + support. */
+export class WalletDepositMismatchError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "WalletDepositMismatchError";
+  }
+}
+
+/**
+ * Confirm a wallet deposit with Paystack (server-side) and credit
+ * the wallet exactly once. Shared by POST /api/wallet/verify (the
+ * customer's return from Paystack) and the webhook safety net.
+ *
+ * Validation before any credit: transaction status success, currency
+ * NGN, amount EXACTLY the pending deposit amount, customer email and
+ * metadata purpose/user_id matching the pending ledger row. A
+ * failed/abandoned transaction marks the pending row failed; any
+ * other state (ongoing/pending/processing/unknown) stays pending.
+ * In demo payments mode the pending deposit is credited directly —
+ * mirroring demo order auto-approve, and only in demo mode.
+ *
+ * `expectedOwnerId` is set when a signed-in customer asks to verify
+ * their own deposit; the webhook passes none and trusts the signed
+ * event + pending row + re-verification instead.
+ */
+export async function confirmWalletDeposit(
+  reference: string, expectedOwnerId?: string | null
+): Promise<WalletDepositConfirmation> {
+  const pending = await getWalletTransactionByReference(reference);
+  if (pending && pending.type !== "deposit")
+    throw new WalletDepositMismatchError("That reference is not a wallet deposit.");
+  if (pending && expectedOwnerId && pending.userId !== expectedOwnerId)
+    throw new WalletDepositMismatchError("That deposit does not belong to this account.");
+  if (pending?.status === "successful") {
+    const wallet = await getWallet(pending.userId).catch(() => null);
+    return {
+      status: "successful", reference, amountKobo: pending.amountKobo,
+      balanceKobo: wallet?.balanceKobo ?? pending.balanceAfterKobo ?? 0,
+      alreadyApplied: true,
+    };
+  }
+
+  if (paymentsNotConfigured()) throw new Error(PAYMENTS_NOT_CONFIGURED_MSG);
+
+  if (isDemoPayments()) {
+    if (!pending)
+      throw new WalletDepositMismatchError("Deposit not found. Start the deposit again from your wallet.");
+    const credited = await creditWallet({
+      ownerId: pending.userId, email: "", amountKobo: pending.amountKobo,
+      reference, type: "deposit", description: pending.description ?? "Wallet deposit",
+      metadata: { demo: true },
+    });
+    return {
+      status: "successful", reference, amountKobo: pending.amountKobo,
+      balanceKobo: credited.balanceKobo, alreadyApplied: credited.alreadyApplied,
+    };
+  }
+
+  const res = await fetch(
+    `${PAYSTACK_API}/transaction/verify/${encodeURIComponent(reference)}`,
+    { headers: { Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}` }, cache: "no-store" }
+  );
+  const json = await res.json().catch(() => null);
+  const data = json?.status ? json.data : null;
+  if (!data) {
+    // Paystack does not know / cannot confirm this reference yet.
+    // Never mark failed on an inconclusive answer.
+    const wallet = pending ? await getWallet(pending.userId).catch(() => null) : null;
+    return {
+      status: "pending", reference, amountKobo: pending?.amountKobo ?? 0,
+      balanceKobo: wallet?.balanceKobo ?? 0, alreadyApplied: false,
+    };
+  }
+
+  const metadata = parsePaystackMetadata(data.metadata);
+  const metaUserId = typeof metadata.user_id === "string" ? metadata.user_id : "";
+  const metaEmail = typeof metadata.email === "string" ? metadata.email.toLowerCase() : "";
+  const customerEmail = String(data.customer?.email ?? "").toLowerCase();
+  const amountKobo = Number(data.amount);
+
+  // Whose wallet, and how much? The pending ledger row (created by
+  // us before initialize) is authoritative; metadata is the fallback
+  // if that row is somehow missing but Paystack took the money.
+  const ownerId = pending?.userId || metaUserId || expectedOwnerId || "";
+  const expectedAmountKobo = pending?.amountKobo ??
+    (Number(metadata.amount_kobo) || Number(metadata.amount) || 0);
+  const expectedEmail = metaEmail || customerEmail;
+
+  if (data.status === "failed" || data.status === "abandoned" || data.status === "reversed") {
+    if (pending?.status === "pending")
+      await markWalletTransactionFailed(reference, pending.userId).catch(() => null);
+    const wallet = ownerId ? await getWallet(ownerId).catch(() => null) : null;
+    return {
+      status: "failed", reference, amountKobo: expectedAmountKobo,
+      balanceKobo: wallet?.balanceKobo ?? 0, alreadyApplied: false,
+    };
+  }
+  if (data.status !== "success") {
+    const wallet = ownerId ? await getWallet(ownerId).catch(() => null) : null;
+    return {
+      status: "pending", reference, amountKobo: expectedAmountKobo,
+      balanceKobo: wallet?.balanceKobo ?? 0, alreadyApplied: false,
+    };
+  }
+
+  // status === success: validate everything before crediting.
+  const problems: string[] = [];
+  if (data.reference !== reference) problems.push("reference mismatch");
+  if (String(data.currency ?? "").toUpperCase() !== "NGN") problems.push("currency is not NGN");
+  if (!Number.isInteger(amountKobo) || amountKobo <= 0 || amountKobo !== expectedAmountKobo)
+    problems.push(`amount mismatch (paid ${amountKobo}, expected ${expectedAmountKobo})`);
+  if (metadata.purpose !== undefined && metadata.purpose !== "wallet_deposit")
+    problems.push("metadata purpose is not wallet_deposit");
+  if (pending && metaUserId && metaUserId !== pending.userId)
+    problems.push("metadata user mismatch");
+  if (expectedOwnerId && ownerId && ownerId !== expectedOwnerId)
+    problems.push("deposit belongs to another account");
+  if (!ownerId) problems.push("no wallet owner identified");
+  if (expectedEmail && customerEmail && customerEmail !== expectedEmail)
+    problems.push("customer email mismatch");
+  if (problems.length > 0) {
+    // Money was taken but cannot be safely credited automatically.
+    // Do NOT mark failed (that would hide it) — log loudly for
+    // manual reconciliation and tell the customer to contact support.
+    console.error(
+      `[wallet] deposit ${reference} paid but NOT credited: ${problems.join("; ")}`
+    );
+    throw new WalletDepositMismatchError(
+      "Your payment was received but could not be credited automatically. " +
+      "Please contact support on WhatsApp with your payment reference and we will fix it right away."
+    );
+  }
+
+  const credited = await creditWallet({
+    ownerId, email: customerEmail || expectedEmail, amountKobo,
+    reference, type: "deposit", description: "Wallet deposit",
+    metadata: { paystack_status: data.status, channel: data.channel ?? null },
+  });
+  return {
+    status: "successful", reference, amountKobo,
+    balanceKobo: credited.balanceKobo, alreadyApplied: credited.alreadyApplied,
+  };
+}
+
+/* ============================================================
+ * Wallet checkout: debit -> fulfil, refund on fulfilment failure
+ * ============================================================ */
+
+export class WalletCheckoutError extends Error {
+  refunded: boolean;
+  constructor(message: string, refunded: boolean) {
+    super(message);
+    this.name = "WalletCheckoutError";
+    this.refunded = refunded;
+  }
+}
+
+/**
+ * Pay for an already-created order from the customer's wallet.
+ *
+ * Order of operations (money safety):
+ *  1. Re-check stock (aggregated per plan) BEFORE debiting.
+ *  2. Debit the wallet, reference = order reference (unique), so a
+ *     retry of this exact debit is idempotent and can never charge
+ *     twice. Insufficient balance -> order marked failed, no debit.
+ *  3. Mark paid, then fulfil (atomic stock allocation).
+ *  4. If fulfilment fails after a successful debit, automatically
+ *     credit a refund (reference refund_<order reference>), mark
+ *     the order failed, and surface a support message. The customer
+ *     is never left debited without delivery, and never delivered
+ *     without a debit.
+ *
+ * If the HTTP response is lost after step 3, the order is delivered
+ * and visible in My purchases / email; the cart may still show the
+ * items, so the customer should check My purchases before re-ordering
+ * (a fresh checkout creates a new order/reference and would debit
+ * again — same caveat as any non-idempotent checkout POST).
+ */
+export async function checkoutWithWallet(
+  order: Order, ownerId: string | null
+): Promise<{ deliveries: Delivery[]; balanceKobo: number }> {
+  if (order.status === "delivered")
+    return { deliveries: [], balanceKobo: 0 };
+
+  // 1. Stock re-check, aggregated (duplicate cart lines included).
+  const stock = await stockByVariant();
+  const wanted = new Map<string, number>();
+  for (const item of order.items)
+    wanted.set(item.variantId, (wanted.get(item.variantId) ?? 0) + item.qty);
+  for (const item of order.items) {
+    if ((stock[item.variantId] ?? 0) < (wanted.get(item.variantId) ?? 0)) {
+      await setOrderStatus(order, "failed").catch(() => {});
+      throw new WalletCheckoutError(
+        `Out of stock: ${item.productName} ${item.variantLabel}. Nothing was charged.`,
+        false
+      );
+    }
+  }
+
+  const totalKobo = order.totalNgn * 100;
+  let balanceKobo = 0;
+  let debited = false;
+
+  // 2. Debit (skipped for a ₦0 order — nothing to charge).
+  if (totalKobo > 0) {
+    try {
+      const debit = await debitWallet({
+        ownerId, email: order.email, amountKobo: totalKobo,
+        reference: order.reference, type: "payment", orderCode: order.id,
+        description: `Payment for order ${order.id}`,
+      });
+      balanceKobo = debit.balanceKobo;
+      debited = true;
+    } catch (e) {
+      await setOrderStatus(order, "failed").catch(() => {});
+      if (e instanceof InsufficientBalanceError || e instanceof WalletSetupPendingError)
+        throw e;
+      throw new WalletCheckoutError(
+        "Wallet payment could not be completed. Nothing was charged — please try again or pay with Paystack.",
+        false
+      );
+    }
+  }
+
+  // 3+4. Fulfil; refund automatically if that fails after debiting.
+  try {
+    await setOrderStatus(order, "paid");
+    const deliveries = await fulfillOrder(order);
+    await Promise.allSettled([sendDeliveryEmail(order, deliveries)]);
+    return { deliveries, balanceKobo };
+  } catch (e) {
+    console.error(`[wallet] fulfilment failed for order ${order.id} after debit:`,
+      e instanceof Error ? e.message : e);
+    let refunded = !debited;
+    if (debited) {
+      try {
+        const refund = await creditWallet({
+          ownerId, email: order.email, amountKobo: totalKobo,
+          reference: `refund_${order.reference}`, type: "refund",
+          orderCode: order.id,
+          description: `Refund for order ${order.id} (delivery could not be completed)`,
+        });
+        balanceKobo = refund.balanceKobo;
+        refunded = true;
+      } catch (refundError) {
+        console.error(
+          `[wallet] REFUND FAILED for order ${order.id} (${formatKobo(totalKobo)}):`,
+          refundError instanceof Error ? refundError.message : refundError
+        );
+      }
+    }
+    await setOrderStatus(order, "failed").catch(() => {});
+    throw new WalletCheckoutError(
+      refunded
+        ? `We could not complete delivery for order ${order.id}, so ${formatKobo(totalKobo)} ` +
+          `has been refunded to your wallet automatically. Please try again or contact support on WhatsApp.`
+        : `We could not complete delivery for order ${order.id} and the automatic refund needs help. ` +
+          `Please contact support on WhatsApp with your order ID and we will refund you right away.`,
+      refunded
+    );
+  }
 }

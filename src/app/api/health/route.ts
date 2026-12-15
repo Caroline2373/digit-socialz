@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   cleanEnv, isSupabaseConfigured, sbSelect, supabaseDiagnostics, SupabaseError,
 } from "@/lib/supabase";
+import { turnstileConfigured } from "@/lib/turnstile";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,13 @@ export const dynamic = "force-dynamic";
  *    fetch/timeout errors = SUPABASE_URL points at the wrong host.
  *  - paystackConfigured / emailConfigured / siteUrlSet similarly flag
  *    which launch vars are still missing.
+ *  - turnstileConfigured false -> NEXT_PUBLIC_TURNSTILE_SITE_KEY and/or
+ *    TURNSTILE_SECRET_KEY missing; production sign-up fails closed
+ *    (503) until both are set. The site key must be a BUILD variable
+ *    too (it is inlined into the widget), not runtime only.
+ *  - walletReady false (with supabaseOk true) -> supabase/wallet.sql
+ *    has not been run yet; wallet shows "being set up" and Paystack
+ *    checkout is unaffected. null = Supabase not configured (demo).
  */
 
 /** Strip anything secret-shaped or URL-like out of an error message. */
@@ -56,6 +64,19 @@ export async function GET() {
           message: sanitise(e instanceof Error ? `${e.name}: ${e.message}` : String(e)),
         };
       }
+    }
+  }
+
+  // Wallet probe: proves supabase/wallet.sql ran. A setup error means
+  // "migration pending" (walletReady false), anything else is a real
+  // Supabase problem already reported via supabaseOk above.
+  let walletReady: boolean | null = null;
+  if (supabaseConfigured && supabaseOk) {
+    try {
+      await sbSelect("wallets", { select: "user_id", limit: "1" });
+      walletReady = true;
+    } catch {
+      walletReady = false;
     }
   }
 
@@ -120,6 +141,8 @@ export async function GET() {
       ...(emailSenderVerified !== undefined ? { emailSenderVerified } : {}),
       ...(emailError ? { emailError } : {}),
       siteUrlSet: Boolean(cleanEnv(process.env.NEXT_PUBLIC_SITE_URL)),
+      turnstileConfigured: turnstileConfigured(),
+      walletReady,
     },
     { headers: { "Cache-Control": "no-store" } }
   );

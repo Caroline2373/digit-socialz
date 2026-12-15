@@ -10,6 +10,19 @@ import {
   UserIcon, XIcon,
 } from "./icons";
 
+/* Wallet glyph in the same 1.5px square-cap style as ./icons (kept
+   local so this slice does not need to touch the shared icon set). */
+function WalletIcon({ className = "h-5 w-5" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"
+      strokeLinecap="square" strokeLinejoin="miter" className={className} aria-hidden="true">
+      <path d="M3 7a2 2 0 0 1 2-2h13v3" />
+      <path d="M3 7v10a2 2 0 0 0 2 2h16a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1H5a2 2 0 0 1-2-1z" />
+      <circle cx="17" cy="14" r="1.2" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
 function Logo({ onClick }: { onClick?: () => void }) {
   return (
     <Link href="/" onClick={onClick} className="flex shrink-0 items-center gap-2" aria-label={`${SITE_NAME} home`}>
@@ -63,17 +76,32 @@ export default function Header() {
     router.push(query.trim() ? `/shop?q=${encodeURIComponent(query.trim())}` : "/shop");
   };
 
-  const isActive = (href: string) =>
-    href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+  const isActive = (href: string) => {
+    if (href === "/") return pathname === "/";
+    /* /account/wallet lives under /account: without this, Purchases and
+       Wallet would both light up on the wallet page. Purchases keeps
+       covering order detail (/account/orders/…). */
+    if (href === "/account")
+      return pathname === "/account" || pathname.startsWith("/account/orders");
+    return pathname === href || pathname.startsWith(`${href}/`);
+  };
 
+  /* Wallet is shown to guests too, like Purchases: hiding it until the
+     /api/auth/me check resolves would pop a nav item in and shift the
+     header; the wallet page itself handles the signed-out redirect. */
   const drawerLinks = [
     { href: "/", label: "Home", icon: HomeIcon },
     { href: "/shop", label: "Shop products", icon: GridIcon },
     { href: "/account", label: "My purchases", icon: ReceiptIcon },
+    { href: "/account/wallet", label: "My wallet", icon: WalletIcon },
     { href: "/cart", label: "My bag", icon: BagIcon },
     { href: "/track", label: "Track an order", icon: PackageIcon },
   ];
 
+  /* Bottom tab bar stays at five tabs: at 360px a sixth (Wallet) would
+     squeeze each tab to 60px and crush labels like "Purchases".
+     Wallet is one tap away in the drawer above, in the desktop nav,
+     and from the account page instead. */
   const tabs = [
     { href: "/", label: "Home", icon: HomeIcon },
     { href: "/shop", label: "Shop", icon: GridIcon },
@@ -84,7 +112,8 @@ export default function Header() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-white/[.06] bg-ink/85 backdrop-blur-xl">
+      {/* data-vt: opts out of view-transition naming (see globals.css) */}
+      <header data-vt="header" className="sticky top-0 z-40 border-b border-white/[.06] bg-ink/85 backdrop-blur-xl">
         <div className="mx-auto flex h-[60px] max-w-7xl items-center gap-2.5 px-3.5 sm:gap-4 sm:px-6">
           <button type="button" ref={menuBtnRef} className="icon-btn" aria-label="Open menu" aria-expanded={drawer} aria-controls="site-drawer"
             onClick={() => setDrawer(true)}>
@@ -104,6 +133,7 @@ export default function Header() {
             {[
               { href: "/shop", label: "Shop" },
               { href: "/account", label: "Purchases" },
+              { href: "/account/wallet", label: "Wallet" },
               { href: "/track", label: "Track order" },
             ].map((n) => (
               <Link key={n.href} href={n.href} aria-current={isActive(n.href) ? "page" : undefined}
@@ -220,7 +250,7 @@ export default function Header() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-bold text-white">{email}</span>
-                    <span className="block text-xs text-zinc-500">View purchases &amp; deliveries</span>
+                    <span className="block text-xs text-zinc-500">Purchases, deliveries &amp; wallet</span>
                   </span>
                   <ChevronRightIcon className="h-4 w-4 shrink-0 text-zinc-500" />
                 </Link>
@@ -240,7 +270,7 @@ export default function Header() {
       )}
 
       {/* Mobile bottom tab bar */}
-      <nav aria-label="Mobile"
+      <nav aria-label="Mobile" data-vt="tabbar"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[.07] bg-coal/92 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
         <div className="grid grid-cols-5">
           {tabs.map(({ href, label, icon: Icon, badge, external }) => {

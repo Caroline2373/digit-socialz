@@ -70,6 +70,8 @@ the rest as plain text. Also add the `NEXT_PUBLIC_*` ones as
 | `BREVO_API_KEY` | **secret** | same as Netlify |
 | `EMAIL_FROM` | text | same as Netlify |
 | `RESEND_API_KEY` | secret | only if used (currently Brevo) |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | text | Turnstile widget site key — set as BOTH build + runtime variable |
+| `TURNSTILE_SECRET_KEY` | **secret** | Turnstile secret key, runtime only |
 | `ALLOW_DEMO_MODE` | — | **do not set** in production |
 
 Never paste secret values into code, GitHub, or chat. Local preview
@@ -133,3 +135,24 @@ Note Netlify free credits reset monthly (300/month; balance was
   static-assets incremental cache (see `open-next.config.ts`).
 - `npm run preview` = build + local Workers preview;
   `npm run cf-typegen` regenerates `cloudflare-env.d.ts`.
+
+
+## 8. Wallet + Turnstile rollout (do in this order)
+
+1. **Turnstile first:** Cloudflare dashboard → Turnstile → Add widget
+   (hostnames: the workers.dev address and later the custom domain).
+   Add `NEXT_PUBLIC_TURNSTILE_SITE_KEY` as BOTH a build variable and a
+   runtime variable, and `TURNSTILE_SECRET_KEY` as a runtime Secret.
+   Production sign-up fails closed (503) until both exist — by design,
+   so registration is never silently unprotected.
+2. **Wallet migration:** Supabase → SQL Editor → run
+   `supabase/wallet.sql` once (idempotent). Until it runs, the wallet
+   page shows "being set up", wallet checkout is disabled, and
+   Paystack checkout is unaffected. `/api/health` reports
+   `walletReady: true` afterwards.
+3. **Supabase Auth:** turn **Confirm email OFF** (registration now
+   creates confirmed accounts server-side + auto-login, protected by
+   Turnstile; the setting no longer blocks sign-up either way).
+4. Deploy, then check `/api/health`: `turnstileConfigured: true`,
+   `walletReady: true`. Test a real sign-up, a small wallet deposit,
+   and a wallet purchase before announcing.

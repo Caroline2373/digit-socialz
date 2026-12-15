@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import DeliveryBox from "@/components/DeliveryBox";
 import { getCurrentCustomer, hasRefreshCookie } from "@/lib/customer-auth";
 import { WHATSAPP_DISPLAY, formatNgn, whatsappLink } from "@/lib/data";
-import { deliveriesForOrder, findVariant, getOrderForEmail } from "@/lib/store";
+import { deliveriesForOrder, findVariant, getOrderForCustomer } from "@/lib/store";
 import type { OrderStatus } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -52,7 +52,7 @@ export default async function AccountOrderPage({
 
   // Only the account that owns this order (same email) may view it;
   // anyone else gets a plain 404 so order existence is not leaked.
-  const order = await getOrderForEmail(id, customer.email);
+  const order = await getOrderForCustomer(id, customer);
   if (!order) notFound();
 
   const deliveries = await deliveriesForOrder(order.id);

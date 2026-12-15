@@ -1,13 +1,27 @@
 import { NextResponse } from "next/server";
 import { createOrder } from "@/lib/store";
 import { getCurrentCustomer, normalizeEmail } from "@/lib/customer-auth";
+import { checkoutWithWallet, WalletCheckoutError } from "@/lib/payments";
+import {
+  InsufficientBalanceError, walletOwnerId, WalletSetupPendingError,
+} from "@/lib/wallet";
+import type { PaymentMethod } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 /**
- * POST /api/orders — create a pending order from cart lines.
+ * POST /api/orders — create an order from cart lines.
  * Sign-in required, and the order email must match the account email
- * so delivery + history always land in the right account.
+ * so delivery + history always land in the right account. The order
+ * records user_id (account id) + payment_method.
+ *
+ * paymentMethod "paystack" (default): creates a pending order; the
+ * client then calls /api/paystack/initialize as before.
+ * paymentMethod "wallet": creates the order, debits the wallet
+ * (reference = order reference), then fulfils immediately — see
+ * checkoutWithWallet for the money-safety order of operations.
+ * Insufficient balance -> 402 with balance/total, order marked
+ * failed, nothing charged.
  */
 export async function POST(req: Request) {
   try {
@@ -17,7 +31,16 @@ export async function POST(req: Request) {
         { error: "Sign in to place an order." },
         { status: 401 }
       );
-    const { name, email, whatsapp, items } = await req.json();
+    const { name, email, whatsapp, items, paymentMethod: rawMethod } =
+      await req.json();
+    let paymentMethod: PaymentMethod;
+    if (rawMethod === undefined || rawMethod === "paystack") paymentMethod = "paystack";
+    else if (rawMethod === "wallet") paymentMethod = "wallet";
+    else
+      return NextResponse.json(
+        { error: "Choose a payment method: Paystack or wallet." },
+        { status: 400 }
+      );
     if (!name?.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email || "") || !whatsapp?.trim())
       return NextResponse.json({ error: "Please fill in your name, a valid email and WhatsApp number." }, { status: 400 });
     if (normalizeEmail(email) !== customer.email)
@@ -27,8 +50,68 @@ export async function POST(req: Request) {
       );
     if (!Array.isArray(items) || items.length === 0)
       return NextResponse.json({ error: "Your bag is empty." }, { status: 400 });
-    const order = await createOrder({ customerName: name, email: customer.email, whatsapp, items });
-    return NextResponse.json({ id: order.id, reference: order.reference, totalNgn: order.totalNgn });
+
+    const ownerId = walletOwnerId(customer);
+    if (paymentMethod === "wallet" && !ownerId) {
+      return NextResponse.json(
+        { setupPending: true, error: new WalletSetupPendingError().message },
+        { status: 503 }
+      );
+    }
+
+    const order = await createOrder({
+      customerName: name, email: customer.email, whatsapp, items,
+      userId: ownerId, paymentMethod,
+    });
+
+    if (paymentMethod === "paystack") {
+      return NextResponse.json({
+        id: order.id, reference: order.reference, totalNgn: order.totalNgn,
+        status: order.status, paymentMethod,
+      });
+    }
+
+    try {
+      const { balanceKobo } = await checkoutWithWallet(order, ownerId);
+      return NextResponse.json({
+        id: order.id, reference: order.reference, totalNgn: order.totalNgn,
+        status: order.status, paymentMethod,
+        balanceKobo, balanceNgn: balanceKobo / 100,
+      });
+    } catch (e) {
+      if (e instanceof InsufficientBalanceError) {
+        return NextResponse.json(
+          {
+            error: e.message, code: "INSUFFICIENT_BALANCE",
+            id: order.id, status: order.status, paymentMethod,
+            totalNgn: order.totalNgn,
+            balanceKobo: e.balanceKobo, balanceNgn: e.balanceKobo / 100,
+          },
+          { status: 402 }
+        );
+      }
+      if (e instanceof WalletSetupPendingError) {
+        return NextResponse.json(
+          {
+            setupPending: true, error: e.message,
+            id: order.id, status: order.status, paymentMethod,
+            totalNgn: order.totalNgn,
+          },
+          { status: 503 }
+        );
+      }
+      if (e instanceof WalletCheckoutError) {
+        return NextResponse.json(
+          {
+            error: e.message, refunded: e.refunded,
+            id: order.id, status: order.status, paymentMethod,
+            totalNgn: order.totalNgn,
+          },
+          { status: e.refunded ? 409 : 500 }
+        );
+      }
+      throw e;
+    }
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Failed" }, { status: 400 });
   }

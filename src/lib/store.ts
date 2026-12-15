@@ -3,7 +3,7 @@ import {
   isSupabaseConfigured, sbDelete, sbInsert, sbInsertIgnore, sbRpc,
   sbSelect, sbUpdate, sbUpsert, SupabaseError,
 } from "./supabase";
-import type { Delivery, InventoryItem, Order, OrderItem, OrderStatus, Product, Variant } from "./types";
+import type { Delivery, InventoryItem, Order, OrderItem, OrderStatus, PaymentMethod, Product, Variant } from "./types";
 
 /**
  * DATA STORE — two modes, same async API
@@ -195,6 +195,9 @@ const rowToProduct = (r: any): Product => ({
 
 const rowToOrder = (r: any): Order => ({
   id: r.order_code, reference: r.reference,
+  // Absent until supabase/wallet.sql runs; legacy rows have null user_id.
+  userId: r.user_id ?? null,
+  paymentMethod: r.payment_method === "wallet" ? "wallet" : "paystack",
   customerName: r.customer_name, email: r.email, whatsapp: r.whatsapp,
   items: [...(r.order_items ?? [])]
     .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
@@ -439,9 +442,27 @@ export async function stockCount(variantId: string): Promise<number> {
   return demoStockCount(variantId);
 }
 
+/**
+ * True when orders.user_id / orders.payment_method do not exist yet
+ * (supabase/wallet.sql not run). Order creation then retries without
+ * those columns so Paystack checkout is unaffected pre-migration.
+ */
+export function isMissingOrderWalletColumns(e: unknown): boolean {
+  const code = e instanceof SupabaseError ? e.code : undefined;
+  if (code === "42703" || code === "PGRST204") return true;
+  const msg = e instanceof Error ? e.message : "";
+  return /(user_id|payment_method)/.test(msg) &&
+    /(does not exist|could not find|schema cache)/i.test(msg);
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function createOrder(input: {
   customerName: string; email: string; whatsapp: string;
   items: { variantId: string; qty: number }[];
+  /** Account id (Supabase Auth uid / demo id) placing the order. */
+  userId?: string | null;
+  paymentMethod?: PaymentMethod;
 }): Promise<Order> {
   // Prices/stock always come from the live admin-managed catalog.
   const [catalog, stock] = await Promise.all([
@@ -465,6 +486,8 @@ export async function createOrder(input: {
   const order: Order = {
     id: `ORD-${rand(6)}`,
     reference: `ref_${Date.now()}_${rand(8).toLowerCase()}`,
+    userId: input.userId ?? null,
+    paymentMethod: input.paymentMethod ?? "paystack",
     customerName: input.customerName.trim(),
     email: input.email.trim().toLowerCase(),
     whatsapp: input.whatsapp.trim(),
@@ -489,12 +512,30 @@ export async function createOrder(input: {
   // Retry on the (rare) order_code collision.
   for (let attempt = 0; ; attempt++) {
     try {
-      const [row] = await sbInsert("orders", [{
+      const baseRow = {
         order_code: order.id, reference: order.reference,
         customer_name: order.customerName, email: order.email,
         whatsapp: order.whatsapp, total_kobo: order.totalNgn * 100,
         status: order.status,
-      }]);
+      };
+      // Record the account + payment method. Only a real Auth uid can
+      // go in the uuid column; anything else stays null (legacy-style).
+      const walletRow = {
+        ...baseRow,
+        user_id: order.userId && UUID_RE.test(order.userId) ? order.userId : null,
+        payment_method: order.paymentMethod ?? "paystack",
+      };
+      let row: any;
+      try {
+        [row] = await sbInsert("orders", [walletRow]);
+      } catch (e) {
+        // Pre-migration database: retry without the wallet columns so
+        // Paystack checkout keeps working until wallet.sql is run.
+        // (A wallet-paid order cannot reach here pre-migration: the
+        // debit fails setup-pending first and no order is delivered.)
+        if (!isMissingOrderWalletColumns(e)) throw e;
+        [row] = await sbInsert("orders", [baseRow]);
+      }
       try {
         await sbInsert("order_items", items.map((i, idx) => ({
           order_id: row.id, variant_id: uuidBySku.get(i.variantId),
@@ -729,4 +770,86 @@ export async function getOrderForEmail(id: string, email: string): Promise<Order
   if (!normalized) return undefined;
   const order = await getOrder(id);
   return order && order.email.trim().toLowerCase() === normalized ? order : undefined;
+}
+
+/**
+ * Order-history ownership for a signed-in account.
+ * ------------------------------------------------
+ * New orders always record user_id (the Auth uid / demo id), and
+ * those are matched by id only — never by email alone, so an order
+ * can never leak to a different account that happens to share or
+ * reuse an email address. Legacy guest orders (user_id IS NULL,
+ * placed before accounts/wallet) are still matched by account email
+ * so existing customers keep their history and deliveries.
+ *
+ * Residual risk (accepted, documented): someone who signs up with an
+ * email that was used for a pre-account guest order will see that
+ * legacy order, including its delivery. This only affects orders
+ * placed before user_id existed; every new order is id-bound. The
+ * alternative (hiding legacy orders) would lock real past buyers
+ * out of deliveries they paid for.
+ */
+export interface OrderCustomerRef {
+  id?: string | null;
+  email: string;
+}
+
+const orderBelongsToCustomer = (order: Order, customer: OrderCustomerRef): boolean => {
+  if (order.userId)
+    return Boolean(customer.id) && order.userId === customer.id;
+  // Legacy guest order: email match only.
+  return order.email.trim().toLowerCase() === customer.email.trim().toLowerCase();
+};
+
+export async function listOrdersForCustomer(customer: OrderCustomerRef): Promise<Order[]> {
+  const email = customer.email.trim().toLowerCase();
+  if (!email && !customer.id) return [];
+  if (!isSupabaseMode()) {
+    return [...demoDb.orders.values()]
+      .filter((o) => orderBelongsToCustomer(o, customer))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((o) => structuredClone(o));
+  }
+  await ensureSeeded();
+  try {
+    const pattern = email.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+    const [byId, legacyByEmail] = await Promise.all([
+      customer.id && UUID_RE.test(customer.id)
+        ? sbSelect("orders", {
+            select: "*,order_items(*)", user_id: `eq.${customer.id}`,
+            order: "created_at.desc", limit: "200",
+          })
+        : Promise.resolve([] as any[]),
+      email
+        ? sbSelect("orders", {
+            select: "*,order_items(*)", email: `ilike.${pattern}`,
+            user_id: "is.null", order: "created_at.desc", limit: "200",
+          })
+        : Promise.resolve([] as any[]),
+    ]);
+    const seen = new Set<string>();
+    return [...byId, ...legacyByEmail]
+      .map(rowToOrder)
+      .filter((o) => (seen.has(o.id) ? false : (seen.add(o.id), true)))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, 200);
+  } catch (e) {
+    // Pre-migration database (no user_id column): fall back to the
+    // legacy email match so order history keeps working until
+    // supabase/wallet.sql is run.
+    if (isMissingOrderWalletColumns(e)) return listOrdersByEmail(email);
+    throw e;
+  }
+}
+
+/**
+ * One order, only if it belongs to this account (user_id match, or
+ * legacy guest order with matching email). Undefined for both "no
+ * such order" and "someone else's order".
+ */
+export async function getOrderForCustomer(
+  id: string, customer: OrderCustomerRef
+): Promise<Order | undefined> {
+  const order = await getOrder(id);
+  return order && orderBelongsToCustomer(order, customer) ? order : undefined;
 }

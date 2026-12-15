@@ -2,6 +2,7 @@ import { isAdmin } from "@/lib/admin-auth";
 import { SITE_NAME, formatNgn } from "@/lib/data";
 import { adminStats, isSupabaseMode, listOrders, listProducts, stockByVariant } from "@/lib/store";
 import { isDemoPayments, paymentsNotConfigured } from "@/lib/payments";
+import { formatKobo, getAdminWalletTotals } from "@/lib/wallet";
 import { AddStockForm, AdminLogin } from "@/components/AdminClient";
 import ProductManager from "@/components/ProductManager";
 
@@ -14,8 +15,12 @@ export const metadata = {
 
 export default async function AdminPage() {
   if (!(await isAdmin())) return <AdminLogin />;
-  const [stats, orders, products, stock] = await Promise.all([
+  const [stats, orders, products, stock, walletTotals] = await Promise.all([
     adminStats(), listOrders(), listProducts({ includeInactive: true }), stockByVariant(),
+    // Wallet visibility only; setup-pending until wallet.sql is run.
+    getAdminWalletTotals().catch(() => ({
+      setupPending: true, totalBalanceKobo: 0, walletCount: 0,
+    })),
   ]);
 
   return (
@@ -31,6 +36,12 @@ export default async function AdminPage() {
           ? <span className="font-bold text-flame-300">Supabase — product edits, stock and orders are permanent</span>
           : <span className="font-bold text-amber-300">in-memory demo — product edits/orders reset on restart until Supabase env vars are set</span>}
         {" · "}Delivery: <span className="font-bold text-flame-300">email + order page only</span>
+        {" · "}Wallet: {walletTotals.setupPending
+          ? <span className="font-bold text-amber-300">SETUP PENDING — run supabase/wallet.sql in Supabase to enable top-ups</span>
+          : <span className="font-bold text-flame-300">
+              {formatKobo(walletTotals.totalBalanceKobo)} held across {walletTotals.walletCount}{" "}
+              customer wallet{walletTotals.walletCount === 1 ? "" : "s"} (money owed to customers, not revenue)
+            </span>}
       </p>
 
       <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-6">
@@ -60,8 +71,8 @@ export default async function AdminPage() {
         {orders.length === 0 ? (
           <p className="mt-3 text-zinc-500">No orders yet. Place a test order from the shop to see the automation work.</p>
         ) : (
-          <table className="mt-4 w-full min-w-[640px] text-left text-sm">
-            <thead><tr className="text-zinc-500"><th className="pb-2">Order</th><th>Customer</th><th>Items</th><th>Total</th><th>Status</th><th>Date</th></tr></thead>
+          <table className="mt-4 w-full min-w-[720px] text-left text-sm">
+            <thead><tr className="text-zinc-500"><th className="pb-2">Order</th><th>Customer</th><th>Items</th><th>Total</th><th>Paid via</th><th>Status</th><th>Date</th></tr></thead>
             <tbody>
               {orders.map((o) => (
                 <tr key={o.id} className="border-t border-white/[.08]">
@@ -69,6 +80,7 @@ export default async function AdminPage() {
                   <td className="pr-2">{o.customerName}<br /><span className="text-xs text-zinc-500">{o.email} · {o.whatsapp}</span></td>
                   <td className="pr-2">{o.items.map((i) => `${i.productName} ${i.variantLabel} ×${i.qty}`).join(", ")}</td>
                   <td className="pr-2">{formatNgn(o.totalNgn)}</td>
+                  <td className="pr-2">{o.paymentMethod === "wallet" ? "Wallet" : "Paystack"}</td>
                   <td className={o.status === "delivered" ? "font-bold text-flame-300" : "font-bold text-amber-300"}>{o.status}</td>
                   <td className="text-zinc-500">{new Date(o.createdAt).toLocaleString("en-NG")}</td>
                 </tr>

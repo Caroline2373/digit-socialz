@@ -33,6 +33,9 @@ export interface Product {
 
 export type OrderStatus = "pending_payment" | "paid" | "delivered" | "failed" | "refunded";
 
+/** How an order was (or will be) paid. Legacy orders default to Paystack. */
+export type PaymentMethod = "paystack" | "wallet";
+
 export interface OrderItem {
   variantId: string;
   productSlug: string;
@@ -44,7 +47,11 @@ export interface OrderItem {
 
 export interface Order {
   id: string;                    // e.g. "ORD-8F3K2A"
-  reference: string;             // payment reference (Paystack ref or demo ref)
+  reference: string;             // payment reference (Paystack ref, wallet debit ref, or demo ref)
+  /** Supabase Auth uid (or demo account id) that placed the order.
+   *  Null/absent on legacy guest orders placed before accounts/wallet. */
+  userId?: string | null;
+  paymentMethod?: PaymentMethod;
   customerName: string;
   email: string;
   whatsapp: string;
@@ -73,4 +80,42 @@ export interface Delivery {
   secret: string;
   deliveredAt: string;
   channel: "web" | "email" | "whatsapp";
+}
+
+/* ================= Customer wallet =================
+ * Money is integer kobo in the database/ledger (100 kobo = ₦1) and
+ * whole naira in the UI (deposits/orders are whole-naira amounts).
+ * amountKobo is SIGNED: credits positive, debits negative.
+ * balanceAfterKobo is null while a transaction is pending/failed
+ * (it never moved the balance).
+ */
+
+export type WalletTransactionType = "deposit" | "payment" | "refund" | "adjustment";
+export type WalletTransactionStatus = "pending" | "successful" | "failed";
+
+export interface WalletTransaction {
+  id: string;
+  userId: string;
+  type: WalletTransactionType;
+  amountKobo: number;                 // signed
+  balanceAfterKobo: number | null;
+  status: WalletTransactionStatus;
+  reference: string;                  // unique idempotency key
+  orderCode?: string | null;
+  description?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WalletSummary {
+  /** True when the wallet tables/RPCs are not in the database yet
+   *  (supabase/wallet.sql not run) or the account has no wallet id.
+   *  The UI shows a friendly "being set up" state; Paystack checkout
+   *  is unaffected. */
+  setupPending: boolean;
+  demo: boolean;
+  balanceKobo: number;
+  balanceNgn: number;
+  transactions: WalletTransaction[];
+  message?: string;
 }
