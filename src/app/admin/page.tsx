@@ -12,6 +12,7 @@ import { formatKobo, getAdminWalletTotals } from "@/lib/wallet";
 import { AddStockForm, AdminLogin } from "@/components/AdminClient";
 import ProductManager from "@/components/ProductManager";
 import ProductLogo from "@/components/ProductLogo";
+import LogoMark from "@/components/LogoMark";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
@@ -57,8 +58,9 @@ export default async function AdminPage({
   return (
     <div className="py-10">
       <p className="eyebrow">Admin</p>
-      <h1 className="mt-1.5 text-[28px] font-extrabold tracking-tight text-cream sm:text-3xl">
-        {SITE_NAME} dashboard
+      <h1 className="mt-1.5 flex min-w-0 items-center gap-3 text-[28px] font-extrabold tracking-tight text-cream sm:text-3xl">
+        <LogoMark className="h-8 w-[43px]" />
+        <span className="min-w-0 truncate">{SITE_NAME} dashboard</span>
       </h1>
       <p className="card mt-4 p-4 text-sm leading-relaxed text-muted sm:p-5">
         Payments:{" "}

@@ -40,7 +40,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
             className="flex min-h-11 items-center gap-2"
             aria-label="Digit Socialz home"
           >
-            <LogoMark className="h-8 w-8 text-[13px]" />
+            <LogoMark className="h-8 w-[43px]" />
             <span className="text-[15px] font-extrabold tracking-tight text-cream">
               Digit<span className="text-accent">Socialz</span>
             </span>

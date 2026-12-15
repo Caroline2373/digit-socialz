@@ -178,7 +178,7 @@ export default function Footer() {
             aria-label={SITE_NAME}
             className="flex min-w-0 items-center gap-3 sm:gap-5"
           >
-            <LogoMark className="h-10 w-10 shrink-0 text-lg sm:h-16 sm:w-16 sm:text-3xl" />
+            <LogoMark className="h-10 w-[54px] shrink-0 sm:h-16 sm:w-[86px]" />
             <span
               aria-hidden="true"
               className="min-w-0 truncate font-display text-[clamp(2rem,9vw,6.25rem)] font-extrabold leading-none tracking-tight"

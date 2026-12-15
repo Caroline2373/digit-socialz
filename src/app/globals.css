@@ -152,23 +152,9 @@ body {
   }
 }
 
-/* Brand "D" orb: solid orange, a thin ring, one small shadow,
-   dark letter (contrast). No gloss, no halo, no animation. */
-.logo-mark {
-  position: relative;
-  display: grid;
-  flex-shrink: 0;
-  place-items: center;
-  border-radius: 999px;
-  color: var(--on-accent);
-  font-family: var(--font-display), "Plus Jakarta Sans", sans-serif;
-  font-weight: 800;
-  line-height: 1;
-  background: var(--accent);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow-card);
-}
-.logo-mark-letter { position: relative; }
+/* Brand swoosh "D" mark (inline SVG in LogoMark): two swept
+   orange/red blades. No glow, no animation. */
+.logo-mark { display: block; flex-shrink: 0; }
 
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes skeletonPulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }

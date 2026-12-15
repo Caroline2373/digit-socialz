@@ -6,7 +6,7 @@ export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
 /** Social share card: warm near-black base, solid surface panel,
- * one orange accent, restrained orb. No glow. */
+ * one orange accent, swoosh D mark. No glow. */
 export default function OpenGraphImage() {
   return new ImageResponse(
     <div
@@ -23,23 +23,17 @@ export default function OpenGraphImage() {
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
-        <div
-          style={{
-            width: 72,
-            height: 72,
-            borderRadius: 999,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            background: "#F97316",
-            border: "1px solid rgba(247,242,238,0.28)",
-            fontSize: 40,
-            fontWeight: 800,
-            color: "#1A0E04",
-          }}
-        >
-          D
-        </div>
+        <svg width="96" height="72" viewBox="0 0 64 48">
+          <defs>
+            <linearGradient id="lg" x1="0" y1="0" x2="64" y2="48" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stopColor="#FF8A00" />
+              <stop offset="0.55" stopColor="#F97316" />
+              <stop offset="1" stopColor="#E11D12" />
+            </linearGradient>
+          </defs>
+          <path fill="url(#lg)" d="M8 5h24c14 0 25 8 26.5 17C44 15 28 21 17 31c3-10-2-20-9-26Z" />
+          <path fill="url(#lg)" d="M58.5 26C57 37 45 44 32 44H16c5-4-3-6-13.5-.5C20 31 40 24 58.5 26Z" />
+        </svg>
         <div
           style={{
             display: "flex",
