@@ -1,7 +1,6 @@
 /**
- * Inline SVG icon set — original drawings in a consistent style:
- * 1.5px outline, square line caps and mitred joins (a deliberate
- * change from the previous round-cap 1.8px set). No emoji in the UI.
+ * Inline SVG icon set — one consistent outline style throughout:
+ * 1.8px stroke, round caps and joins. No emoji in the UI.
  */
 type P = { className?: string };
 const base = (path: React.ReactNode) =>
@@ -11,9 +10,9 @@ const base = (path: React.ReactNode) =>
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="square"
-        strokeLinejoin="miter"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
         className={className}
         aria-hidden="true"
       >
@@ -152,5 +151,12 @@ export const LogoutIcon = base(
   <>
     <path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3" />
     <path d="m16 17 5-5-5-5M21 12H9" />
+  </>,
+);
+export const WalletIcon = base(
+  <>
+    <path d="M3 7a2 2 0 0 1 2-2h13v3" />
+    <path d="M3 7v10a2 2 0 0 0 2 2h16a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1H5a2 2 0 0 1-2-1z" />
+    <circle cx="17" cy="14" r="1.2" fill="currentColor" stroke="none" />
   </>,
 );

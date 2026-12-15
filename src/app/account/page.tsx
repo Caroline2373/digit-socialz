@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import LogoutButton from "@/components/LogoutButton";
+import BalanceCountUp from "./BalanceCountUp";
 import PurchasesClient from "@/components/PurchasesClient";
 import {
   getCurrentCustomer,
@@ -9,7 +10,7 @@ import {
 } from "@/lib/customer-auth";
 import { formatNgn } from "@/lib/data";
 import { listOrdersForCustomer } from "@/lib/store";
-import { formatKobo, getWallet, walletOwnerId } from "@/lib/wallet";
+import { getWallet, walletOwnerId } from "@/lib/wallet";
 import type { Order } from "@/lib/types";
 import {
   ArrowRightIcon,
@@ -72,110 +73,136 @@ export default async function AccountPage() {
 
   return (
     <div className="mx-auto max-w-3xl pb-16 pt-6 sm:pt-8 md:pb-6">
-      {/* Profile hero — premium dark card, flame glow accent */}
-      <section className="hero-card p-5 sm:p-7">
-        <div className="flex items-center gap-4">
-          <span className="avatar-orb grid h-16 w-16 shrink-0 place-items-center text-2xl">
-            {initial}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="eyebrow">My account</p>
-            <h1 className="mt-1 truncate text-[22px] font-extrabold leading-tight tracking-tight text-white sm:text-2xl">
-              {customer.name || "My purchases"}
-            </h1>
-            <p className="truncate text-sm text-zinc-400">{customer.email}</p>
-            {isDemoAuth() && (
-              <p className="mt-0.5 text-xs text-zinc-500">
-                Demo mode: accounts are stored in memory only.
-              </p>
-            )}
-          </div>
-          <LogoutButton
-            redirectTo="/"
-            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-white/12 bg-white/[.05] px-4 py-2 text-sm font-bold text-zinc-100 transition duration-150 hover:border-flame-500/60 hover:text-white active:scale-95 disabled:text-[#a89c90]"
-          />
+      {/* Compact profile header */}
+      <section className="flex items-center gap-3.5">
+        <span
+          aria-hidden="true"
+          className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-accent/70 bg-raised text-lg font-extrabold text-accent"
+        >
+          {initial}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-lg font-extrabold leading-tight tracking-tight text-cream">
+            {customer.name || "My purchases"}
+          </h1>
+          <p className="truncate text-[13px] text-muted">{customer.email}</p>
+          {isDemoAuth() && (
+            <p className="mt-0.5 text-xs text-muted">
+              Demo mode: accounts are stored in memory only.
+            </p>
+          )}
         </div>
-        <div className="mt-6 grid grid-cols-3 divide-x divide-white/[.07] rounded-2xl border border-white/[.07] bg-black/25">
-          {[
-            { icon: ReceiptIcon, big: String(orders.length), small: "Orders", money: false },
-            { icon: CheckIcon, big: String(delivered.length), small: "Delivered", money: false },
-            { icon: BoltIcon, big: formatNgn(totalSpent), small: "Total spent", money: true },
-          ].map(({ icon: Icon, big, small, money }) => (
-            <div key={small} className="min-w-0 px-2 py-4 text-center sm:px-4">
-              <Icon className="mx-auto h-4 w-4 text-flame-400" />
-              <p
-                className={`mt-1.5 truncate text-lg font-extrabold tabular-nums text-white sm:text-xl ${money ? "money" : ""}`}
-              >
-                {big}
-              </p>
-              <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
-                {small}
-              </p>
-            </div>
-          ))}
+        <LogoutButton
+          redirectTo="/"
+          className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-line bg-surface px-3.5 py-2 text-[13px] font-bold text-muted transition-colors duration-150 hover:border-accent/60 hover:text-cream disabled:text-faint"
+        />
+      </section>
+
+      {/* Stat tiles */}
+      <section
+        aria-label="Account summary"
+        className="mt-5 grid grid-cols-3 gap-2.5 sm:gap-3"
+      >
+        {[
+          {
+            icon: ReceiptIcon,
+            big: String(orders.length),
+            small: "Orders",
+            money: false,
+            tone: "text-accent",
+            tile: "border-accent/30 bg-accent/10 text-accent",
+          },
+          {
+            icon: CheckIcon,
+            big: String(delivered.length),
+            small: "Delivered",
+            money: false,
+            tone: "text-success",
+            tile: "border-success/30 bg-success/10 text-success",
+          },
+          {
+            icon: BoltIcon,
+            big: formatNgn(totalSpent),
+            small: "Total spent",
+            money: true,
+            tone: "text-gold",
+            tile: "border-gold/30 bg-gold/10 text-gold",
+          },
+        ].map(({ icon: Icon, big, small, money, tone, tile }) => (
+          <div key={small} className="card min-w-0 p-3.5 sm:p-4">
+            <span
+              className={`grid h-8 w-8 place-items-center rounded-lg border ${tile}`}
+            >
+              <Icon className="h-4 w-4" />
+            </span>
+            <p
+              className={`mt-2.5 truncate text-lg font-extrabold leading-none tabular-nums sm:text-xl ${tone} ${money ? "money" : ""}`}
+            >
+              {big}
+            </p>
+            <p className="mt-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">
+              {small}
+            </p>
+          </div>
+        ))}
+      </section>
+
+      {/* Wallet hero — subtle orange-to-dark gradient, no glow */}
+      <section className="mt-3 rounded-2xl border border-line bg-[linear-gradient(135deg,rgba(249,115,22,0.16)_0%,#161211_58%)] p-5 sm:p-6">
+        <div className="flex items-start justify-between gap-3">
+          <p className="text-[11px] font-extrabold uppercase tracking-[.18em] text-accent">
+            Wallet balance
+          </p>
+          <Link
+            href="/account/wallet"
+            className="inline-flex min-h-11 items-center gap-1 text-[13px] font-bold text-muted transition-colors duration-150 hover:text-accent"
+          >
+            History <ArrowRightIcon className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+        <p className="mt-1 truncate text-[34px] font-extrabold leading-none tracking-tight text-cream sm:text-4xl">
+          {!wallet || wallet.setupPending ? (
+            "Being set up"
+          ) : (
+            <BalanceCountUp balanceKobo={wallet.balanceKobo} />
+          )}
+        </p>
+        <p className="mt-2 text-[13px] leading-relaxed text-muted">
+          {!wallet || wallet.setupPending
+            ? "Wallet top-ups are on the way — Paystack checkout works as normal."
+            : "Top up once, then pay for orders in one tap at checkout."}
+        </p>
+        <div className="mt-5 grid grid-cols-2 gap-2.5 sm:flex">
+          <Link
+            href="/account/wallet#top-up"
+            className="btn-primary px-5 py-3 sm:min-w-36"
+          >
+            Top up
+          </Link>
+          <Link href="/shop" className="btn-ghost px-5 py-3 sm:min-w-36">
+            Pay with wallet
+          </Link>
         </div>
       </section>
 
-      {/* Wallet summary */}
-      <Link
-        href="/account/wallet"
-        className="card group mt-4 flex items-center gap-4 p-5 transition duration-150 hover:border-flame-500/50 sm:p-6"
-      >
-        <span className="avatar-orb grid h-12 w-12 shrink-0 place-items-center">
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="square"
-            strokeLinejoin="miter"
-            className="h-6 w-6"
-            aria-hidden="true"
-          >
-            <path d="M3 7a2 2 0 0 1 2-2h13a1 1 0 0 1 1 1v2" />
-            <path d="M3 7v10a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2z" />
-            <path d="M16.5 14h.01" strokeWidth="2.5" />
-          </svg>
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-[11px] font-extrabold uppercase tracking-[.18em] text-flame-400">
-            My wallet
-          </span>
-          <span className="money mt-0.5 block truncate text-[22px] font-extrabold leading-tight text-white">
-            {!wallet || wallet.setupPending
-              ? "Being set up"
-              : formatKobo(wallet.balanceKobo)}
-          </span>
-          <span className="block text-[13px] text-zinc-500">
-            {!wallet || wallet.setupPending
-              ? "Wallet top-ups are on the way — Paystack checkout works as normal."
-              : "Top up once, then pay for orders in one tap at checkout."}
-          </span>
-        </span>
-        <span className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-flame-500/40 bg-flame-500/12 px-3.5 py-2 text-[13px] font-extrabold text-flame-200 transition duration-150 group-hover:bg-flame-500/20">
-          Open wallet{" "}
-          <ArrowRightIcon className="h-4 w-4" />
-        </span>
-      </Link>
-
       <div className="mt-8 flex items-end justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-[22px] font-extrabold tracking-tight text-white">
-            <ReceiptIcon className="h-5 w-5 text-flame-400" /> My purchases
+          <h2 className="flex items-center gap-2 text-[22px] font-extrabold tracking-tight text-cream">
+            <ReceiptIcon className="h-5 w-5 text-accent" /> My purchases
           </h2>
-          <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
+          <p className="mt-1 text-[13px] leading-relaxed text-muted">
             Every order on your account lives here. Tap one to re-open its
             delivery.
           </p>
         </div>
-        <p className="hidden shrink-0 items-center gap-1 text-[12px] font-bold text-flame-300 sm:inline-flex">
+        <p className="hidden shrink-0 items-center gap-1 text-[12px] font-bold text-success sm:inline-flex">
           <BoltIcon className="h-3.5 w-3.5" /> Instant delivery
         </p>
       </div>
 
       <div className="mt-4">
         {loadError ? (
-          <div className="card p-6 text-sm leading-relaxed text-zinc-400">
+          <div className="card p-6 text-sm leading-relaxed text-muted">
             We could not load your orders right now. Please refresh in a moment
             — your delivered accounts are also in your email.
           </div>

@@ -10,7 +10,7 @@ export function AdminLogin() {
   return (
     <div className="mx-auto max-w-md py-16">
       <form
-        className="card space-y-4 p-8"
+        className="card space-y-4 p-6 sm:p-8"
         onSubmit={async (e) => {
           e.preventDefault();
           const res = await fetch("/api/admin/login", {
@@ -25,24 +25,31 @@ export function AdminLogin() {
           }
         }}
       >
-        <h1 className="text-2xl font-extrabold">Admin login</h1>
-        <p className="text-sm text-zinc-500">
+        <p className="eyebrow">Admin</p>
+        <h1 className="text-2xl font-extrabold tracking-tight text-cream">Admin login</h1>
+        <p className="text-sm text-muted">
           Enter the admin password (<code>ADMIN_PASSWORD</code>). On the live
           site, admin stays disabled until that is set in Netlify environment
           variables.
         </p>
-        <input
-          type="password"
+        <div>
+          <label htmlFor="admin-password" className="label mb-2 block">
+            Password
+          </label>
+          <input
+            id="admin-password"
+            type="password"
           required
           autoComplete="current-password"
           aria-label="Admin password"
           className="input"
           placeholder="Admin password"
           value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </div>
         {error && (
-          <p role="alert" className="text-sm font-semibold text-red-400">
+          <p role="alert" className="text-sm font-semibold text-error">
             {error}
           </p>
         )}
@@ -61,7 +68,7 @@ export function AddStockForm({ products }: { products: Product[] }) {
   const router = useRouter();
   return (
     <form
-      className="card space-y-4 p-6"
+      className="card space-y-4 p-5 sm:p-6"
       onSubmit={async (e) => {
         e.preventDefault();
         setMsg("");
@@ -78,11 +85,16 @@ export function AddStockForm({ products }: { products: Product[] }) {
         } else setMsg(`${json.error}`);
       }}
     >
-      <h2 className="text-lg font-extrabold">
+      <h2 className="text-lg font-extrabold tracking-tight text-cream">
         Add stock (accounts to auto-deliver)
       </h2>
-      <select
-        className="input"
+      <div>
+        <label htmlFor="stock-variant" className="label mb-2 block">
+          Product plan
+        </label>
+        <select
+          id="stock-variant"
+          className="input"
         value={variantId}
         onChange={(e) => setVariantId(e.target.value)}
       >
@@ -95,8 +107,14 @@ export function AddStockForm({ products }: { products: Product[] }) {
             ))}
           </optgroup>
         ))}
-      </select>
-      <textarea
+        </select>
+      </div>
+      <div>
+        <label htmlFor="stock-secrets" className="label mb-2 block">
+          Accounts to deliver
+        </label>
+        <textarea
+          id="stock-secrets"
         required
         rows={6}
         className="input font-mono text-base"
@@ -105,14 +123,15 @@ export function AddStockForm({ products }: { products: Product[] }) {
         placeholder={
           "Paste accounts here. Separate each account with a line containing only ---\n\nEmail: buyer1@example.com\nPassword: xxxxx\n---\nEmail: buyer2@example.com\nPassword: yyyyy"
         }
-      />
-      <p className="text-xs text-zinc-500">
+        />
+      </div>
+      <p className="text-xs leading-relaxed text-muted">
         Each block becomes one sellable item, delivered to the buyer's email +
         order page automatically after payment. One single-line code per line
         also works.
       </p>
       {msg && (
-        <p role="status" className="text-sm font-semibold">
+        <p role="status" className="rounded-lg border border-line bg-raised px-4 py-3 text-sm font-semibold text-cream">
           {msg}
         </p>
       )}

@@ -67,42 +67,52 @@ export default async function ProductPage({
 
   return (
     <div className="pt-5 sm:pt-7">
-      <nav className="text-[13px] text-zinc-500" aria-label="Breadcrumb">
+      <nav className="text-[13px] text-[#B8ABA3]" aria-label="Breadcrumb">
         <Link
           href="/shop"
-          className="font-semibold hover:text-flame-300"
+          className="inline-flex min-h-11 items-center font-semibold hover:text-[#FDBA74]"
         >
           Shop
         </Link>
-        <span className="mx-2 text-zinc-700">/</span>
+        <span className="mx-2 text-[#2A2320]">/</span>
         <Link
-          href={`/shop?cat=${encodeURIComponent(product.category)}`}
-          className="font-semibold hover:text-flame-300"
+          href={`/shop?category=${encodeURIComponent(product.category)}`}
+          className="inline-flex min-h-11 items-center font-semibold hover:text-[#FDBA74]"
         >
           {product.category}
         </Link>
-        <span className="mx-2 text-zinc-700">/</span>
-        <span className="font-semibold text-zinc-200">{product.name}</span>
+        <span className="mx-2 text-[#2A2320]">/</span>
+        <span className="font-semibold text-[#F7F2EE]">{product.name}</span>
       </nav>
 
       <div className="mt-4 grid gap-5 lg:grid-cols-2 lg:gap-8">
         <div>
           <div
-            className={`relative grid h-60 place-items-center rounded-xl border border-[#2a231c] sm:h-80 ${solidFor(product.name)}`}
+            className={`relative grid aspect-[16/10] w-full place-items-center overflow-hidden rounded-[16px] border border-[#2A2320] sm:aspect-[4/3] ${solidFor(product.name)}`}
           >
             <ProductTile
               name={product.name}
               size="lg"
-              className="relative h-28 w-28 bg-[#090807] text-5xl border border-[#645647]"
+              className="relative h-28 w-28 rounded-[16px] border-[#2A2320] bg-[#0B0908] text-5xl"
             />
-            {product.badge && (
-              <span className="absolute left-4 top-4 rounded-lg bg-[#070605] px-3 py-1 text-[10px] font-extrabold uppercase tracking-wide text-white border border-[#645647]">
+            {product.featured && (
+              <span className="badge absolute left-4 top-4 rounded-full border border-[#F5B544]/40 bg-[#0B0908]/80 px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-[#F5B544]">
+                Popular
+              </span>
+            )}
+            {product.badge && !product.featured && (
+              <span className="badge absolute left-4 top-4 rounded-full border border-[#2A2320] bg-[#0B0908]/80 px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-[#F7F2EE]">
                 {product.badge}
               </span>
             )}
-            {totalStock > 0 && (
-              <span className="instant-pill absolute right-4 top-4 bg-[#090807] text-white border-[#645647]">
-                <BoltIcon className="h-3 w-3" /> Instant · {totalStock} in stock
+            {totalStock > 0 ? (
+              <span className="badge absolute bottom-4 left-4 inline-flex items-center gap-1 rounded-full border border-[#34D399]/40 bg-[#0B0908]/80 px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-[#34D399]">
+                <BoltIcon className="h-3 w-3" /> Instant delivery · {totalStock}{" "}
+                in stock
+              </span>
+            ) : (
+              <span className="badge absolute bottom-4 left-4 rounded-full border border-[#2A2320] bg-[#0B0908]/80 px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-[#B8ABA3]">
+                Sold out
               </span>
             )}
           </div>
@@ -117,10 +127,10 @@ export default async function ProductPage({
             ].map(({ icon: Icon, label }) => (
               <div
                 key={label}
-                className="card px-2 py-3.5 hover:border-[#7d3f1a]"
+                className="card rounded-[16px] border-[#2A2320] [background:#161211] px-2 py-3.5 shadow-none"
               >
-                <Icon className="mx-auto h-5 w-5 text-flame-400" />
-                <p className="mt-1.5 text-xs font-bold text-zinc-300">
+                <Icon className="mx-auto h-5 w-5 text-[#F97316]" />
+                <p className="mt-1.5 text-xs font-bold text-[#F7F2EE]">
                   {label}
                 </p>
               </div>
@@ -129,11 +139,11 @@ export default async function ProductPage({
         </div>
 
         <div>
-          <p className="eyebrow">{product.category}</p>
-          <h1 className="mt-1.5 text-[32px] font-extrabold leading-tight tracking-tight text-white sm:text-4xl">
+          <p className="eyebrow text-[11px] font-bold uppercase tracking-[.2em] text-[#F5B544]">{product.category}</p>
+          <h1 className="mt-1.5 font-display text-[32px] font-bold leading-tight tracking-tight text-[#F7F2EE] sm:text-4xl">
             {product.name}
           </h1>
-          <p className="mt-2 leading-relaxed text-zinc-400">
+          <p className="mt-2 leading-relaxed text-[#B8ABA3]">
             {product.tagline}
           </p>
           <div className="mt-5">
@@ -143,7 +153,7 @@ export default async function ProductPage({
             target="_blank"
             rel="noreferrer"
             href={whatsappLink(`Hi! I have a question about ${product.name}.`)}
-            className="mt-3.5 block text-center text-sm font-bold text-flame-400 hover:text-flame-300"
+            className="mt-3.5 flex min-h-11 items-center justify-center text-center text-sm font-bold text-[#F97316] hover:text-[#FDBA74]"
           >
             Ask on WhatsApp ({WHATSAPP_DISPLAY}) before buying
           </a>
@@ -151,22 +161,22 @@ export default async function ProductPage({
       </div>
 
       <section className="mt-10 grid gap-3.5 lg:grid-cols-2">
-        <div className="card p-6">
-          <h2 className="text-lg font-extrabold tracking-tight text-white">
+        <div className="card rounded-[16px] border-[#2A2320] [background:#161211] p-6 shadow-none">
+          <h2 className="section-title font-display text-lg font-bold tracking-tight text-[#F7F2EE]">
             About this product
           </h2>
-          <p className="mt-3 text-sm leading-relaxed text-zinc-400">
+          <p className="mt-3 text-sm leading-relaxed text-[#B8ABA3]">
             {product.description}
           </p>
           {product.features.length > 0 && (
             <>
-              <h3 className="mt-5 text-sm font-extrabold text-white">
+              <h3 className="mt-5 font-display text-sm font-bold text-[#F7F2EE]">
                 What you get
               </h3>
-              <ul className="mt-2.5 space-y-2 text-sm text-zinc-400">
+              <ul className="mt-2.5 space-y-2 text-sm text-[#B8ABA3]">
                 {product.features.map((f) => (
                   <li key={f} className="flex gap-2">
-                    <CheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-flame-400" />{" "}
+                    <CheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#F97316]" />{" "}
                     {f}
                   </li>
                 ))}
@@ -174,23 +184,23 @@ export default async function ProductPage({
             </>
           )}
         </div>
-        <div className="card p-6">
-          <h2 className="text-lg font-extrabold tracking-tight text-white">
+        <div className="card rounded-[16px] border-[#2A2320] [background:#161211] p-6 shadow-none">
+          <h2 className="section-title font-display text-lg font-bold tracking-tight text-[#F7F2EE]">
             Delivery &amp; warranty
           </h2>
-          <ul className="mt-3 space-y-3.5 text-sm leading-relaxed text-zinc-400">
+          <ul className="mt-3 space-y-3.5 text-sm leading-relaxed text-[#B8ABA3]">
             <li className="flex gap-2.5">
-              <BoltIcon className="mt-0.5 h-4 w-4 shrink-0 text-flame-400" />
+              <BoltIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#F97316]" />
               <span>
-                <b className="font-bold text-white">Instant delivery</b> —{" "}
+                <b className="font-bold text-[#F7F2EE]">Instant delivery</b> —{" "}
                 {product.deliveryNote} Also shown on your order page and in My
                 purchases. Delivery is by email + order page only.
               </span>
             </li>
             <li className="flex gap-2.5">
-              <ShieldIcon className="mt-0.5 h-4 w-4 shrink-0 text-flame-400" />
+              <ShieldIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#F97316]" />
               <span>
-                <b className="font-bold text-white">
+                <b className="font-bold text-[#F7F2EE]">
                   {product.warrantyDays}-day replacement warranty
                 </b>{" "}
                 — if it stops working within the warranty period, we replace it
@@ -199,16 +209,16 @@ export default async function ProductPage({
               </span>
             </li>
             <li className="flex gap-2.5">
-              <LockIcon className="mt-0.5 h-4 w-4 shrink-0 text-flame-400" />
+              <LockIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#F97316]" />
               <span>
-                <b className="font-bold text-white">Secure checkout</b> — card
+                <b className="font-bold text-[#F7F2EE]">Secure checkout</b> — card
                 or bank transfer through Paystack.
               </span>
             </li>
             <li className="flex gap-2.5">
-              <PackageIcon className="mt-0.5 h-4 w-4 shrink-0 text-flame-400" />
+              <PackageIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#F97316]" />
               <span>
-                <b className="font-bold text-white">Track anytime</b> — view
+                <b className="font-bold text-[#F7F2EE]">Track anytime</b> — view
                 your delivery again from My purchases, or on the Track Order
                 page with your order ID + email.
               </span>
@@ -219,10 +229,10 @@ export default async function ProductPage({
 
       {fallback.length > 0 && (
         <section className="mt-12">
-          <h2 className="text-[22px] font-extrabold tracking-tight text-white">
+          <h2 className="section-title font-display text-[22px] font-bold tracking-tight text-[#F7F2EE]">
             You may also like
           </h2>
-          <div className="mt-4 grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4">
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             {fallback.map((p) => (
               <ProductCard
                 key={p.slug}

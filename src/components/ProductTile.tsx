@@ -1,19 +1,37 @@
 /**
- * Brand tile: product initials on a rich two-stop gradient.
- * Deterministic per product name so colours stay stable.
- * Small static gradients are safe on Chrome Android; the ghosting
- * culprits were viewport-size glow stacks and whole-page layers.
+ * Brand tile: product initials on a quiet raised panel with a
+ * deterministic accent. Premium-fintech treatment — dark surface,
+ * hairline border, coloured initials only (no saturated gradient
+ * blocks, no glow/blur: Chrome Android safe).
  */
-const GRADIENTS = [
-  "bg-gradient-to-br from-flame-500 to-flame-700",
-  "bg-gradient-to-br from-rose-500 to-rose-700",
-  "bg-gradient-to-br from-violet-500 to-violet-800",
-  "bg-gradient-to-br from-blue-500 to-blue-800",
-  "bg-gradient-to-br from-teal-500 to-teal-700",
-  "bg-gradient-to-br from-fuchsia-500 to-fuchsia-800",
-  "bg-gradient-to-br from-amber-500 to-amber-700",
-  "bg-gradient-to-br from-indigo-500 to-indigo-800",
+const ACCENTS = [
+  "text-[#F97316]",
+  "text-[#F5B544]",
+  "text-[#34D399]",
+  "text-[#7DD3FC]",
+  "text-[#C4B5FD]",
+  "text-[#FDA4AF]",
+  "text-[#5EEAD4]",
+  "text-[#FDBA74]",
 ];
+
+/** Subtle dark washes for large tile panels (product hero, card art). */
+const PANELS = [
+  "bg-gradient-to-br from-[#2A1A0E] via-[#1E1917] to-[#161211]",
+  "bg-gradient-to-br from-[#2A2110] via-[#1E1917] to-[#161211]",
+  "bg-gradient-to-br from-[#12241C] via-[#1E1917] to-[#161211]",
+  "bg-gradient-to-br from-[#12202B] via-[#1E1917] to-[#161211]",
+  "bg-gradient-to-br from-[#201A2E] via-[#1E1917] to-[#161211]",
+  "bg-gradient-to-br from-[#2A161C] via-[#1E1917] to-[#161211]",
+  "bg-gradient-to-br from-[#102422] via-[#1E1917] to-[#161211]",
+  "bg-gradient-to-br from-[#2A1E12] via-[#1E1917] to-[#161211]",
+];
+
+function hash(name: string): number {
+  let h = 0;
+  for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return h;
+}
 
 export function initials(name: string): string {
   const words = name
@@ -25,10 +43,12 @@ export function initials(name: string): string {
   return (words[0][0] + words[1][0]).toUpperCase();
 }
 
+export function accentFor(name: string): string {
+  return ACCENTS[hash(name) % ACCENTS.length];
+}
+
 export function solidFor(name: string): string {
-  let h = 0;
-  for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return GRADIENTS[h % GRADIENTS.length];
+  return PANELS[hash(name) % PANELS.length];
 }
 
 /** Back-compat aliases (older imports). */
@@ -46,14 +66,14 @@ export default function ProductTile({
 }) {
   const dims =
     size === "lg"
-      ? "h-24 w-24 rounded-xl text-4xl"
+      ? "h-24 w-24 rounded-[16px] text-4xl"
       : size === "sm"
-        ? "h-10 w-10 rounded-md text-[13px]"
-        : "h-14 w-14 rounded-lg text-lg";
+        ? "h-10 w-10 rounded-[10px] text-[13px]"
+        : "h-14 w-14 rounded-[12px] text-lg";
   return (
     <span
       aria-hidden="true"
-      className={`grid shrink-0 place-items-center font-extrabold tracking-tight text-white shadow-card ${dims} ${solidFor(name)} ${className}`}
+      className={`grid shrink-0 place-items-center border border-[#2A2320] bg-[#1E1917] font-display font-bold tracking-tight ${accentFor(name)} ${dims} ${className}`}
     >
       <span>{initials(name)}</span>
     </span>

@@ -18,30 +18,10 @@ import {
   SearchIcon,
   ShieldIcon,
   UserIcon,
+  WalletIcon,
   XIcon,
 } from "./icons";
 import LogoMark from "./LogoMark";
-
-/* Wallet glyph in the same 1.5px square-cap style as ./icons (kept
- local so this slice does not need to touch the shared icon set). */
-function WalletIcon({ className = "h-5 w-5" }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="square"
-      strokeLinejoin="miter"
-      className={className}
-      aria-hidden="true"
-    >
-      <path d="M3 7a2 2 0 0 1 2-2h13v3" />
-      <path d="M3 7v10a2 2 0 0 0 2 2h16a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1H5a2 2 0 0 1-2-1z" />
-      <circle cx="17" cy="14" r="1.2" fill="currentColor" stroke="none" />
-    </svg>
-  );
-}
 
 function Logo({ onClick }: { onClick?: () => void }) {
   return (
@@ -52,8 +32,8 @@ function Logo({ onClick }: { onClick?: () => void }) {
       aria-label={`${SITE_NAME} home`}
     >
       <LogoMark />
-      <span className="text-[17px] font-extrabold tracking-tight text-white">
-        Digit<span className="bg-gradient-to-r from-flame-400 to-amber-400 bg-clip-text text-transparent">Socialz</span>
+      <span className="font-display text-[17px] font-bold tracking-tight text-cream">
+        Digit<span className="text-accent">Socialz</span>
       </span>
     </Link>
   );
@@ -172,7 +152,7 @@ export default function Header() {
       {/* Sticky at every width with a SOLID background. Never add
  backdrop blur here: blurring content scrolling under sticky
  chrome was a proven Chrome Android ghosting culprit. */}
-      <header className="sticky top-0 z-40 border-b border-white/[.07] bg-[#0b0908] shadow-card">
+      <header className="sticky top-0 z-40 border-b border-line bg-surface">
         <div className="mx-auto flex h-[60px] max-w-7xl items-center gap-2.5 px-3.5 sm:gap-4 sm:px-6">
           <button
             type="button"
@@ -192,7 +172,7 @@ export default function Header() {
             className="relative mx-2 hidden min-w-0 flex-1 md:block"
             role="search"
           >
-            <SearchIcon className="pointer-events-none absolute left-4 top-[13px] h-[18px] w-[18px] text-zinc-500" />
+            <SearchIcon className="pointer-events-none absolute left-4 top-[15px] h-[18px] w-[18px] text-faint" />
             <input
               type="search"
               autoComplete="off"
@@ -201,7 +181,7 @@ export default function Header() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search CapCut, ChatGPT, Netflix, Canva…"
               aria-label="Search products"
-              className="h-11 w-full rounded-lg border border-[#2a231c] bg-[#14110e] pl-11 pr-4 text-base text-white placeholder-zinc-400 outline-none focus:border-[#a95522] focus:bg-[#181410]"
+              className="h-12 w-full rounded-lg border border-line bg-raised pl-11 pr-4 text-base text-cream outline-none transition duration-150 placeholder:text-faint focus:border-accent focus:shadow-ring"
             />
           </form>
 
@@ -219,12 +199,15 @@ export default function Header() {
                 key={n.href}
                 href={n.href}
                 aria-current={isActive(n.href) ? "page" : undefined}
-                className={`inline-flex min-h-11 items-center rounded-lg px-3.5 py-2 text-sm font-semibold ${
+                className={`relative inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition duration-150 ${
                   isActive(n.href)
-                    ? "bg-[#1a1611] text-white"
-                    : "text-zinc-400 hover:text-white"
+                    ? "bg-raised text-cream"
+                    : "text-muted hover:bg-raised hover:text-cream"
                 }`}
               >
+                {isActive(n.href) && (
+                  <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent" />
+                )}
                 {n.label}
               </Link>
             ))}
@@ -244,7 +227,7 @@ export default function Header() {
               <Link
                 href="/account"
                 title={email}
-                className="inline-flex h-11 items-center gap-2 rounded-lg border border-[#2a231c] bg-[#14110e] pl-1.5 pr-3.5 text-sm font-semibold text-white hover:border-[#934a1e] "
+                className="inline-flex h-11 items-center gap-2 rounded-lg border border-line bg-raised pl-1.5 pr-3.5 text-sm font-semibold text-cream transition duration-150 hover:border-accent/60"
               >
                 <span className="avatar-orb grid h-7 w-7 place-items-center text-[11px]">
                   {email.slice(0, 1).toUpperCase()}
@@ -258,13 +241,13 @@ export default function Header() {
               <>
                 <Link
                   href="/login"
-                  className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-[#332a21] bg-[#14110e] px-4 text-sm font-bold text-white hover:border-[#a95522] "
+                  className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-line bg-raised px-4 text-sm font-semibold text-cream transition duration-150 hover:border-accent/60"
                 >
                   <UserIcon className="h-4 w-4" /> Log in
                 </Link>
                 <Link
                   href="/signup"
-                  className="hidden h-11 items-center rounded-xl bg-gradient-to-br from-flame-500 to-flame-700 px-4 text-sm font-extrabold text-white shadow-flame transition-transform duration-150 active:scale-95 sm:inline-flex"
+                  className="hidden h-11 items-center rounded-lg bg-accent px-4 text-sm font-bold text-on-accent transition duration-150 hover:bg-accent-strong active:scale-[.98] sm:inline-flex"
                 >
                   Register
                 </Link>
@@ -277,7 +260,7 @@ export default function Header() {
             >
               <BagIcon className="h-5 w-5" />
               {count > 0 && (
-                <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-flame-600 px-1 text-[11px] font-black text-white">
+                <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-bold text-on-accent">
                   {count}
                 </span>
               )}
@@ -288,7 +271,7 @@ export default function Header() {
         {/* Mobile search */}
         <div className="px-3.5 pb-3 md:hidden">
           <form onSubmit={submitSearch} className="relative" role="search">
-            <SearchIcon className="pointer-events-none absolute left-4 top-[13px] h-[18px] w-[18px] text-zinc-500" />
+            <SearchIcon className="pointer-events-none absolute left-4 top-[15px] h-[18px] w-[18px] text-faint" />
             <input
               type="search"
               autoComplete="off"
@@ -297,7 +280,7 @@ export default function Header() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search CapCut, ChatGPT, Netflix…"
               aria-label="Search products"
-              className="h-11 w-full rounded-lg border border-[#2a231c] bg-[#14110e] pl-11 pr-4 text-base text-white placeholder-zinc-400 outline-none focus:border-[#a95522]"
+              className="h-12 w-full rounded-lg border border-line bg-raised pl-11 pr-4 text-base text-cream outline-none transition duration-150 placeholder:text-faint focus:border-accent focus:shadow-ring"
             />
           </form>
         </div>
@@ -317,7 +300,7 @@ export default function Header() {
             onClick={() => setDrawer(false)}
             className="absolute inset-0 animate-fade bg-black/70"
           />
-          <aside className="absolute inset-y-0 left-0 flex w-[86vw] max-w-[340px] animate-drawer flex-col overflow-y-auto border-r border-white/[.08] bg-coal p-5 shadow-pop">
+          <aside className="absolute inset-y-0 left-0 flex w-[86vw] max-w-[340px] animate-drawer flex-col overflow-y-auto border-r border-line bg-raised p-5 shadow-pop">
             <div className="flex items-center justify-between">
               <Logo onClick={() => setDrawer(false)} />
               <button
@@ -331,16 +314,16 @@ export default function Header() {
               </button>
             </div>
 
-            <div className="hero-card mt-6 p-5">
-              <p className="relative inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[.16em] text-flame-300">
+            <div className="mt-6 rounded-xl border border-line bg-surface p-5">
+              <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[.16em] text-accent">
                 <BoltIcon className="h-3.5 w-3.5" /> Automatic delivery
               </p>
-              <p className="relative mt-2 text-xl font-extrabold leading-tight tracking-tight text-white">
+              <p className="mt-2 font-display text-xl font-bold leading-tight tracking-tight text-cream">
                 Naira prices.
                 <br />
                 Logins without the wait.
               </p>
-              <p className="relative mt-1.5 text-[13px] leading-relaxed text-zinc-400">
+              <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
                 Pay by card or transfer; your details arrive by email and stay
                 in your purchases.
               </p>
@@ -353,33 +336,33 @@ export default function Header() {
                   href={href}
                   onClick={() => setDrawer(false)}
                   aria-current={isActive(href) ? "page" : undefined}
-                  className={`flex items-center gap-3 rounded-2xl px-3.5 py-3 text-[15px] font-semibold ${
+                  className={`relative flex items-center gap-3 rounded-lg px-3.5 py-3 text-[15px] font-semibold transition duration-150 ${
                     isActive(href)
-                      ? "bg-[#29160b] text-white border border-[#5a2d14]"
-                      : "text-zinc-300 hover:bg-[#16130f] hover:text-white"
+                      ? "border border-line bg-surface text-cream"
+                      : "border border-transparent text-muted hover:bg-surface hover:text-cream"
                   }`}
                 >
                   <Icon
-                    className={`h-5 w-5 ${isActive(href) ? "text-flame-400" : "text-zinc-500"}`}
+                    className={`h-5 w-5 ${isActive(href) ? "text-accent" : "text-faint"}`}
                   />
                   <span className="flex-1">{label}</span>
                   {href === "/cart" && count > 0 && (
-                    <span className="grid h-5 min-w-5 place-items-center rounded-full bg-flame-500 px-1 text-[11px] font-black text-white">
+                    <span className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-bold text-on-accent">
                       {count}
                     </span>
                   )}
-                  <ChevronRightIcon className="h-4 w-4 text-zinc-600" />
+                  <ChevronRightIcon className="h-4 w-4 text-faint" />
                 </Link>
               ))}
               <a
                 href={whatsappLink("Hi Digit Socialz! I need support.")}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center gap-3 rounded-2xl px-3.5 py-3 text-[15px] font-semibold text-zinc-300 hover:bg-[#16130f] hover:text-white"
+                className="flex items-center gap-3 rounded-lg border border-transparent px-3.5 py-3 text-[15px] font-semibold text-muted transition duration-150 hover:bg-surface hover:text-cream"
               >
-                <HeadsetIcon className="h-5 w-5 text-zinc-500" />
+                <HeadsetIcon className="h-5 w-5 text-faint" />
                 <span className="flex-1">Help &amp; support</span>
-                <ChevronRightIcon className="h-4 w-4 text-zinc-600" />
+                <ChevronRightIcon className="h-4 w-4 text-faint" />
               </a>
             </nav>
 
@@ -388,41 +371,41 @@ export default function Header() {
                 <Link
                   href="/account"
                   onClick={() => setDrawer(false)}
-                  className="flex items-center gap-3 rounded-3xl border border-[#2a231c] bg-[#14110e] p-4 hover:border-[#7d3f1a]"
+                  className="flex items-center gap-3 rounded-xl border border-line bg-surface p-4 transition duration-150 hover:border-accent/60"
                 >
                   <span className="avatar-orb grid h-11 w-11 shrink-0 place-items-center text-base">
                     {email.slice(0, 1).toUpperCase()}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-bold text-white">
+                    <span className="block truncate text-sm font-semibold text-cream">
                       {email}
                     </span>
-                    <span className="block text-xs text-zinc-500">
+                    <span className="block text-xs text-muted">
                       Purchases, deliveries &amp; wallet
                     </span>
                   </span>
-                  <ChevronRightIcon className="h-4 w-4 shrink-0 text-zinc-500" />
+                  <ChevronRightIcon className="h-4 w-4 shrink-0 text-faint" />
                 </Link>
               ) : (
                 <div className="grid grid-cols-2 gap-2.5">
                   <Link
                     href="/login"
                     onClick={() => setDrawer(false)}
-                    className="btn-ghost py-3"
+                    className="btn-secondary"
                   >
                     Log in
                   </Link>
                   <Link
                     href="/signup"
                     onClick={() => setDrawer(false)}
-                    className="btn-primary py-3"
+                    className="btn-primary"
                   >
                     Register
                   </Link>
                 </div>
               )}
-              <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-[11px] font-medium text-zinc-500">
-                <ShieldIcon className="h-3.5 w-3.5 text-flame-400" />
+              <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-[11px] font-medium text-muted">
+                <ShieldIcon className="h-3.5 w-3.5 text-accent" />
                 Secure Paystack checkout · Replacement warranty
               </p>
             </div>
@@ -433,23 +416,23 @@ export default function Header() {
       {/* Mobile bottom tab bar */}
       <nav
         aria-label="Mobile"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[.08] bg-[#100e0c] pb-[env(safe-area-inset-bottom)] shadow-pop md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         <div className="grid grid-cols-5">
           {tabs.map(({ href, label, icon: Icon, badge, external }) => {
             const active = !external && isActive(href);
             const cls = `relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 py-2.5 text-[10px] font-bold transition-colors duration-150 ${
-              active ? "text-flame-400" : "text-zinc-400"
+              active ? "text-accent" : "text-muted"
             }`;
             const inner = (
               <>
                 {active && (
-                  <span className="absolute top-0 h-1 w-9 rounded-full bg-gradient-to-r from-flame-400 to-amber-400" />
+                  <span aria-hidden="true" className="absolute top-0 h-[3px] w-9 rounded-full bg-accent" />
                 )}
                 <span className="relative">
                   <Icon className="h-[22px] w-[22px]" />
                   {badge ? (
-                    <span className="absolute -right-2.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-flame-500 px-0.5 text-[9px] font-black text-white">
+                    <span className="absolute -right-2.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-0.5 text-[9px] font-bold text-on-accent">
                       {badge}
                     </span>
                   ) : null}

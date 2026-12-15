@@ -32,14 +32,18 @@ export default async function ShopPage() {
     <Suspense
       fallback={
         <div className="pt-8" aria-label="Loading shop">
-          <div className="skeleton h-9 w-72 max-w-full rounded-2xl" />
-          <div className="skeleton mt-5 h-12 rounded-lg" />
-          <div className="mt-6 grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4">
+          <div className="skeleton h-9 w-72 max-w-full rounded-[12px]" />
+          <div className="skeleton mt-5 h-12 rounded-[12px]" />
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="card space-y-3 p-4">
-                <div className="skeleton h-10 w-10 rounded-xl" />
+              <div
+                key={i}
+                className="card space-y-3 rounded-[16px] border-[#2A2320] [background:#161211] p-3 shadow-none"
+              >
+                <div className="skeleton aspect-[16/10] w-full rounded-[12px]" />
                 <div className="skeleton h-4 w-3/4" />
                 <div className="skeleton h-6 w-20" />
+                <div className="skeleton h-11 w-full rounded-[12px]" />
               </div>
             ))}
           </div>

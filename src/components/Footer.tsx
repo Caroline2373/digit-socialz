@@ -4,30 +4,30 @@ import { BoltIcon, ChatIcon, ShieldIcon } from "./icons";
 import LogoMark from "./LogoMark";
 
 export default function Footer() {
-  const head = "text-sm font-extrabold tracking-tight text-white";
-  const list = "mt-3.5 space-y-2.5 text-sm text-zinc-400";
-  const link = " hover:text-flame-300";
+  const head = "font-display text-sm font-bold tracking-tight text-cream";
+  const list = "mt-3.5 space-y-2.5 text-sm text-muted";
+  const link = "transition duration-150 hover:text-accent";
   return (
-    <footer className="mt-16 border-t border-[#221d17] bg-coal">
+    <footer className="mt-16 border-t border-line bg-surface">
       <div className="mx-auto grid max-w-7xl gap-10 px-3.5 py-12 sm:px-6 sm:grid-cols-2 lg:grid-cols-5">
         <div>
           <p className="flex items-center gap-2">
             <LogoMark />
-            <span className="text-[17px] font-extrabold tracking-tight text-white">
-              Digit<span className="text-flame-400">Socialz</span>
+            <span className="font-display text-[17px] font-bold tracking-tight text-cream">
+              Digit<span className="text-accent">Socialz</span>
             </span>
           </p>
-          <p className="mt-3.5 max-w-xs text-sm leading-relaxed text-zinc-400">
+          <p className="mt-3.5 max-w-xs text-sm leading-relaxed text-muted">
             A Nigerian shelf for AI, editing, design and streaming accounts. Pay
             in naira; your login is delivered automatically and kept in your
             account.
           </p>
           <p className="mt-4 flex flex-wrap gap-2 text-[11px] font-bold">
-            <span className="inline-flex items-center gap-1 rounded-lg bg-[#29160b] px-2.5 py-1 text-flame-300 border border-[#5a2d14]">
+            <span className="badge badge-accent">
               <BoltIcon className="h-3 w-3" /> Automatic delivery
             </span>
-            <span className="inline-flex items-center gap-1 rounded-lg bg-[#16130f] px-2.5 py-1 text-zinc-300 border border-[#332a21]">
-              <ShieldIcon className="h-3 w-3 text-flame-400" /> Warranty
+            <span className="badge">
+              <ShieldIcon className="h-3 w-3 text-accent" /> Warranty
               included
             </span>
           </p>
@@ -141,8 +141,8 @@ export default function Footer() {
           </ul>
         </div>
       </div>
-      <div className="border-t border-[#221d17] pb-20 md:pb-0">
-        <p className="mx-auto max-w-7xl px-3.5 py-4 text-xs text-zinc-400 sm:px-6">
+      <div className="border-t border-line pb-20 md:pb-0">
+        <p className="mx-auto max-w-7xl px-3.5 py-4 text-xs text-muted sm:px-6">
           © {new Date().getFullYear()} {SITE_NAME}. All product names and brands
           belong to their respective owners.
         </p>
@@ -152,7 +152,7 @@ export default function Footer() {
         target="_blank"
         rel="noreferrer"
         aria-label={`Chat with ${SITE_NAME} support on WhatsApp (${WHATSAPP_DISPLAY})`}
-        className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-40 grid h-12 w-12 animate-pop place-items-center rounded-full bg-gradient-to-br from-[#2fe673] to-[#1da851] text-white shadow-pop transition-transform duration-150 active:scale-90 md:bottom-6 md:right-6"
+        className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-40 grid h-12 w-12 place-items-center rounded-full bg-[#25D366] text-[#052E16] shadow-lift transition duration-150 active:scale-95 md:bottom-6 md:right-6"
       >
         <ChatIcon className="h-6 w-6" />
       </a>

@@ -51,16 +51,16 @@ export default function DeliveryBox({
   }
 
   return (
-    <div className="rounded-xl border border-[#5a2d14] bg-[#1d110a] p-4">
+    <div className="rounded-2xl border border-line bg-raised p-4 sm:p-5">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm font-extrabold text-white">{title}</p>
+        <p className="text-sm font-extrabold text-cream">{title}</p>
         <button
           type="button"
           onClick={copy}
           className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-extrabold ${
             copied
-              ? "bg-flame-600 text-white"
-              : "bg-white text-zinc-950 hover:bg-flame-500 hover:text-white"
+              ? "bg-success text-[#06251B]"
+              : "bg-accent text-on-accent hover:bg-[#EA580C]"
           }`}
         >
           {copied ? (
@@ -78,9 +78,9 @@ export default function DeliveryBox({
         aria-label={`${title} login details`}
         onClick={(e) => e.currentTarget.select()}
         onFocus={(e) => e.currentTarget.select()}
-        className="mt-3 w-full resize-none rounded-2xl border border-[#332a21] bg-[#080706] px-3.5 py-3 font-mono text-base leading-relaxed sm:text-[13px] text-flame-100 outline-none focus:border-[#a95522]"
+        className="mt-3 w-full resize-none rounded-lg border border-line bg-base px-3.5 py-3 font-mono text-base leading-relaxed text-cream outline-none transition-colors duration-150 focus:border-accent sm:text-[13px]"
       />
-      <p className="mt-2 text-xs text-zinc-500">
+      <p className="mt-2 text-xs text-muted">
         Tap the box to select all, or use Copy. Keep these details private.
       </p>
     </div>

@@ -215,13 +215,13 @@ export default function ProductManager({
     );
 
   return (
-    <section className="card mt-6 p-6">
+    <section className="card mt-6 p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-extrabold">
-            🛍Products & prices (admin-managed)
+          <h2 className="text-lg font-extrabold tracking-tight text-cream">
+            Products & prices (admin-managed)
           </h2>
-          <p className="mt-1 text-sm text-zinc-500">
+          <p className="mt-1 text-sm text-muted">
             Add products, change prices, hide or feature items — changes appear
             in the shop immediately. New plans start with 0 stock; add accounts
             with the stock form below.
@@ -238,7 +238,7 @@ export default function ProductManager({
         </button>
       </div>
       {msg && (
-        <p className="mt-4 rounded-xl bg-[#12100d] px-4 py-3 text-sm font-semibold">
+        <p className="mt-4 rounded-lg border border-line bg-raised px-4 py-3 text-sm font-semibold text-cream">
           {msg}
         </p>
       )}
@@ -247,7 +247,7 @@ export default function ProductManager({
         {products.map((p) => (
           <div
             key={p.slug}
-            className={`rounded-2xl border border-[#2a231c] p-4 ${p.active ? "" : ""}`}
+            className={`rounded-2xl border border-line bg-base/40 p-4 ${p.active ? "" : "opacity-70"}`}
           >
             <div className="flex flex-wrap items-center gap-3">
               <span
@@ -256,20 +256,20 @@ export default function ProductManager({
                 {p.emoji}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="font-bold">
+                <p className="font-bold text-cream">
                   {p.name}{" "}
                   {!p.active && (
-                    <span className="rounded-lg bg-[#261110] px-2 py-0.5 text-[11px] font-bold text-red-400">
+                    <span className="badge status-error inline-flex items-center rounded-full border border-error/30 bg-error/10 px-2 py-0.5 text-[11px] font-bold text-error">
                       HIDDEN
                     </span>
                   )}{" "}
                   {p.featured && (
-                    <span className="rounded-lg bg-[#241b0c] px-2 py-0.5 text-[11px] font-bold text-amber-300">
+                    <span className="badge status-pending inline-flex items-center rounded-full border border-gold/30 bg-gold/10 px-2 py-0.5 text-[11px] font-bold text-gold">
                       FEATURED
                     </span>
                   )}
                 </p>
-                <p className="text-xs text-zinc-500">
+                <p className="text-xs text-muted">
                   {p.category} · /product/{p.slug}
                 </p>
               </div>
@@ -286,7 +286,7 @@ export default function ProductManager({
                   disabled={busy}
                   onClick={() => toggle(p, "featured")}
                 >
-                  {p.featured ? "Unfeature" : "★ Feature"}
+                  {p.featured ? "Unfeature" : "Feature"}
                 </button>
                 <button
                   className="btn-ghost px-3 py-1.5"
@@ -296,7 +296,7 @@ export default function ProductManager({
                   {p.active ? "Deactivate" : "Activate"}
                 </button>
                 <button
-                  className="rounded-xl border border-[#7a3530] bg-[#261110] px-3 py-1.5 font-semibold text-red-200"
+                  className="inline-flex min-h-11 items-center rounded-lg border border-error/30 bg-error/10 px-3 py-1.5 font-semibold text-error transition-colors duration-150 hover:bg-error/20"
                   disabled={busy}
                   onClick={() => remove(p)}
                 >
@@ -308,21 +308,21 @@ export default function ProductManager({
               {p.variants.map((v) => (
                 <span
                   key={v.id}
-                  className={`rounded-lg px-2.5 py-1 font-semibold ${v.active ? "bg-[#16130f]" : "bg-[#12100d] text-zinc-500 line-through"}`}
+                  className={`money rounded-full border border-line px-2.5 py-1 font-semibold ${v.active ? "bg-raised text-cream/85" : "bg-base text-muted line-through"}`}
                 >
                   {v.label}: {formatNgn(v.priceNgn)}
                   {v.compareAtNgn
                     ? ` (was ${formatNgn(v.compareAtNgn)})`
                     : ""}{" "}
                   · stock {stock[v.id] ?? 0}
-                  {(stock[v.id] ?? 0) <= 2 && v.active ? " ⚠" : ""}
+                  {(stock[v.id] ?? 0) <= 2 && v.active ? " (low)" : ""}
                 </span>
               ))}
             </div>
           </div>
         ))}
         {products.length === 0 && (
-          <p className="text-zinc-500">
+          <p className="text-muted">
             No products yet — click “New product” to add your first one.
           </p>
         )}
@@ -331,13 +331,13 @@ export default function ProductManager({
       {draft && (
         <form
           onSubmit={save}
-          className="mt-6 space-y-4 rounded-2xl border border-[#7d3f1a] bg-[#1d110a] p-5"
+          className="mt-6 space-y-4 rounded-2xl border border-line bg-raised p-5"
         >
-          <h3 className="text-lg font-extrabold">
+          <h3 className="text-lg font-extrabold tracking-tight text-cream">
             {draft.slug ? `Edit ${draft.name}` : "New product"}
           </h3>
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="text-sm font-bold">
+            <label className="text-sm font-bold text-cream">
               Product name *
               <input
                 required
@@ -347,7 +347,7 @@ export default function ProductManager({
                 onChange={(e) => set({ name: e.target.value })}
               />
             </label>
-            <label className="text-sm font-bold">
+            <label className="text-sm font-bold text-cream">
               Category *
               <input
                 required
@@ -365,11 +365,11 @@ export default function ProductManager({
             </label>
           </div>
           {draft.slug && (
-            <p className="text-xs text-zinc-500">
+            <p className="text-xs text-muted">
               Link: /product/{draft.slug} (fixed, so shared links never break)
             </p>
           )}
-          <label className="block text-sm font-bold">
+          <label className="block text-sm font-bold text-cream">
             Tagline
             <input
               className="input mt-1.5"
@@ -378,7 +378,7 @@ export default function ProductManager({
               onChange={(e) => set({ tagline: e.target.value })}
             />
           </label>
-          <label className="block text-sm font-bold">
+          <label className="block text-sm font-bold text-cream">
             Description
             <textarea
               rows={3}
@@ -387,7 +387,7 @@ export default function ProductManager({
               onChange={(e) => set({ description: e.target.value })}
             />
           </label>
-          <label className="block text-sm font-bold">
+          <label className="block text-sm font-bold text-cream">
             What you get (one per line)
             <textarea
               rows={4}
@@ -397,7 +397,7 @@ export default function ProductManager({
             />
           </label>
           <div className="grid gap-4 sm:grid-cols-3">
-            <label className="text-sm font-bold">
+            <label className="text-sm font-bold text-cream">
               Emoji
               <input
                 className="input mt-1.5"
@@ -405,7 +405,7 @@ export default function ProductManager({
                 onChange={(e) => set({ emoji: e.target.value })}
               />
             </label>
-            <label className="text-sm font-bold">
+            <label className="text-sm font-bold text-cream">
               Card colour
               <select
                 className="input mt-1.5"
@@ -419,7 +419,7 @@ export default function ProductManager({
                 ))}
               </select>
             </label>
-            <label className="text-sm font-bold">
+            <label className="text-sm font-bold text-cream">
               Badge (optional)
               <input
                 className="input mt-1.5"
@@ -428,7 +428,7 @@ export default function ProductManager({
                 onChange={(e) => set({ badge: e.target.value })}
               />
             </label>
-            <label className="text-sm font-bold">
+            <label className="text-sm font-bold text-cream">
               Warranty (days)
               <input
                 type="number"
@@ -438,7 +438,7 @@ export default function ProductManager({
                 onChange={(e) => set({ warrantyDays: e.target.value })}
               />
             </label>
-            <label className="text-sm font-bold">
+            <label className="text-sm font-bold text-cream">
               Rating (0–5)
               <input
                 type="number"
@@ -450,7 +450,7 @@ export default function ProductManager({
                 onChange={(e) => set({ rating: e.target.value })}
               />
             </label>
-            <label className="text-sm font-bold">
+            <label className="text-sm font-bold text-cream">
               Sales count shown
               <input
                 type="number"
@@ -461,7 +461,7 @@ export default function ProductManager({
               />
             </label>
           </div>
-          <label className="block text-sm font-bold">
+          <label className="block text-sm font-bold text-cream">
             Delivery info
             <input
               className="input mt-1.5"
@@ -490,7 +490,7 @@ export default function ProductManager({
 
           <div>
             <div className="flex items-center justify-between">
-              <h4 className="font-extrabold">Plans & prices (₦) *</h4>
+              <h4 className="font-extrabold text-cream">Plans & prices (₦) *</h4>
               <button
                 type="button"
                 className="btn-ghost px-3 py-1.5 text-sm"
@@ -516,9 +516,9 @@ export default function ProductManager({
               {draft.variants.map((v, i) => (
                 <div
                   key={i}
-                  className="grid items-end gap-2 rounded-xl border border-[#2a231c] p-3 sm:grid-cols-[1fr_90px_120px_120px_auto]"
+                  className="grid items-end gap-2 rounded-2xl border border-line bg-surface p-3 sm:grid-cols-[1fr_90px_120px_120px_auto]"
                 >
-                  <label className="text-xs font-bold text-zinc-500">
+                  <label className="text-xs font-bold text-cream/85">
                     Plan label
                     <input
                       required
@@ -528,7 +528,7 @@ export default function ProductManager({
                       onChange={(e) => setVariant(i, { label: e.target.value })}
                     />
                   </label>
-                  <label className="text-xs font-bold text-zinc-500">
+                  <label className="text-xs font-bold text-cream/85">
                     Days
                     <input
                       type="number"
@@ -540,7 +540,7 @@ export default function ProductManager({
                       }
                     />
                   </label>
-                  <label className="text-xs font-bold text-zinc-500">
+                  <label className="text-xs font-bold text-cream/85">
                     Price ₦ *
                     <input
                       required
@@ -555,7 +555,7 @@ export default function ProductManager({
                       }
                     />
                   </label>
-                  <label className="text-xs font-bold text-zinc-500">
+                  <label className="text-xs font-bold text-cream/85">
                     Was ₦ (optional)
                     <input
                       type="number"
@@ -570,7 +570,7 @@ export default function ProductManager({
                     />
                   </label>
                   <div className="flex items-center gap-2 pb-1 text-xs font-semibold">
-                    <span className="text-zinc-500">
+                    <span className="text-muted">
                       stock {v.id ? (stock[v.id] ?? 0) : 0}
                     </span>
                     <label className="flex items-center gap-1">
@@ -586,7 +586,7 @@ export default function ProductManager({
                     <button
                       type="button"
                       aria-label="Remove plan"
-                      className="text-red-400"
+                      className="text-error"
                       onClick={() =>
                         set({
                           variants: draft.variants.filter((_, n) => n !== i),
@@ -599,7 +599,7 @@ export default function ProductManager({
                 </div>
               ))}
             </div>
-            <p className="mt-2 text-xs text-zinc-500">
+            <p className="mt-2 text-xs text-muted">
               Removing a plan also removes its unsold stock. Price changes apply
               to new orders immediately.
             </p>

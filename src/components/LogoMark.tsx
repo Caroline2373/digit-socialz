@@ -1,10 +1,9 @@
 /**
- * Digit Socialz "D" brand orb: glowing, bevelled, 3D.
- * All depth is painted with layered gradients + shadows on this
- * one small element (see .logo-mark in globals.css) — no blur
- * filters, no backdrop layers, no infinite animation, so it is
- * safe on Chrome Android. Decorative: the wordmark beside it
- * (and the link's aria-label) carries the name.
+ * Digit Socialz "D" orb: restrained premium mark — one simple
+ * orange gradient, a thin ring, one small shadow, dark letter
+ * (see .logo-mark in globals.css). No glow halo, no gloss, no
+ * animation. Decorative: the wordmark beside it (and the link's
+ * aria-label) carries the name.
  */
 export default function LogoMark({
   className = "h-9 w-9 text-[15px]",

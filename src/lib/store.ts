@@ -199,6 +199,7 @@ const rowToProduct = (r: any): Product => ({
   warrantyDays: r.warranty_days ?? 30,
   deliveryNote: r.delivery_note ?? "Delivered to your email instantly after payment.",
   active: r.active !== false, featured: r.featured === true,
+  ...(r.created_at ? { createdAt: r.created_at } : {}),
   variants: [...(r.variants ?? [])]
     .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
     .map(rowToVariant),

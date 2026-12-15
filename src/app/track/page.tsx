@@ -49,18 +49,18 @@ export default function TrackPage() {
   return (
     <div className="mx-auto max-w-2xl py-10 sm:py-14">
       <div className="text-center">
-        <span className="mx-auto grid h-14 w-14 place-items-center rounded-lg bg-flame-600 text-white">
+        <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl border border-accent/30 bg-accent/10 text-accent">
           <PackageIcon className="h-7 w-7" />
         </span>
-        <h1 className="mt-5 text-3xl font-extrabold tracking-tight text-white">
+        <h1 className="mt-5 text-3xl font-extrabold tracking-tight text-cream">
           Track your order
         </h1>
-        <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-zinc-400 sm:text-base">
+        <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted sm:text-base">
           Enter your order ID and the email you paid with to view your delivery
           again. Logged-in customers can also find every order in{" "}
           <Link
             href="/account"
-            className="font-extrabold text-flame-400 hover:text-flame-300"
+            className="font-extrabold text-accent hover:text-accent"
           >
             My purchases
           </Link>
@@ -87,7 +87,7 @@ export default function TrackPage() {
             value={orderId}
             onChange={(e) => setOrderId(e.target.value)}
           />
-          <p id="tr-id-help" className="mt-1.5 text-xs text-zinc-400">
+          <p id="tr-id-help" className="mt-1.5 text-xs text-muted">
             From your delivery email or order page, e.g. ORD-AB12CD.
           </p>
         </div>
@@ -114,14 +114,14 @@ export default function TrackPage() {
         {error && (
           <div
             role="alert"
-            className="rounded-2xl border border-[#6b2d28] bg-[#261110] px-4 py-3 text-sm font-semibold text-red-300"
+            className="rounded-2xl border border-error/30 bg-error/10 px-4 py-3 text-sm font-semibold text-error"
           >
             <p>{error}</p>
-            <p className="mt-2 font-medium text-zinc-300">
+            <p className="mt-2 font-medium text-cream/85">
               Check the order ID and email match your payment, or find it in{" "}
               <Link
                 href="/account"
-                className="font-bold text-flame-300 underline underline-offset-4 hover:text-flame-200"
+                className="font-bold text-success underline underline-offset-4 hover:text-cream"
               >
                 My purchases
               </Link>{" "}
@@ -130,7 +130,7 @@ export default function TrackPage() {
                 href={whatsappLink("Hi Digit Socialz! I can't find my order.")}
                 target="_blank"
                 rel="noreferrer"
-                className="font-bold text-flame-300 underline underline-offset-4 hover:text-flame-200"
+                className="font-bold text-success underline underline-offset-4 hover:text-cream"
               >
                 WhatsApp support ({WHATSAPP_DISPLAY})
               </a>
@@ -148,30 +148,32 @@ export default function TrackPage() {
       {result && (
         <div className="card mt-4 p-5 sm:p-6" aria-live="polite">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="font-mono text-sm font-extrabold text-white">
+            <p className="font-mono text-sm font-extrabold text-cream">
               {result.id}
             </p>
             <span
-              className={`rounded-lg px-3 py-1 text-xs font-extrabold capitalize border ${
+              className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-extrabold capitalize ${
                 result.status === "delivered"
-                  ? "bg-[#2e190c] text-flame-300 border-[#673416]"
-                  : "bg-[#241b0c] text-amber-300 border-[#5f4a1e]"
+                  ? "badge status-success border border-success/30 bg-success/10 text-success"
+                  : "badge status-pending border border-gold/30 bg-gold/10 text-gold"
               }`}
             >
               {result.status.replace(/_/g, " ")}
             </span>
           </div>
-          <p className="mt-1.5 text-sm text-zinc-500">
+          <p className="mt-1.5 text-sm text-muted">
             {new Date(result.createdAt).toLocaleString("en-NG")} ·{" "}
-            {formatNgn(result.totalNgn)}
+            <span className="money font-bold text-cream">
+              {formatNgn(result.totalNgn)}
+            </span>
           </p>
-          <ul className="mt-4 space-y-1.5 border-t border-[#26201a] pt-4 text-sm text-zinc-300">
+          <ul className="mt-4 space-y-1.5 border-t border-line pt-4 text-sm text-cream/85">
             {result.items.map((i, n) => (
               <li key={n} className="flex justify-between gap-3">
                 <span>
                   {i.productName} · {i.variantLabel}
                 </span>
-                <span className="text-zinc-500">× {i.qty}</span>
+                <span className="money shrink-0 text-muted">× {i.qty}</span>
               </li>
             ))}
           </ul>
@@ -187,10 +189,10 @@ export default function TrackPage() {
             </div>
           )}
           {result.status !== "delivered" && (
-            <p className="mt-5 rounded-2xl bg-[#12100d] px-4 py-3 text-sm leading-relaxed text-zinc-400 border border-[#26201a]">
+            <p className="mt-5 rounded-2xl bg-base px-4 py-3 text-sm leading-relaxed text-muted border border-line">
               Not delivered yet. If you have paid, give it a minute, then{" "}
               <a
-                className="font-extrabold text-flame-400 hover:text-flame-300"
+                className="font-extrabold text-accent hover:text-accent"
                 target="_blank"
                 rel="noreferrer"
                 href={whatsappLink(

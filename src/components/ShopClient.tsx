@@ -4,7 +4,23 @@ import { useSearchParams } from "next/navigation";
 import type { Product } from "@/lib/types";
 import { minPrice } from "@/lib/data";
 import ProductCard from "./ProductCard";
-import { BoltIcon, SearchIcon, SlidersIcon, XIcon } from "./icons";
+import {
+  BoltIcon,
+  EyeIcon,
+  GridIcon,
+  PackageIcon,
+  SearchIcon,
+  SlidersIcon,
+  SparklesIcon,
+  XIcon,
+} from "./icons";
+
+const CATEGORY_ICONS: Record<string, typeof SparklesIcon> = {
+  "AI Tools": SparklesIcon,
+  Editing: BoltIcon,
+  Design: GridIcon,
+  Streaming: EyeIcon,
+};
 
 export default function ShopClient({
   products,
@@ -18,7 +34,7 @@ export default function ShopClient({
     [products],
   );
   const params = useSearchParams();
-  const paramCat = params.get("cat");
+  const paramCat = params.get("category") ?? params.get("cat");
   const paramQ = params.get("q") ?? "";
   const [cat, setCat] = useState(
     paramCat && categories.includes(paramCat) ? paramCat : "All",
@@ -78,11 +94,14 @@ export default function ShopClient({
     <div className="pt-5 sm:pt-7">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-[28px] font-extrabold tracking-tight text-white sm:text-4xl">
-            The <span className="text-flame-400">shelf</span>
+          <p className="eyebrow text-[11px] font-bold uppercase tracking-[.2em] text-[#F5B544]">
+            Digit Socialz shop
+          </p>
+          <h1 className="section-title mt-1 font-display text-[28px] font-bold tracking-tight text-[#F7F2EE] sm:text-4xl">
+            Browse products
           </h1>
-          <p className="mt-1.5 flex items-center gap-1.5 text-[13px] font-medium text-zinc-500">
-            <BoltIcon className="h-3.5 w-3.5 text-flame-400" />
+          <p className="mt-1.5 flex items-center gap-1.5 text-[13px] font-medium text-[#B8ABA3]">
+            <BoltIcon className="h-3.5 w-3.5 text-[#34D399]" />
             {inStockCount} of {products.length} products in stock · delivered
             automatically after payment
           </p>
@@ -92,12 +111,12 @@ export default function ShopClient({
       {/* Pill search + filter */}
       <div className="mt-5 flex gap-2.5">
         <label className="relative min-w-0 flex-1">
-          <SearchIcon className="pointer-events-none absolute left-4 top-[13px] h-[18px] w-[18px] text-zinc-500" />
+          <SearchIcon className="pointer-events-none absolute left-4 top-[13px] h-[18px] w-[18px] text-[#B8ABA3]" />
           <input
             type="search"
             autoComplete="off"
             enterKeyHint="search"
-            className="h-12 w-full rounded-lg border border-[#2a231c] bg-[#14110e] pl-11 pr-12 text-base text-white placeholder-zinc-400 outline-none focus:border-[#a95522] focus:bg-[#181410]"
+            className="input h-12 w-full rounded-[12px] border-[#2A2320] bg-[#161211] pl-11 pr-12 text-base text-[#F7F2EE] shadow-none placeholder:text-[#B8ABA3] focus:border-[#F97316] focus:shadow-none"
             placeholder="Search CapCut, ChatGPT, Netflix…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -108,7 +127,7 @@ export default function ShopClient({
               type="button"
               aria-label="Clear search"
               onClick={() => setQ("")}
-              className="absolute inset-y-0 right-1 my-auto grid h-11 w-11 place-items-center rounded-lg text-zinc-400 hover:bg-[#181410] hover:text-white"
+              className="absolute inset-y-0 right-1 my-auto grid h-11 w-11 place-items-center rounded-[12px] text-[#B8ABA3] hover:bg-[#1E1917] hover:text-[#F7F2EE] active:scale-[.98]"
             >
               <XIcon className="h-4 w-4" />
             </button>
@@ -119,10 +138,10 @@ export default function ShopClient({
           onClick={() => setFiltersOpen((v) => !v)}
           aria-expanded={filtersOpen}
           aria-controls="shop-filters"
-          className={`inline-flex h-12 shrink-0 items-center gap-2 rounded-lg border px-4 text-sm font-bold ${
+          className={`inline-flex h-12 shrink-0 items-center gap-2 rounded-[12px] border px-4 text-sm font-bold active:scale-[.98] ${
             filtersOpen || inStockOnly || sort !== "featured"
-              ? "border-[#a95522] bg-[#29160b] text-flame-300"
-              : "border-[#2a231c] bg-[#14110e] text-zinc-200 hover:border-[#7d3f1a]"
+              ? "border-[#F97316]/60 bg-[#1E1917] text-[#FDBA74]"
+              : "border-[#2A2320] bg-[#161211] text-[#F7F2EE] hover:border-[#F97316]/60"
           }`}
         >
           <SlidersIcon className="h-[18px] w-[18px]" />
@@ -133,10 +152,10 @@ export default function ShopClient({
       {filtersOpen && (
         <div
           id="shop-filters"
-          className="card mt-3 flex flex-wrap items-center gap-2.5 p-3.5"
+          className="card mt-3 flex flex-wrap items-center gap-2.5 rounded-[16px] border-[#2A2320] [background:#161211] p-3.5 shadow-none"
         >
           <select
-            className="input h-11 w-auto flex-1 rounded-lg py-0 sm:max-w-[220px]"
+            className="input h-11 w-auto flex-1 rounded-[12px] border-[#2A2320] bg-[#0B0908] py-0 text-[#F7F2EE] shadow-none focus:border-[#F97316] focus:shadow-none sm:max-w-[220px]"
             value={sort}
             onChange={(e) => setSort(e.target.value)}
             aria-label="Sort products"
@@ -150,7 +169,7 @@ export default function ShopClient({
             type="button"
             aria-pressed={inStockOnly}
             onClick={() => setInStockOnly((v) => !v)}
-            className={`chip py-2.5 ${inStockOnly ? "chip-active" : ""}`}
+            className={`chip gap-1.5 rounded-full py-2.5 shadow-none active:scale-[.98] ${inStockOnly ? "chip-active border-transparent text-white [background:#F97316]" : "border-[#2A2320] bg-[#1E1917] text-[#B8ABA3] hover:border-[#F97316]/60 hover:text-[#F7F2EE]"}`}
           >
             In stock only
           </button>
@@ -163,7 +182,7 @@ export default function ShopClient({
                 setInStockOnly(false);
                 setSort("featured");
               }}
-              className="inline-flex min-h-11 items-center px-2 text-sm font-bold text-flame-400 hover:text-flame-300"
+              className="inline-flex min-h-11 items-center px-2 text-sm font-bold text-[#F97316] hover:text-[#FDBA74]"
             >
               Clear all
             </button>
@@ -177,20 +196,32 @@ export default function ShopClient({
         role="group"
         aria-label="Filter by category"
       >
-        {categories.map((c) => (
-          <button
-            key={c}
-            onClick={() => setCat(c)}
-            aria-pressed={cat === c}
-            className={`chip ${cat === c ? "chip-active" : ""}`}
-          >
-            {c === "All" ? "All products" : c}
-          </button>
-        ))}
+        {categories.map((c) => {
+          const Icon =
+            c === "All" ? GridIcon : (CATEGORY_ICONS[c] ?? PackageIcon);
+          const active = cat === c;
+          return (
+            <button
+              key={c}
+              onClick={() => setCat(c)}
+              aria-pressed={active}
+              className={`chip gap-2 rounded-full shadow-none active:scale-[.98] ${
+                active
+                  ? "chip-active border-transparent text-white [background:#F97316]"
+                  : "border-[#2A2320] bg-[#161211] text-[#B8ABA3] hover:border-[#F97316]/60 hover:text-[#F7F2EE]"
+              }`}
+            >
+              <Icon
+                className={`h-4 w-4 ${active ? "text-white" : "text-[#F97316]"}`}
+              />
+              {c === "All" ? "All products" : c}
+            </button>
+          );
+        })}
       </div>
 
       <p
-        className="mt-4 text-[13px] font-medium text-zinc-500"
+        className="mt-4 text-[13px] font-medium text-[#B8ABA3]"
         aria-live="polite"
       >
         {results.length} product{results.length === 1 ? "" : "s"}
@@ -199,18 +230,18 @@ export default function ShopClient({
       </p>
 
       {results.length === 0 ? (
-        <div className="card mt-4 px-6 py-14 text-center">
-          <span className="mx-auto grid h-12 w-12 place-items-center rounded-lg bg-[#29160b] text-flame-400 border border-[#4d2712]">
+        <div className="card mt-4 rounded-[16px] border-[#2A2320] [background:#161211] px-6 py-14 text-center shadow-none">
+          <span className="mx-auto grid h-12 w-12 place-items-center rounded-[12px] border border-[#2A2320] bg-[#1E1917] text-[#F97316]">
             <SearchIcon className="h-5 w-5" />
           </span>
-          <p className="mt-4 font-extrabold text-white">
+          <p className="mt-4 font-display font-bold text-[#F7F2EE]">
             No products match your search
           </p>
-          <p className="mt-1 text-sm text-zinc-500">
+          <p className="mt-1 text-sm text-[#B8ABA3]">
             Try a different name or category.
           </p>
           <button
-            className="btn-ghost mt-5"
+            className="btn-secondary btn-ghost mt-5 rounded-[12px] border-[#2A2320] bg-[#1E1917] px-6 py-3 font-bold text-[#F7F2EE] shadow-none hover:border-[#F97316]/60 active:scale-[.98]"
             onClick={() => {
               setQ("");
               setCat("All");
@@ -221,7 +252,7 @@ export default function ShopClient({
           </button>
         </div>
       ) : (
-        <div className="mt-3 grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4">
+        <div className="mt-3 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           {results.map((p) => (
             <ProductCard
               key={p.slug}

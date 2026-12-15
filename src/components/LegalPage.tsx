@@ -17,13 +17,13 @@ export default function LegalPage({
   children: React.ReactNode;
 }) {
   return (
-    <div className="mx-auto max-w-3xl pt-8 sm:pt-12">
+    <div className="mx-auto max-w-3xl pb-4 pt-8 sm:pt-12">
       <p className="eyebrow">{eyebrow}</p>
-      <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+      <h1 className="mt-2 text-[28px] font-extrabold leading-tight tracking-tight text-cream sm:text-4xl">
         {title}
       </h1>
-      <p className="mt-3 text-[15px] leading-relaxed text-zinc-400">{intro}</p>
-      <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-zinc-400">
+      <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-muted">{intro}</p>
+      <p className="mt-4 inline-flex items-center rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-muted">
         Last updated: <time dateTime="2026-12-15">{updated}</time>
       </p>
 
@@ -31,12 +31,12 @@ export default function LegalPage({
         {children}
       </div>
 
-      <div className="card mt-4 flex flex-col items-start gap-4 px-5 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+      <div className="mt-4 flex flex-col items-start gap-4 rounded-2xl border border-line bg-[linear-gradient(135deg,rgba(249,115,22,0.12)_0%,#161211_58%)] px-5 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-8">
         <div>
-          <p className="text-sm font-extrabold text-white">
+          <p className="text-sm font-extrabold text-cream">
             Still have a question?
           </p>
-          <p className="mt-1 text-sm leading-relaxed text-zinc-400">
+          <p className="mt-1 text-sm leading-relaxed text-muted">
             Message us on WhatsApp ({WHATSAPP_DISPLAY}) with your order ID and
             we will help.
           </p>
@@ -53,7 +53,7 @@ export default function LegalPage({
 
       <nav
         aria-label="Legal and company pages"
-        className="mt-6 flex flex-wrap gap-x-5 gap-y-2 pb-4 text-sm font-semibold text-zinc-400"
+        className="mt-4 flex flex-wrap gap-x-5 text-sm font-semibold text-muted"
       >
         {[
           ["/about", "About"],
@@ -65,7 +65,7 @@ export default function LegalPage({
           <Link
             key={href}
             href={href}
-            className=" hover:text-flame-300"
+            className="inline-flex min-h-11 items-center transition-colors duration-150 hover:text-accent"
           >
             {label}
           </Link>
@@ -84,10 +84,10 @@ export function LegalSection({
 }) {
   return (
     <section>
-      <h2 className="text-lg font-extrabold tracking-tight text-white">
+      <h2 className="flex items-center gap-2.5 text-lg font-extrabold tracking-tight text-cream before:h-4 before:w-1 before:rounded-full before:bg-accent before:content-['']">
         {heading}
       </h2>
-      <div className="mt-2.5 space-y-3 text-sm leading-relaxed text-zinc-400 [&_a]:font-semibold [&_a]:text-flame-300 [&_a]:underline-offset-4 [&_a:hover]:underline [&_strong]:font-bold [&_strong]:text-zinc-200">
+      <div className="mt-2.5 space-y-3 text-[15px] leading-[1.75] text-muted [&_a]:font-semibold [&_a]:text-accent [&_a]:underline-offset-4 [&_a:hover]:underline [&_strong]:font-bold [&_strong]:text-cream">
         {children}
       </div>
     </section>
@@ -96,7 +96,7 @@ export function LegalSection({
 
 export function LegalList({ items }: { items: React.ReactNode[] }) {
   return (
-    <ul className="list-disc space-y-1.5 pl-5 marker:text-flame-400">
+    <ul className="list-disc space-y-1.5 pl-5 marker:text-accent">
       {items.map((item, i) => (
         <li key={i}>{item}</li>
       ))}

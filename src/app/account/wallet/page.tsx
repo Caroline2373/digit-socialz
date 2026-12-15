@@ -49,7 +49,7 @@ export default async function WalletPage({
   }
 
   return (
-    <div className="mx-auto max-w-3xl pt-6 sm:pt-8">
+    <div className="mx-auto max-w-3xl pb-16 pt-6 sm:pt-8 md:pb-6">
       <WalletClient
         email={customer.email}
         initialReference={reference}

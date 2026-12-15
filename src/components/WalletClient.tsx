@@ -14,7 +14,7 @@ import {
 } from "./icons";
 
 /**
- * Wallet page client: animated balance, Paystack top-up (quick
+ * Wallet page client: static balance, Paystack top-up (quick
  * amounts + custom), and the transaction ledger. All money decisions
  * happen server-side (/api/wallet*); this only displays and submits.
  * Returning from Paystack with ?reference=wdep_… verifies the
@@ -72,9 +72,9 @@ const STATUS_LABEL: Record<WalletTxn["status"], string> = {
 };
 
 const STATUS_CLASS: Record<WalletTxn["status"], string> = {
-  pending: "bg-[#241b0c] text-amber-300 border-[#5f4a1e]",
-  successful: "bg-[#2e190c] text-flame-300 border-[#673416]",
-  failed: "bg-[#261110] text-red-300 border-[#5c2723]",
+  pending: "badge status-pending border border-gold/30 bg-gold/10 text-gold",
+  successful: "badge status-success border border-success/30 bg-success/10 text-success",
+  failed: "badge status-error border border-error/30 bg-error/10 text-error",
 };
 
 const formatDate = (iso: string) =>
@@ -109,7 +109,7 @@ function WalletIcon({ className = "h-5 w-5" }: { className?: string }) {
 /** Static balance: the old rAF count-up repainted text every frame
  * and, combined with the gradient/shadow card, corrupted tiles on
  * low-end Android while scrolling. Paint once, never animate money. */
-function AnimatedBalance({ balanceKobo }: { balanceKobo: number }) {
+function StaticBalance({ balanceKobo }: { balanceKobo: number }) {
   return <span className="money">{formatKobo(balanceKobo)}</span>;
 }
 
@@ -332,15 +332,15 @@ export default function WalletClient({
   if (loadError && !wallet) {
     return (
       <div className="card p-6 text-center sm:p-8">
-        <span className="mx-auto grid h-12 w-12 place-items-center rounded-lg bg-[#29160b] text-flame-400 border border-[#4d2712]">
+        <span className="mx-auto grid h-12 w-12 place-items-center rounded-lg border border-accent/30 bg-accent/10 text-accent">
           <WalletIcon className="h-6 w-6" />
         </span>
-        <h1 className="mt-4 text-xl font-extrabold tracking-tight text-white">
+        <h1 className="mt-4 text-xl font-extrabold tracking-tight text-cream">
           My wallet
         </h1>
         <p
           role="alert"
-          className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-zinc-400"
+          className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted"
         >
           {loadError}
         </p>
@@ -375,17 +375,17 @@ export default function WalletClient({
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-[28px] font-extrabold tracking-tight text-white sm:text-4xl">
-            <WalletIcon className="h-7 w-7 text-flame-400" /> My wallet
+          <h1 className="flex items-center gap-2 text-[28px] font-extrabold tracking-tight text-cream sm:text-4xl">
+            <WalletIcon className="h-7 w-7 text-accent" /> My wallet
           </h1>
-          <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-zinc-400">
+          <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-muted">
             Top up once, then pay for orders in one tap at checkout — delivery
             is still instant to your email and order page.
           </p>
         </div>
         <Link
           href="/account"
-          className="text-sm font-bold text-zinc-400 hover:text-flame-300"
+          className="text-sm font-bold text-muted hover:text-accent"
         >
           ← My purchases
         </Link>
@@ -396,10 +396,10 @@ export default function WalletClient({
           role={banner.kind === "error" ? "alert" : "status"}
           className={`mt-5 flex items-start gap-2.5 rounded-2xl px-4 py-3.5 text-sm font-semibold border ${
             banner.kind === "success"
-              ? "bg-[#241309] text-flame-200 border-[#5a2d14]"
+              ? "border border-success/30 bg-success/10 text-cream"
               : banner.kind === "pending"
-                ? "bg-[#241b0c] text-amber-200 border-[#5f4a1e]"
-                : "border border-[#6b2d28] bg-[#261110] text-red-300"
+                ? "border border-gold/30 bg-gold/10 text-gold"
+                : "border border-error/30 bg-error/10 text-error"
           }`}
         >
           {banner.kind === "success" ? (
@@ -414,7 +414,7 @@ export default function WalletClient({
       {verifying && (
         <p
           role="status"
-          className="mt-5 rounded-2xl bg-[#14110e] px-4 py-3.5 text-sm font-semibold text-zinc-300 border border-[#332a21]"
+          className="mt-5 rounded-2xl border border-line bg-surface px-4 py-3.5 text-sm font-semibold text-cream/85"
         >
           Confirming your deposit…
         </p>
@@ -422,13 +422,13 @@ export default function WalletClient({
 
       {setupPending ? (
         <section className="card mt-6 p-6 text-center sm:p-8">
-          <span className="mx-auto grid h-14 w-14 place-items-center rounded-lg bg-[#29160b] text-flame-400 border border-[#4d2712]">
+          <span className="mx-auto grid h-14 w-14 place-items-center rounded-lg border border-accent/30 bg-accent/10 text-accent">
             <WalletIcon className="h-7 w-7" />
           </span>
-          <h2 className="mt-4 text-xl font-extrabold tracking-tight text-white">
+          <h2 className="mt-4 text-xl font-extrabold tracking-tight text-cream">
             Wallet is being set up
           </h2>
-          <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-zinc-400">
+          <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted">
             We are putting the finishing touches on wallet payments. You can
             still order as normal and pay securely with Paystack — check back
             here shortly to top up.
@@ -440,15 +440,15 @@ export default function WalletClient({
       ) : (
         <>
           {/* Balance */}
-          <section className="hero-card mt-6 p-6 sm:p-7">
+          <section className="mt-6 rounded-2xl border border-line bg-[linear-gradient(135deg,rgba(249,115,22,0.16)_0%,#161211_58%)] p-6 sm:p-7">
             <div>
-              <p className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.18em] text-flame-300">
+              <p className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.18em] text-accent">
                 <WalletIcon className="h-4 w-4" /> Wallet balance
               </p>
-              <p className="money mt-2 text-[40px] font-black leading-none text-white sm:text-5xl">
-                <AnimatedBalance balanceKobo={balanceKobo} />
+              <p className="money mt-2 text-[40px] font-extrabold leading-none tracking-tight text-cream sm:text-5xl">
+                <StaticBalance balanceKobo={balanceKobo} />
               </p>
-              <p className="mt-2.5 truncate text-sm text-zinc-400">
+              <p className="mt-2.5 truncate text-sm text-muted">
                 {email}
                 {wallet?.demo ? " · Demo wallet (resets on restart)" : ""}
               </p>
@@ -475,16 +475,17 @@ export default function WalletClient({
 
           {/* Deposit */}
           <section
-            className="card mt-4 p-5 sm:p-6"
+            id="top-up"
+            className="card mt-4 scroll-mt-36 p-5 sm:p-6 md:scroll-mt-24"
             aria-labelledby="wallet-deposit-title"
           >
             <h2
               id="wallet-deposit-title"
-              className="text-lg font-extrabold tracking-tight text-white"
+              className="text-lg font-extrabold tracking-tight text-cream"
             >
               Top up your wallet
             </h2>
-            <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
+            <p className="mt-1 text-[13px] leading-relaxed text-muted">
               Pay securely with Paystack (card or bank transfer). Your balance
               updates automatically once the payment is confirmed.
             </p>
@@ -502,7 +503,7 @@ export default function WalletClient({
                       type="button"
                       aria-pressed={selected}
                       onClick={() => setAmount(String(quick))}
-                      className={`chip min-h-11 px-2 tabular-nums ${selected ? "chip-active" : ""}`}
+                      className={`chip money min-h-11 px-2 ${selected ? "chip-active" : ""}`}
                     >
                       {formatNgn(quick)}
                     </button>
@@ -515,7 +516,7 @@ export default function WalletClient({
                 </label>
                 <input
                   id="wallet-amount"
-                  className="input mt-1.5 text-[16px] tabular-nums"
+                  className="input money mt-1.5 text-[16px]"
                   type="text"
                   pattern="[0-9]*"
                   inputMode="numeric"
@@ -532,7 +533,7 @@ export default function WalletClient({
                 />
                 <p
                   id="wallet-amount-note"
-                  className="mt-1.5 text-xs text-zinc-400"
+                  className="mt-1.5 text-xs text-muted"
                 >
                   Whole naira, {formatNgn(MIN_DEPOSIT)}–{formatNgn(MAX_DEPOSIT)}{" "}
                   per top-up.
@@ -540,7 +541,7 @@ export default function WalletClient({
                     <>
                       {" "}
                       New balance after top-up:{" "}
-                      <b className="font-bold text-zinc-200">
+                      <b className="money font-bold text-cream">
                         {formatKobo(balanceKobo + amountNgn * 100)}
                       </b>
                     </>
@@ -558,8 +559,8 @@ export default function WalletClient({
                     ? `Top up ${formatNgn(amountNgn)} with Paystack`
                     : "Top up with Paystack"}
               </button>
-              <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs leading-relaxed text-zinc-500">
-                <ShieldIcon className="h-3.5 w-3.5 shrink-0 text-flame-400" />
+              <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs leading-relaxed text-muted">
+                <ShieldIcon className="h-3.5 w-3.5 shrink-0 text-accent" />
                 Wallet money can only be spent in this store and never expires.
               </p>
             </form>
@@ -571,19 +572,19 @@ export default function WalletClient({
       <section className="mt-8" aria-labelledby="wallet-history-title">
         <h2
           id="wallet-history-title"
-          className="flex items-center gap-2 text-[22px] font-extrabold tracking-tight text-white"
+          className="flex items-center gap-2 text-[22px] font-extrabold tracking-tight text-cream"
         >
-          <ReceiptIcon className="h-5 w-5 text-flame-400" /> Wallet history
+          <ReceiptIcon className="h-5 w-5 text-accent" /> Wallet history
         </h2>
         {transactions.length === 0 ? (
           <div className="card mt-4 px-6 py-12 text-center">
-            <span className="mx-auto grid h-12 w-12 place-items-center rounded-lg bg-[#29160b] text-flame-400 border border-[#4d2712]">
+            <span className="mx-auto grid h-12 w-12 place-items-center rounded-lg border border-accent/30 bg-accent/10 text-accent">
               <WalletIcon className="h-6 w-6" />
             </span>
-            <p className="mt-4 font-extrabold text-white">
+            <p className="mt-4 font-extrabold text-cream">
               No wallet activity yet
             </p>
-            <p className="mx-auto mt-1 max-w-sm text-sm leading-relaxed text-zinc-500">
+            <p className="mx-auto mt-1 max-w-sm text-sm leading-relaxed text-muted">
               {setupPending
                 ? "Once the wallet is ready, your deposits and order payments will appear here."
                 : "Top up above and your deposits, order payments and refunds will appear here."}
@@ -598,49 +599,49 @@ export default function WalletClient({
                   <span
                     className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl border ${
                       credit
-                        ? "bg-flame-600 text-white"
-                        : "bg-[#14110e] text-zinc-400 border-[#2a231c]"
+                        ? "border-success/30 bg-success/10 text-success"
+                        : "border-line bg-raised text-muted"
                     }`}
                   >
                     <WalletIcon className="h-5 w-5" />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-2">
-                      <span className="font-extrabold tracking-tight text-white">
+                      <span className="font-extrabold tracking-tight text-cream">
                         {txn.description || TYPE_LABEL[txn.type]}
                       </span>
                       <span
-                        className={`inline-flex rounded-lg px-2.5 py-0.5 text-[11px] font-extrabold border ${STATUS_CLASS[txn.status]}`}
+                        className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${STATUS_CLASS[txn.status]}`}
                       >
                         {STATUS_LABEL[txn.status]}
                       </span>
                     </span>
-                    <span className="mt-0.5 block text-[13px] text-zinc-500">
+                    <span className="mt-0.5 block text-[13px] text-muted">
                       {TYPE_LABEL[txn.type]}
                       {txn.orderCode ? ` · ${txn.orderCode}` : ""} ·{" "}
                       {formatDate(txn.createdAt)}
                     </span>
                   </span>
                   <span
-                    className={`shrink-0 text-right font-extrabold tabular-nums ${
+                    className={`money shrink-0 text-right font-extrabold ${
                       txn.status === "failed"
-                        ? "text-zinc-500 line-through"
+                        ? "text-muted line-through"
                         : credit
-                          ? "text-flame-300"
-                          : "text-white"
+                          ? "text-success"
+                          : "text-cream"
                     }`}
                   >
                     {credit ? "+" : "−"}
                     {formatKobo(Math.abs(txn.amountKobo))}
                     {txn.balanceAfterKobo !== null &&
                     txn.status === "successful" ? (
-                      <span className="block text-[11px] font-semibold text-zinc-500 no-underline">
+                      <span className="money block text-[11px] font-semibold text-muted no-underline">
                         Balance {formatKobo(txn.balanceAfterKobo)}
                       </span>
                     ) : null}
                   </span>
                   {txn.orderCode ? (
-                    <ChevronRightIcon className="h-5 w-5 shrink-0 text-zinc-600" />
+                    <ChevronRightIcon className="h-5 w-5 shrink-0 text-faint" />
                   ) : null}
                 </>
               );
@@ -649,7 +650,7 @@ export default function WalletClient({
                   {txn.orderCode ? (
                     <Link
                       href={`/account/orders/${encodeURIComponent(txn.orderCode)}`}
-                      className="card flex items-center gap-3.5 p-4 hover:border-[#7d3f1a] sm:p-5"
+                      className="card flex items-center gap-3.5 p-4 hover:border-accent/50 sm:p-5"
                     >
                       {row}
                     </Link>
@@ -669,7 +670,7 @@ export default function WalletClient({
               type="button"
               onClick={loadMore}
               disabled={loadingMore}
-              className="btn-ghost px-6 py-3 disabled:bg-[#3a332c] disabled:text-[#a89c90]"
+              className="btn-ghost px-6 py-3 disabled:bg-raised disabled:text-faint"
             >
               {loadingMore ? "Loading…" : "Load older activity"}
             </button>

@@ -2,13 +2,15 @@ import { memo } from "react";
 import Link from "next/link";
 import type { Product } from "@/lib/types";
 import { formatNgn, minPrice } from "@/lib/data";
-import ProductTile from "./ProductTile";
-import { BoltIcon } from "./icons";
+import { accentFor, initials, solidFor } from "./ProductTile";
+import { BoltIcon, LockIcon } from "./icons";
 
 /**
- * Shelf card: brand tile, delivery badge, two-line title, bold price,
- * stock count and a Buy button — compact 2-col on mobile, sharper
- * corners and hard offset shadow per the originality redesign.
+ * Shelf card (premium fintech): consistent 16/10 tile panel with
+ * initials, category, two-line name, bold tabular price and one
+ * clear action. Badges: "Instant delivery" when in stock,
+ * "Popular" only for featured products. Locked (signed-out home
+ * preview) never renders a price — sign-in wall logic unchanged.
  */
 function ProductCard({
   product,
@@ -23,64 +25,82 @@ function ProductCard({
   const inStock = stockCount > 0;
   const href = locked ? "/login?next=/shop" : `/product/${product.slug}`;
   return (
-    <article className="group relative flex animate-rise flex-col rounded-2xl border border-white/[.07] bg-panel p-3.5 shadow-card transition duration-200 hover:border-flame-500/50 sm:p-4 [@media(hover:hover)]:hover:-translate-y-1 [@media(hover:hover)]:hover:shadow-lift">
-      <div className="flex items-start justify-between gap-2">
-        <ProductTile
-          name={product.name}
-          size="sm"
-          className=" "
-        />
-        {inStock ? (
-          <span className="instant-pill">
-            <BoltIcon className="h-3 w-3" /> Instant
-          </span>
-        ) : (
-          <span className="rounded-lg bg-[#16130f] px-2 py-[3px] text-[10px] font-extrabold uppercase tracking-wide text-zinc-500 border border-[#332a21]">
-            Sold out
-          </span>
-        )}
-      </div>
-
+    <article className="card group flex flex-col overflow-hidden rounded-[16px] border-[#2A2320] [background:#161211] p-3 shadow-none transition-colors duration-150 hover:border-[#F97316]/50 sm:p-3.5">
       <Link
         href={href}
-        className="mt-3 block min-w-0"
         aria-label={`${product.name} — ${locked ? "sign in to view" : "view product"}`}
+        className={`relative grid aspect-[16/10] w-full place-items-center overflow-hidden rounded-[12px] border border-[#2A2320] ${solidFor(product.name)}`}
       >
-        <h3 className="line-clamp-2 min-h-[2.6em] text-[15px] font-bold leading-snug tracking-tight text-white group-hover:text-flame-200">
-          {product.name}
-          <span className="font-semibold text-zinc-400">
-            {" "}
-            — {product.tagline}
+        <span
+          aria-hidden="true"
+          className={`font-display text-4xl font-bold tracking-tight sm:text-5xl ${accentFor(product.name)}`}
+        >
+          {initials(product.name)}
+        </span>
+        <span className="absolute left-2 top-2 flex flex-wrap gap-1.5">
+          {product.featured && (
+            <span className="badge inline-flex items-center rounded-full border border-[#F5B544]/40 bg-[#0B0908]/80 px-2 py-[3px] text-[10px] font-bold uppercase tracking-wide text-[#F5B544]">
+              Popular
+            </span>
+          )}
+          {product.badge && !product.featured && (
+            <span className="badge inline-flex items-center rounded-full border border-[#2A2320] bg-[#0B0908]/80 px-2 py-[3px] text-[10px] font-bold uppercase tracking-wide text-[#F7F2EE]">
+              {product.badge}
+            </span>
+          )}
+        </span>
+        {inStock && !locked ? (
+          <span className="badge absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full border border-[#34D399]/40 bg-[#0B0908]/80 px-2 py-[3px] text-[10px] font-bold uppercase tracking-wide text-[#34D399]">
+            <BoltIcon className="h-3 w-3" /> Instant delivery
           </span>
+        ) : !inStock && !locked ? (
+          <span className="badge absolute bottom-2 left-2 inline-flex items-center rounded-full border border-[#2A2320] bg-[#0B0908]/80 px-2 py-[3px] text-[10px] font-bold uppercase tracking-wide text-[#B8ABA3]">
+            Sold out
+          </span>
+        ) : null}
+      </Link>
+
+      <p className="mt-3 truncate text-[11px] font-bold uppercase tracking-[.14em] text-[#B8ABA3]">
+        {product.category}
+      </p>
+      <Link href={href} className="mt-1 block min-w-0">
+        <h3 className="line-clamp-2 min-h-[2.6em] font-display text-[15px] font-bold leading-snug tracking-tight text-[#F7F2EE] group-hover:text-[#FDBA74]">
+          {product.name}
         </h3>
-        <p className="mt-1 truncate text-xs font-medium text-zinc-500">
-          {product.category}
-          {product.badge ? ` · ${product.badge}` : ""}
+        <p className="mt-0.5 line-clamp-1 text-xs text-[#B8ABA3]">
+          {product.tagline}
         </p>
       </Link>
 
-      <div className="mt-auto flex items-end justify-between gap-2 pt-3.5">
-        <div className="min-w-0 leading-none">
-          <p className="text-[17px] font-extrabold tracking-tight text-white">
-            {locked ? "Members' price" : formatNgn(minPrice(product))}
+      <div className="mt-auto pt-3">
+        {locked ? (
+          <p className="flex items-center gap-1.5 text-sm font-bold text-[#F7F2EE]">
+            <LockIcon className="h-4 w-4 text-[#F97316]" /> Members&apos; price
           </p>
-          <p className="mt-1.5 text-[11px] font-medium text-zinc-500">
-            {locked
-              ? "Sign in to view"
-              : inStock
-                ? `${stockCount} in stock`
-                : "Restocking soon"}
+        ) : (
+          <p className="money text-lg font-extrabold leading-none text-[#F7F2EE]">
+            <span className="mr-1 text-[11px] font-semibold uppercase tracking-wide text-[#B8ABA3]">
+              From
+            </span>
+            {formatNgn(minPrice(product))}
           </p>
-        </div>
+        )}
+        <p className="mt-1.5 text-[11px] font-medium text-[#B8ABA3]">
+          {locked
+            ? "Sign in to see price and stock"
+            : inStock
+              ? `${stockCount} in stock · delivered instantly`
+              : "Restocking soon"}
+        </p>
         <Link
           href={href}
-          className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-extrabold ${
-            inStock || locked
-              ? "bg-gradient-to-br from-flame-500 to-flame-700 text-white shadow-flame transition-transform duration-150 active:scale-95"
-              : "pointer-events-none bg-[#181410] text-zinc-500"
-          }`}
+          className={
+            locked || inStock
+              ? "btn-primary mt-3 w-full rounded-[12px] px-4 py-2.5 text-sm shadow-none [background:#F97316] hover:[background:#EA580C] active:scale-[.98]"
+              : "btn-secondary btn-ghost mt-3 w-full rounded-[12px] border-[#2A2320] bg-[#1E1917] px-4 py-2.5 text-sm font-bold text-[#B8ABA3] shadow-none hover:border-[#F97316]/50 hover:text-[#F7F2EE] active:scale-[.98]"
+          }
         >
-          {locked ? "Unlock" : "Buy"}
+          {locked ? "Sign in to view" : inStock ? "View product" : "Sold out — view"}
         </Link>
       </div>
     </article>

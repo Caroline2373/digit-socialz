@@ -5,7 +5,8 @@ export const alt =
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-/** Social share card: dark store background, orange gradient accent, brand + tagline. */
+/** Social share card: warm near-black base, solid surface panel,
+ * one orange accent, restrained orb. No glow. */
 export default function OpenGraphImage() {
   return new ImageResponse(
     <div
@@ -16,42 +17,11 @@ export default function OpenGraphImage() {
         flexDirection: "column",
         justifyContent: "space-between",
         padding: "64px 72px",
-        background: "#080706",
-        color: "#ffffff",
+        background: "#0B0908",
+        color: "#F7F2EE",
         fontFamily: "sans-serif",
-        position: "relative",
-        overflow: "hidden",
       }}
     >
-      {/* Orange gradient glow, top-right */}
-      <div
-        style={{
-          position: "absolute",
-          top: -260,
-          right: -180,
-          width: 640,
-          height: 640,
-          borderRadius: "50%",
-          background:
-            "radial-gradient(circle, rgba(249,93,22,0.55) 0%, rgba(251,191,36,0.18) 45%, rgba(8,7,6,0) 70%)",
-          display: "flex",
-        }}
-      />
-      {/* Orange gradient glow, bottom-left */}
-      <div
-        style={{
-          position: "absolute",
-          bottom: -300,
-          left: -160,
-          width: 560,
-          height: 560,
-          borderRadius: "50%",
-          background:
-            "radial-gradient(circle, rgba(234,67,12,0.35) 0%, rgba(8,7,6,0) 70%)",
-          display: "flex",
-        }}
-      />
-
       <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
         <div
           style={{
@@ -61,15 +31,11 @@ export default function OpenGraphImage() {
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            background:
-              "linear-gradient(145deg, #ffb020 0%, #f95d16 42%, #ea430c 72%, #b92c05 100%)",
-            border: "2px solid rgba(255,214,170,0.65)",
-            boxShadow:
-              "inset 0 2px 0 rgba(255,255,255,0.75), inset 0 -6px 0 rgba(122,32,2,0.55), 0 6px 14px rgba(0,0,0,0.55), 0 0 36px rgba(249,93,22,0.75), 0 0 72px rgba(249,93,22,0.4)",
-            textShadow: "0 2px 0 rgba(122,32,2,0.8)",
+            background: "linear-gradient(145deg, #F97316 0%, #EA580C 100%)",
+            border: "1px solid rgba(247,242,238,0.28)",
             fontSize: 40,
-            fontWeight: 900,
-            color: "#ffffff",
+            fontWeight: 800,
+            color: "#1A0E04",
           }}
         >
           D
@@ -83,7 +49,7 @@ export default function OpenGraphImage() {
           }}
         >
           <span>Digit</span>
-          <span style={{ color: "#fb7c3c" }}>Socialz</span>
+          <span style={{ color: "#F97316" }}>Socialz</span>
         </div>
       </div>
 
@@ -94,10 +60,10 @@ export default function OpenGraphImage() {
             alignItems: "center",
             gap: 14,
             fontSize: 20,
-            fontWeight: 800,
+            fontWeight: 700,
             letterSpacing: 4,
             textTransform: "uppercase",
-            color: "#fb7c3c",
+            color: "#F97316",
           }}
         >
           <div
@@ -105,7 +71,7 @@ export default function OpenGraphImage() {
               width: 44,
               height: 5,
               borderRadius: 999,
-              background: "linear-gradient(90deg, #f95d16, #fbbf24)",
+              background: "#F97316",
               display: "flex",
             }}
           />
@@ -116,19 +82,19 @@ export default function OpenGraphImage() {
             display: "flex",
             flexDirection: "column",
             fontSize: 84,
-            fontWeight: 900,
+            fontWeight: 800,
             lineHeight: 1.04,
             letterSpacing: -2,
           }}
         >
           <span>Accounts in naira.</span>
-          <span style={{ color: "#f95d16" }}>Delivered automatically.</span>
+          <span style={{ color: "#F97316" }}>Delivered automatically.</span>
         </div>
         <div
           style={{
             display: "flex",
             fontSize: 28,
-            color: "#d4d4d8",
+            color: "#B8ABA3",
             lineHeight: 1.4,
           }}
         >
@@ -151,14 +117,14 @@ export default function OpenGraphImage() {
               gap: 10,
               padding: "12px 22px",
               borderRadius: 999,
-              border: "1px solid rgba(249,93,22,0.45)",
-              background: "rgba(249,93,22,0.12)",
+              border: "1px solid #2A2320",
+              background: "#161211",
               fontSize: 21,
-              fontWeight: 700,
-              color: "#fda674",
+              fontWeight: 600,
+              color: "#B8ABA3",
             }}
           >
-            <span style={{ color: "#fb7c3c" }}>✓</span>
+            <span style={{ color: "#F97316" }}>✓</span>
             {label}
           </div>
         ))}

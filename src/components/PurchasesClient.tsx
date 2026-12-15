@@ -27,11 +27,11 @@ const STATUS_LABEL: Record<OrderStatus, string> = {
 };
 
 const STATUS_CLASS: Record<OrderStatus, string> = {
-  pending_payment: "bg-[#241b0c] text-amber-300 border-[#5f4a1e]",
-  paid: "bg-[#0d1a24] text-sky-300 border-[#274b61]",
-  delivered: "bg-[#2e190c] text-flame-300 border-[#673416]",
-  failed: "bg-[#261110] text-red-300 border-[#5c2723]",
-  refunded: "bg-[#181410] text-zinc-300 border-[#332a21]",
+  pending_payment: "badge status-pending border border-gold/30 bg-gold/10 text-gold",
+  paid: "badge status-pending border border-gold/30 bg-gold/10 text-gold",
+  delivered: "badge status-success border border-success/30 bg-success/10 text-success",
+  failed: "badge status-error border border-error/30 bg-error/10 text-error",
+  refunded: "badge border border-line bg-raised text-muted",
 };
 
 type Tab = "all" | "pending" | "completed" | "cancelled";
@@ -106,10 +106,10 @@ export default function PurchasesClient({
           >
             {t.label}
             <span
-              className={`ml-1.5 rounded-lg px-1.5 py-px text-[10px] font-black ${
+              className={`money ml-1.5 rounded-full px-1.5 py-px text-[10px] font-extrabold ${
                 tab === t.key
-                  ? "bg-[#0d0b09] text-white"
-                  : "bg-[#1a1611] text-zinc-400"
+                  ? "bg-base/70 text-cream"
+                  : "bg-raised text-muted"
               }`}
             >
               {counts[t.key] ?? 0}
@@ -120,13 +120,13 @@ export default function PurchasesClient({
 
       {visible.length === 0 ? (
         <div className="card mt-4 px-6 py-14 text-center">
-          <span className="mx-auto grid h-12 w-12 place-items-center rounded-lg bg-[#29160b] text-flame-400 border border-[#4d2712]">
+          <span className="mx-auto grid h-12 w-12 place-items-center rounded-lg border border-accent/30 bg-accent/10 text-accent">
             <ReceiptIcon className="h-5 w-5" />
           </span>
-          <p className="mt-4 font-extrabold text-white">
+          <p className="mt-4 font-extrabold text-cream">
             {orders.length === 0 ? "No purchases yet" : `No ${tab} purchases`}
           </p>
-          <p className="mx-auto mt-1 max-w-sm text-sm leading-relaxed text-zinc-500">
+          <p className="mx-auto mt-1 max-w-sm text-sm leading-relaxed text-muted">
             {orders.length === 0
               ? "When you buy, your orders and delivered accounts will show up here — ready to re-open anytime."
               : "Nothing here yet. Your other purchases are under the other tabs."}
@@ -154,13 +154,15 @@ export default function PurchasesClient({
             <li key={order.id}>
               <Link
                 href={`/account/orders/${encodeURIComponent(order.id)}`}
-                className="card group flex items-center gap-3.5 p-4 hover:border-[#7d3f1a] sm:p-5"
+                className="card group flex items-center gap-3.5 p-4 transition-colors duration-150 hover:border-accent/50 sm:p-5"
               >
                 <span
-                  className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl border ${
+                  className={`grid h-11 w-11 shrink-0 place-items-center rounded-lg border ${
                     order.status === "delivered"
-                      ? "bg-flame-600 text-white border-[#4a3f34]"
-                      : "bg-[#14110e] text-zinc-400 border-[#2a231c]"
+                      ? "border-success/30 bg-success/10 text-success"
+                      : order.status === "failed"
+                        ? "border-error/30 bg-error/10 text-error"
+                        : "border-line bg-raised text-muted"
                   }`}
                 >
                   {order.status === "delivered" ? (
@@ -170,27 +172,25 @@ export default function PurchasesClient({
                   )}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap items-center gap-2">
-                    <span className="font-extrabold tracking-tight text-white">
-                      {order.id}
-                    </span>
-                    <span
-                      className={`inline-flex rounded-lg px-2.5 py-0.5 text-[11px] font-extrabold border ${STATUS_CLASS[order.status]}`}
-                    >
-                      {STATUS_LABEL[order.status]}
-                    </span>
+                  <span className="block truncate font-extrabold tracking-tight text-cream">
+                    {order.summary || order.id}
                   </span>
-                  <span className="mt-0.5 block truncate text-sm text-zinc-400">
-                    {order.summary}
-                  </span>
-                  <span className="mt-0.5 block text-[13px] text-zinc-500">
-                    {formatDate(order.createdAt)} ·{" "}
-                    <span className="money font-extrabold text-zinc-200">
-                      {formatNgn(order.totalNgn)}
-                    </span>
+                  <span className="mt-0.5 block truncate text-[13px] text-muted">
+                    <span className="font-mono">{order.id}</span> ·{" "}
+                    {formatDate(order.createdAt)}
                   </span>
                 </span>
-                <ChevronRightIcon className="h-5 w-5 shrink-0 text-zinc-600 group-hover:text-flame-400" />
+                <span className="shrink-0 text-right">
+                  <span className="money block font-extrabold text-cream">
+                    {formatNgn(order.totalNgn)}
+                  </span>
+                  <span
+                    className={`mt-1.5 inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${STATUS_CLASS[order.status]}`}
+                  >
+                    {STATUS_LABEL[order.status]}
+                  </span>
+                </span>
+                <ChevronRightIcon className="hidden h-5 w-5 shrink-0 text-faint group-hover:text-accent sm:block" />
               </Link>
             </li>
           ))}

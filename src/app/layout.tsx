@@ -1,17 +1,16 @@
 import type { Metadata, Viewport } from "next";
-import { DM_Sans, Space_Grotesk } from "next/font/google";
+import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 
-// Originality redesign font pairing: Space Grotesk for display
-// headings, DM Sans for body/UI (replaces the previous Inter-only set).
-const display = Space_Grotesk({
+// Premium fintech pairing: Plus Jakarta Sans headings, Inter body/UI.
+const display = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  weight: ["500", "600", "700"],
+  weight: ["500", "600", "700", "800"],
   display: "swap",
   variable: "--font-display",
 });
-const body = DM_Sans({
+const body = Inter({
   subsets: ["latin"],
-  weight: ["400", "500", "700", "900"],
+  weight: ["400", "500", "600", "700"],
   display: "swap",
   variable: "--font-body",
 });
@@ -84,7 +83,7 @@ export const viewport: Viewport = {
   // color-scheme meta + theme-color: stop Chrome Android force-dark /
   // auto-darkening mis-rendering the already-dark site (round 3).
   colorScheme: "dark",
-  themeColor: "#080706",
+  themeColor: "#0B0908",
   width: "device-width",
   initialScale: 1,
 };
@@ -96,7 +95,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en-GB" className={`${display.variable} ${body.variable}`}>
-      <body className="flex min-h-dvh flex-col">
+      <body className="flex min-h-dvh flex-col bg-base text-cream">
         {/* Low-end detection before first paint: globals.css turns
  every animation/ off under [data-low-end]. */}
         <script
@@ -107,7 +106,7 @@ export default function RootLayout({
         />
         <a
           href="#main"
-          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-flame-500 focus:px-5 focus:py-2.5 focus:text-sm focus:font-extrabold focus:text-white focus: focus:outline-none"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-accent focus:px-5 focus:py-3 focus:text-sm focus:font-bold focus:text-on-accent focus:outline-none"
         >
           Skip to content
         </a>

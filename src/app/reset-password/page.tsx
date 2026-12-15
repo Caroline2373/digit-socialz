@@ -57,23 +57,23 @@ export default function ResetPasswordPage() {
 
   return (
     <AuthShell>
-      <div className="">
-        <p className="text-[11px] font-black uppercase tracking-[.22em] text-flame-400">
+      <div className="-mx-5 border-y border-line bg-surface px-5 py-7 sm:mx-0 sm:rounded-2xl sm:border sm:p-8">
+        <p className="text-[11px] font-black uppercase tracking-[.22em] text-accent">
           Reset password
         </p>
-        <h1 className="mt-4 text-[42px] font-extrabold leading-[1.05] tracking-tight text-white sm:text-5xl">
-          Set a new <span className="text-flame-400">password.</span>
+        <h1 className="mt-2.5 text-[28px] font-extrabold leading-[1.12] tracking-tight text-cream sm:text-[32px]">
+          Set a new <span className="text-accent">password.</span>
         </h1>
 
         {done ? (
-          <div className="mt-8 rounded-xl border border-[#5a2d14] bg-[#1d110a] p-6 text-center">
-            <span className="mx-auto grid h-14 w-14 place-items-center rounded-lg bg-flame-600 text-white">
+          <div className="mt-8 rounded-2xl border border-line bg-surface p-6 text-center">
+            <span className="mx-auto grid h-14 w-14 place-items-center rounded-lg border border-success/30 bg-success/10 text-success">
               <CheckIcon className="h-6 w-6" />
             </span>
-            <p className="mt-4 text-lg font-extrabold text-white">
+            <p className="mt-4 text-lg font-extrabold text-cream">
               Password updated
             </p>
-            <p className="mt-1.5 text-sm text-zinc-400">
+            <p className="mt-1.5 text-sm text-muted">
               Log in with your new password to continue shopping.
             </p>
             <Link
@@ -84,11 +84,11 @@ export default function ResetPasswordPage() {
             </Link>
           </div>
         ) : checked && !token ? (
-          <div className="mt-8 rounded-xl border border-[#2a231c] bg-[#12100d] p-6 text-center">
-            <p className="font-extrabold text-white">
+          <div className="mt-8 rounded-xl border border-line bg-base p-6 text-center">
+            <p className="font-extrabold text-cream">
               This reset link is invalid or has expired
             </p>
-            <p className="mx-auto mt-1.5 max-w-sm text-sm leading-relaxed text-zinc-400">
+            <p className="mx-auto mt-1.5 max-w-sm text-sm leading-relaxed text-muted">
               Request a fresh link and open it soon after it arrives.
             </p>
             <Link
@@ -103,7 +103,7 @@ export default function ResetPasswordPage() {
             <div>
               <label
                 htmlFor="rp-password"
-                className="mb-2 block text-[13px] font-bold text-zinc-300"
+                className="mb-2 block text-[13px] font-bold text-cream"
               >
                 New password
               </label>
@@ -115,7 +115,7 @@ export default function ResetPasswordPage() {
                   autoComplete="new-password"
                   aria-describedby="rp-password-help"
                   placeholder="At least 8 characters"
-                  className="h-[54px] w-full rounded-2xl border border-[#4a3f34] bg-[#181410] px-4 pr-20 text-base text-white placeholder-zinc-400 outline-none focus:border-[#bf6026] focus:bg-[#181410]"
+                  className="h-[52px] w-full rounded-lg border border-[#3D332E] bg-raised px-4 pr-20 text-base text-cream placeholder-[#8D7F77] outline-none transition-colors duration-150 focus:border-accent focus:shadow-ring"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />
@@ -123,14 +123,14 @@ export default function ResetPasswordPage() {
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute inset-y-0 right-2 my-auto grid h-11 min-h-11 place-items-center rounded-lg px-3 py-1 text-[11px] font-black tracking-wider text-zinc-400 hover:text-flame-300"
+                  className="absolute inset-y-0 right-2 my-auto grid h-11 min-h-11 place-items-center rounded-lg px-3 py-1 text-[11px] font-black tracking-wider text-muted hover:text-accent"
                 >
                   {showPassword ? "HIDE" : "SHOW"}
                 </button>
               </div>
               <p
                 id="rp-password-help"
-                className="mt-2 text-xs leading-relaxed text-zinc-400"
+                className="mt-2 text-xs leading-relaxed text-muted"
               >
                 Use at least 8 characters. This protects your purchases and
                 delivered accounts.
@@ -139,7 +139,7 @@ export default function ResetPasswordPage() {
             {error && (
               <p
                 role="alert"
-                className="rounded-2xl border border-[#6b2d28] bg-[#261110] px-4 py-3 text-sm font-semibold text-red-300"
+                className="rounded-2xl border border-error/30 bg-error/10 px-4 py-3 text-sm font-semibold text-error"
               >
                 {error}
               </p>

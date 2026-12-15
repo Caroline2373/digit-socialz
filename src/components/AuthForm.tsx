@@ -26,7 +26,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
   // form while scrolling. Auth pages render without site chrome (see
   // SiteChrome), so a plain full-height section scrolls naturally.
   return (
-    <div className="relative min-h-[100dvh] w-full bg-ink">
+    <div className="relative min-h-[100dvh] w-full bg-base">
       <div className="relative mx-auto flex min-h-[100dvh] w-full max-w-xl flex-col px-5 py-6 sm:px-8">
         <div className="flex items-center justify-between">
           <Link
@@ -35,13 +35,13 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
             aria-label="Digit Socialz home"
           >
             <LogoMark />
-            <span className="text-[17px] font-extrabold tracking-tight text-white">
-              Digit<span className="text-flame-400">Socialz</span>
+            <span className="text-[17px] font-extrabold tracking-tight text-cream">
+              Digit<span className="text-accent">Socialz</span>
             </span>
           </Link>
           <Link
             href="/"
-            className="inline-flex min-h-11 items-center px-2 text-sm font-bold text-zinc-400 hover:text-white"
+            className="inline-flex min-h-11 items-center px-2 text-sm font-bold text-muted hover:text-cream"
           >
             Back to site
           </Link>
@@ -49,26 +49,26 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
         <div className="flex flex-1 flex-col justify-center py-6">
           {children}
         </div>
-        <p className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 pb-2 text-[11px] font-semibold text-zinc-500">
+        <p className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 pb-2 text-[11px] font-semibold text-muted">
           <span className="inline-flex items-center gap-1.5">
-            <LockIcon className="h-3.5 w-3.5 text-flame-400" /> Secure Paystack
+            <LockIcon className="h-3.5 w-3.5 text-accent" /> Secure Paystack
             payment
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <BoltIcon className="h-3.5 w-3.5 text-flame-400" /> Automatic
+            <BoltIcon className="h-3.5 w-3.5 text-accent" /> Automatic
             delivery
           </span>
           <a
             href={whatsappLink("Hi Digit Socialz! I need support.")}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 hover:text-zinc-300"
+            className="inline-flex items-center gap-1.5 hover:text-cream/85"
           >
-            <HeadsetIcon className="h-3.5 w-3.5 text-flame-400" /> WhatsApp
+            <HeadsetIcon className="h-3.5 w-3.5 text-accent" /> WhatsApp
             support
           </a>
           <span className="inline-flex items-center gap-1.5">
-            <ShieldIcon className="h-3.5 w-3.5 text-flame-400" /> Warranty
+            <ShieldIcon className="h-3.5 w-3.5 text-accent" /> Warranty
             included
           </span>
         </p>
@@ -81,14 +81,14 @@ type Field = "name" | "email" | "phone" | "password" | "turnstile";
 type FieldErrors = Partial<Record<Field, string>>;
 
 const inputCls = (hasError: boolean) =>
-  `h-[54px] w-full rounded-2xl border bg-[#181410] px-4 text-base text-white placeholder-zinc-400 outline-none focus:bg-[#181410] ${
+  `h-[52px] w-full rounded-lg border bg-raised px-4 text-base text-cream placeholder-[#8D7F77] outline-none transition-colors duration-150 focus:border-accent focus:bg-raised focus:shadow-ring ${
     hasError
-      ? "border-[#a84a42] focus:border-red-400"
-      : "border-[#4a3f34] focus:border-[#bf6026]"
+      ? "border-error/60 focus:border-error focus:shadow-[0_0_0_3px_rgba(248,113,113,0.20)]"
+      : "border-[#3D332E]"
   }`;
-const labelCls = "mb-2 block text-[13px] font-bold text-zinc-300";
-const helpCls = "mt-2 text-xs leading-relaxed text-zinc-400";
-const errorCls = "mt-2 text-[13px] font-semibold leading-relaxed text-red-300";
+const labelCls = "mb-2 block text-[13px] font-bold text-cream";
+const helpCls = "mt-2 text-xs leading-relaxed text-muted";
+const errorCls = "mt-2 text-[13px] font-semibold leading-relaxed text-error";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^(\+?234|0)?\d{10}$/;
@@ -133,11 +133,11 @@ function passwordStrength(password: string): {
 }
 
 const STRENGTH_BAR_CLS = [
-  "bg-[#1c1813]",
-  "bg-red-400",
-  "bg-amber-400",
-  "bg-flame-400",
-  "bg-emerald-400",
+  "bg-line",
+  "bg-error",
+  "bg-gold",
+  "bg-accent",
+  "bg-success",
 ];
 
 /* ============================================================
@@ -271,7 +271,7 @@ function TurnstileWidget({
         Security check
       </p>
       {/* Reserve the widget height up front so the form does not jump. */}
-      <div className="relative flex min-h-[65px] w-full items-center justify-center overflow-x-auto rounded-2xl border border-[#2a231c] bg-[#12100d] px-2 py-2">
+      <div className="relative flex min-h-[65px] w-full items-center justify-center overflow-x-auto rounded-lg border border-line bg-base px-2 py-2">
         <div
           ref={containerRef}
           className="w-full"
@@ -279,7 +279,7 @@ function TurnstileWidget({
         />
         {status === "loading" && (
           <p
-            className="absolute inset-0 grid place-items-center text-sm font-semibold text-zinc-400"
+            className="absolute inset-0 grid place-items-center text-sm font-semibold text-muted"
             role="status"
           >
             Loading verification…
@@ -298,7 +298,7 @@ function TurnstileWidget({
             onTokenRef.current(null);
             setRetryCount((c) => c + 1);
           }}
-          className="mt-2 inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-bold text-flame-300 underline decoration-[#a95522] underline-offset-4 hover:text-flame-200"
+          className="mt-2 inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-bold text-success underline decoration-accent underline-offset-4 hover:text-cream"
         >
           Retry verification
         </button>
@@ -319,7 +319,7 @@ function Spinner() {
         cx="12"
         cy="12"
         r="10"
-        stroke="#574a3d"
+        stroke="#3D332E"
         strokeWidth="3"
       />
       <path
@@ -522,22 +522,22 @@ export default function AuthForm({
  (-mx-5 cancels the shell padding) so the content column
  stays ≥320px at a 360px viewport — wide enough for the
  Turnstile widget's 300px minimum without clipping. */}
-      <div className=" -mx-5 border-y border-[#332a21] bg-panel px-5 py-6 sm:mx-0 sm:rounded-2xl sm:border sm:p-8">
-        <p className="text-[11px] font-black uppercase tracking-[.22em] text-flame-400">
+      <div className="-mx-5 border-y border-line bg-surface px-5 py-7 sm:mx-0 sm:rounded-2xl sm:border sm:p-8">
+        <p className="text-[11px] font-black uppercase tracking-[.22em] text-accent">
           {isSignup ? "Create account" : "Log in"}
         </p>
-        <h1 className="mt-3 text-[34px] font-extrabold leading-[1.08] tracking-tight text-white sm:text-[40px]">
+        <h1 className="mt-2.5 text-[28px] font-extrabold leading-[1.12] tracking-tight text-cream sm:text-[32px]">
           {isSignup ? (
             <>
-              Create your <span className="text-flame-400">account.</span>
+              Create your <span className="text-accent">account.</span>
             </>
           ) : (
             <>
-              Welcome <span className="text-flame-400">back.</span>
+              Welcome <span className="text-accent">back.</span>
             </>
           )}
         </h1>
-        <p className="mt-3 text-[15px] leading-relaxed text-zinc-400">
+        <p className="mt-3 text-[15px] leading-relaxed text-muted">
           {isSignup
             ? "One account for instant delivery, order history and warranty support. No email confirmation — you are in straight away."
             : "Log in to browse products, check out securely and re-open your delivered logins."}
@@ -546,14 +546,14 @@ export default function AuthForm({
         {notice && (
           <p
             role="status"
-            className="mt-5 flex items-start gap-2 rounded-2xl bg-[#241309] px-4 py-3 text-sm font-semibold text-flame-200 border border-[#5a2d14]"
+            className="mt-5 flex items-start gap-2 rounded-2xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm font-semibold text-cream"
           >
-            <LockIcon className="mt-0.5 h-4 w-4 shrink-0 text-flame-400" />{" "}
+            <LockIcon className="mt-0.5 h-4 w-4 shrink-0 text-accent" />{" "}
             {notice}
           </p>
         )}
         {demo && (
-          <p className="mt-5 rounded-2xl border border-[#2a231c] bg-[#12100d] px-4 py-3 text-sm text-zinc-400">
+          <p className="mt-5 rounded-2xl border border-line bg-base px-4 py-3 text-sm text-muted">
             Demo mode: accounts are stored in memory only and reset when the
             server restarts.
           </p>
@@ -561,7 +561,7 @@ export default function AuthForm({
         {verificationUnavailable && (
           <p
             role="alert"
-            className="mt-5 rounded-2xl border border-[#6b2d28] bg-[#261110] px-4 py-3 text-sm font-semibold leading-relaxed text-red-300"
+            className="mt-5 rounded-2xl border border-error/30 bg-error/10 px-4 py-3 text-sm font-semibold leading-relaxed text-error"
           >
             Account sign-up is temporarily unavailable. Please try again later
             or message support on WhatsApp.
@@ -652,13 +652,13 @@ export default function AuthForm({
                 Phone / WhatsApp number
               </label>
               <div
-                className={`flex rounded-2xl border bg-[#181410] ${
+                className={`flex overflow-hidden rounded-lg border bg-raised transition-colors duration-150 focus-within:shadow-ring ${
                   fieldErrors.phone
-                    ? "border-[#a84a42] focus-within:border-red-400"
-                    : "border-[#4a3f34] focus-within:border-[#bf6026]"
+                    ? "border-error/60 focus-within:border-error"
+                    : "border-[#3D332E] focus-within:border-accent"
                 }`}
               >
-                <span className="grid shrink-0 place-items-center border-r border-[#2a231c] bg-[#12100d] px-4 text-[15px] font-bold text-zinc-300">
+                <span className="grid shrink-0 place-items-center border-r border-line bg-base px-4 text-[15px] font-bold text-cream/85">
                   +234
                 </span>
                 <input
@@ -670,7 +670,7 @@ export default function AuthForm({
                   placeholder="803 123 4567"
                   value={phone}
                   required
-                  className="h-[54px] min-w-0 flex-1 bg-transparent px-4 text-base text-white placeholder-zinc-400 outline-none"
+                  className="h-[52px] min-w-0 flex-1 bg-transparent px-4 text-base text-cream placeholder-[#8D7F77] outline-none"
                   aria-invalid={Boolean(fieldErrors.phone)}
                   aria-describedby={describedBy(
                     "auth-phone-help",
@@ -697,14 +697,14 @@ export default function AuthForm({
             <div className="mb-2 flex items-center justify-between gap-3">
               <label
                 htmlFor="auth-password"
-                className="text-[13px] font-bold text-zinc-300"
+                className="text-[13px] font-bold text-cream"
               >
                 Password
               </label>
               {!isSignup && (
                 <Link
                   href="/forgot-password"
-                  className="inline-flex min-h-11 items-center text-[13px] font-bold text-zinc-400 underline decoration-zinc-600 underline-offset-4 hover:text-flame-300"
+                  className="inline-flex min-h-11 items-center text-[13px] font-bold text-muted underline decoration-faint underline-offset-4 hover:text-accent"
                 >
                   Forgot password?
                 </Link>
@@ -737,7 +737,7 @@ export default function AuthForm({
                 onClick={() => setShowPassword((v) => !v)}
                 aria-label={showPassword ? "Hide password" : "Show password"}
                 aria-pressed={showPassword}
-                className="absolute inset-y-0 right-1 my-auto flex h-11 min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-2 text-[11px] font-black tracking-wider text-zinc-400 hover:text-flame-300"
+                className="absolute inset-y-0 right-1 my-auto flex h-11 min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-2 text-[11px] font-black tracking-wider text-muted hover:text-accent"
               >
                 {showPassword ? (
                   <EyeOffIcon className="h-5 w-5" />
@@ -765,7 +765,7 @@ export default function AuthForm({
                       className={`h-1.5 flex-1 rounded-full ${
                         segment <= strength.score
                           ? STRENGTH_BAR_CLS[strength.score]
-                          : "bg-[#1c1813]"
+                          : "bg-line"
                       }`}
                     />
                   ))}
@@ -776,7 +776,7 @@ export default function AuthForm({
                   aria-live="polite"
                 >
                   {strength.label && (
-                    <span className="font-bold text-zinc-200">
+                    <span className="font-bold text-cream">
                       Password strength: {strength.label}.{" "}
                     </span>
                   )}
@@ -813,7 +813,7 @@ export default function AuthForm({
             <div ref={summaryRef}>
               <p
                 role="alert"
-                className="rounded-2xl border border-[#6b2d28] bg-[#261110] px-4 py-3 text-sm font-semibold leading-relaxed text-red-300"
+                className="rounded-2xl border border-error/30 bg-error/10 px-4 py-3 text-sm font-semibold leading-relaxed text-error"
               >
                 {summary}
                 {isSignup && formError?.status === 409 && (
@@ -821,7 +821,7 @@ export default function AuthForm({
                     {" "}
                     <Link
                       href={`/login?next=${encodeURIComponent(next)}`}
-                      className="font-bold text-white underline decoration-flame-500 decoration-2 underline-offset-4 hover:text-flame-300"
+                      className="font-bold text-cream underline decoration-accent decoration-2 underline-offset-4 hover:text-accent"
                     >
                       Log in instead
                     </Link>
@@ -836,7 +836,7 @@ export default function AuthForm({
               type="submit"
               disabled={submitDisabled}
               aria-busy={busy}
-              className="btn-primary min-h-[54px] w-full py-4 text-base"
+              className="btn-primary min-h-[52px] w-full py-3.5 text-base"
             >
               {busy ? (
                 <>
@@ -852,7 +852,7 @@ export default function AuthForm({
             </button>
             {verificationRequired && !turnstileToken && !busy && (
               <p
-                className="mt-2 text-center text-xs font-semibold text-zinc-400"
+                className="mt-2 text-center text-xs font-semibold text-muted"
                 aria-live="polite"
               >
                 Complete the security check above to continue.
@@ -861,18 +861,18 @@ export default function AuthForm({
           </div>
 
           {isSignup && (
-            <p className="text-center text-xs leading-relaxed text-zinc-500">
+            <p className="text-center text-xs leading-relaxed text-muted">
               By creating an account you agree to our{" "}
               <Link
                 href="/terms"
-                className="font-bold text-zinc-300 underline decoration-zinc-600 underline-offset-4 hover:text-flame-300"
+                className="font-bold text-cream/85 underline decoration-faint underline-offset-4 hover:text-accent"
               >
                 Terms
               </Link>{" "}
               and{" "}
               <Link
                 href="/privacy"
-                className="font-bold text-zinc-300 underline decoration-zinc-600 underline-offset-4 hover:text-flame-300"
+                className="font-bold text-cream/85 underline decoration-faint underline-offset-4 hover:text-accent"
               >
                 Privacy Policy
               </Link>
@@ -881,13 +881,13 @@ export default function AuthForm({
           )}
         </form>
 
-        <p className="mt-6 border-t border-[#26201a] pt-5 text-center text-[15px] text-zinc-400">
+        <p className="mt-6 border-t border-line pt-5 text-center text-[15px] text-muted">
           {isSignup ? (
             <>
               Already have an account?{" "}
               <Link
                 href={`/login?next=${encodeURIComponent(next)}`}
-                className="inline-flex min-h-11 items-center font-bold text-white underline decoration-flame-500 decoration-2 underline-offset-4 hover:text-flame-300"
+                className="inline-flex min-h-11 items-center font-bold text-cream underline decoration-accent decoration-2 underline-offset-4 hover:text-accent"
               >
                 Log in
               </Link>
@@ -897,7 +897,7 @@ export default function AuthForm({
               Don&apos;t have an account?{" "}
               <Link
                 href={`/signup?next=${encodeURIComponent(next)}`}
-                className="inline-flex min-h-11 items-center font-bold text-white underline decoration-flame-500 decoration-2 underline-offset-4 hover:text-flame-300"
+                className="inline-flex min-h-11 items-center font-bold text-cream underline decoration-accent decoration-2 underline-offset-4 hover:text-accent"
               >
                 Sign up free
               </Link>

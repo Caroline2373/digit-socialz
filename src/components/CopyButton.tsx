@@ -15,7 +15,7 @@ export default function CopyButton({ text }: { text: string }) {
   return (
     <button
       type="button"
-      className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-[#332a21] bg-[#14110e] px-4 py-1.5 text-xs font-extrabold text-zinc-200 hover:border-[#934a1e] hover:text-white "
+      className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-4 py-1.5 text-xs font-extrabold transition-colors duration-150 ${done ? "border-success/40 bg-success/10 text-success" : "border-line bg-raised text-cream hover:border-accent/60"}`}
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(text);

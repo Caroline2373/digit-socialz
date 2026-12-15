@@ -36,27 +36,27 @@ export default function ForgotPasswordPage() {
 
   return (
     <AuthShell>
-      <div className="">
-        <p className="text-[11px] font-black uppercase tracking-[.22em] text-flame-400">
+      <div className="-mx-5 border-y border-line bg-surface px-5 py-7 sm:mx-0 sm:rounded-2xl sm:border sm:p-8">
+        <p className="text-[11px] font-black uppercase tracking-[.22em] text-accent">
           Forgot password
         </p>
-        <h1 className="mt-4 text-[42px] font-extrabold leading-[1.05] tracking-tight text-white sm:text-5xl">
-          Reset your <span className="text-flame-400">password.</span>
+        <h1 className="mt-2.5 text-[28px] font-extrabold leading-[1.12] tracking-tight text-cream sm:text-[32px]">
+          Reset your <span className="text-accent">password.</span>
         </h1>
-        <p className="mt-3 text-[15px] leading-relaxed text-zinc-400">
+        <p className="mt-3 text-[15px] leading-relaxed text-muted">
           Enter your account email and we will send you a secure link to set a
           new password.
         </p>
 
         {sent ? (
-          <div className="mt-8 rounded-xl border border-[#5a2d14] bg-[#1d110a] p-6 text-center">
-            <span className="mx-auto grid h-14 w-14 place-items-center rounded-lg bg-flame-600 text-white">
+          <div className="mt-8 rounded-2xl border border-line bg-surface p-6 text-center">
+            <span className="mx-auto grid h-14 w-14 place-items-center rounded-lg border border-success/30 bg-success/10 text-success">
               <MailIcon className="h-6 w-6" />
             </span>
-            <p className="mt-4 text-lg font-extrabold text-white">
+            <p className="mt-4 text-lg font-extrabold text-cream">
               Check your inbox
             </p>
-            <p className="mx-auto mt-1.5 max-w-sm text-sm leading-relaxed text-zinc-400">
+            <p className="mx-auto mt-1.5 max-w-sm text-sm leading-relaxed text-muted">
               {demo
                 ? "Demo mode has no mailer, so no email was sent. On the live site a reset link would arrive at your account email."
                 : `If an account exists for ${email.trim()}, a password reset link is on its way. Check your spam folder too — the link expires, so use it soon.`}
@@ -64,7 +64,7 @@ export default function ForgotPasswordPage() {
             <Link href="/login" className="btn-primary mt-6 px-6 py-3">
               Back to log in <ArrowRightIcon className="h-4 w-4" />
             </Link>
-            <p className="mt-4 text-sm text-zinc-500">
+            <p className="mt-4 text-sm text-muted">
               Still stuck?{" "}
               <a
                 href={whatsappLink(
@@ -72,7 +72,7 @@ export default function ForgotPasswordPage() {
                 )}
                 target="_blank"
                 rel="noreferrer"
-                className="font-bold text-flame-400 hover:text-flame-300"
+                className="font-bold text-accent hover:text-accent"
               >
                 WhatsApp support ({WHATSAPP_DISPLAY})
               </a>
@@ -83,7 +83,7 @@ export default function ForgotPasswordPage() {
             <div>
               <label
                 htmlFor="fp-email"
-                className="mb-2 block text-[13px] font-bold text-zinc-300"
+                className="mb-2 block text-[13px] font-bold text-cream"
               >
                 Email address
               </label>
@@ -97,7 +97,7 @@ export default function ForgotPasswordPage() {
                 spellCheck={false}
                 enterKeyHint="send"
                 required
-                className="h-[54px] w-full rounded-2xl border border-[#4a3f34] bg-[#181410] px-4 text-base text-white placeholder-zinc-400 outline-none focus:border-[#bf6026] focus:bg-[#181410]"
+                className="h-[52px] w-full rounded-lg border border-[#3D332E] bg-raised px-4 text-base text-cream placeholder-[#8D7F77] outline-none transition-colors duration-150 focus:border-accent focus:shadow-ring"
                 placeholder="you@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -106,7 +106,7 @@ export default function ForgotPasswordPage() {
             {error && (
               <p
                 role="alert"
-                className="rounded-2xl border border-[#6b2d28] bg-[#261110] px-4 py-3 text-sm font-semibold text-red-300"
+                className="rounded-2xl border border-error/30 bg-error/10 px-4 py-3 text-sm font-semibold text-error"
               >
                 {error}
               </p>
@@ -119,11 +119,11 @@ export default function ForgotPasswordPage() {
               {busy ? "Sending…" : "Send reset link"}
               {!busy && <ArrowRightIcon className="h-4 w-4" />}
             </button>
-            <p className="text-center text-sm text-zinc-500">
+            <p className="text-center text-sm text-muted">
               Remembered it?{" "}
               <Link
                 href="/login"
-                className="font-bold text-white underline decoration-flame-500 decoration-2 underline-offset-4 hover:text-flame-300"
+                className="font-bold text-cream underline decoration-accent decoration-2 underline-offset-4 hover:text-accent"
               >
                 Log in
               </Link>

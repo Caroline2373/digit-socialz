@@ -55,44 +55,47 @@ export default async function AdminPage({
 
   return (
     <div className="py-10">
-      <h1 className="text-3xl font-extrabold">{SITE_NAME} — Admin dashboard</h1>
-      <p className="mt-1 text-zinc-500">
+      <p className="eyebrow">Admin</p>
+      <h1 className="mt-1.5 text-[28px] font-extrabold tracking-tight text-cream sm:text-3xl">
+        {SITE_NAME} dashboard
+      </h1>
+      <p className="card mt-4 p-4 text-sm leading-relaxed text-muted sm:p-5">
         Payments:{" "}
         {paymentsNotConfigured() ? (
-          <span className="font-bold text-red-400">
+          <span className="font-bold text-error">
             NOT CONFIGURED — checkout closed until PAYSTACK_SECRET_KEY is set in
             Netlify
           </span>
         ) : isDemoPayments() ? (
-          <span className="font-bold text-amber-300">
+          <span className="font-bold text-gold">
             DEMO MODE (set PAYSTACK_SECRET_KEY in Netlify for real payments)
           </span>
         ) : (
-          <span className="font-bold text-flame-300">LIVE via Paystack</span>
+          <span className="font-bold text-success">LIVE via Paystack</span>
         )}
         {" · "}Data store:{" "}
         {isSupabaseMode() ? (
-          <span className="font-bold text-flame-300">
+          <span className="font-bold text-success">
             Supabase — product edits, stock and orders are permanent
           </span>
         ) : (
-          <span className="font-bold text-amber-300">
+          <span className="font-bold text-gold">
             in-memory demo — product edits/orders reset on restart until
             Supabase env vars are set
           </span>
         )}
         {" · "}Delivery:{" "}
-        <span className="font-bold text-flame-300">
+        <span className="font-bold text-success">
           email + order page only
         </span>
         {" · "}Wallet:{" "}
         {walletTotals.setupPending ? (
-          <span className="font-bold text-amber-300">
+          <span className="font-bold text-gold">
             SETUP PENDING — run supabase/wallet.sql in Supabase to enable
             top-ups
           </span>
         ) : (
-          <span className="font-bold text-flame-300">
+          <span className="font-bold text-success">
             {formatKobo(walletTotals.totalBalanceKobo)} held across{" "}
             {walletTotals.walletCount} customer wallet
             {walletTotals.walletCount === 1 ? "" : "s"} (money owed to
@@ -109,10 +112,18 @@ export default async function AdminPage({
           ["Products live", `${stats.activeProducts}/${stats.totalProducts}`],
           ["Stock available", stats.availableStock],
           ["Stock sold", stats.soldStock],
-        ].map(([label, value]) => (
-          <div key={label as string} className="card p-4">
-            <p className="text-2xl font-extrabold">{value}</p>
-            <p className="text-xs text-zinc-500">{label}</p>
+        ].map(([label, value], i) => (
+          <div key={label as string} className="card min-w-0 p-4">
+            <p
+              className={`money truncate text-[22px] font-extrabold leading-none ${
+                ["text-cream", "text-success", "text-accent", "text-cream", "text-gold", "text-muted"][i]
+              }`}
+            >
+              {value}
+            </p>
+            <p className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-muted">
+              {label}
+            </p>
           </div>
         ))}
       </div>
@@ -123,18 +134,18 @@ export default async function AdminPage({
         <AddStockForm products={products} />
       </div>
 
-      <section className="card mt-6 overflow-x-auto p-6">
-        <h2 className="text-lg font-extrabold">Recent orders</h2>
+      <section className="card mt-6 overflow-x-auto p-5 sm:p-6">
+        <h2 className="text-lg font-extrabold tracking-tight text-cream">Recent orders</h2>
         {orders.length === 0 ? (
-          <p className="mt-3 text-zinc-500">
+          <p className="mt-3 text-muted">
             No orders yet. Place a test order from the shop to see the
             automation work.
           </p>
         ) : (
           <table className="mt-4 w-full min-w-[720px] text-left text-sm">
             <thead>
-              <tr className="text-zinc-500">
-                <th className="pb-2">Order</th>
+              <tr className="text-left text-[11px] font-extrabold uppercase tracking-wide text-muted">
+                <th className="pb-3 pr-2">Order</th>
                 <th>Customer</th>
                 <th>Items</th>
                 <th>Total</th>
@@ -145,12 +156,12 @@ export default async function AdminPage({
             </thead>
             <tbody>
               {orders.map((o) => (
-                <tr key={o.id} className="border-t border-[#2a231c]">
-                  <td className="py-2 pr-2 font-mono font-bold">{o.id}</td>
+                <tr key={o.id} className="border-t border-line transition-colors duration-150 hover:bg-raised">
+                  <td className="py-3 pr-2 font-mono font-bold text-cream">{o.id}</td>
                   <td className="pr-2">
                     {o.customerName}
                     <br />
-                    <span className="text-xs text-zinc-500">
+                    <span className="text-xs text-muted">
                       {o.email} · {o.whatsapp}
                     </span>
                   </td>
@@ -161,20 +172,24 @@ export default async function AdminPage({
                       )
                       .join(", ")}
                   </td>
-                  <td className="pr-2">{formatNgn(o.totalNgn)}</td>
+                  <td className="money pr-2 font-bold text-cream">{formatNgn(o.totalNgn)}</td>
                   <td className="pr-2">
                     {o.paymentMethod === "wallet" ? "Wallet" : "Paystack"}
                   </td>
-                  <td
-                    className={
-                      o.status === "delivered"
-                        ? "font-bold text-flame-300"
-                        : "font-bold text-amber-300"
-                    }
-                  >
-                    {o.status}
+                  <td className="pr-2">
+                    <span
+                      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold capitalize ${
+                        o.status === "delivered"
+                          ? "border-success/30 bg-success/10 text-success"
+                          : o.status === "failed" || o.status === "refunded"
+                            ? "border-error/30 bg-error/10 text-error"
+                            : "border-gold/30 bg-gold/10 text-gold"
+                      }`}
+                    >
+                      {o.status.replace(/_/g, " ")}
+                    </span>
                   </td>
-                  <td className="text-zinc-500">
+                  <td className="whitespace-nowrap text-muted">
                     {new Date(o.createdAt).toLocaleString("en-NG")}
                   </td>
                 </tr>
@@ -190,12 +205,12 @@ export default async function AdminPage({
             >
               Show more orders
             </a>
-            <span className="ml-3 text-xs text-zinc-500">
+            <span className="ml-3 text-xs text-muted">
               Showing the {orders.length} most recent orders.
             </span>
           </p>
         ) : orders.length > 0 ? (
-          <p className="mt-4 text-xs text-zinc-500">
+          <p className="mt-4 text-xs text-muted">
             Showing the {orders.length} most recent order
             {orders.length === 1 ? "" : "s"}.
           </p>

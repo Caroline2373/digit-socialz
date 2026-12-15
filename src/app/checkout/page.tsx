@@ -181,22 +181,22 @@ export default function CheckoutPage() {
     return (
       <div className="mx-auto max-w-4xl pt-8" aria-label="Loading checkout">
         <div className="skeleton h-9 w-44" />
-        <div className="skeleton mt-6 h-72 rounded-xl" />
+        <div className="skeleton mt-6 h-72 rounded-[16px]" />
       </div>
     );
   if (detailed.length === 0)
     return (
       <div className="mx-auto max-w-md py-20 text-center">
-        <span className="mx-auto grid h-16 w-16 place-items-center rounded-lg bg-[#29160b] text-flame-400 border border-[#4d2712]">
+        <span className="mx-auto grid h-16 w-16 place-items-center rounded-[16px] border border-[#2A2320] bg-[#161211] text-[#F97316]">
           <BagIcon className="h-7 w-7" />
         </span>
-        <h1 className="mt-5 text-2xl font-extrabold tracking-tight text-white">
+        <h1 className="mt-5 font-display text-2xl font-bold tracking-tight text-[#F7F2EE]">
           Nothing to check out yet
         </h1>
-        <p className="mt-2 text-sm text-zinc-500">
+        <p className="mt-2 text-sm text-[#B8ABA3]">
           Your bag is empty. Pick a product and plan to get started.
         </p>
-        <Link href="/shop" className="btn-primary mt-6 px-6 py-3">
+        <Link href="/shop" className="btn-primary mt-6 rounded-[12px] px-6 py-3 shadow-none [background:#F97316] hover:[background:#EA580C] active:scale-[.98]">
           Browse products
         </Link>
       </div>
@@ -204,24 +204,24 @@ export default function CheckoutPage() {
 
   return (
     <div className="mx-auto max-w-4xl pt-6 sm:pt-8">
-      <h1 className="text-[28px] font-extrabold tracking-tight text-white sm:text-4xl">
+      <h1 className="section-title font-display text-[28px] font-bold tracking-tight text-[#F7F2EE] sm:text-4xl">
         Checkout
       </h1>
-      <p className="mt-2 max-w-xl text-sm leading-relaxed text-zinc-400 sm:text-base">
+      <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#B8ABA3] sm:text-base">
         Pay securely — your account is delivered to your email instantly after
         payment, and shown on your order page.
       </p>
 
       <div className="mt-6 grid items-start gap-4 lg:grid-cols-[1fr_360px]">
-        <form onSubmit={pay} className="card space-y-5 p-5 sm:p-6">
+        <form onSubmit={pay} className="card space-y-5 rounded-[16px] border-[#2A2320] [background:#161211] p-5 shadow-none sm:p-6">
           <p
             role="status"
-            className="rounded-2xl bg-[#241309] px-4 py-3 text-sm text-zinc-300 border border-[#4d2712]"
+            className="rounded-[12px] border border-[#2A2320] bg-[#1E1917] px-4 py-3 text-sm text-[#B8ABA3]"
           >
             {accountEmail ? (
               <>
                 Signed in as{" "}
-                <b className="font-bold text-white">{accountEmail}</b> —
+                <b className="font-bold text-[#F7F2EE]">{accountEmail}</b> —
                 delivery goes to this email and the order appears in My
                 purchases.
               </>
@@ -230,7 +230,7 @@ export default function CheckoutPage() {
             )}
           </p>
           <div>
-            <label className="label" htmlFor="co-name">
+            <label className="label text-[#F7F2EE]" htmlFor="co-name">
               Full name
             </label>
             <input
@@ -239,14 +239,14 @@ export default function CheckoutPage() {
               autoComplete="name"
               autoCapitalize="words"
               enterKeyHint="next"
-              className="input mt-1.5"
+              className="input mt-1.5 rounded-[12px] border-[#2A2320] bg-[#0B0908] text-[#F7F2EE] shadow-none placeholder:text-[#B8ABA3] focus:border-[#F97316] focus:shadow-none"
               placeholder="e.g. Adaeze Okafor"
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
             />
           </div>
           <div>
-            <label className="label" htmlFor="co-email">
+            <label className="label text-[#F7F2EE]" htmlFor="co-email">
               Email address
             </label>
             <input
@@ -258,20 +258,20 @@ export default function CheckoutPage() {
               autoCapitalize="none"
               spellCheck={false}
               readOnly
-              className="input mt-1.5 cursor-not-allowed"
+              className="input mt-1.5 cursor-not-allowed rounded-[12px] border-[#2A2320] bg-[#1E1917] text-[#B8ABA3] shadow-none placeholder:text-[#B8ABA3] focus:border-[#2A2320] focus:shadow-none"
               placeholder="you@example.com"
               value={form.email}
               aria-describedby="co-email-note"
             />
             <p
               id="co-email-note"
-              className="mt-1.5 text-xs font-semibold text-flame-300"
+              className="mt-1.5 text-xs font-semibold text-[#34D399]"
             >
               Your delivery is sent to your account email.
             </p>
           </div>
           <div>
-            <label className="label" htmlFor="co-wa">
+            <label className="label text-[#F7F2EE]" htmlFor="co-wa">
               WhatsApp number
             </label>
             <input
@@ -282,23 +282,23 @@ export default function CheckoutPage() {
               autoComplete="tel"
               enterKeyHint="done"
               aria-describedby="co-wa-note"
-              className="input mt-1.5"
+              className="input mt-1.5 rounded-[12px] border-[#2A2320] bg-[#0B0908] text-[#F7F2EE] shadow-none placeholder:text-[#B8ABA3] focus:border-[#F97316] focus:shadow-none"
               placeholder="0803 123 4567"
               value={form.whatsapp}
               onChange={(e) => setForm({ ...form, whatsapp: e.target.value })}
             />
-            <p id="co-wa-note" className="mt-1.5 text-xs text-zinc-400">
+            <p id="co-wa-note" className="mt-1.5 text-xs text-[#B8ABA3]">
               For support only — delivery goes to your email and order page.
             </p>
           </div>
           <fieldset>
-            <legend className="label">Payment method</legend>
+            <legend className="label text-[#F7F2EE]">Payment method</legend>
             <div className="mt-2 grid gap-2.5 sm:grid-cols-2">
               <label
-                className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border p-4 ${
+                className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-[12px] border p-4 transition-colors duration-150 active:scale-[.99] ${
                   paymentMethod === "paystack"
-                    ? "border-[#bf6026] bg-[#241309]"
-                    : "border-[#332a21] bg-[#12100d] hover:border-[#7d3f1a]"
+                    ? "border-[#F97316] bg-[#1E1917]"
+                    : "border-[#2A2320] bg-[#0B0908] hover:border-[#F97316]/60"
                 }`}
               >
                 <input
@@ -307,24 +307,24 @@ export default function CheckoutPage() {
                   value="paystack"
                   checked={paymentMethod === "paystack"}
                   onChange={() => setPaymentMethod("paystack")}
-                  className="mt-1 h-4 w-4 shrink-0 accent-[#f95d16]"
+                  className="mt-1 h-4 w-4 shrink-0 accent-[#F97316]"
                 />
                 <span className="min-w-0">
-                  <span className="flex items-center gap-1.5 font-extrabold text-white">
-                    <LockIcon className="h-4 w-4 text-flame-400" /> Paystack
+                  <span className="flex items-center gap-1.5 font-display font-bold text-[#F7F2EE]">
+                    <LockIcon className="h-4 w-4 text-[#F97316]" /> Paystack
                   </span>
-                  <span className="mt-0.5 block text-[13px] leading-relaxed text-zinc-400">
+                  <span className="mt-0.5 block text-[13px] leading-relaxed text-[#B8ABA3]">
                     Card or bank transfer
                   </span>
                 </span>
               </label>
               <label
-                className={`flex min-h-11 items-start gap-3 rounded-xl border p-4 ${
+                className={`flex min-h-11 items-start gap-3 rounded-[12px] border p-4 transition-colors duration-150 ${
                   wallet.setupPending || wallet.loading
-                    ? "cursor-not-allowed border-[#26201a] bg-[#100e0c]"
+                    ? "cursor-not-allowed border-[#2A2320] bg-[#0B0908] opacity-60"
                     : paymentMethod === "wallet"
-                      ? "cursor-pointer border-[#bf6026] bg-[#241309]"
-                      : "cursor-pointer border-[#332a21] bg-[#12100d] hover:border-[#7d3f1a]"
+                      ? "cursor-pointer border-[#F97316] bg-[#1E1917] active:scale-[.99]"
+                      : "cursor-pointer border-[#2A2320] bg-[#0B0908] hover:border-[#F97316]/60 active:scale-[.99]"
                 }`}
               >
                 <input
@@ -334,13 +334,13 @@ export default function CheckoutPage() {
                   checked={paymentMethod === "wallet"}
                   disabled={wallet.setupPending || wallet.loading}
                   onChange={() => setPaymentMethod("wallet")}
-                  className="mt-1 h-4 w-4 shrink-0 accent-[#f95d16]"
+                  className="mt-1 h-4 w-4 shrink-0 accent-[#F97316]"
                 />
                 <span className="min-w-0">
-                  <span className="flex items-center gap-1.5 font-extrabold text-white">
-                    <WalletIcon className="h-4 w-4 text-flame-400" /> Wallet
+                  <span className="flex items-center gap-1.5 font-display font-bold text-[#F7F2EE]">
+                    <WalletIcon className="h-4 w-4 text-[#F97316]" /> Wallet
                   </span>
-                  <span className="mt-0.5 block text-[13px] leading-relaxed text-zinc-400">
+                  <span className="mt-0.5 block text-[13px] leading-relaxed text-[#B8ABA3]">
                     {wallet.loading ? (
                       "Loading balance…"
                     ) : wallet.setupPending ? (
@@ -348,7 +348,7 @@ export default function CheckoutPage() {
                     ) : (
                       <>
                         Balance{" "}
-                        <b className="font-bold tabular-nums text-zinc-100">
+                        <b className="money font-bold text-[#F7F2EE]">
                           {formatNgn(walletBalance ?? 0)}
                         </b>{" "}
                         · one-tap payment
@@ -364,14 +364,14 @@ export default function CheckoutPage() {
               (walletInsufficient ? (
                 <p
                   role="status"
-                  className="mt-3 rounded-2xl bg-[#241b0c] px-4 py-3 text-sm leading-relaxed text-amber-200 border border-[#5f4a1e]"
+                  className="mt-3 rounded-[12px] border border-[#F5B544]/40 bg-[#1E1917] px-4 py-3 text-sm leading-relaxed text-[#F5B544]"
                 >
                   Your wallet balance ({formatNgn(walletBalance)}) is{" "}
                   <b className="font-bold">{formatNgn(walletShortBy)} short</b>{" "}
                   for this order.{" "}
                   <Link
                     href="/account/wallet?return=/checkout"
-                    className="font-extrabold text-amber-100 underline underline-offset-2 hover:text-white"
+                    className="font-extrabold text-[#F7F2EE] underline underline-offset-2 hover:text-[#FDBA74]"
                   >
                     Top up your wallet
                   </Link>{" "}
@@ -380,10 +380,10 @@ export default function CheckoutPage() {
               ) : (
                 <p
                   role="status"
-                  className="mt-3 rounded-2xl bg-[#241309] px-4 py-3 text-sm leading-relaxed text-zinc-300 border border-[#4d2712]"
+                  className="mt-3 rounded-[12px] border border-[#34D399]/40 bg-[#1E1917] px-4 py-3 text-sm leading-relaxed text-[#B8ABA3]"
                 >
                   {formatNgn(total)} will be taken from your wallet, leaving{" "}
-                  <b className="font-bold tabular-nums text-white">
+                  <b className="money font-bold text-[#F7F2EE]">
                     {formatNgn(walletBalance - total)}
                   </b>
                   . Delivery is instant, as always.
@@ -393,14 +393,14 @@ export default function CheckoutPage() {
           {error && (
             <p
               role="alert"
-              className="rounded-2xl border border-[#6b2d28] bg-[#261110] px-4 py-3 text-sm font-semibold text-red-300"
+              className="rounded-[12px] border border-[#F87171]/50 bg-[#1E1917] px-4 py-3 text-sm font-semibold text-[#F87171]"
             >
               {error}
             </p>
           )}
           <button
             disabled={busy || walletInsufficient}
-            className="btn-primary w-full py-3.5 text-[15px]"
+            className="btn-primary money w-full rounded-[12px] py-3.5 text-[15px] shadow-none [background:#F97316] hover:[background:#EA580C] active:scale-[.98] disabled:[background:#1E1917]"
           >
             {paymentMethod === "wallet" ? (
               <WalletIcon className="h-4 w-4" />
@@ -415,7 +415,7 @@ export default function CheckoutPage() {
                   : `Pay ${formatNgn(total)} from wallet`
                 : `Pay ${formatNgn(total)} securely`}
           </button>
-          <p className="text-center text-xs leading-relaxed text-zinc-500">
+          <p className="text-center text-xs leading-relaxed text-[#B8ABA3]">
             {paymentMethod === "wallet"
               ? "Paid instantly from your wallet balance. "
               : "Card & bank transfer via Paystack. "}
@@ -423,45 +423,45 @@ export default function CheckoutPage() {
           </p>
         </form>
 
-        <aside className="card p-5 sm:p-6">
-          <h2 className="text-sm font-extrabold text-white">Order summary</h2>
+        <aside className="card rounded-[16px] border-[#2A2320] [background:#161211] p-5 shadow-none sm:p-6">
+          <h2 className="font-display text-sm font-bold text-[#F7F2EE]">Order summary</h2>
           <div className="mt-4 space-y-3.5">
             {detailed.map(({ variantId, qty, found }) => (
               <div key={variantId} className="flex items-center gap-3 text-sm">
                 <ProductTile name={found!.product.name} size="sm" />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-bold text-white">
+                  <span className="block truncate font-bold text-[#F7F2EE]">
                     {found!.product.name}
                   </span>
-                  <span className="block text-xs text-zinc-500">
+                  <span className="block text-xs text-[#B8ABA3]">
                     {found!.variant.label} × {qty}
                   </span>
                 </span>
-                <span className="font-extrabold text-white">
+                <span className="money font-extrabold text-[#F7F2EE]">
                   {formatNgn(found!.variant.priceNgn * qty)}
                 </span>
               </div>
             ))}
           </div>
-          <div className="mt-4 flex justify-between border-t border-[#26201a] pt-4 font-extrabold text-white">
+          <div className="mt-4 flex justify-between border-t border-[#2A2320] pt-4 font-extrabold text-[#F7F2EE]">
             <span>Total</span>
-            <span>{formatNgn(total)}</span>
+            <span className="money">{formatNgn(total)}</span>
           </div>
-          <ul className="mt-4 space-y-2 border-t border-[#26201a] pt-4 text-xs leading-relaxed text-zinc-500">
+          <ul className="mt-4 space-y-2 border-t border-[#2A2320] pt-4 text-xs leading-relaxed text-[#B8ABA3]">
             <li className="flex gap-2">
-              <BoltIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-flame-400" />{" "}
+              <BoltIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#F97316]" />{" "}
               Delivered to your email instantly + shown on your order page
             </li>
             <li className="flex gap-2">
-              <ShieldIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-flame-400" />{" "}
+              <ShieldIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#F97316]" />{" "}
               Replacement warranty included
             </li>
             <li className="flex gap-2">
-              <LockIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-flame-400" />
+              <LockIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#F97316]" />
               <span>
                 WhatsApp support:{" "}
                 <a
-                  className="font-bold text-flame-400 hover:text-flame-300"
+                  className="font-bold text-[#F97316] hover:text-[#FDBA74]"
                   target="_blank"
                   rel="noreferrer"
                   href={whatsappLink(

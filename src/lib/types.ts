@@ -27,7 +27,8 @@ export interface Product {
   warrantyDays: number;
   deliveryNote: string;
   active: boolean;       // inactive products are hidden from the storefront
-  featured: boolean;     // featured products lead the home "Best sellers"
+  featured: boolean;     // featured products lead the home "Popular right now"
+  createdAt?: string;    // catalogue creation time ("New" section); absent on seed data
   variants: Variant[];
 }
 

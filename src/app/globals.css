@@ -2,158 +2,147 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Lively restore (user request after the wallet glitch was fixed):
-   gradients, soft shadows, generous radius, transitions and
-   entrance motion are back. Deliberately NOT restored, because
-   they were the proven Chrome Android ghosting culprits:
-   cross-document View Transition snapshots, a transform on the
-   whole-page wrapper, backdrop blur over scrolling content,
-   viewport-size radial glow stacks, animated balance count-up,
-   and infinite shimmer/glow loops. Motion is short, one-shot,
-   transform/opacity only, and fully off for reduced-motion and
-   low-end devices ([data-low-end], set pre-paint in layout). */
-:root { color-scheme: dark; }
+/* Digit Socialz — premium fintech design system (Slice A).
+   Warm near-black base, solid surfaces, 1px borders, one orange
+   accent used sparingly (never big orange blocks), small soft
+   shadows. Chrome-Android safety rails, non-negotiable:
+   no backdrop blur/filter, no glow/shimmer, no mix-blend, no
+   view-transition snapshots, no transform on the whole-page
+   wrapper, no large shadows. Motion is short and one-shot
+   (skeleton pulse + button spinner excepted), and fully off for
+   reduced-motion and low-end devices ([data-low-end], layout). */
+:root {
+  color-scheme: dark;
+  --bg: #0b0908;
+  --surface: #161211;
+  --raised: #1e1917;
+  --line: #2a2320;
+  --text: #f7f2ee;
+  --muted: #b8aba3;
+  --faint: #8d7f77; /* large text / labels only */
+  --accent: #f97316;
+  --accent-strong: #ea580c;
+  --on-accent: #1a0e04; /* 6.76:1 on --accent (white is 2.80:1) */
+  --gold: #f5b544;
+  --success: #34d399;
+  --error: #f87171;
+  --pending: #f5b544;
+}
 html { scroll-padding-top: 8.5rem; scroll-behavior: smooth; }
 @media (min-width: 768px) { html { scroll-padding-top: 5rem; } }
 section[id], [id]:target { scroll-margin-top: 8.5rem; }
 @media (min-width: 768px) { section[id], [id]:target { scroll-margin-top: 5rem; } }
 body {
-  background: #080706;
-  color: #faf7f2;
-  font-family: var(--font-body), "DM Sans", ui-sans-system, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body), Inter, ui-sans-system, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
   -webkit-tap-highlight-color: transparent;
 }
-::selection { background: #f95d16; color: #fff; }
+::selection { background: var(--accent); color: var(--on-accent); }
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
 @layer components {
-  .btn-primary { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-gradient-to-br from-flame-500 to-flame-700 px-5 py-2.5 text-sm font-bold text-white shadow-flame transition duration-150 hover:from-flame-400 hover:to-flame-600 active:scale-95 disabled:cursor-not-allowed disabled:from-[#3a332c] disabled:to-[#3a332c] disabled:text-[#a89c90] disabled:shadow-none; }
+  /* Buttons: 12px radius, 48px min height. Primary is solid orange
+     with dark text; secondary is outlined raised; ghost is bare. */
+  .btn-primary { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-accent px-5 py-3 text-sm font-bold text-on-accent shadow-card transition duration-150 hover:bg-accent-strong active:scale-[.98] disabled:cursor-not-allowed disabled:bg-raised disabled:text-faint disabled:shadow-none; }
   .btn-accent { @apply btn-primary; }
-  .btn-white { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-zinc-950 shadow-card transition duration-150 hover:bg-flame-50 active:scale-95 disabled:cursor-not-allowed disabled:bg-[#3a332c] disabled:text-[#a89c90]; }
-  .btn-ghost { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/10 bg-white/[.04] px-5 py-2.5 text-sm font-semibold text-zinc-100 transition duration-150 hover:border-flame-500/60 hover:bg-white/[.07] active:scale-95 disabled:cursor-not-allowed disabled:text-[#a89c90]; }
-  .card { @apply rounded-2xl border border-white/[.07] bg-panel shadow-card; }
-  /* Input stays solid with a visible border (Chrome-safe, wallet). */
-  .input { @apply min-h-11 w-full rounded-xl border border-[#574a3d] bg-coal px-4 py-3 text-base text-white placeholder-zinc-400 outline-none transition duration-150 focus:border-flame-500 focus:shadow-flame; }
-  select.input option, select.input optgroup { background: #171310; color: #fff; }
-  .chip { @apply inline-flex min-h-11 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[.04] px-4 py-2 text-[13px] font-semibold text-zinc-300 transition duration-150 hover:border-flame-500/60 hover:text-white active:scale-95; }
-  .chip-active { @apply border-transparent bg-gradient-to-br from-flame-500 to-flame-700 font-extrabold text-white shadow-flame hover:text-white; }
-  .label { @apply text-sm font-semibold text-zinc-200; }
-  .eyebrow { @apply text-[11px] font-extrabold uppercase tracking-[.18em] text-flame-400; }
-  .instant-pill { @apply inline-flex items-center gap-1 rounded-full border border-flame-500/40 bg-flame-500/15 px-2.5 py-[3px] text-[10px] font-extrabold uppercase tracking-wide text-flame-300; }
-  .icon-btn { @apply relative grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-white/[.08] bg-white/[.04] text-zinc-200 transition duration-150 hover:border-flame-500/60 hover:text-white active:scale-90; }
-  .skeleton { border-radius: 16px; background: #241c15; user-select: none; animation: skeletonPulse 1.4s ease-in-out infinite; }
-  /* Premium dark hero: rich near-black with a warm flame wash in
-     one corner + gradient border glow, instead of a flat orange
-     slab. Static paint only (linear gradients, one shadow). */
-  .hero-card {
-    border-radius: 24px;
-    border: 1px solid rgba(249,93,22,.32);
-    background:
-      linear-gradient(135deg, rgba(249,93,22,.20) 0%, rgba(249,93,22,0) 46%),
-      linear-gradient(160deg, #221710 0%, #16100c 55%, #100c09 100%);
-    box-shadow: 0 18px 40px rgba(0,0,0,.45), 0 0 0 1px rgba(255,176,32,.06), 0 10px 32px rgba(249,93,22,.14), inset 0 1px 0 rgba(255,214,170,.14);
-  }
+  .btn-secondary { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-line bg-raised px-5 py-3 text-sm font-semibold text-cream transition duration-150 hover:border-accent/60 active:scale-[.98] disabled:cursor-not-allowed disabled:text-faint; }
+  .btn-ghost { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-line bg-transparent px-5 py-3 text-sm font-semibold text-cream transition duration-150 hover:border-accent/60 hover:bg-raised active:scale-[.98] disabled:cursor-not-allowed disabled:text-faint; }
+  .btn-white { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-cream px-5 py-3 text-sm font-bold text-base shadow-card transition duration-150 hover:bg-white active:scale-[.98] disabled:cursor-not-allowed disabled:bg-raised disabled:text-faint; }
+
+  /* Surfaces: card = surface + 1px border + 16px radius. */
+  .card { @apply rounded-xl border border-line bg-surface shadow-card; }
+  .surface { @apply rounded-xl border border-line bg-surface; }
+  .raised { @apply rounded-xl border border-line bg-raised; }
+  .card-raised { @apply rounded-xl border border-line bg-raised shadow-card; }
+  /* Hero / account banner: restrained raised panel, accent only in
+     the eyebrow text. No gradient wash, no glow. */
+  .hero-card { @apply rounded-xl border border-line bg-raised shadow-card; }
+
+  /* Inputs: 48px, 16px text, orange focus ring. Solid fill only. */
+  .input { @apply h-12 min-h-12 w-full rounded-lg border border-line bg-raised px-4 py-3 text-base text-cream outline-none transition duration-150 placeholder:text-faint focus:border-accent focus:shadow-ring; }
+  textarea.input { @apply h-auto; }
+  select.input option, select.input optgroup { background: var(--surface); color: var(--text); }
+  .label { @apply text-sm font-semibold text-cream; }
+  .field-hint { @apply text-[13px] leading-relaxed text-muted; }
+  .field-error { @apply text-[13px] font-medium text-error; }
+
+  /* Chips / badges / pills: full radius, accent stays small. */
+  .chip { @apply inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full border border-line bg-surface px-4 py-2 text-[13px] font-semibold text-muted transition duration-150 hover:border-accent/60 hover:text-cream active:scale-[.98]; }
+  .chip-active { @apply border-accent bg-accent font-bold text-on-accent hover:text-on-accent; }
+  .badge { @apply inline-flex items-center gap-1 rounded-full border border-line bg-raised px-2.5 py-1 text-[11px] font-bold text-muted; }
+  .badge-accent { @apply border-accent/40 bg-accent/10 text-accent; }
+  .badge-gold { @apply border-gold/40 bg-gold/10 text-gold; }
+  .badge-success { @apply border-success/40 bg-success/10 text-success; }
+  .badge-error { @apply border-error/40 bg-error/10 text-error; }
+  .instant-pill { @apply inline-flex items-center gap-1 rounded-full border border-accent/40 bg-accent/10 px-2.5 py-[3px] text-[10px] font-bold uppercase tracking-wide text-accent; }
+
+  /* Order / wallet status pills. */
+  .status-pill { @apply inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold; }
+  .status-pending { @apply border-pending/40 bg-pending/10 text-pending; }
+  .status-completed, .status-success, .status-delivered { @apply border-success/40 bg-success/10 text-success; }
+  .status-cancelled, .status-error, .status-failed { @apply border-error/40 bg-error/10 text-error; }
+
+  /* Type helpers. */
+  .section-title { @apply font-display text-xl font-bold tracking-tight text-cream sm:text-2xl; }
+  .section-label, .eyebrow { @apply text-[11px] font-bold uppercase tracking-[.16em] text-accent; }
+  .page-title { @apply font-display text-2xl font-bold tracking-tight text-cream sm:text-3xl; }
+  .muted-text { @apply text-sm leading-relaxed text-muted; }
+
+  /* Stat tile (wallet / account / admin figures). */
+  .stat-tile { @apply rounded-xl border border-line bg-surface p-4 shadow-card; }
+  .stat-label { @apply text-[11px] font-bold uppercase tracking-[.14em] text-faint; }
+  .stat-value { @apply mt-1.5 truncate font-display text-xl font-bold tracking-tight text-cream; }
+
+  /* Empty state. */
+  .empty-state { @apply rounded-xl border border-line bg-surface px-6 py-12 text-center shadow-card; }
+  .empty-title { @apply font-display text-lg font-bold tracking-tight text-cream; }
+  .empty-text { @apply mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted; }
+
+  .icon-btn { @apply relative grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-line bg-raised text-cream transition duration-150 hover:border-accent/60 active:scale-95; }
+
+  /* Skeleton: opacity pulse only, on raised. Off under
+     reduced-motion / low-end via the rules below. */
+  .skeleton { border-radius: 12px; background: var(--raised); user-select: none; animation: skeletonPulse 1.4s ease-in-out infinite; }
+
+  /* Avatar: quiet raised disc, thin orange ring, cream initial. */
   .avatar-orb {
-    border-radius: 999px; color: #fff; font-weight: 900; line-height: 1;
-    background:
-      linear-gradient(180deg, rgba(255,255,255,.38) 0%, rgba(255,255,255,0) 46%),
-      linear-gradient(145deg, #ffb020 0%, #f95d16 42%, #ea430c 72%, #b92c05 100%);
-    border: 1px solid rgba(255,214,170,.65);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.75), inset 0 -3px 0 rgba(122,32,2,.55), inset 0 -8px 12px rgba(122,32,2,.35), 0 4px 10px rgba(0,0,0,.5), 0 6px 18px rgba(249,93,22,.5), 0 0 22px rgba(249,93,22,.45);
-    text-shadow: 0 1px 0 rgba(122,32,2,.8), 0 2px 3px rgba(122,32,2,.55);
+    border-radius: 999px; color: var(--text); font-weight: 700; line-height: 1;
+    background: var(--raised);
+    border: 1px solid var(--accent);
+    box-shadow: 0 1px 2px rgba(0,0,0,.35);
   }
 }
 
-/* Brand "D" tile: glowing + 3D. Depth comes from layered paint
-   on this single small element only — a rich flame gradient, a
-   glossy top highlight (::before), a darker bottom bevel
-   (inset shadow), a hard offset edge + soft orange glow
-   (outer shadows), and a letter with its own depth shadow.
-   No filters, no backdrop blur, no infinite animation: a short
-   one-time pop on load, then static glow; hover/press nudges
-   it like a physical button. Reduced-motion and low-end rules
-   below switch the pop/transition off entirely. */
+/* Brand "D" orb: restrained — one simple orange gradient, a thin
+   ring, one small shadow, dark letter (contrast). No gloss dome,
+   no glow halo, no entrance/hover animation. */
 .logo-mark {
   position: relative;
   display: grid;
   flex-shrink: 0;
   place-items: center;
   border-radius: 999px;
-  color: #fff;
-  font-weight: 900;
+  color: var(--on-accent);
+  font-family: var(--font-display), "Plus Jakarta Sans", sans-serif;
+  font-weight: 800;
   line-height: 1;
-  background:
-    linear-gradient(180deg, rgba(255,255,255,.38) 0%, rgba(255,255,255,0) 46%),
-    linear-gradient(145deg, #ffb020 0%, #f95d16 42%, #ea430c 72%, #b92c05 100%);
-  border: 1px solid rgba(255,214,170,.65);
-  box-shadow:
-    inset 0 1px 0 rgba(255,255,255,.75),
-    inset 0 -3px 0 rgba(122,32,2,.55),
-    inset 0 -8px 12px rgba(122,32,2,.35),
-    0 3px 7px rgba(0,0,0,.55),
-    0 6px 14px rgba(249,93,22,.55),
-    0 0 18px rgba(249,93,22,.65),
-    0 0 34px rgba(249,93,22,.35);
-  text-shadow: 0 1px 0 rgba(122,32,2,.8), 0 2px 3px rgba(122,32,2,.55);
-  transition: transform 150ms ease, box-shadow 150ms ease;
-  animation: logoPop 450ms cubic-bezier(.2,1.6,.4,1) both;
+  background: linear-gradient(145deg, #f97316 0%, #ea580c 100%);
+  border: 1px solid rgba(247,242,238,.28);
+  box-shadow: 0 1px 3px rgba(0,0,0,.4);
 }
-.logo-mark::before {
-  /* Glossy dome highlight across the top half. */
-  content: "";
-  position: absolute;
-  inset: 3px 5px 55% 5px;
-  border-radius: 999px;
-  background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.06));
-  pointer-events: none;
-}
-.logo-mark::after {
-  /* Bright rim light along the bottom edge (the bevel catch). */
-  content: "";
-  position: absolute;
-  left: 22%; right: 22%; bottom: 3px;
-  height: 2px;
-  border-radius: 999px;
-  background: rgba(255,196,130,.85);
-  pointer-events: none;
-}
-.logo-mark-letter { position: relative; z-index: 1; transform: translateY(-1px); }
-a:hover .logo-mark, button:hover .logo-mark {
-  transform: translateY(-1px) rotate(-3deg) scale(1.06);
-  box-shadow:
-    inset 0 1px 0 rgba(255,255,255,.85),
-    inset 0 -3px 0 rgba(122,32,2,.55),
-    inset 0 -8px 12px rgba(122,32,2,.35),
-    0 5px 9px rgba(0,0,0,.55),
-    0 8px 18px rgba(249,93,22,.65),
-    0 0 24px rgba(249,93,22,.8),
-    0 0 44px rgba(249,93,22,.45);
-}
-a:active .logo-mark, button:active .logo-mark {
-  transform: translateY(2px) scale(.94);
-  box-shadow:
-    inset 0 1px 0 rgba(255,255,255,.6),
-    inset 0 -2px 0 rgba(122,32,2,.55),
-    0 1px 4px rgba(0,0,0,.55),
-    0 3px 8px rgba(249,93,22,.5),
-    0 0 14px rgba(249,93,22,.55);
-}
-@keyframes logoPop {
-  from { transform: scale(.6) rotate(-8deg); opacity: 0; }
-  to { transform: scale(1) rotate(0deg); opacity: 1; }
-}
+.logo-mark-letter { position: relative; }
 
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes skeletonPulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 @keyframes pageFade { from { opacity: 0; } to { opacity: 1; } }
 
-/* Page entrance: opacity only, 180ms, main content only (the
-   wrapper lives inside <main>; header/nav/float are outside it).
-   No transform, so it can never trap fixed/sticky chrome, and
-   PageTransition removes the class on animationend + timeout.
-   Skipped entirely on the wallet route (safest page). */
-.page-fade { animation: pageFade 180ms ease-out both; }
+/* Page entrance: 150ms opacity only, main content only (wrapper
+   inside <main>; header/nav/float outside it). No transform, so it
+   can never trap fixed/sticky chrome. PageTransition skips
+   /account/wallet + auth routes and cleans the class up. */
+.page-fade { animation: pageFade 150ms ease-out both; }
 
 /* Loading button spinner. */
 .btn-loading, :where(button, a)[aria-busy="true"] { cursor: progress; }
@@ -171,23 +160,30 @@ a:active .logo-mark, button:active .logo-mark {
 
 /* Press feedback on buttons only (never whole cards/links). */
 :where(button, [role="button"]) { transition: transform 150ms ease, background-color 150ms ease, border-color 150ms ease, color 150ms ease; }
-:where(button, [role="button"]):active { transform: scale(.97); }
+:where(button, [role="button"]):active { transform: scale(.98); }
 
 details > summary { list-style: none; }
 details > summary::-webkit-details-marker { display: none; }
-:focus-visible { outline: 3px solid #f95d16; outline-offset: 2px; border-radius: 6px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
 
-/* Contrast: lift the faintest muted greys on the near-black bg. */
-.text-zinc-500, .text-zinc-600 { color: #a1a1aa; }
-.placeholder-zinc-500::placeholder, .placeholder-zinc-600::placeholder { color: #a1a1aa; opacity: 1; }
+/* Legacy zinc greys lifted to the muted token for contrast. */
+.text-zinc-500, .text-zinc-600 { color: var(--muted); }
+.placeholder-zinc-500::placeholder, .placeholder-zinc-600::placeholder { color: var(--faint); opacity: 1; }
 /* Keep every field at 16px (iOS zoom + Chrome text autosizing). */
 input, select, textarea { font-size: 16px; }
 
-/* Display typeface for headings (Space Grotesk); body stays DM Sans. */
-h1, h2, h3, .font-display { font-family: var(--font-display), "Space Grotesk", var(--font-body), sans-serif; letter-spacing: -0.01em; }
+/* Headings in Plus Jakarta Sans; body/UI in Inter. */
+h1, h2, h3, .font-display { font-family: var(--font-display), "Plus Jakarta Sans", var(--font-body), Inter, sans-serif; letter-spacing: -0.01em; }
 
-/* Number inputs: no native spinner compositing quirks. Wallet uses
-   type=text + inputMode=numeric; this covers remaining fields. */
+/* Money / numbers: tabular, slashed zero, body face so ₦ (U+20A6)
+   renders from a stack that has the glyph. */
+.money, .nums {
+  font-family: var(--font-body), Inter, ui-sans-system, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  font-variant-numeric: tabular-nums slashed-zero;
+  letter-spacing: 0;
+}
+
+/* Number inputs: no native spinner compositing quirks. */
 input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 input[type="number"]::-webkit-outer-spin-button,
 input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
@@ -213,8 +209,3 @@ html[data-low-end] *, html[data-low-end] *::before, html[data-low-end] *::after 
 html[data-low-end] .btn-loading::after,
 html[data-low-end] :where(button, a)[aria-busy="true"]::after,
 html[data-low-end] .animate-spin { animation: spin .7s linear infinite !important; }
-
-/* Currency: keep ₦ (U+20A6) out of the display face. Space Grotesk
-   has no naira glyph, so browsers fell back mid-number and the sign
-   looked struck-through. DM Sans/system stack renders it cleanly. */
-.money { font-family: var(--font-body), "DM Sans", ui-sans-system, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: 0; }

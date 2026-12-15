@@ -22,7 +22,7 @@ export default function ProductBuyBox({
 
   if (product.variants.length === 0)
     return (
-      <div className="card p-5 text-sm font-medium text-zinc-300">
+      <div className="card rounded-[16px] border-[#2A2320] [background:#161211] p-5 text-sm font-medium text-[#B8ABA3] shadow-none">
         No plans are available right now — check back soon or ask on WhatsApp.
       </div>
     );
@@ -35,8 +35,8 @@ export default function ProductBuyBox({
     : 0;
 
   return (
-    <div className="card p-5 sm:p-6">
-      <p className="text-sm font-extrabold tracking-tight text-white">
+    <div className="card rounded-[16px] border-[#2A2320] [background:#161211] p-5 shadow-none sm:p-6">
+      <p className="label font-display text-sm font-bold tracking-tight text-[#F7F2EE]">
         Choose your plan
       </p>
       <div
@@ -57,20 +57,20 @@ export default function ProductBuyBox({
                 setSelected(v.id);
                 setAdded(false);
               }}
-              className={`rounded-2xl border p-3.5 text-left disabled:cursor-not-allowed disabled:bg-[#3a332c] disabled:text-[#a89c90] ${
+              className={`rounded-[12px] border p-3.5 text-left transition-colors duration-150 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50 ${
                 active
-                  ? "border-[#bf6026] bg-[#29160b]"
-                  : "border-[#2a231c] bg-[#12100d] hover:border-[#7d3f1a]"
+                  ? "border-[#F97316] bg-[#1E1917]"
+                  : "border-[#2A2320] bg-[#0B0908] hover:border-[#F97316]/60"
               }`}
             >
-              <span className="block text-sm font-bold text-white">
+              <span className="block text-sm font-bold text-[#F7F2EE]">
                 {v.label}
               </span>
-              <span className="mt-0.5 block text-sm font-semibold text-zinc-300">
+              <span className="money mt-0.5 block text-sm font-bold text-[#F7F2EE]">
                 {formatNgn(v.priceNgn)}
               </span>
               <span
-                className={`mt-1 block text-[11px] font-medium ${out ? "text-zinc-500" : "text-flame-300"}`}
+                className={`mt-1 block text-[11px] font-semibold ${out ? "text-[#F87171]" : "text-[#34D399]"}`}
               >
                 {out ? "Sold out" : `${stock[v.id]} in stock`}
               </span>
@@ -82,26 +82,26 @@ export default function ProductBuyBox({
       <div className="mt-6 flex flex-wrap items-end gap-x-3 gap-y-1">
         <p
           key={variant.id}
-          className="text-4xl font-extrabold tracking-tight text-white"
+          className="money text-4xl font-extrabold tracking-tight text-[#F7F2EE]"
         >
           {formatNgn(variant.priceNgn)}
         </p>
         {variant.compareAtNgn && (
-          <p className="pb-1.5 text-sm font-medium text-zinc-500 line-through">
+          <p className="money pb-1.5 text-sm font-medium text-[#B8ABA3] line-through">
             {formatNgn(variant.compareAtNgn)}
           </p>
         )}
         {save > 0 && (
-          <span className="mb-1.5 rounded-lg bg-[#2e190c] px-2.5 py-1 text-xs font-extrabold text-flame-300 border border-[#673416]">
+          <span className="badge mb-1.5 rounded-full border border-[#F5B544]/40 bg-[#1E1917] px-2.5 py-1 text-xs font-bold text-[#F5B544]">
             Save {save}%
           </span>
         )}
       </div>
       <p
-        className={`mt-2 inline-flex items-center gap-1.5 text-sm font-semibold ${available ? "text-flame-300" : "text-red-400"}`}
+        className={`mt-2 inline-flex items-center gap-1.5 text-sm font-semibold ${available ? "text-[#34D399]" : "text-[#F87171]"}`}
       >
         <span
-          className={`h-1.5 w-1.5 rounded-lg ${available ? "bg-flame-400" : "bg-red-400"}`}
+          className={`h-1.5 w-1.5 rounded-full ${available ? "bg-[#34D399]" : "bg-[#F87171]"}`}
         />
         {available
           ? "In stock — delivered to your email instantly"
@@ -111,7 +111,7 @@ export default function ProductBuyBox({
       <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
         <button
           disabled={!available}
-          className="btn-primary py-3.5 text-[15px]"
+          className="btn-primary rounded-[12px] py-3.5 text-[15px] shadow-none [background:#F97316] hover:[background:#EA580C] active:scale-[.98] disabled:[background:#1E1917]"
           onClick={() => {
             add(variant.id);
             router.push("/checkout");
@@ -121,7 +121,7 @@ export default function ProductBuyBox({
         </button>
         <button
           disabled={!available}
-          className="btn-ghost py-3.5 text-[15px]"
+          className="btn-secondary btn-ghost rounded-[12px] border-[#2A2320] bg-[#1E1917] py-3.5 text-[15px] font-bold text-[#F7F2EE] shadow-none hover:border-[#F97316]/60 active:scale-[.98] disabled:opacity-50"
           onClick={() => {
             add(variant.id);
             setAdded(true);
@@ -129,7 +129,7 @@ export default function ProductBuyBox({
         >
           {added ? (
             <>
-              <CheckIcon className="h-4 w-4 text-flame-400" /> Added to bag
+              <CheckIcon className="h-4 w-4 text-[#34D399]" /> Added to bag
             </>
           ) : (
             <>
@@ -139,17 +139,17 @@ export default function ProductBuyBox({
         </button>
       </div>
 
-      <ul className="mt-5 space-y-2.5 border-t border-[#221d17] pt-4 text-sm text-zinc-400">
+      <ul className="mt-5 space-y-2.5 border-t border-[#2A2320] pt-4 text-sm text-[#B8ABA3]">
         <li className="flex gap-2">
-          <BoltIcon className="mt-0.5 h-4 w-4 shrink-0 text-flame-400" />{" "}
+          <BoltIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#F97316]" />{" "}
           {product.deliveryNote}
         </li>
         <li className="flex gap-2">
-          <ShieldIcon className="mt-0.5 h-4 w-4 shrink-0 text-flame-400" />{" "}
+          <ShieldIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#F97316]" />{" "}
           {product.warrantyDays}-day replacement warranty
         </li>
         <li className="flex gap-2">
-          <LockIcon className="mt-0.5 h-4 w-4 shrink-0 text-flame-400" /> Secure
+          <LockIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#F97316]" /> Secure
           payment via Paystack (card / transfer)
         </li>
       </ul>
