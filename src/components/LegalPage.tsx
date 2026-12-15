@@ -65,7 +65,7 @@ export default function LegalPage({
           <Link
             key={href}
             href={href}
-            className="transition duration-300 hover:text-flame-300"
+            className=" hover:text-flame-300"
           >
             {label}
           </Link>

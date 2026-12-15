@@ -60,7 +60,7 @@ export default function TrackPage() {
           again. Logged-in customers can also find every order in{" "}
           <Link
             href="/account"
-            className="font-extrabold text-flame-400 transition hover:text-flame-300"
+            className="font-extrabold text-flame-400 hover:text-flame-300"
           >
             My purchases
           </Link>
@@ -114,14 +114,14 @@ export default function TrackPage() {
         {error && (
           <div
             role="alert"
-            className="rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-300"
+            className="rounded-2xl border border-[#6b2d28] bg-[#261110] px-4 py-3 text-sm font-semibold text-red-300"
           >
             <p>{error}</p>
             <p className="mt-2 font-medium text-zinc-300">
               Check the order ID and email match your payment, or find it in{" "}
               <Link
                 href="/account"
-                className="font-bold text-flame-300 underline underline-offset-4 transition hover:text-flame-200"
+                className="font-bold text-flame-300 underline underline-offset-4 hover:text-flame-200"
               >
                 My purchases
               </Link>{" "}
@@ -130,7 +130,7 @@ export default function TrackPage() {
                 href={whatsappLink("Hi Digit Socialz! I can't find my order.")}
                 target="_blank"
                 rel="noreferrer"
-                className="font-bold text-flame-300 underline underline-offset-4 transition hover:text-flame-200"
+                className="font-bold text-flame-300 underline underline-offset-4 hover:text-flame-200"
               >
                 WhatsApp support ({WHATSAPP_DISPLAY})
               </a>
@@ -154,8 +154,8 @@ export default function TrackPage() {
             <span
               className={`rounded-lg px-3 py-1 text-xs font-extrabold capitalize border ${
                 result.status === "delivered"
-                  ? "bg-flame-500/15 text-flame-300 border-flame-500/30"
-                  : "bg-amber-400/10 text-amber-300 border-amber-400/25"
+                  ? "bg-[#2e190c] text-flame-300 border-[#673416]"
+                  : "bg-[#241b0c] text-amber-300 border-[#5f4a1e]"
               }`}
             >
               {result.status.replace(/_/g, " ")}
@@ -165,7 +165,7 @@ export default function TrackPage() {
             {new Date(result.createdAt).toLocaleString("en-NG")} ·{" "}
             {formatNgn(result.totalNgn)}
           </p>
-          <ul className="mt-4 space-y-1.5 border-t border-white/[.07] pt-4 text-sm text-zinc-300">
+          <ul className="mt-4 space-y-1.5 border-t border-[#26201a] pt-4 text-sm text-zinc-300">
             {result.items.map((i, n) => (
               <li key={n} className="flex justify-between gap-3">
                 <span>
@@ -187,10 +187,10 @@ export default function TrackPage() {
             </div>
           )}
           {result.status !== "delivered" && (
-            <p className="mt-5 rounded-2xl bg-white/[.03] px-4 py-3 text-sm leading-relaxed text-zinc-400 border border-white/[.07]">
+            <p className="mt-5 rounded-2xl bg-[#12100d] px-4 py-3 text-sm leading-relaxed text-zinc-400 border border-[#26201a]">
               Not delivered yet. If you have paid, give it a minute, then{" "}
               <a
-                className="font-extrabold text-flame-400 transition hover:text-flame-300"
+                className="font-extrabold text-flame-400 hover:text-flame-300"
                 target="_blank"
                 rel="noreferrer"
                 href={whatsappLink(

@@ -57,10 +57,10 @@ export default function ProductBuyBox({
                 setSelected(v.id);
                 setAdded(false);
               }}
-              className={`rounded-2xl border p-3.5 text-left transition duration-300 disabled:cursor-not-allowed disabled:opacity-40 ${
+              className={`rounded-2xl border p-3.5 text-left disabled:cursor-not-allowed disabled:bg-[#3a332c] disabled:text-[#a89c90] ${
                 active
-                  ? "border-flame-500/70 bg-flame-500/12"
-                  : "border-white/[.08] bg-white/[.03] hover:border-flame-500/40"
+                  ? "border-[#bf6026] bg-[#29160b]"
+                  : "border-[#2a231c] bg-[#12100d] hover:border-[#7d3f1a]"
               }`}
             >
               <span className="block text-sm font-bold text-white">
@@ -92,7 +92,7 @@ export default function ProductBuyBox({
           </p>
         )}
         {save > 0 && (
-          <span className="mb-1.5 rounded-lg bg-flame-500/15 px-2.5 py-1 text-xs font-extrabold text-flame-300 border border-flame-500/30">
+          <span className="mb-1.5 rounded-lg bg-[#2e190c] px-2.5 py-1 text-xs font-extrabold text-flame-300 border border-[#673416]">
             Save {save}%
           </span>
         )}
@@ -139,7 +139,7 @@ export default function ProductBuyBox({
         </button>
       </div>
 
-      <ul className="mt-5 space-y-2.5 border-t border-white/[.06] pt-4 text-sm text-zinc-400">
+      <ul className="mt-5 space-y-2.5 border-t border-[#221d17] pt-4 text-sm text-zinc-400">
         <li className="flex gap-2">
           <BoltIcon className="mt-0.5 h-4 w-4 shrink-0 text-flame-400" />{" "}
           {product.deliveryNote}

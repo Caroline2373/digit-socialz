@@ -48,7 +48,7 @@ export default async function OrderPage({
   if (!order || !authorized)
     return (
       <div className="mx-auto max-w-md py-20 text-center">
-        <span className="mx-auto grid h-16 w-16 place-items-center rounded-lg bg-flame-500/12 text-flame-400 border border-flame-500/20">
+        <span className="mx-auto grid h-16 w-16 place-items-center rounded-lg bg-[#29160b] text-flame-400 border border-[#4d2712]">
           <PackageIcon className="h-7 w-7" />
         </span>
         <h1 className="mt-5 text-2xl font-extrabold tracking-tight text-white">
@@ -94,7 +94,7 @@ export default async function OrderPage({
           className={`mx-auto grid h-16 w-16 place-items-center rounded-lg ${
             delivered
               ? "bg-flame-600 text-white"
-              : "bg-amber-400/10 text-amber-300 border border-amber-400/25"
+              : "bg-[#241b0c] text-amber-300 border border-[#5f4a1e]"
           }`}
         >
           {delivered ? (
@@ -139,7 +139,7 @@ export default async function OrderPage({
             </li>
           ))}
         </ul>
-        <div className="mt-3.5 flex justify-between border-t border-white/[.07] pt-3.5 text-sm font-extrabold text-white">
+        <div className="mt-3.5 flex justify-between border-t border-[#26201a] pt-3.5 text-sm font-extrabold text-white">
           <span>Total</span>
           <span>{formatNgn(order.totalNgn)}</span>
         </div>

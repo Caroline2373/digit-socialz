@@ -72,9 +72,9 @@ const STATUS_LABEL: Record<WalletTxn["status"], string> = {
 };
 
 const STATUS_CLASS: Record<WalletTxn["status"], string> = {
-  pending: "bg-amber-400/10 text-amber-300 border-amber-400/25",
-  successful: "bg-flame-500/15 text-flame-300 border-flame-500/30",
-  failed: "bg-red-500/10 text-red-300 border-red-500/25",
+  pending: "bg-[#241b0c] text-amber-300 border-[#5f4a1e]",
+  successful: "bg-[#2e190c] text-flame-300 border-[#673416]",
+  failed: "bg-[#261110] text-red-300 border-[#5c2723]",
 };
 
 const formatDate = (iso: string) =>
@@ -332,7 +332,7 @@ export default function WalletClient({
   if (loadError && !wallet) {
     return (
       <div className="card p-6 text-center sm:p-8">
-        <span className="mx-auto grid h-12 w-12 place-items-center rounded-lg bg-flame-500/12 text-flame-400 border border-flame-500/20">
+        <span className="mx-auto grid h-12 w-12 place-items-center rounded-lg bg-[#29160b] text-flame-400 border border-[#4d2712]">
           <WalletIcon className="h-6 w-6" />
         </span>
         <h1 className="mt-4 text-xl font-extrabold tracking-tight text-white">
@@ -385,7 +385,7 @@ export default function WalletClient({
         </div>
         <Link
           href="/account"
-          className="text-sm font-bold text-zinc-400 transition hover:text-flame-300"
+          className="text-sm font-bold text-zinc-400 hover:text-flame-300"
         >
           ← My purchases
         </Link>
@@ -396,10 +396,10 @@ export default function WalletClient({
           role={banner.kind === "error" ? "alert" : "status"}
           className={`mt-5 flex items-start gap-2.5 rounded-2xl px-4 py-3.5 text-sm font-semibold border ${
             banner.kind === "success"
-              ? "bg-flame-500/10 text-flame-200 border-flame-500/25"
+              ? "bg-[#241309] text-flame-200 border-[#5a2d14]"
               : banner.kind === "pending"
-                ? "bg-amber-400/10 text-amber-200 border-amber-400/25"
-                : "border border-red-500/30 bg-red-500/10 text-red-300"
+                ? "bg-[#241b0c] text-amber-200 border-[#5f4a1e]"
+                : "border border-[#6b2d28] bg-[#261110] text-red-300"
           }`}
         >
           {banner.kind === "success" ? (
@@ -414,7 +414,7 @@ export default function WalletClient({
       {verifying && (
         <p
           role="status"
-          className="mt-5 rounded-2xl bg-white/[.04] px-4 py-3.5 text-sm font-semibold text-zinc-300 border border-white/10"
+          className="mt-5 rounded-2xl bg-[#14110e] px-4 py-3.5 text-sm font-semibold text-zinc-300 border border-[#332a21]"
         >
           Confirming your deposit…
         </p>
@@ -422,7 +422,7 @@ export default function WalletClient({
 
       {setupPending ? (
         <section className="card mt-6 p-6 text-center sm:p-8">
-          <span className="mx-auto grid h-14 w-14 place-items-center rounded-lg bg-flame-500/12 text-flame-400 border border-flame-500/20">
+          <span className="mx-auto grid h-14 w-14 place-items-center rounded-lg bg-[#29160b] text-flame-400 border border-[#4d2712]">
             <WalletIcon className="h-7 w-7" />
           </span>
           <h2 className="mt-4 text-xl font-extrabold tracking-tight text-white">
@@ -442,13 +442,13 @@ export default function WalletClient({
           {/* Balance */}
           <section className="mt-6 rounded-xl bg-flame-700 p-6 sm:p-7">
             <div>
-              <p className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.18em] text-white/85">
+              <p className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.18em] text-[#ece3db]">
                 <WalletIcon className="h-4 w-4" /> Wallet balance
               </p>
               <p className="mt-2 text-[40px] font-black leading-none tracking-tight text-white sm:text-5xl">
                 <AnimatedBalance balanceKobo={balanceKobo} />
               </p>
-              <p className="mt-2.5 truncate text-sm font-medium text-white/85">
+              <p className="mt-2.5 truncate text-sm font-medium text-[#ece3db]">
                 {email}
                 {wallet?.demo ? " · Demo wallet (resets on restart)" : ""}
               </p>
@@ -463,7 +463,7 @@ export default function WalletClient({
                   href="/shop"
                   className={
                     returnTo && returnTo !== "/account/wallet"
-                      ? "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-black/35 px-5 py-3 text-sm font-bold text-white hover:bg-black/50"
+                      ? "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#090807] px-5 py-3 text-sm font-bold text-white hover:bg-[#060505]"
                       : "btn-white px-5 py-3"
                   }
                 >
@@ -577,7 +577,7 @@ export default function WalletClient({
         </h2>
         {transactions.length === 0 ? (
           <div className="card mt-4 px-6 py-12 text-center">
-            <span className="mx-auto grid h-12 w-12 place-items-center rounded-lg bg-flame-500/12 text-flame-400 border border-flame-500/20">
+            <span className="mx-auto grid h-12 w-12 place-items-center rounded-lg bg-[#29160b] text-flame-400 border border-[#4d2712]">
               <WalletIcon className="h-6 w-6" />
             </span>
             <p className="mt-4 font-extrabold text-white">
@@ -599,7 +599,7 @@ export default function WalletClient({
                     className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl border ${
                       credit
                         ? "bg-flame-600 text-white"
-                        : "bg-white/[.04] text-zinc-400 border-white/[.08]"
+                        : "bg-[#14110e] text-zinc-400 border-[#2a231c]"
                     }`}
                   >
                     <WalletIcon className="h-5 w-5" />
@@ -649,7 +649,7 @@ export default function WalletClient({
                   {txn.orderCode ? (
                     <Link
                       href={`/account/orders/${encodeURIComponent(txn.orderCode)}`}
-                      className="card flex items-center gap-3.5 p-4 hover:border-flame-500/40 sm:p-5"
+                      className="card flex items-center gap-3.5 p-4 hover:border-[#7d3f1a] sm:p-5"
                     >
                       {row}
                     </Link>
@@ -669,7 +669,7 @@ export default function WalletClient({
               type="button"
               onClick={loadMore}
               disabled={loadingMore}
-              className="btn-ghost px-6 py-3 disabled:opacity-60"
+              className="btn-ghost px-6 py-3 disabled:bg-[#3a332c] disabled:text-[#a89c90]"
             >
               {loadingMore ? "Loading…" : "Load older activity"}
             </button>

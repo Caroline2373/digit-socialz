@@ -145,7 +145,7 @@ export default async function AdminPage({
             </thead>
             <tbody>
               {orders.map((o) => (
-                <tr key={o.id} className="border-t border-white/[.08]">
+                <tr key={o.id} className="border-t border-[#2a231c]">
                   <td className="py-2 pr-2 font-mono font-bold">{o.id}</td>
                   <td className="pr-2">
                     {o.customerName}

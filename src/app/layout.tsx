@@ -98,7 +98,7 @@ export default function RootLayout({
     <html lang="en-GB" className={`${display.variable} ${body.variable}`}>
       <body className="flex min-h-dvh flex-col">
         {/* Low-end detection before first paint: globals.css turns
- every animation/transition off under [data-low-end]. */}
+ every animation/ off under [data-low-end]. */}
         <script
           dangerouslySetInnerHTML={{
             __html:

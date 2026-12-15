@@ -29,7 +29,7 @@ export default function CartPage() {
   if (detailed.length === 0)
     return (
       <div className="mx-auto max-w-md py-20 text-center">
-        <span className="mx-auto grid h-16 w-16 place-items-center rounded-lg bg-flame-500/12 text-flame-400 border border-flame-500/20">
+        <span className="mx-auto grid h-16 w-16 place-items-center rounded-lg bg-[#29160b] text-flame-400 border border-[#4d2712]">
           <BagIcon className="h-7 w-7" />
         </span>
         <h1 className="mt-5 text-2xl font-extrabold tracking-tight text-white">
@@ -55,11 +55,11 @@ export default function CartPage() {
         </span>
       </h1>
 
-      <div className="card mt-5 divide-y divide-white/[.06]">
+      <div className="card mt-5 divide-y divide-[#221d17]">
         {detailed.map(({ variantId, qty, found }) => (
           <div
             key={variantId}
-            className="flex items-center gap-3.5 p-4 transition hover:bg-white/[.02] sm:p-5"
+            className="flex items-center gap-3.5 p-4 hover:bg-[#100e0c] sm:p-5"
           >
             <ProductTile
               name={found!.product.name}
@@ -78,10 +78,10 @@ export default function CartPage() {
                 {formatNgn(found!.variant.priceNgn * qty)}
               </p>
             </div>
-            <div className="flex items-center gap-1 rounded-lg border border-white/[.08] bg-white/[.03] p-1">
+            <div className="flex items-center gap-1 rounded-lg border border-[#2a231c] bg-[#12100d] p-1">
               <button
                 aria-label={`Decrease quantity of ${found!.product.name}`}
-                className="grid h-9 w-9 place-items-center rounded-lg font-bold text-zinc-300 transition hover:bg-white/[.08] "
+                className="grid h-9 w-9 place-items-center rounded-lg font-bold text-zinc-300 hover:bg-[#1c1813] "
                 onClick={() => setQty(variantId, qty - 1)}
               >
                 −
@@ -94,14 +94,14 @@ export default function CartPage() {
               </span>
               <button
                 aria-label={`Increase quantity of ${found!.product.name}`}
-                className="grid h-9 w-9 place-items-center rounded-lg font-bold text-zinc-300 transition hover:bg-white/[.08] "
+                className="grid h-9 w-9 place-items-center rounded-lg font-bold text-zinc-300 hover:bg-[#1c1813] "
                 onClick={() => setQty(variantId, qty + 1)}
               >
                 +
               </button>
             </div>
             <button
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-zinc-400 transition hover:bg-red-500/10 hover:text-red-400 "
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-zinc-400 hover:bg-[#261110] hover:text-red-400 "
               onClick={() => remove(variantId)}
               aria-label={`Remove ${found!.product.name}`}
             >
@@ -124,7 +124,7 @@ export default function CartPage() {
             <BoltIcon className="h-3.5 w-3.5" /> Free · instant to your email
           </span>
         </div>
-        <div className="mt-4 flex justify-between border-t border-white/[.07] pt-4 text-lg font-extrabold text-white">
+        <div className="mt-4 flex justify-between border-t border-[#26201a] pt-4 text-lg font-extrabold text-white">
           <span>Total</span>
           <span>{formatNgn(total)}</span>
         </div>
@@ -136,7 +136,7 @@ export default function CartPage() {
         </Link>
         <Link
           href="/shop"
-          className="mt-2 flex min-h-11 items-center justify-center text-center text-sm font-bold text-flame-400 transition hover:text-flame-300"
+          className="mt-2 flex min-h-11 items-center justify-center text-center text-sm font-bold text-flame-400 hover:text-flame-300"
         >
           Continue shopping
         </Link>

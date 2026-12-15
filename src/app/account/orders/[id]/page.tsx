@@ -26,11 +26,11 @@ const STATUS_LABEL: Record<OrderStatus, string> = {
 };
 
 const STATUS_CLASS: Record<OrderStatus, string> = {
-  pending_payment: "bg-amber-400/10 text-amber-300 border-amber-400/25",
-  paid: "bg-sky-400/10 text-sky-300 border-sky-400/25",
-  delivered: "bg-flame-500/15 text-flame-300 border-flame-500/30",
-  failed: "bg-red-500/10 text-red-300 border-red-500/25",
-  refunded: "bg-white/[.06] text-zinc-300 border-white/10",
+  pending_payment: "bg-[#241b0c] text-amber-300 border-[#5f4a1e]",
+  paid: "bg-[#0d1a24] text-sky-300 border-[#274b61]",
+  delivered: "bg-[#2e190c] text-flame-300 border-[#673416]",
+  failed: "bg-[#261110] text-red-300 border-[#5c2723]",
+  refunded: "bg-[#181410] text-zinc-300 border-[#332a21]",
 };
 
 const formatDate = (iso: string) =>
@@ -84,7 +84,7 @@ export default async function AccountOrderPage({
     <div className="mx-auto max-w-3xl pt-6 sm:pt-8">
       <Link
         href="/account"
-        className="text-sm font-bold text-zinc-400 transition hover:text-flame-300"
+        className="text-sm font-bold text-zinc-400 hover:text-flame-300"
       >
         ← Back to My purchases
       </Link>
@@ -105,7 +105,7 @@ export default async function AccountOrderPage({
 
       <div className="card mt-6 p-6">
         <h2 className="font-extrabold tracking-tight text-white">Items</h2>
-        <ul className="mt-4 divide-y divide-white/[.06]">
+        <ul className="mt-4 divide-y divide-[#221d17]">
           {order.items.map((item, idx) => (
             <li
               key={`${item.variantId}-${idx}`}
@@ -125,7 +125,7 @@ export default async function AccountOrderPage({
             </li>
           ))}
         </ul>
-        <div className="mt-2 flex items-center justify-between border-t border-white/[.07] pt-4">
+        <div className="mt-2 flex items-center justify-between border-t border-[#26201a] pt-4">
           <p className="text-sm font-semibold text-zinc-400">Total</p>
           <p className="font-extrabold text-white">
             {formatNgn(order.totalNgn)}
@@ -164,7 +164,7 @@ export default async function AccountOrderPage({
           href={whatsappLink(`Hi! I need help with order ${order.id}.`)}
           target="_blank"
           rel="noreferrer"
-          className="font-extrabold text-flame-400 transition hover:text-flame-300"
+          className="font-extrabold text-flame-400 hover:text-flame-300"
         >
           {WHATSAPP_DISPLAY}
         </a>

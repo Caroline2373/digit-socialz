@@ -2,91 +2,56 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Round 4 Chrome-Android raster safety. The wallet glitch persisted
+   on Chrome 158 after gradients/blur/shadows/transitions were
+   removed, so this file now avoids every remaining paint suspect:
+   no overflow-x clip, no tap-highlight override, no font-smoothing
+   override, no scrollbar-gutter, no custom scrollbar, no page
+   fade at any width, no press opacity, no translucent colours.
+   Flat solid hex surfaces only; the only animation in the whole
+   site is the small loading spinner. */
 :root { color-scheme: dark; }
-html { scroll-padding-top: 8.5rem; } /* no smooth-scroll: animated scrolling repaints on low-end Android */
-/* scrollbar-gutter only where scrollbars take layout space (desktop):
-   reserve the track so tall/short page navigations do not shift layout
-   sideways. On phones the scrollbar is an overlay, and reserving a
-   gutter there only narrows the page and adds a compositing edge. */
-@media (min-width: 768px) { html { scroll-padding-top: 5rem; scrollbar-gutter: stable; } }
+html { scroll-padding-top: 8.5rem; }
+@media (min-width: 768px) { html { scroll-padding-top: 5rem; } }
 section[id], [id]:target { scroll-margin-top: 8.5rem; }
 @media (min-width: 768px) { section[id], [id]:target { scroll-margin-top: 5rem; } }
 body {
-  /* Flat solid background. The old stacked radial-gradients covered
-     the whole viewport and repainted on every scroll frame. */
   background: #080706;
   color: #faf7f2;
   font-family: var(--font-body), "DM Sans", ui-sans-system, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  /* clip (not hidden): hidden on html/body creates a scroll container
-     that breaks position:sticky/fixed on mobile browsers. */
-  overflow-x: clip;
-  -webkit-tap-highlight-color: transparent;
 }
 ::selection { background: #f95d16; color: #fff; }
-@media (min-width: 768px) {
-  ::-webkit-scrollbar { width: 10px; height: 8px; }
-  ::-webkit-scrollbar-thumb { background: #33291f; border-radius: 99px; border: 2px solid #080706; }
-  ::-webkit-scrollbar-track { background: transparent; }
-}
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
 @layer components {
-  .btn-primary { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-flame-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-flame-500 active:bg-flame-700 disabled:cursor-not-allowed disabled:opacity-40; }
+  .btn-primary { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-flame-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-flame-500 active:bg-flame-700 disabled:cursor-not-allowed disabled:bg-[#3a332c] disabled:text-[#a89c90]; }
   .btn-accent { @apply btn-primary; }
-  .btn-white { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-white px-5 py-2.5 text-sm font-bold text-zinc-950 hover:bg-flame-50 disabled:cursor-not-allowed disabled:opacity-40; }
-  .btn-ghost { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/[.04] px-5 py-2.5 text-sm font-semibold text-zinc-100 hover:border-flame-500/60 hover:bg-white/[.08] disabled:cursor-not-allowed disabled:opacity-40; }
-  .card { @apply rounded-xl border border-white/[.09] bg-panel; }
-  .input { @apply min-h-11 w-full rounded-md border border-white/25 bg-coal px-4 py-3 text-base text-white placeholder-zinc-400 outline-none focus:border-flame-500; }
+  .btn-white { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-white px-5 py-2.5 text-sm font-bold text-zinc-950 hover:bg-flame-50 disabled:cursor-not-allowed disabled:bg-[#3a332c] disabled:text-[#a89c90]; }
+  .btn-ghost { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[#3d332a] bg-[#14110e] px-5 py-2.5 text-sm font-semibold text-zinc-100 hover:border-[#a95522] hover:bg-[#1c1813] disabled:cursor-not-allowed disabled:bg-[#3a332c] disabled:text-[#a89c90]; }
+  .card { @apply rounded-xl border border-[#2e2720] bg-panel; }
+  .input { @apply min-h-11 w-full rounded-md border border-[#574a3d] bg-coal px-4 py-3 text-base text-white placeholder-zinc-400 outline-none focus:border-flame-500; }
   select.input option, select.input optgroup { background: #171310; color: #fff; }
-  .chip { @apply inline-flex min-h-11 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[.04] px-4 py-2 text-[13px] font-semibold text-zinc-300 hover:border-flame-500/50 hover:text-white; }
+  /* Chips: modest radius, not pills — large-radius clipping on many
+     small tiles is extra raster work on Chrome Android. */
+  .chip { @apply inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg border border-[#332a21] bg-[#14110e] px-4 py-2 text-[13px] font-semibold text-zinc-300 hover:border-[#934a1e] hover:text-white; }
   .chip-active { @apply border-transparent bg-flame-600 font-extrabold text-white hover:text-white; }
   .label { @apply text-sm font-semibold text-zinc-200; }
   .eyebrow { @apply text-[11px] font-extrabold uppercase tracking-[.18em] text-flame-400; }
-  .instant-pill { @apply inline-flex items-center gap-1 rounded-sm bg-flame-500/15 px-2 py-[3px] text-[10px] font-extrabold uppercase tracking-wide text-flame-300 border border-flame-500/25; }
-  .icon-btn { @apply relative grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-white/[.08] bg-white/[.04] text-zinc-200 hover:border-flame-500/50 hover:text-white; }
-  /* Skeleton placeholder block. Sharp 8px radius matches the site's
-     corner system; callers override with rounded-* utilities (utilities
-     layer wins over components). Opacity pulse only: the old
-     background-position shimmer repainted every skeleton block on
-     every frame, which on low-end Android steals raster time from
-     scrolling and leaves stale tiles behind. Opacity is composited.
-     Disabled under reduced motion below (flat panel-coloured block). */
-  .skeleton { border-radius: 8px; background: #211a14; user-select: none; } /* static: no pulse repaint */
+  .instant-pill { @apply inline-flex items-center gap-1 rounded-sm bg-[#2e190c] px-2 py-[3px] text-[10px] font-extrabold uppercase tracking-wide text-flame-300 border border-[#5a2d14]; }
+  .icon-btn { @apply relative grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-[#2a231c] bg-[#14110e] text-zinc-200 hover:border-[#934a1e] hover:text-white; }
+  .skeleton { border-radius: 8px; background: #211a14; user-select: none; }
 }
 
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* Page entrance (round 3): opacity fade 150ms on DESKTOP ONLY.
-   Phones render instantly with no wrapper animation at all — even
-   an opacity-only whole-page layer ghosted on Chrome Android
-   (round 2). No View Transitions anywhere. The fade class is
-   removed on animationend with a timeout fallback in
-   PageTransition.tsx, so nothing is ever left layered. */
-@media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
-  html:not([data-low-end]) .page-fade { animation: pageFade .15s ease-out; }
-}
-@keyframes pageFade { from { opacity: 0; } to { opacity: 1; } }
+/* No page transitions at any width (round 4: desktop fade removed
+   too — stability over smoothness until Chrome scrolling is proven
+   clean on the user's phone). PageTransition renders children
+   plain, with no wrapper element. */
 
-/* ------------------------------------------------------------------ */
-/* Press feedback + loading state for every button/link                */
-/* :where() keeps specificity at zero, so component classes and        */
-/* Tailwind active:/transition utilities always win; this only fills   */
-/* in plain buttons/links that define no press state of their own.     */
-/* ------------------------------------------------------------------ */
-/* Buttons only: putting a transform transition + press scale on every
-   link also scaled whole card-sized links (wallet/purchase rows) on
-   tap, repainting their shadows; links styled as buttons (.btn-*)
-   carry their own transition utilities and are unaffected. */
-:where(button, [role="button"]):active { opacity: .85; } /* opacity only, no transform layer */
-:where(button, [role="button"]):disabled,
-:where(button, [role="button"])[aria-disabled="true"] { transform: none; }
-
-/* Loading button: add .btn-loading (or set aria-busy="true") and a
-   spinner appears after the label. Restricted to button/link/.btn-*
-   so aria-busy on layout containers (skeleton regions) is unaffected. */
-.btn-loading, :where(button, a)[aria-busy="true"] { cursor: progress; opacity: .85; }
+/* Loading button spinner (small, the only animation kept). */
+.btn-loading, :where(button, a)[aria-busy="true"] { cursor: progress; }
 .btn-loading::after, :where(button, a)[aria-busy="true"]::after {
   content: "";
   display: inline-block;
@@ -103,70 +68,33 @@ details > summary { list-style: none; }
 details > summary::-webkit-details-marker { display: none; }
 :focus-visible { outline: 3px solid #f95d16; outline-offset: 2px; border-radius: 6px; }
 
-/* Contrast: lift the faintest muted greys on the near-black bg to zinc-400
-   (#a1a1aa, ~7:1) without touching layout or the orange theme. */
+/* Contrast: lift the faintest muted greys on the near-black bg. */
 .text-zinc-500, .text-zinc-600 { color: #a1a1aa; }
 .placeholder-zinc-500::placeholder, .placeholder-zinc-600::placeholder { color: #a1a1aa; opacity: 1; }
-/* iOS Safari zooms into any focused field under 16px; keep every field at
-   16px even where a utility class asks for smaller text. */
+/* Keep every field at 16px (iOS zoom + Chrome text autosizing). */
 input, select, textarea { font-size: 16px; }
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    transition-duration: .01ms !important;
-    animation-duration: .01ms !important;
-    animation-iteration-count: 1 !important;
-  }
-  /* No page transition, no press movement, no skeleton pulse. The
-     loading spinner stays as a static ring so the busy state is
-     still visible. */
-  /* !important so Tailwind active scale/translate utilities on
-     individual buttons are also stilled, not just the global rule. */
-  :where(button, [role="button"]):active { transform: none !important; }
-  .skeleton { animation: none; }
-}
 
 /* Display typeface for headings (Space Grotesk); body stays DM Sans. */
 h1, h2, h3, .font-display { font-family: var(--font-display), "Space Grotesk", var(--font-body), sans-serif; letter-spacing: -0.01em; }
 
-/* ------------------------------------------------------------------ */
-/* Low-end Android paint safety (round 2 ghosting fix)                 */
-/* On phones: no transitions, no animations except the loading        */
-/* spinner, no sticky header repainting content beneath it, no        */
-/* transform on press/hover. Scrolling then only moves flat tiles.    */
-/* Desktop keeps its subtle motion.                                   */
-/* ------------------------------------------------------------------ */
-@media (max-width: 767px) {
-  *, *::before, *::after {
-    transition: none !important;
-    animation: none !important;
-  }
-  .btn-loading::after, :where(button, a)[aria-busy="true"]::after,
-  .animate-spin {
-    animation: spin .7s linear infinite !important;
-  }
-  header { position: static !important; }
-  :where(button, [role="button"], a):active { transform: none !important; }
+/* Motion off everywhere, not just phones/low-end: no transitions,
+   no animations except the loading spinner, no press transforms.
+   This also covers prefers-reduced-motion and [data-low-end]. */
+*, *::before, *::after {
+  transition: none !important;
+  animation: none !important;
+  box-shadow: none !important;
 }
-/* Number inputs: no native spinner/compositing quirks (wallet amount
-   field was the centre of the corruption). Wallet uses type=text +
-   inputMode=numeric; this covers any remaining number fields. */
+.btn-loading::after, :where(button, a)[aria-busy="true"]::after,
+.animate-spin {
+  animation: spin .7s linear infinite !important;
+}
+:where(button, [role="button"], a):active { transform: none !important; }
+
+/* Number inputs: no native spinner compositing quirks. Wallet uses
+   type=text + inputMode=numeric; this covers remaining fields. */
 input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 input[type="number"]::-webkit-outer-spin-button,
 input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 input, select, textarea { appearance: none; -webkit-appearance: none; }
 select { appearance: auto; -webkit-appearance: auto; }
-
-/* Flat stability: no box-shadows or ring-shadows anywhere (classes
-   remain in markup as no-ops). Focus uses outline, unaffected. */
-*, *::before, *::after { box-shadow: none !important; }
-/* Low-end devices (<=4 cores or <=4GB, set in layout before paint):
-   all motion off except the loading spinner. */
-html[data-low-end] *, html[data-low-end] *::before, html[data-low-end] *::after {
-  transition: none !important;
-  animation: none !important;
-}
-html[data-low-end] .btn-loading::after,
-html[data-low-end] :where(button, a)[aria-busy="true"]::after,
-html[data-low-end] .animate-spin { animation: spin .7s linear infinite !important; }
-html[data-low-end] :where(button, [role="button"], a):active { transform: none !important; }

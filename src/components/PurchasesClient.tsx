@@ -27,11 +27,11 @@ const STATUS_LABEL: Record<OrderStatus, string> = {
 };
 
 const STATUS_CLASS: Record<OrderStatus, string> = {
-  pending_payment: "bg-amber-400/10 text-amber-300 border-amber-400/25",
-  paid: "bg-sky-400/10 text-sky-300 border-sky-400/25",
-  delivered: "bg-flame-500/15 text-flame-300 border-flame-500/30",
-  failed: "bg-red-500/10 text-red-300 border-red-500/25",
-  refunded: "bg-white/[.06] text-zinc-300 border-white/10",
+  pending_payment: "bg-[#241b0c] text-amber-300 border-[#5f4a1e]",
+  paid: "bg-[#0d1a24] text-sky-300 border-[#274b61]",
+  delivered: "bg-[#2e190c] text-flame-300 border-[#673416]",
+  failed: "bg-[#261110] text-red-300 border-[#5c2723]",
+  refunded: "bg-[#181410] text-zinc-300 border-[#332a21]",
 };
 
 type Tab = "all" | "pending" | "completed" | "cancelled";
@@ -108,8 +108,8 @@ export default function PurchasesClient({
             <span
               className={`ml-1.5 rounded-lg px-1.5 py-px text-[10px] font-black ${
                 tab === t.key
-                  ? "bg-black/20 text-white"
-                  : "bg-white/[.07] text-zinc-400"
+                  ? "bg-[#0d0b09] text-white"
+                  : "bg-[#1a1611] text-zinc-400"
               }`}
             >
               {counts[t.key] ?? 0}
@@ -120,7 +120,7 @@ export default function PurchasesClient({
 
       {visible.length === 0 ? (
         <div className="card mt-4 px-6 py-14 text-center">
-          <span className="mx-auto grid h-12 w-12 place-items-center rounded-lg bg-flame-500/12 text-flame-400 border border-flame-500/20">
+          <span className="mx-auto grid h-12 w-12 place-items-center rounded-lg bg-[#29160b] text-flame-400 border border-[#4d2712]">
             <ReceiptIcon className="h-5 w-5" />
           </span>
           <p className="mt-4 font-extrabold text-white">
@@ -154,13 +154,13 @@ export default function PurchasesClient({
             <li key={order.id}>
               <Link
                 href={`/account/orders/${encodeURIComponent(order.id)}`}
-                className="card group flex items-center gap-3.5 p-4 transition duration-300 hover:border-flame-500/40 sm:p-5"
+                className="card group flex items-center gap-3.5 p-4 hover:border-[#7d3f1a] sm:p-5"
               >
                 <span
                   className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl border ${
                     order.status === "delivered"
-                      ? "bg-flame-600 text-white border-white/20"
-                      : "bg-white/[.04] text-zinc-400 border-white/[.08]"
+                      ? "bg-flame-600 text-white border-[#4a3f34]"
+                      : "bg-[#14110e] text-zinc-400 border-[#2a231c]"
                   }`}
                 >
                   {order.status === "delivered" ? (

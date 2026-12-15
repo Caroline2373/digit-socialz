@@ -34,8 +34,9 @@ export default function DeliveryBox({
       // appending it cannot shift the page or scroll position.
       const ta = document.createElement("textarea");
       ta.value = secret;
-      ta.style.position = "fixed";
-      ta.style.opacity = "0";
+      ta.style.position = "absolute";
+      ta.style.left = "-9999px";
+      ta.style.top = "0";
       document.body.appendChild(ta);
       try {
         ta.select();
@@ -50,13 +51,13 @@ export default function DeliveryBox({
   }
 
   return (
-    <div className="rounded-xl border border-flame-500/25 bg-flame-500/[.06] p-4">
+    <div className="rounded-xl border border-[#5a2d14] bg-[#1d110a] p-4">
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm font-extrabold text-white">{title}</p>
         <button
           type="button"
           onClick={copy}
-          className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-extrabold transition duration-300 ${
+          className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-extrabold ${
             copied
               ? "bg-flame-600 text-white"
               : "bg-white text-zinc-950 hover:bg-flame-500 hover:text-white"
@@ -77,7 +78,7 @@ export default function DeliveryBox({
         aria-label={`${title} login details`}
         onClick={(e) => e.currentTarget.select()}
         onFocus={(e) => e.currentTarget.select()}
-        className="mt-3 w-full resize-none rounded-2xl border border-white/[.1] bg-black/40 px-3.5 py-3 font-mono text-base leading-relaxed sm:text-[13px] text-flame-100 outline-none transition focus:border-flame-500/60"
+        className="mt-3 w-full resize-none rounded-2xl border border-[#332a21] bg-[#080706] px-3.5 py-3 font-mono text-base leading-relaxed sm:text-[13px] text-flame-100 outline-none focus:border-[#a95522]"
       />
       <p className="mt-2 text-xs text-zinc-500">
         Tap the box to select all, or use Copy. Keep these details private.

@@ -29,7 +29,7 @@ export default function HeroSearch({ locked }: { locked: boolean }) {
       <label htmlFor="hero-search" className="sr-only">
         Search for a tool or account
       </label>
-      <div className="flex overflow-hidden rounded-lg border border-white/20 bg-black/50 focus-within:border-flame-500/80">
+      <div className="flex rounded-lg border border-[#4a3f34] bg-[#060505] focus-within:border-[#d56b2a]">
         <span
           className="grid w-12 shrink-0 place-items-center text-zinc-400"
           aria-hidden="true"
@@ -48,7 +48,7 @@ export default function HeroSearch({ locked }: { locked: boolean }) {
         />
         <button
           type="submit"
-          className="m-1 shrink-0 rounded-md bg-flame-600 px-5 text-sm font-bold text-white transition duration-200 "
+          className="m-1 shrink-0 rounded-md bg-flame-600 px-5 text-sm font-bold text-white "
         >
           Search
         </button>

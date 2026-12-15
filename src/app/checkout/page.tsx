@@ -187,7 +187,7 @@ export default function CheckoutPage() {
   if (detailed.length === 0)
     return (
       <div className="mx-auto max-w-md py-20 text-center">
-        <span className="mx-auto grid h-16 w-16 place-items-center rounded-lg bg-flame-500/12 text-flame-400 border border-flame-500/20">
+        <span className="mx-auto grid h-16 w-16 place-items-center rounded-lg bg-[#29160b] text-flame-400 border border-[#4d2712]">
           <BagIcon className="h-7 w-7" />
         </span>
         <h1 className="mt-5 text-2xl font-extrabold tracking-tight text-white">
@@ -216,7 +216,7 @@ export default function CheckoutPage() {
         <form onSubmit={pay} className="card space-y-5 p-5 sm:p-6">
           <p
             role="status"
-            className="rounded-2xl bg-flame-500/10 px-4 py-3 text-sm text-zinc-300 border border-flame-500/20"
+            className="rounded-2xl bg-[#241309] px-4 py-3 text-sm text-zinc-300 border border-[#4d2712]"
           >
             {accountEmail ? (
               <>
@@ -258,7 +258,7 @@ export default function CheckoutPage() {
               autoCapitalize="none"
               spellCheck={false}
               readOnly
-              className="input mt-1.5 cursor-not-allowed opacity-80"
+              className="input mt-1.5 cursor-not-allowed"
               placeholder="you@example.com"
               value={form.email}
               aria-describedby="co-email-note"
@@ -295,10 +295,10 @@ export default function CheckoutPage() {
             <legend className="label">Payment method</legend>
             <div className="mt-2 grid gap-2.5 sm:grid-cols-2">
               <label
-                className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border p-4 transition duration-200 ${
+                className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border p-4 ${
                   paymentMethod === "paystack"
-                    ? "border-flame-500/70 bg-flame-500/10"
-                    : "border-white/10 bg-white/[.03] hover:border-flame-500/40"
+                    ? "border-[#bf6026] bg-[#241309]"
+                    : "border-[#332a21] bg-[#12100d] hover:border-[#7d3f1a]"
                 }`}
               >
                 <input
@@ -319,12 +319,12 @@ export default function CheckoutPage() {
                 </span>
               </label>
               <label
-                className={`flex min-h-11 items-start gap-3 rounded-xl border p-4 transition duration-200 ${
+                className={`flex min-h-11 items-start gap-3 rounded-xl border p-4 ${
                   wallet.setupPending || wallet.loading
-                    ? "cursor-not-allowed border-white/[.07] bg-white/[.02] opacity-70"
+                    ? "cursor-not-allowed border-[#26201a] bg-[#100e0c]"
                     : paymentMethod === "wallet"
-                      ? "cursor-pointer border-flame-500/70 bg-flame-500/10"
-                      : "cursor-pointer border-white/10 bg-white/[.03] hover:border-flame-500/40"
+                      ? "cursor-pointer border-[#bf6026] bg-[#241309]"
+                      : "cursor-pointer border-[#332a21] bg-[#12100d] hover:border-[#7d3f1a]"
                 }`}
               >
                 <input
@@ -364,14 +364,14 @@ export default function CheckoutPage() {
               (walletInsufficient ? (
                 <p
                   role="status"
-                  className="mt-3 rounded-2xl bg-amber-400/10 px-4 py-3 text-sm leading-relaxed text-amber-200 border border-amber-400/25"
+                  className="mt-3 rounded-2xl bg-[#241b0c] px-4 py-3 text-sm leading-relaxed text-amber-200 border border-[#5f4a1e]"
                 >
                   Your wallet balance ({formatNgn(walletBalance)}) is{" "}
                   <b className="font-bold">{formatNgn(walletShortBy)} short</b>{" "}
                   for this order.{" "}
                   <Link
                     href="/account/wallet?return=/checkout"
-                    className="font-extrabold text-amber-100 underline underline-offset-2 transition hover:text-white"
+                    className="font-extrabold text-amber-100 underline underline-offset-2 hover:text-white"
                   >
                     Top up your wallet
                   </Link>{" "}
@@ -380,7 +380,7 @@ export default function CheckoutPage() {
               ) : (
                 <p
                   role="status"
-                  className="mt-3 rounded-2xl bg-flame-500/10 px-4 py-3 text-sm leading-relaxed text-zinc-300 border border-flame-500/20"
+                  className="mt-3 rounded-2xl bg-[#241309] px-4 py-3 text-sm leading-relaxed text-zinc-300 border border-[#4d2712]"
                 >
                   {formatNgn(total)} will be taken from your wallet, leaving{" "}
                   <b className="font-bold tabular-nums text-white">
@@ -393,7 +393,7 @@ export default function CheckoutPage() {
           {error && (
             <p
               role="alert"
-              className="rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-300"
+              className="rounded-2xl border border-[#6b2d28] bg-[#261110] px-4 py-3 text-sm font-semibold text-red-300"
             >
               {error}
             </p>
@@ -443,11 +443,11 @@ export default function CheckoutPage() {
               </div>
             ))}
           </div>
-          <div className="mt-4 flex justify-between border-t border-white/[.07] pt-4 font-extrabold text-white">
+          <div className="mt-4 flex justify-between border-t border-[#26201a] pt-4 font-extrabold text-white">
             <span>Total</span>
             <span>{formatNgn(total)}</span>
           </div>
-          <ul className="mt-4 space-y-2 border-t border-white/[.07] pt-4 text-xs leading-relaxed text-zinc-500">
+          <ul className="mt-4 space-y-2 border-t border-[#26201a] pt-4 text-xs leading-relaxed text-zinc-500">
             <li className="flex gap-2">
               <BoltIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-flame-400" />{" "}
               Delivered to your email instantly + shown on your order page
@@ -461,7 +461,7 @@ export default function CheckoutPage() {
               <span>
                 WhatsApp support:{" "}
                 <a
-                  className="font-bold text-flame-400 transition hover:text-flame-300"
+                  className="font-bold text-flame-400 hover:text-flame-300"
                   target="_blank"
                   rel="noreferrer"
                   href={whatsappLink(

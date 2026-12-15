@@ -70,25 +70,25 @@ export default async function AccountPage() {
       {/* Profile hero */}
       <section className="rounded-xl bg-flame-700 p-6 sm:p-7">
         <div className="flex flex-wrap items-center gap-4">
-          <span className="grid h-16 w-16 shrink-0 place-items-center rounded-lg bg-black/35 text-2xl font-black text-white border-2 border-white/40">
+          <span className="grid h-16 w-16 shrink-0 place-items-center rounded-lg bg-[#090807] text-2xl font-black text-white border-2 border-[#7d6c59]">
             {initial}
           </span>
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-2xl font-extrabold tracking-tight text-white">
               {customer.name || "My purchases"}
             </h1>
-            <p className="truncate text-sm font-medium text-white/85">
+            <p className="truncate text-sm font-medium text-[#ece3db]">
               {customer.email}
             </p>
             {isDemoAuth() && (
-              <p className="mt-0.5 text-xs font-medium text-white/75">
+              <p className="mt-0.5 text-xs font-medium text-[#d8cfc7]">
                 Demo mode: accounts are stored in memory only.
               </p>
             )}
           </div>
           <LogoutButton
             redirectTo="/"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-black/35 px-4 py-2.5 text-sm font-bold text-white border border-white/30 transition duration-300 hover:bg-black/50 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#090807] px-4 py-2.5 text-sm font-bold text-white border border-[#645647] hover:bg-[#060505] disabled:bg-[#3a332c] disabled:text-[#a89c90]"
           />
         </div>
         <div className="relative mt-6 grid grid-cols-3 gap-2.5 text-center">
@@ -99,12 +99,12 @@ export default async function AccountPage() {
           ].map(([big, small]) => (
             <div
               key={small}
-              className="rounded-2xl bg-black/30 px-2 py-3 border border-white/20"
+              className="rounded-2xl bg-[#0a0908] px-2 py-3 border border-[#4a3f34]"
             >
               <p className="truncate text-base font-extrabold text-white sm:text-lg">
                 {big}
               </p>
-              <p className="mt-0.5 text-[11px] font-semibold text-white/80">
+              <p className="mt-0.5 text-[11px] font-semibold text-[#e2d9d1]">
                 {small}
               </p>
             </div>
@@ -115,9 +115,9 @@ export default async function AccountPage() {
       {/* Wallet summary */}
       <Link
         href="/account/wallet"
-        className="card group mt-4 flex items-center gap-4 p-5 transition duration-300 hover:border-flame-500/40 sm:p-6"
+        className="card group mt-4 flex items-center gap-4 p-5 hover:border-[#7d3f1a] sm:p-6"
       >
-        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-flame-600 text-white border border-white/20">
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-flame-600 text-white border border-[#4a3f34]">
           <svg
             viewBox="0 0 24 24"
             fill="none"
@@ -148,7 +148,7 @@ export default async function AccountPage() {
               : "Top up once, then pay for orders in one tap at checkout."}
           </span>
         </span>
-        <span className="inline-flex shrink-0 items-center gap-1 text-sm font-extrabold text-flame-300 transition group-hover:text-flame-200">
+        <span className="inline-flex shrink-0 items-center gap-1 text-sm font-extrabold text-flame-300 group-hover:text-flame-200">
           Open wallet{" "}
           <ArrowRightIcon className="h-4 w-4" />
         </span>

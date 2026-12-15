@@ -36,7 +36,7 @@ export default function ForgotPasswordPage() {
 
   return (
     <AuthShell>
-      <div className="animate-fade">
+      <div className="">
         <p className="text-[11px] font-black uppercase tracking-[.22em] text-flame-400">
           Forgot password
         </p>
@@ -49,7 +49,7 @@ export default function ForgotPasswordPage() {
         </p>
 
         {sent ? (
-          <div className="mt-8 rounded-xl border border-flame-500/25 bg-flame-500/[.07] p-6 text-center">
+          <div className="mt-8 rounded-xl border border-[#5a2d14] bg-[#1d110a] p-6 text-center">
             <span className="mx-auto grid h-14 w-14 place-items-center rounded-lg bg-flame-600 text-white">
               <MailIcon className="h-6 w-6" />
             </span>
@@ -72,7 +72,7 @@ export default function ForgotPasswordPage() {
                 )}
                 target="_blank"
                 rel="noreferrer"
-                className="font-bold text-flame-400 transition hover:text-flame-300"
+                className="font-bold text-flame-400 hover:text-flame-300"
               >
                 WhatsApp support ({WHATSAPP_DISPLAY})
               </a>
@@ -97,7 +97,7 @@ export default function ForgotPasswordPage() {
                 spellCheck={false}
                 enterKeyHint="send"
                 required
-                className="h-[54px] w-full rounded-2xl border border-white/20 bg-white/[.06] px-4 text-base text-white placeholder-zinc-400 outline-none transition duration-300 focus:border-flame-500/70 focus:bg-white/[.06]"
+                className="h-[54px] w-full rounded-2xl border border-[#4a3f34] bg-[#181410] px-4 text-base text-white placeholder-zinc-400 outline-none focus:border-[#bf6026] focus:bg-[#181410]"
                 placeholder="you@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -106,7 +106,7 @@ export default function ForgotPasswordPage() {
             {error && (
               <p
                 role="alert"
-                className="rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-300"
+                className="rounded-2xl border border-[#6b2d28] bg-[#261110] px-4 py-3 text-sm font-semibold text-red-300"
               >
                 {error}
               </p>
@@ -123,7 +123,7 @@ export default function ForgotPasswordPage() {
               Remembered it?{" "}
               <Link
                 href="/login"
-                className="font-bold text-white underline decoration-flame-500 decoration-2 underline-offset-4 transition hover:text-flame-300"
+                className="font-bold text-white underline decoration-flame-500 decoration-2 underline-offset-4 hover:text-flame-300"
               >
                 Log in
               </Link>

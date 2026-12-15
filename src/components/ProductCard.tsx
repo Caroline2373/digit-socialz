@@ -23,19 +23,19 @@ function ProductCard({
   const inStock = stockCount > 0;
   const href = locked ? "/login?next=/shop" : `/product/${product.slug}`;
   return (
-    <article className="group relative flex flex-col rounded-xl border border-white/[.07] bg-panel p-3.5 transition duration-300 hover:border-flame-500/40 sm:p-4">
+    <article className="group relative flex flex-col rounded-xl border border-[#26201a] bg-panel p-3.5 hover:border-[#7d3f1a] sm:p-4">
       <div className="flex items-start justify-between gap-2">
         <ProductTile
           name={product.name}
           size="sm"
-          className="transition duration-300 "
+          className=" "
         />
         {inStock ? (
           <span className="instant-pill">
             <BoltIcon className="h-3 w-3" /> Instant
           </span>
         ) : (
-          <span className="rounded-lg bg-white/[.05] px-2 py-[3px] text-[10px] font-extrabold uppercase tracking-wide text-zinc-500 border border-white/10">
+          <span className="rounded-lg bg-[#16130f] px-2 py-[3px] text-[10px] font-extrabold uppercase tracking-wide text-zinc-500 border border-[#332a21]">
             Sold out
           </span>
         )}
@@ -46,7 +46,7 @@ function ProductCard({
         className="mt-3 block min-w-0"
         aria-label={`${product.name} — ${locked ? "sign in to view" : "view product"}`}
       >
-        <h3 className="line-clamp-2 min-h-[2.6em] text-[15px] font-bold leading-snug tracking-tight text-white transition group-hover:text-flame-200">
+        <h3 className="line-clamp-2 min-h-[2.6em] text-[15px] font-bold leading-snug tracking-tight text-white group-hover:text-flame-200">
           {product.name}
           <span className="font-semibold text-zinc-400">
             {" "}
@@ -74,10 +74,10 @@ function ProductCard({
         </div>
         <Link
           href={href}
-          className={`shrink-0 rounded-lg px-4 py-2 text-[13px] font-extrabold transition duration-300 ${
+          className={`shrink-0 rounded-lg px-4 py-2 text-[13px] font-extrabold ${
             inStock || locked
               ? "bg-white text-zinc-950 hover:bg-flame-500 hover:text-white"
-              : "pointer-events-none bg-white/[.06] text-zinc-500"
+              : "pointer-events-none bg-[#181410] text-zinc-500"
           }`}
         >
           {locked ? "Unlock" : "Buy"}

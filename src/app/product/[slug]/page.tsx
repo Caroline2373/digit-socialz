@@ -70,14 +70,14 @@ export default async function ProductPage({
       <nav className="text-[13px] text-zinc-500" aria-label="Breadcrumb">
         <Link
           href="/shop"
-          className="font-semibold transition hover:text-flame-300"
+          className="font-semibold hover:text-flame-300"
         >
           Shop
         </Link>
         <span className="mx-2 text-zinc-700">/</span>
         <Link
           href={`/shop?cat=${encodeURIComponent(product.category)}`}
-          className="font-semibold transition hover:text-flame-300"
+          className="font-semibold hover:text-flame-300"
         >
           {product.category}
         </Link>
@@ -88,20 +88,20 @@ export default async function ProductPage({
       <div className="mt-4 grid gap-5 lg:grid-cols-2 lg:gap-8">
         <div>
           <div
-            className={`relative grid h-60 place-items-center rounded-xl border border-white/[.08] sm:h-80 ${solidFor(product.name)}`}
+            className={`relative grid h-60 place-items-center rounded-xl border border-[#2a231c] sm:h-80 ${solidFor(product.name)}`}
           >
             <ProductTile
               name={product.name}
               size="lg"
-              className="relative h-28 w-28 bg-black/35 text-5xl border border-white/30"
+              className="relative h-28 w-28 bg-[#090807] text-5xl border border-[#645647]"
             />
             {product.badge && (
-              <span className="absolute left-4 top-4 rounded-lg bg-black/45 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wide text-white border border-white/30">
+              <span className="absolute left-4 top-4 rounded-lg bg-[#070605] px-3 py-1 text-[10px] font-extrabold uppercase tracking-wide text-white border border-[#645647]">
                 {product.badge}
               </span>
             )}
             {totalStock > 0 && (
-              <span className="instant-pill absolute right-4 top-4 bg-black/35 text-white border-white/30">
+              <span className="instant-pill absolute right-4 top-4 bg-[#090807] text-white border-[#645647]">
                 <BoltIcon className="h-3 w-3" /> Instant · {totalStock} in stock
               </span>
             )}
@@ -117,7 +117,7 @@ export default async function ProductPage({
             ].map(({ icon: Icon, label }) => (
               <div
                 key={label}
-                className="card px-2 py-3.5 transition duration-300 hover:border-flame-500/40"
+                className="card px-2 py-3.5 hover:border-[#7d3f1a]"
               >
                 <Icon className="mx-auto h-5 w-5 text-flame-400" />
                 <p className="mt-1.5 text-xs font-bold text-zinc-300">
@@ -143,7 +143,7 @@ export default async function ProductPage({
             target="_blank"
             rel="noreferrer"
             href={whatsappLink(`Hi! I have a question about ${product.name}.`)}
-            className="mt-3.5 block text-center text-sm font-bold text-flame-400 transition hover:text-flame-300"
+            className="mt-3.5 block text-center text-sm font-bold text-flame-400 hover:text-flame-300"
           >
             Ask on WhatsApp ({WHATSAPP_DISPLAY}) before buying
           </a>

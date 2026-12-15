@@ -1,42 +1,20 @@
-"use client";
-
-import { useEffect, useState } from "react";
-
 /**
- * Page entrance: opacity fade 150ms, DESKTOP ONLY (round 3).
+ * No page transition (round 4).
  *
- * History: cross-document View Transitions ghosted/duplicated
- * elements on Android Chrome (round 1 removal). The replacement
- * opacity-only whole-page fade still promoted the page to one huge
- * composited layer and the wallet kept corrupting while scrolling
- * on Chrome Android (round 2). The user asked for a light 150ms
- * opacity fade; it is therefore applied only at >=768px, never on
- * phones (the buggy surface), never on low-end devices
- * (html[data-low-end], set before paint in layout.tsx) and never
- * under prefers-reduced-motion — see .page-fade in globals.css.
- * The class is removed on animationend, with a timeout fallback,
- * so no layer is ever left behind even if the animation fails.
- * template.tsx remounts this per navigation; the wrapper is a plain
- * block div inside <main> (header/tab bar are outside it).
+ * History: View Transitions ghosted on Android Chrome (round 1),
+ * an opacity-only whole-page fade still corrupted the wallet while
+ * scrolling (round 2), and the desktop-only fade kept a wrapper
+ * layer in the tree (round 3). With the glitch persisting on
+ * Chrome 158, transitions are now off at every width: children
+ * render plain, with no wrapper element, no class, no timer.
+ * Reintroduce motion only after Chrome scrolling is proven clean
+ * on the user's phone. template.tsx still remounts per navigation,
+ * which is harmless without an animation.
  */
 export default function PageTransition({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const [fading, setFading] = useState(true);
-
-  useEffect(() => {
-    const t = setTimeout(() => setFading(false), 250);
-    return () => clearTimeout(t);
-  }, []);
-
-  return (
-    <div
-      className={fading ? "page-fade" : undefined}
-      onAnimationEnd={() => setFading(false)}
-    >
-      {children}
-    </div>
-  );
+  return <>{children}</>;
 }

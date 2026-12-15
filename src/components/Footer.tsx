@@ -5,9 +5,9 @@ import { BoltIcon, ChatIcon, ShieldIcon } from "./icons";
 export default function Footer() {
   const head = "text-sm font-extrabold tracking-tight text-white";
   const list = "mt-3.5 space-y-2.5 text-sm text-zinc-400";
-  const link = "transition duration-300 hover:text-flame-300";
+  const link = " hover:text-flame-300";
   return (
-    <footer className="mt-16 border-t border-white/[.06] bg-coal/60">
+    <footer className="mt-16 border-t border-[#221d17] bg-coal">
       <div className="mx-auto grid max-w-7xl gap-10 px-3.5 py-12 sm:px-6 sm:grid-cols-2 lg:grid-cols-5">
         <div>
           <p className="flex items-center gap-2">
@@ -24,10 +24,10 @@ export default function Footer() {
             account.
           </p>
           <p className="mt-4 flex flex-wrap gap-2 text-[11px] font-bold">
-            <span className="inline-flex items-center gap-1 rounded-lg bg-flame-500/12 px-2.5 py-1 text-flame-300 border border-flame-500/25">
+            <span className="inline-flex items-center gap-1 rounded-lg bg-[#29160b] px-2.5 py-1 text-flame-300 border border-[#5a2d14]">
               <BoltIcon className="h-3 w-3" /> Automatic delivery
             </span>
-            <span className="inline-flex items-center gap-1 rounded-lg bg-white/[.05] px-2.5 py-1 text-zinc-300 border border-white/10">
+            <span className="inline-flex items-center gap-1 rounded-lg bg-[#16130f] px-2.5 py-1 text-zinc-300 border border-[#332a21]">
               <ShieldIcon className="h-3 w-3 text-flame-400" /> Warranty
               included
             </span>
@@ -142,7 +142,7 @@ export default function Footer() {
           </ul>
         </div>
       </div>
-      <div className="border-t border-white/[.06] pb-20 md:pb-0">
+      <div className="border-t border-[#221d17] pb-20 md:pb-0">
         <p className="mx-auto max-w-7xl px-3.5 py-4 text-xs text-zinc-400 sm:px-6">
           © {new Date().getFullYear()} {SITE_NAME}. All product names and brands
           belong to their respective owners.
@@ -153,7 +153,7 @@ export default function Footer() {
         target="_blank"
         rel="noreferrer"
         aria-label={`Chat with ${SITE_NAME} support on WhatsApp (${WHATSAPP_DISPLAY})`}
-        className="fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom))] right-4 z-40 grid h-12 w-12 place-items-center rounded-lg bg-[#25D366] text-white transition duration-300 md:bottom-6 md:right-6"
+        className="fixed bottom-6 right-6 z-40 hidden h-12 w-12 place-items-center rounded-lg bg-[#25D366] text-white md:grid"
       >
         <ChatIcon className="h-6 w-6" />
       </a>

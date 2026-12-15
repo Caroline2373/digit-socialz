@@ -238,7 +238,7 @@ export default function ProductManager({
         </button>
       </div>
       {msg && (
-        <p className="mt-4 rounded-xl bg-white/[.03] px-4 py-3 text-sm font-semibold">
+        <p className="mt-4 rounded-xl bg-[#12100d] px-4 py-3 text-sm font-semibold">
           {msg}
         </p>
       )}
@@ -247,7 +247,7 @@ export default function ProductManager({
         {products.map((p) => (
           <div
             key={p.slug}
-            className={`rounded-2xl border border-white/[.08] p-4 ${p.active ? "" : "opacity-55"}`}
+            className={`rounded-2xl border border-[#2a231c] p-4 ${p.active ? "" : ""}`}
           >
             <div className="flex flex-wrap items-center gap-3">
               <span
@@ -259,12 +259,12 @@ export default function ProductManager({
                 <p className="font-bold">
                   {p.name}{" "}
                   {!p.active && (
-                    <span className="rounded-lg bg-red-500/10 px-2 py-0.5 text-[11px] font-bold text-red-400">
+                    <span className="rounded-lg bg-[#261110] px-2 py-0.5 text-[11px] font-bold text-red-400">
                       HIDDEN
                     </span>
                   )}{" "}
                   {p.featured && (
-                    <span className="rounded-lg bg-amber-400/10 px-2 py-0.5 text-[11px] font-bold text-amber-300">
+                    <span className="rounded-lg bg-[#241b0c] px-2 py-0.5 text-[11px] font-bold text-amber-300">
                       FEATURED
                     </span>
                   )}
@@ -296,7 +296,7 @@ export default function ProductManager({
                   {p.active ? "Deactivate" : "Activate"}
                 </button>
                 <button
-                  className="rounded-xl border border-red-400/40 bg-red-500/100/10 px-3 py-1.5 font-semibold text-red-200"
+                  className="rounded-xl border border-[#7a3530] bg-[#261110] px-3 py-1.5 font-semibold text-red-200"
                   disabled={busy}
                   onClick={() => remove(p)}
                 >
@@ -308,7 +308,7 @@ export default function ProductManager({
               {p.variants.map((v) => (
                 <span
                   key={v.id}
-                  className={`rounded-lg px-2.5 py-1 font-semibold ${v.active ? "bg-white/[.05]" : "bg-white/[.03] text-zinc-500 line-through"}`}
+                  className={`rounded-lg px-2.5 py-1 font-semibold ${v.active ? "bg-[#16130f]" : "bg-[#12100d] text-zinc-500 line-through"}`}
                 >
                   {v.label}: {formatNgn(v.priceNgn)}
                   {v.compareAtNgn
@@ -331,7 +331,7 @@ export default function ProductManager({
       {draft && (
         <form
           onSubmit={save}
-          className="mt-6 space-y-4 rounded-2xl border border-flame-500/40 bg-flame-500/[.06] p-5"
+          className="mt-6 space-y-4 rounded-2xl border border-[#7d3f1a] bg-[#1d110a] p-5"
         >
           <h3 className="text-lg font-extrabold">
             {draft.slug ? `Edit ${draft.name}` : "New product"}
@@ -516,7 +516,7 @@ export default function ProductManager({
               {draft.variants.map((v, i) => (
                 <div
                   key={i}
-                  className="grid items-end gap-2 rounded-xl border border-white/[.08] p-3 sm:grid-cols-[1fr_90px_120px_120px_auto]"
+                  className="grid items-end gap-2 rounded-xl border border-[#2a231c] p-3 sm:grid-cols-[1fr_90px_120px_120px_auto]"
                 >
                   <label className="text-xs font-bold text-zinc-500">
                     Plan label

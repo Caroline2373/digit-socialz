@@ -195,7 +195,7 @@ export default async function Home() {
       />
 
       {/* SEARCH-LED HERO — full-width, original geometric backdrop */}
-      <section className="relative -mx-3.5 border-b border-white/[.07] px-3.5 pb-12 pt-10 sm:-mx-6 sm:px-6 sm:pb-16 sm:pt-14">
+      <section className="relative -mx-3.5 border-b border-[#26201a] px-3.5 pb-12 pt-10 sm:-mx-6 sm:px-6 sm:pb-16 sm:pt-14">
         <div className="mx-auto max-w-3xl">
           <p className="text-[11px] font-black uppercase tracking-[.22em] text-flame-400">
             Digit Socialz · Nigeria
@@ -248,7 +248,7 @@ export default async function Home() {
       {/* TRUST STRIP — live numbers only */}
       <section
         aria-label="Digit Socialz at a glance"
-        className="border-b border-white/[.07] py-7"
+        className="border-b border-[#26201a] py-7"
       >
         <dl className="grid grid-cols-2 gap-x-4 gap-y-6 lg:grid-cols-4">
           {[
@@ -257,7 +257,7 @@ export default async function Home() {
             [String(categories.length), "Shelves to browse"],
             ["24/7", "Automatic delivery"],
           ].map(([big, small]) => (
-            <div key={small} className="border-l-2 border-flame-500/70 pl-4">
+            <div key={small} className="border-l-2 border-[#bf6026] pl-4">
               <dt className="order-2 mt-1 block text-[13px] font-medium text-zinc-400">
                 {small}
               </dt>
@@ -306,7 +306,7 @@ export default async function Home() {
               >
                 {/* Original visual panel: diagonal hatch + product initial tiles */}
                 <div
-                  className={`relative rounded-xl border border-white/[.09] bg-panel p-6 sm:p-8 ${flip ? "lg:order-2" : ""}`}
+                  className={`relative rounded-xl border border-[#2e2720] bg-panel p-6 sm:p-8 ${flip ? "lg:order-2" : ""}`}
                 >
                   <div className="relative">
                     <p className="text-[11px] font-black uppercase tracking-[.2em] text-flame-400">
@@ -316,7 +316,7 @@ export default async function Home() {
                       {items.slice(0, 6).map((p) => (
                         <span
                           key={p.slug}
-                          className="flex items-center gap-2.5 rounded-lg border border-white/10 bg-black/40 py-2 pl-2 pr-3.5"
+                          className="flex items-center gap-2.5 rounded-lg border border-[#332a21] bg-[#080706] py-2 pl-2 pr-3.5"
                         >
                           <ProductTile name={p.name} size="sm" />
                           <span className="text-sm font-bold text-white">
@@ -354,7 +354,7 @@ export default async function Home() {
                   </ul>
                   <Link
                     href={shopHref(`/shop?cat=${encodeURIComponent(name)}`)}
-                    className="mt-6 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-flame-300 underline decoration-flame-500/50 decoration-2 underline-offset-8 transition hover:text-flame-200"
+                    className="mt-6 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-flame-300 underline decoration-[#934a1e] decoration-2 underline-offset-8 hover:text-flame-200"
                   >
                     Browse the {name} shelf{" "}
                     <ArrowRightIcon className="h-4 w-4" />
@@ -375,7 +375,7 @@ export default async function Home() {
       {/* DELIVERY TIMELINE — plain list, no numbered cards */}
       <section
         id="delivery"
-        className="scroll-mt-32 border-y border-white/[.07] py-12 sm:py-16"
+        className="scroll-mt-32 border-y border-[#26201a] py-12 sm:py-16"
       >
         <h2 className="text-[28px] font-bold leading-tight text-white sm:text-4xl">
           From payment to login, without chasing anybody
@@ -402,7 +402,7 @@ export default async function Home() {
               body: "The login lands in your email and on your order page, and it remains under My purchases whenever you need to copy it again.",
             },
           ].map(({ icon: Icon, title, body }) => (
-            <div key={title} className="relative border-t border-white/10 pt-6">
+            <div key={title} className="relative border-t border-[#332a21] pt-6">
               <span
                 className="absolute -top-[7px] left-0 h-3.5 w-3.5 rotate-45 bg-flame-500"
                 aria-hidden="true"
@@ -432,7 +432,7 @@ export default async function Home() {
           </div>
           <Link
             href={shopHref("/shop")}
-            className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-flame-300 underline decoration-flame-500/50 decoration-2 underline-offset-8 transition hover:text-flame-200"
+            className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-flame-300 underline decoration-[#934a1e] decoration-2 underline-offset-8 hover:text-flame-200"
           >
             Open the full shop <ArrowRightIcon className="h-4 w-4" />
           </Link>
@@ -464,7 +464,7 @@ export default async function Home() {
             )}
           </div>
           {locked && featured.length > 0 && (
-            <div className="absolute inset-x-0 bottom-0 flex flex-col items-center bg-ink/95 px-4 pb-2 pt-10 text-center">
+            <div className="absolute inset-x-0 bottom-0 flex flex-col items-center bg-ink px-4 pb-2 pt-10 text-center">
               <span className="grid h-12 w-12 place-items-center rounded-lg bg-flame-600 text-white">
                 <LockIcon className="h-5 w-5" />
               </span>
@@ -492,7 +492,7 @@ export default async function Home() {
       </section>
 
       {/* GUARANTEES — honest promises instead of invented reviews */}
-      <section className="border-y border-white/[.07] py-12 sm:py-16">
+      <section className="border-y border-[#26201a] py-12 sm:py-16">
         <h2 className="max-w-xl text-[28px] font-bold leading-tight text-white sm:text-4xl">
           What you are promised on every order
         </h2>
@@ -524,7 +524,7 @@ export default async function Home() {
             },
           ].map(({ icon: Icon, title, body }) => (
             <div key={title} className="flex gap-4">
-              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-flame-500/30 bg-flame-500/10 text-flame-400">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-[#673416] bg-[#241309] text-flame-400">
                 <Icon className="h-5 w-5" />
               </span>
               <div>
@@ -549,14 +549,14 @@ export default async function Home() {
         <p className="mt-3 text-[15px] leading-relaxed text-zinc-400">
           The questions buyers actually send us, answered plainly.
         </p>
-        <div className="mt-8 divide-y divide-white/[.08] border-y border-white/[.08]">
+        <div className="mt-8 divide-y divide-[#2a231c] border-y border-[#2a231c]">
           {FAQS.map((f) => (
             <details key={f.q} className="group py-1">
               <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-4 py-3 text-[15px] font-bold text-white">
                 {f.q}
                 <span
                   aria-hidden="true"
-                  className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-white/15 text-base font-normal leading-none text-flame-400 transition duration-300 group-open:rotate-45"
+                  className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-[#3d332a] text-base font-normal leading-none text-flame-400"
                 >
                   +
                 </span>
@@ -571,7 +571,7 @@ export default async function Home() {
 
       {/* CLOSING PANEL */}
       <section className="pb-4">
-        <div className="rounded-xl border border-flame-500/30 bg-panel px-6 py-10 sm:px-10">
+        <div className="rounded-xl border border-[#673416] bg-panel px-6 py-10 sm:px-10">
           <div className="flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-center">
             <div className="max-w-xl">
               <h2 className="text-2xl font-bold leading-snug text-white sm:text-3xl">

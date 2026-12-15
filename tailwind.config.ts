@@ -25,26 +25,16 @@ export default {
       },
       // Originality redesign: deliberately sharper corner system
       // (8–14px) instead of the previous soft 24–32px rounding.
+      // Round 4: smaller radius scale (large-radius clipping on
+      // many cards/tiles is extra Chrome Android raster work).
       borderRadius: {
-        none: "0", sm: "6px", DEFAULT: "10px", md: "8px", lg: "10px",
-        xl: "12px", "2xl": "14px", "3xl": "14px", full: "999px",
+        none: "0", sm: "4px", DEFAULT: "8px", md: "6px", lg: "8px",
+        xl: "8px", "2xl": "10px", "3xl": "10px", full: "999px",
       },
       // Flat design: no box-shadow utilities defined or used;
       // globals.css also forces box-shadow:none as a safety net.
-      // Only fade + drawer remain (desktop; killed on phones in
-      // globals.css). Page/pop/float animations removed round 2 —
-      // transform/opacity layers ghosted on low-end Android.
-      keyframes: {
-        fadeIn: { from: { opacity: "0" }, to: { opacity: "1" } },
-        drawerIn: {
-          from: { transform: "translateX(-103%)" },
-          to: { transform: "translateX(0)" },
-        },
-      },
-      animation: {
-        fade: "fadeIn .25s ease both",
-        drawer: "drawerIn .34s cubic-bezier(.22,1,.36,1) both",
-      },
+      // No custom animations: drawer/fade removed round 4.
+      // (animate-spin is Tailwind's default, used for loaders.)
     },
   },
   plugins: [],

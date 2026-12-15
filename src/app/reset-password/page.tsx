@@ -57,7 +57,7 @@ export default function ResetPasswordPage() {
 
   return (
     <AuthShell>
-      <div className="animate-fade">
+      <div className="">
         <p className="text-[11px] font-black uppercase tracking-[.22em] text-flame-400">
           Reset password
         </p>
@@ -66,7 +66,7 @@ export default function ResetPasswordPage() {
         </h1>
 
         {done ? (
-          <div className="mt-8 rounded-xl border border-flame-500/25 bg-flame-500/[.07] p-6 text-center">
+          <div className="mt-8 rounded-xl border border-[#5a2d14] bg-[#1d110a] p-6 text-center">
             <span className="mx-auto grid h-14 w-14 place-items-center rounded-lg bg-flame-600 text-white">
               <CheckIcon className="h-6 w-6" />
             </span>
@@ -84,7 +84,7 @@ export default function ResetPasswordPage() {
             </Link>
           </div>
         ) : checked && !token ? (
-          <div className="mt-8 rounded-xl border border-white/[.08] bg-white/[.03] p-6 text-center">
+          <div className="mt-8 rounded-xl border border-[#2a231c] bg-[#12100d] p-6 text-center">
             <p className="font-extrabold text-white">
               This reset link is invalid or has expired
             </p>
@@ -115,7 +115,7 @@ export default function ResetPasswordPage() {
                   autoComplete="new-password"
                   aria-describedby="rp-password-help"
                   placeholder="At least 8 characters"
-                  className="h-[54px] w-full rounded-2xl border border-white/20 bg-white/[.06] px-4 pr-20 text-base text-white placeholder-zinc-400 outline-none transition duration-300 focus:border-flame-500/70 focus:bg-white/[.06]"
+                  className="h-[54px] w-full rounded-2xl border border-[#4a3f34] bg-[#181410] px-4 pr-20 text-base text-white placeholder-zinc-400 outline-none focus:border-[#bf6026] focus:bg-[#181410]"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />
@@ -123,7 +123,7 @@ export default function ResetPasswordPage() {
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute inset-y-0 right-2 my-auto grid h-11 min-h-11 place-items-center rounded-lg px-3 py-1 text-[11px] font-black tracking-wider text-zinc-400 transition hover:text-flame-300"
+                  className="absolute inset-y-0 right-2 my-auto grid h-11 min-h-11 place-items-center rounded-lg px-3 py-1 text-[11px] font-black tracking-wider text-zinc-400 hover:text-flame-300"
                 >
                   {showPassword ? "HIDE" : "SHOW"}
                 </button>
@@ -139,7 +139,7 @@ export default function ResetPasswordPage() {
             {error && (
               <p
                 role="alert"
-                className="rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-300"
+                className="rounded-2xl border border-[#6b2d28] bg-[#261110] px-4 py-3 text-sm font-semibold text-red-300"
               >
                 {error}
               </p>

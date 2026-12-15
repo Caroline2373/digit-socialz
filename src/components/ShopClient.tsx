@@ -97,7 +97,7 @@ export default function ShopClient({
             type="search"
             autoComplete="off"
             enterKeyHint="search"
-            className="h-12 w-full rounded-lg border border-white/[.08] bg-white/[.04] pl-11 pr-12 text-base text-white placeholder-zinc-400 outline-none transition duration-300 focus:border-flame-500/60 focus:bg-white/[.06]"
+            className="h-12 w-full rounded-lg border border-[#2a231c] bg-[#14110e] pl-11 pr-12 text-base text-white placeholder-zinc-400 outline-none focus:border-[#a95522] focus:bg-[#181410]"
             placeholder="Search CapCut, ChatGPT, Netflix…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -108,7 +108,7 @@ export default function ShopClient({
               type="button"
               aria-label="Clear search"
               onClick={() => setQ("")}
-              className="absolute inset-y-0 right-1 my-auto grid h-11 w-11 place-items-center rounded-lg text-zinc-400 transition hover:bg-white/[.06] hover:text-white"
+              className="absolute inset-y-0 right-1 my-auto grid h-11 w-11 place-items-center rounded-lg text-zinc-400 hover:bg-[#181410] hover:text-white"
             >
               <XIcon className="h-4 w-4" />
             </button>
@@ -119,10 +119,10 @@ export default function ShopClient({
           onClick={() => setFiltersOpen((v) => !v)}
           aria-expanded={filtersOpen}
           aria-controls="shop-filters"
-          className={`inline-flex h-12 shrink-0 items-center gap-2 rounded-lg border px-4 text-sm font-bold transition duration-300 ${
+          className={`inline-flex h-12 shrink-0 items-center gap-2 rounded-lg border px-4 text-sm font-bold ${
             filtersOpen || inStockOnly || sort !== "featured"
-              ? "border-flame-500/60 bg-flame-500/12 text-flame-300"
-              : "border-white/[.08] bg-white/[.04] text-zinc-200 hover:border-flame-500/40"
+              ? "border-[#a95522] bg-[#29160b] text-flame-300"
+              : "border-[#2a231c] bg-[#14110e] text-zinc-200 hover:border-[#7d3f1a]"
           }`}
         >
           <SlidersIcon className="h-[18px] w-[18px]" />
@@ -163,7 +163,7 @@ export default function ShopClient({
                 setInStockOnly(false);
                 setSort("featured");
               }}
-              className="inline-flex min-h-11 items-center px-2 text-sm font-bold text-flame-400 transition hover:text-flame-300"
+              className="inline-flex min-h-11 items-center px-2 text-sm font-bold text-flame-400 hover:text-flame-300"
             >
               Clear all
             </button>
@@ -200,7 +200,7 @@ export default function ShopClient({
 
       {results.length === 0 ? (
         <div className="card mt-4 px-6 py-14 text-center">
-          <span className="mx-auto grid h-12 w-12 place-items-center rounded-lg bg-flame-500/12 text-flame-400 border border-flame-500/20">
+          <span className="mx-auto grid h-12 w-12 place-items-center rounded-lg bg-[#29160b] text-flame-400 border border-[#4d2712]">
             <SearchIcon className="h-5 w-5" />
           </span>
           <p className="mt-4 font-extrabold text-white">
