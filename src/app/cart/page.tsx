@@ -60,15 +60,15 @@ export default function CartPage() {
               <p className="mt-0.5 font-extrabold text-white">{formatNgn(found!.variant.priceNgn * qty)}</p>
             </div>
             <div className="flex items-center gap-1 rounded-full border border-white/[.08] bg-white/[.03] p-1">
-              <button aria-label="Decrease quantity"
-                className="grid h-7 w-7 place-items-center rounded-full font-bold text-zinc-300 transition hover:bg-white/[.08] active:scale-90"
+              <button aria-label={`Decrease quantity of ${found!.product.name}`}
+                className="grid h-9 w-9 place-items-center rounded-full font-bold text-zinc-300 transition hover:bg-white/[.08] active:scale-90"
                 onClick={() => setQty(variantId, qty - 1)}>−</button>
-              <span className="w-5 text-center text-sm font-extrabold text-white">{qty}</span>
-              <button aria-label="Increase quantity"
-                className="grid h-7 w-7 place-items-center rounded-full font-bold text-zinc-300 transition hover:bg-white/[.08] active:scale-90"
+              <span className="w-5 text-center text-sm font-extrabold text-white" aria-label={`Quantity ${qty}`}>{qty}</span>
+              <button aria-label={`Increase quantity of ${found!.product.name}`}
+                className="grid h-9 w-9 place-items-center rounded-full font-bold text-zinc-300 transition hover:bg-white/[.08] active:scale-90"
                 onClick={() => setQty(variantId, qty + 1)}>+</button>
             </div>
-            <button className="grid h-8 w-8 place-items-center rounded-full text-zinc-500 transition hover:bg-red-500/10 hover:text-red-400 active:scale-90"
+            <button className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-zinc-400 transition hover:bg-red-500/10 hover:text-red-400 active:scale-90"
               onClick={() => remove(variantId)} aria-label={`Remove ${found!.product.name}`}>
               <XIcon className="h-4 w-4" />
             </button>
@@ -92,7 +92,7 @@ export default function CartPage() {
         <Link href="/checkout" className="btn-primary mt-5 w-full py-3.5 text-[15px]">
           Proceed to checkout <ArrowRightIcon className="h-4 w-4" />
         </Link>
-        <Link href="/shop" className="mt-3.5 block text-center text-sm font-bold text-flame-400 transition hover:text-flame-300">
+        <Link href="/shop" className="mt-2 flex min-h-11 items-center justify-center text-center text-sm font-bold text-flame-400 transition hover:text-flame-300">
           Continue shopping
         </Link>
       </div>

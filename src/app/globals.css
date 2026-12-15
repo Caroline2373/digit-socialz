@@ -3,17 +3,21 @@
 @tailwind utilities;
 
 :root { color-scheme: dark; }
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; overflow-x: hidden; scroll-padding-top: 8.5rem; }
+@media (min-width: 768px) { html { scroll-padding-top: 5rem; } }
+section[id], [id]:target { scroll-margin-top: 8.5rem; }
+@media (min-width: 768px) { section[id], [id]:target { scroll-margin-top: 5rem; } }
 body {
   background:
     radial-gradient(900px 480px at 85% -120px, rgba(249,93,22,.14), transparent 60%),
     radial-gradient(700px 420px at -10% 10%, rgba(255,176,32,.06), transparent 55%),
     #080706;
   color: #faf7f2;
-  font-family: Inter, ui-sans-system, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-inter), Inter, ui-sans-system, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
 }
 ::selection { background: #f95d16; color: #fff; }
 ::-webkit-scrollbar { width: 10px; height: 8px; }
@@ -23,19 +27,19 @@ body {
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
 @layer components {
-  .btn-primary { @apply inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-flame-600 via-flame-500 to-amber-500 px-5 py-2.5 text-sm font-bold text-white shadow-glow transition duration-300 hover:brightness-110 hover:shadow-lift active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none; }
+  .btn-primary { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-flame-600 via-flame-500 to-amber-500 px-5 py-2.5 text-sm font-bold text-white shadow-glow transition duration-300 hover:brightness-110 hover:shadow-lift active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none; }
   .btn-accent { @apply btn-primary; }
-  .btn-white { @apply inline-flex items-center justify-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-zinc-950 transition duration-300 hover:bg-flame-50 active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-40; }
-  .btn-ghost { @apply inline-flex items-center justify-center gap-2 rounded-full border border-white/10 bg-white/[.04] px-5 py-2.5 text-sm font-semibold text-zinc-100 transition duration-300 hover:border-flame-500/50 hover:bg-white/[.08] active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-40; }
+  .btn-white { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-zinc-950 transition duration-300 hover:bg-flame-50 active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-40; }
+  .btn-ghost { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/10 bg-white/[.04] px-5 py-2.5 text-sm font-semibold text-zinc-100 transition duration-300 hover:border-flame-500/50 hover:bg-white/[.08] active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-40; }
   .card { @apply rounded-3xl border border-white/[.08] bg-panel shadow-card; }
-  .input { @apply w-full rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-sm text-white placeholder-zinc-500 outline-none transition duration-300 focus:border-flame-500/70 focus:bg-black/40 focus:ring-4 focus:ring-flame-500/15; }
+  .input { @apply min-h-11 w-full rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-base text-white placeholder-zinc-400 outline-none transition duration-300 focus:border-flame-500/70 focus:bg-black/40 focus:ring-4 focus:ring-flame-500/15; }
   select.input option, select.input optgroup { background: #171310; color: #fff; }
-  .chip { @apply shrink-0 rounded-full border border-white/10 bg-white/[.04] px-4 py-2 text-[13px] font-semibold text-zinc-300 transition duration-300 hover:border-flame-500/50 hover:text-white active:scale-[.97]; }
+  .chip { @apply inline-flex min-h-11 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[.04] px-4 py-2 text-[13px] font-semibold text-zinc-300 transition duration-300 hover:border-flame-500/50 hover:text-white active:scale-[.97]; }
   .chip-active { @apply border-transparent bg-gradient-to-r from-flame-600 via-flame-500 to-amber-500 font-extrabold text-white shadow-glow hover:text-white; }
   .label { @apply text-sm font-semibold text-zinc-200; }
   .eyebrow { @apply text-[11px] font-extrabold uppercase tracking-[.18em] text-flame-400; }
   .instant-pill { @apply inline-flex items-center gap-1 rounded-full bg-flame-500/15 px-2 py-[3px] text-[10px] font-extrabold uppercase tracking-wide text-flame-300 ring-1 ring-inset ring-flame-500/25; }
-  .icon-btn { @apply relative grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/[.08] bg-white/[.04] text-zinc-200 transition duration-300 hover:border-flame-500/50 hover:text-white active:scale-95; }
+  .icon-btn { @apply relative grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/[.08] bg-white/[.04] text-zinc-200 transition duration-300 hover:border-flame-500/50 hover:text-white active:scale-95; }
   .skeleton { background: linear-gradient(100deg, #171310 40%, #261d16 50%, #171310 60%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
 }
 
@@ -43,7 +47,15 @@ body {
 
 details > summary { list-style: none; }
 details > summary::-webkit-details-marker { display: none; }
-:focus-visible { outline: 2px solid #f95d16; outline-offset: 2px; border-radius: 6px; }
+:focus-visible { outline: 3px solid #f95d16; outline-offset: 2px; border-radius: 6px; }
+
+/* Contrast: lift the faintest muted greys on the near-black bg to zinc-400
+   (#a1a1aa, ~7:1) without touching layout or the orange theme. */
+.text-zinc-500, .text-zinc-600 { color: #a1a1aa; }
+.placeholder-zinc-500::placeholder, .placeholder-zinc-600::placeholder { color: #a1a1aa; opacity: 1; }
+/* iOS Safari zooms into any focused field under 16px; keep every field at
+   16px even where a utility class asks for smaller text. */
+input, select, textarea { font-size: 16px; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

@@ -15,7 +15,7 @@ export default {
         },
       },
       fontFamily: {
-        sans: ["Inter", "ui-sans-system", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
+        sans: ["var(--font-inter)","Inter", "ui-sans-system", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
       },
       boxShadow: {
         card: "0 10px 30px rgba(0,0,0,.28)",

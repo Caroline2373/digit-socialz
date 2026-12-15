@@ -6,6 +6,11 @@ import { AddStockForm, AdminLogin } from "@/components/AdminClient";
 import ProductManager from "@/components/ProductManager";
 
 export const dynamic = "force-dynamic";
+export const metadata = {
+  title: "Admin",
+  description: "Digit Socialz store administration.",
+  robots: { index: false, follow: false },
+};
 
 export default async function AdminPage() {
   if (!(await isAdmin())) return <AdminLogin />;

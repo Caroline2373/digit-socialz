@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { WHATSAPP_DISPLAY, publicProduct, whatsappLink } from "@/lib/data";
+import { SITE_NAME, WHATSAPP_DISPLAY, WHATSAPP_NUMBER, publicProduct, whatsappLink } from "@/lib/data";
+import { SITE_URL } from "@/lib/site";
 import { listProducts, stockByVariant } from "@/lib/store";
 import { getCurrentCustomer } from "@/lib/customer-auth";
 import ProductCard from "@/components/ProductCard";
@@ -48,8 +49,54 @@ export default async function Home() {
     { href: whatsappLink("Hi Digit Socialz! I need support."), label: "Support", icon: HeadsetIcon, external: true },
   ];
 
+
+  // Structured data mirrors only what is rendered on this page (incl. the FAQ
+  // below, verbatim) — no ratings, reviews or invented business details.
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": `${SITE_URL}/#organization`,
+        name: SITE_NAME,
+        url: SITE_URL,
+        logo: `${SITE_URL}/icon.svg`,
+        description:
+          "Premium AI tools, CapCut Pro, design and streaming accounts at Nigerian prices, delivered instantly to your email and order page with replacement warranty.",
+        contactPoint: {
+          "@type": "ContactPoint",
+          contactType: "customer support",
+          telephone: `+${WHATSAPP_NUMBER}`,
+          url: whatsappLink("Hi Digit Socialz! I need support."),
+          availableLanguage: ["en"],
+        },
+      },
+      {
+        "@type": "WebSite",
+        "@id": `${SITE_URL}/#website`,
+        name: SITE_NAME,
+        url: SITE_URL,
+        inLanguage: "en-GB",
+        publisher: { "@id": `${SITE_URL}/#organization` },
+      },
+      {
+        "@type": "FAQPage",
+        "@id": `${SITE_URL}/#faq`,
+        mainEntity: FAQS.map((f) => ({
+          "@type": "Question",
+          name: f.q,
+          acceptedAnswer: { "@type": "Answer", text: f.a },
+        })),
+      },
+    ],
+  };
+
   return (
     <div className="pt-4 sm:pt-6">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
+      />
       {/* HERO */}
       <section className="grid items-stretch gap-4 lg:grid-cols-[1.05fr_.95fr] lg:gap-6">
         <div className="flex flex-col justify-center py-4 sm:py-8">
@@ -282,7 +329,7 @@ export default async function Home() {
       </section>
 
       {/* FAQ + CTA */}
-      <section className="mx-auto mt-16 max-w-3xl">
+      <section id="faq" className="mx-auto mt-16 max-w-3xl scroll-mt-32">
         <p className="eyebrow text-center">FAQ</p>
         <h2 className="mt-1.5 text-center text-2xl font-extrabold tracking-tight text-white sm:text-3xl">Questions, answered</h2>
         <div className="card mt-7 divide-y divide-white/[.06] overflow-hidden">

@@ -98,15 +98,18 @@ export default function ResetPasswordPage() {
               <div className="relative">
                 <input id="rp-password" required
                   type={showPassword ? "text" : "password"}
-                  autoComplete="new-password" placeholder="At least 8 characters"
-                  className="h-[54px] w-full rounded-2xl border border-white/[.1] bg-white/[.04] px-4 pr-20 text-[15px] text-white placeholder-zinc-600 outline-none transition duration-300 focus:border-flame-500/70 focus:bg-white/[.06] focus:ring-4 focus:ring-flame-500/15"
+                  autoComplete="new-password" aria-describedby="rp-password-help" placeholder="At least 8 characters"
+                  className="h-[54px] w-full rounded-2xl border border-white/[.1] bg-white/[.04] px-4 pr-20 text-base text-white placeholder-zinc-400 outline-none transition duration-300 focus:border-flame-500/70 focus:bg-white/[.06] focus:ring-4 focus:ring-flame-500/15"
                   value={password} onChange={(e) => setPassword(e.target.value)} />
                 <button type="button" onClick={() => setShowPassword((v) => !v)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full px-2 py-1 text-[11px] font-black tracking-wider text-zinc-400 transition hover:text-flame-300">
+                  className="absolute right-2 top-1/2 grid min-h-11 -translate-y-1/2 place-items-center rounded-full px-3 py-1 text-[11px] font-black tracking-wider text-zinc-400 transition hover:text-flame-300">
                   {showPassword ? "HIDE" : "SHOW"}
                 </button>
               </div>
+              <p id="rp-password-help" className="mt-2 text-xs leading-relaxed text-zinc-400">
+                Use at least 8 characters. This protects your purchases and delivered accounts.
+              </p>
             </div>
             {error && (
               <p role="alert" className="rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-300">

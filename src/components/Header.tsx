@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCart } from "./CartProvider";
@@ -31,6 +31,9 @@ export default function Header() {
   const [email, setEmail] = useState<string | null>(null);
   const [drawer, setDrawer] = useState(false);
   const [query, setQuery] = useState("");
+  const menuBtnRef = useRef<HTMLButtonElement>(null);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
+  const wasDrawerOpen = useRef(false);
 
   useEffect(() => {
     let live = true;
@@ -47,6 +50,12 @@ export default function Header() {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setDrawer(false); };
     window.addEventListener("keydown", onKey);
     return () => { document.body.style.overflow = ""; window.removeEventListener("keydown", onKey); };
+  }, [drawer]);
+
+  // Move focus into the drawer on open, back to the menu button on close.
+  useEffect(() => {
+    if (drawer) { wasDrawerOpen.current = true; closeBtnRef.current?.focus(); }
+    else if (wasDrawerOpen.current) { wasDrawerOpen.current = false; menuBtnRef.current?.focus(); }
   }, [drawer]);
 
   const submitSearch = (e: React.FormEvent) => {
@@ -77,7 +86,7 @@ export default function Header() {
     <>
       <header className="sticky top-0 z-40 border-b border-white/[.06] bg-ink/85 backdrop-blur-xl">
         <div className="mx-auto flex h-[60px] max-w-7xl items-center gap-2.5 px-3.5 sm:gap-4 sm:px-6">
-          <button type="button" className="icon-btn" aria-label="Open menu" aria-expanded={drawer}
+          <button type="button" ref={menuBtnRef} className="icon-btn" aria-label="Open menu" aria-expanded={drawer} aria-controls="site-drawer"
             onClick={() => setDrawer(true)}>
             <MenuIcon className="h-5 w-5" />
           </button>
@@ -85,10 +94,10 @@ export default function Header() {
 
           <form onSubmit={submitSearch} className="relative mx-2 hidden min-w-0 flex-1 md:block" role="search">
             <SearchIcon className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-zinc-500" />
-            <input value={query} onChange={(e) => setQuery(e.target.value)}
+            <input type="search" autoComplete="off" enterKeyHint="search" value={query} onChange={(e) => setQuery(e.target.value)}
               placeholder="Search CapCut, ChatGPT, Netflix, Canva…"
               aria-label="Search products"
-              className="h-11 w-full rounded-full border border-white/[.08] bg-white/[.04] pl-11 pr-4 text-sm text-white placeholder-zinc-500 outline-none transition duration-300 focus:border-flame-500/60 focus:bg-white/[.06] focus:ring-4 focus:ring-flame-500/15" />
+              className="h-11 w-full rounded-full border border-white/[.08] bg-white/[.04] pl-11 pr-4 text-base text-white placeholder-zinc-400 outline-none transition duration-300 focus:border-flame-500/60 focus:bg-white/[.06] focus:ring-4 focus:ring-flame-500/15" />
           </form>
 
           <nav className="ml-auto hidden items-center gap-1 lg:flex" aria-label="Main">
@@ -97,8 +106,8 @@ export default function Header() {
               { href: "/account", label: "Purchases" },
               { href: "/track", label: "Track order" },
             ].map((n) => (
-              <Link key={n.href} href={n.href}
-                className={`rounded-full px-3.5 py-2 text-sm font-semibold transition duration-300 ${
+              <Link key={n.href} href={n.href} aria-current={isActive(n.href) ? "page" : undefined}
+                className={`inline-flex min-h-11 items-center rounded-full px-3.5 py-2 text-sm font-semibold transition duration-300 ${
                   isActive(n.href) ? "bg-white/[.07] text-white" : "text-zinc-400 hover:text-white"}`}>
                 {n.label}
               </Link>
@@ -112,7 +121,7 @@ export default function Header() {
             </a>
             {email ? (
               <Link href="/account" title={email}
-                className="inline-flex h-10 items-center gap-2 rounded-full border border-white/[.08] bg-white/[.04] pl-1.5 pr-3.5 text-sm font-semibold text-white transition duration-300 hover:border-flame-500/50 active:scale-95">
+                className="inline-flex h-11 items-center gap-2 rounded-full border border-white/[.08] bg-white/[.04] pl-1.5 pr-3.5 text-sm font-semibold text-white transition duration-300 hover:border-flame-500/50 active:scale-95">
                 <span className="grid h-7 w-7 place-items-center rounded-full bg-gradient-to-br from-flame-500 to-amber-400 text-[11px] font-black text-white">
                   {email.slice(0, 1).toUpperCase()}
                 </span>
@@ -122,11 +131,11 @@ export default function Header() {
             ) : (
               <>
                 <Link href="/login"
-                  className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/[.1] bg-white/[.04] px-4 text-sm font-bold text-white transition duration-300 hover:border-flame-500/60 active:scale-95">
+                  className="inline-flex h-11 items-center gap-1.5 rounded-full border border-white/[.1] bg-white/[.04] px-4 text-sm font-bold text-white transition duration-300 hover:border-flame-500/60 active:scale-95">
                   <UserIcon className="h-4 w-4" /> Log in
                 </Link>
                 <Link href="/signup"
-                  className="hidden h-10 items-center rounded-full bg-gradient-to-r from-flame-600 via-flame-500 to-amber-500 px-4 text-sm font-extrabold text-white shadow-glow transition duration-300 hover:brightness-110 active:scale-95 sm:inline-flex">
+                  className="hidden h-11 items-center rounded-full bg-gradient-to-r from-flame-600 via-flame-500 to-amber-500 px-4 text-sm font-extrabold text-white shadow-glow transition duration-300 hover:brightness-110 active:scale-95 sm:inline-flex">
                   Register
                 </Link>
               </>
@@ -146,23 +155,23 @@ export default function Header() {
         <div className="px-3.5 pb-3 md:hidden">
           <form onSubmit={submitSearch} className="relative" role="search">
             <SearchIcon className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-zinc-500" />
-            <input value={query} onChange={(e) => setQuery(e.target.value)}
+            <input type="search" autoComplete="off" enterKeyHint="search" value={query} onChange={(e) => setQuery(e.target.value)}
               placeholder="Search CapCut, ChatGPT, Netflix…"
               aria-label="Search products"
-              className="h-11 w-full rounded-full border border-white/[.08] bg-white/[.04] pl-11 pr-4 text-sm text-white placeholder-zinc-500 outline-none transition duration-300 focus:border-flame-500/60 focus:ring-4 focus:ring-flame-500/15" />
+              className="h-11 w-full rounded-full border border-white/[.08] bg-white/[.04] pl-11 pr-4 text-base text-white placeholder-zinc-400 outline-none transition duration-300 focus:border-flame-500/60 focus:ring-4 focus:ring-flame-500/15" />
           </form>
         </div>
       </header>
 
       {/* Slide-in drawer */}
       {drawer && (
-        <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Menu">
-          <button type="button" aria-label="Close menu" onClick={() => setDrawer(false)}
+        <div id="site-drawer" className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Menu">
+          <div aria-hidden="true" onClick={() => setDrawer(false)}
             className="absolute inset-0 animate-fade bg-black/70 backdrop-blur-sm" />
           <aside className="absolute inset-y-0 left-0 flex w-[86vw] max-w-[340px] animate-drawer flex-col overflow-y-auto border-r border-white/[.08] bg-coal p-5 shadow-lift">
             <div className="flex items-center justify-between">
               <Logo onClick={() => setDrawer(false)} />
-              <button type="button" className="icon-btn" aria-label="Close menu" onClick={() => setDrawer(false)}>
+              <button type="button" ref={closeBtnRef} className="icon-btn" aria-label="Close menu" onClick={() => setDrawer(false)}>
                 <XIcon className="h-5 w-5" />
               </button>
             </div>
@@ -183,6 +192,7 @@ export default function Header() {
             <nav className="mt-6 space-y-1" aria-label="Drawer">
               {drawerLinks.map(({ href, label, icon: Icon }) => (
                 <Link key={href} href={href} onClick={() => setDrawer(false)}
+                  aria-current={isActive(href) ? "page" : undefined}
                   className={`flex items-center gap-3 rounded-2xl px-3.5 py-3 text-[15px] font-semibold transition duration-300 ${
                     isActive(href) ? "bg-flame-500/12 text-white ring-1 ring-inset ring-flame-500/25" : "text-zinc-300 hover:bg-white/[.05] hover:text-white"}`}>
                   <Icon className={`h-5 w-5 ${isActive(href) ? "text-flame-400" : "text-zinc-500"}`} />
@@ -235,8 +245,8 @@ export default function Header() {
         <div className="grid grid-cols-5">
           {tabs.map(({ href, label, icon: Icon, badge, external }) => {
             const active = !external && isActive(href);
-            const cls = `relative flex flex-col items-center gap-0.5 py-2.5 text-[10px] font-bold transition duration-300 active:scale-95 ${
-              active ? "text-flame-400" : "text-zinc-500"}`;
+            const cls = `relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 py-2.5 text-[10px] font-bold transition duration-300 active:scale-95 ${
+              active ? "text-flame-400" : "text-zinc-400"}`;
             const inner = (
               <>
                 {active && <span className="absolute top-0 h-0.5 w-8 rounded-full bg-gradient-to-r from-flame-500 to-amber-400" />}

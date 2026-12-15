@@ -28,7 +28,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
               Digit<span className="bg-gradient-to-r from-flame-400 to-amber-400 bg-clip-text text-transparent">Socialz</span>
             </span>
           </Link>
-          <Link href="/" className="text-sm font-bold text-zinc-400 transition duration-300 hover:text-white">
+          <Link href="/" className="inline-flex min-h-11 items-center px-2 text-sm font-bold text-zinc-400 transition duration-300 hover:text-white">
             Back to site
           </Link>
         </div>
@@ -48,7 +48,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
 }
 
 const inputCls =
-  "h-[54px] w-full rounded-2xl border border-white/[.1] bg-white/[.04] px-4 text-[15px] text-white placeholder-zinc-600 outline-none transition duration-300 focus:border-flame-500/70 focus:bg-white/[.06] focus:ring-4 focus:ring-flame-500/15";
+  "h-[54px] w-full rounded-2xl border border-white/[.1] bg-white/[.04] px-4 text-base text-white placeholder-zinc-400 outline-none transition duration-300 focus:border-flame-500/70 focus:bg-white/[.06] focus:ring-4 focus:ring-flame-500/15";
 const labelCls = "mb-2 block text-[13px] font-bold text-zinc-300";
 
 export default function AuthForm({
@@ -143,16 +143,17 @@ export default function AuthForm({
         <input id="auth-password" className={`${inputCls} pr-20`}
           type={showPassword ? "text" : "password"}
           autoComplete={isSignup ? "new-password" : "current-password"}
+          aria-describedby={isSignup ? "auth-password-help" : undefined}
           placeholder={isSignup ? "At least 8 characters" : "Your password"}
           value={password} onChange={(e) => setPassword(e.target.value)} required />
         <button type="button" onClick={() => setShowPassword((v) => !v)}
           aria-label={showPassword ? "Hide password" : "Show password"}
-          className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full px-2 py-1 text-[11px] font-black tracking-wider text-zinc-400 transition hover:text-flame-300">
+          className="absolute right-2 top-1/2 grid min-h-11 -translate-y-1/2 place-items-center rounded-full px-3 py-1 text-[11px] font-black tracking-wider text-zinc-400 transition hover:text-flame-300">
           {showPassword ? "HIDE" : "SHOW"}
         </button>
       </div>
       {isSignup && (
-        <p className="mt-2 text-xs leading-relaxed text-zinc-500">
+        <p id="auth-password-help" className="mt-2 text-xs leading-relaxed text-zinc-400">
           Use at least 8 characters. This protects your purchases and delivered accounts.
         </p>
       )}
@@ -187,7 +188,7 @@ export default function AuthForm({
               <span>Step {step} of 2</span>
               <span>{step === 1 ? "Your details" : "Set a password"}</span>
             </div>
-            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[.08]">
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[.08]" role="progressbar" aria-label="Registration progress" aria-valuemin={1} aria-valuemax={2} aria-valuenow={step}>
               <div className="h-full rounded-full bg-gradient-to-r from-flame-600 via-flame-500 to-amber-400 transition-all duration-500"
                 style={{ width: step === 1 ? "50%" : "100%" }} />
             </div>
@@ -244,16 +245,16 @@ export default function AuthForm({
           <form onSubmit={continueToPassword} className="mt-8 space-y-5" noValidate>
             <div>
               <label htmlFor="auth-name" className={labelCls}>Full name</label>
-              <input id="auth-name" className={inputCls} type="text" autoComplete="name"
+              <input id="auth-name" className={inputCls} type="text" autoComplete="name" autoCapitalize="words" enterKeyHint="next"
                 placeholder="e.g. Adaeze Okafor" value={name}
                 onChange={(e) => setName(e.target.value)} maxLength={80} required />
             </div>
             <div>
               <label htmlFor="auth-email" className={labelCls}>Email address</label>
-              <input id="auth-email" className={inputCls} type="email" autoComplete="email"
+              <input id="auth-email" className={inputCls} type="email" autoComplete="email" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" aria-describedby="auth-email-help"
                 placeholder="you@example.com" value={email}
                 onChange={(e) => setEmail(e.target.value)} required />
-              <p className="mt-2 text-xs text-zinc-500">Your delivered accounts are sent to this email.</p>
+              <p id="auth-email-help" className="mt-2 text-xs text-zinc-400">Your delivered accounts are sent to this email.</p>
             </div>
             <div>
               <label htmlFor="auth-phone" className={labelCls}>Phone / WhatsApp number</label>
@@ -261,11 +262,12 @@ export default function AuthForm({
                 <span className="grid shrink-0 place-items-center border-r border-white/[.08] bg-white/[.03] px-4 text-[15px] font-bold text-zinc-300">
                   +234
                 </span>
-                <input id="auth-phone" type="tel" inputMode="tel" autoComplete="tel-national"
-                  className="h-[54px] min-w-0 flex-1 bg-transparent px-4 text-[15px] text-white placeholder-zinc-600 outline-none"
+                <input id="auth-phone" type="tel" inputMode="tel" autoComplete="tel-national" enterKeyHint="next" aria-describedby="auth-phone-help"
+                  className="h-[54px] min-w-0 flex-1 bg-transparent px-4 text-base text-white placeholder-zinc-400 outline-none"
                   placeholder="803 123 4567" value={phone}
                   onChange={(e) => setPhone(e.target.value)} required />
               </div>
+              <p id="auth-phone-help" className="mt-2 text-xs text-zinc-400">For support and order updates on WhatsApp.</p>
             </div>
             {alerts}
             <button type="submit" className="btn-primary w-full py-4 text-base">
@@ -277,7 +279,7 @@ export default function AuthForm({
             {!isSignup && (
               <div>
                 <label htmlFor="auth-email" className={labelCls}>Email address</label>
-                <input id="auth-email" className={inputCls} type="email" autoComplete="email"
+                <input id="auth-email" className={inputCls} type="email" autoComplete="email" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next"
                   placeholder="you@example.com" value={email}
                   onChange={(e) => setEmail(e.target.value)} required />
               </div>
@@ -296,7 +298,7 @@ export default function AuthForm({
             </button>
             {isSignup && (
               <button type="button" onClick={() => { setStep(1); setError(""); }}
-                className="w-full py-1 text-center text-sm font-bold text-zinc-400 transition hover:text-white">
+                className="min-h-11 w-full py-3 text-center text-sm font-bold text-zinc-400 transition hover:text-white">
                 ← Back to your details
               </button>
             )}

@@ -106,7 +106,7 @@ export default function CheckoutPage() {
 
       <div className="mt-6 grid items-start gap-4 lg:grid-cols-[1fr_360px]">
         <form onSubmit={pay} className="card space-y-5 p-5 sm:p-6">
-          <p className="rounded-2xl bg-flame-500/10 px-4 py-3 text-sm text-zinc-300 ring-1 ring-inset ring-flame-500/20">
+          <p role="status" className="rounded-2xl bg-flame-500/10 px-4 py-3 text-sm text-zinc-300 ring-1 ring-inset ring-flame-500/20">
             {accountEmail ? (
               <>Signed in as <b className="font-bold text-white">{accountEmail}</b> — delivery goes to this email and the order appears in My purchases.</>
             ) : (
@@ -115,12 +115,12 @@ export default function CheckoutPage() {
           </p>
           <div>
             <label className="label" htmlFor="co-name">Full name</label>
-            <input id="co-name" required autoComplete="name" className="input mt-1.5" placeholder="e.g. Adaeze Okafor"
+            <input id="co-name" required autoComplete="name" autoCapitalize="words" enterKeyHint="next" className="input mt-1.5" placeholder="e.g. Adaeze Okafor"
                    value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           </div>
           <div>
             <label className="label" htmlFor="co-email">Email address</label>
-            <input id="co-email" required type="email" autoComplete="email" readOnly
+            <input id="co-email" required type="email" autoComplete="email" inputMode="email" autoCapitalize="none" spellCheck={false} readOnly
                    className="input mt-1.5 cursor-not-allowed opacity-80" placeholder="you@example.com"
                    value={form.email} aria-describedby="co-email-note" />
             <p id="co-email-note" className="mt-1.5 text-xs font-semibold text-flame-300">
@@ -129,9 +129,9 @@ export default function CheckoutPage() {
           </div>
           <div>
             <label className="label" htmlFor="co-wa">WhatsApp number</label>
-            <input id="co-wa" required inputMode="tel" autoComplete="tel" className="input mt-1.5" placeholder="0803 123 4567"
+            <input id="co-wa" required type="tel" inputMode="tel" autoComplete="tel" enterKeyHint="done" aria-describedby="co-wa-note" className="input mt-1.5" placeholder="0803 123 4567"
                    value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} />
-            <p className="mt-1.5 text-xs text-zinc-500">For support only — delivery goes to your email and order page.</p>
+            <p id="co-wa-note" className="mt-1.5 text-xs text-zinc-400">For support only — delivery goes to your email and order page.</p>
           </div>
           {error && (
             <p role="alert" className="rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-300">{error}</p>

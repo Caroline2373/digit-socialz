@@ -50,16 +50,28 @@ export default function TrackPage() {
       <form onSubmit={lookup} className="card mt-7 space-y-4 p-5 sm:p-6">
         <div>
           <label className="label" htmlFor="tr-id">Order ID</label>
-          <input id="tr-id" required className="input mt-1.5 font-mono" placeholder="ORD-XXXXXX"
+          <input id="tr-id" required autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} enterKeyHint="next" aria-describedby="tr-id-help" className="input mt-1.5 font-mono" placeholder="ORD-XXXXXX"
                  value={orderId} onChange={(e) => setOrderId(e.target.value)} />
+          <p id="tr-id-help" className="mt-1.5 text-xs text-zinc-400">From your delivery email or order page, e.g. ORD-AB12CD.</p>
         </div>
         <div>
           <label className="label" htmlFor="tr-email">Account email</label>
-          <input id="tr-email" required type="email" className="input mt-1.5" placeholder="you@example.com"
+          <input id="tr-email" required type="email" autoComplete="email" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="search" className="input mt-1.5" placeholder="you@example.com"
                  value={email} onChange={(e) => setEmail(e.target.value)} />
         </div>
         {error && (
-          <p role="alert" className="rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-300">{error}</p>
+          <div role="alert" className="rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-300">
+            <p>{error}</p>
+            <p className="mt-2 font-medium text-zinc-300">
+              Check the order ID and email match your payment, or find it in{" "}
+              <Link href="/account" className="font-bold text-flame-300 underline underline-offset-4 transition hover:text-flame-200">My purchases</Link>
+              {" "}— still stuck?{" "}
+              <a href={whatsappLink("Hi Digit Socialz! I can't find my order.")} target="_blank" rel="noreferrer"
+                 className="font-bold text-flame-300 underline underline-offset-4 transition hover:text-flame-200">
+                WhatsApp support ({WHATSAPP_DISPLAY})
+              </a>
+            </p>
+          </div>
         )}
         <button disabled={busy} className="btn-primary w-full py-3.5 text-[15px]">
           {busy ? "Searching…" : "Find my order"}
@@ -67,7 +79,7 @@ export default function TrackPage() {
       </form>
 
       {result && (
-        <div className="card mt-4 animate-pop p-5 sm:p-6">
+        <div className="card mt-4 animate-pop p-5 sm:p-6" aria-live="polite">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-mono text-sm font-extrabold text-white">{result.id}</p>
             <span className={`rounded-full px-3 py-1 text-xs font-extrabold capitalize ring-1 ring-inset ${

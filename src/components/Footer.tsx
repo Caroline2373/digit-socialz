@@ -4,11 +4,11 @@ import { BoltIcon, ChatIcon, ShieldIcon } from "./icons";
 
 export default function Footer() {
   const head = "text-sm font-extrabold tracking-tight text-white";
-  const list = "mt-3.5 space-y-2.5 text-sm text-zinc-500";
+  const list = "mt-3.5 space-y-2.5 text-sm text-zinc-400";
   const link = "transition duration-300 hover:text-flame-300";
   return (
     <footer className="mt-16 border-t border-white/[.06] bg-coal/60">
-      <div className="mx-auto grid max-w-7xl gap-10 px-3.5 py-12 sm:px-6 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mx-auto grid max-w-7xl gap-10 px-3.5 py-12 sm:px-6 sm:grid-cols-2 lg:grid-cols-5">
         <div>
           <p className="flex items-center gap-2">
             <span className="relative grid h-9 w-9 place-items-center overflow-hidden rounded-xl bg-gradient-to-br from-flame-600 via-flame-500 to-amber-400 text-[15px] font-black text-white shadow-glow">
@@ -19,7 +19,7 @@ export default function Footer() {
               Digit<span className="bg-gradient-to-r from-flame-400 to-amber-400 bg-clip-text text-transparent">Socialz</span>
             </span>
           </p>
-          <p className="mt-3.5 max-w-xs text-sm leading-relaxed text-zinc-500">
+          <p className="mt-3.5 max-w-xs text-sm leading-relaxed text-zinc-400">
             Premium AI tools, editing and streaming accounts at Nigerian prices — delivered to your email and order page, automatically.
           </p>
           <p className="mt-4 flex flex-wrap gap-2 text-[11px] font-bold">
@@ -52,6 +52,16 @@ export default function Footer() {
           </ul>
         </div>
         <div>
+          <p className={head}>Company</p>
+          <ul className={list}>
+            <li><Link href="/about" className={link}>About us</Link></li>
+            <li><Link href="/contact" className={link}>Contact</Link></li>
+            <li><Link href="/privacy" className={link}>Privacy policy</Link></li>
+            <li><Link href="/terms" className={link}>Terms of service</Link></li>
+            <li><Link href="/refund-policy" className={link}>Refund &amp; warranty</Link></li>
+          </ul>
+        </div>
+        <div>
           <p className={head}>Support</p>
           <ul className={list}>
             <li>
@@ -72,7 +82,7 @@ export default function Footer() {
         </p>
       </div>
       <div className="border-t border-white/[.06] pb-20 md:pb-0">
-        <p className="mx-auto max-w-7xl px-3.5 py-4 text-xs text-zinc-600 sm:px-6">
+        <p className="mx-auto max-w-7xl px-3.5 py-4 text-xs text-zinc-400 sm:px-6">
           © {new Date().getFullYear()} {SITE_NAME}. All product names and brands belong to their respective owners.
         </p>
       </div>

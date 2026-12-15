@@ -1,0 +1,13 @@
+import type { Metadata } from "next";
+
+/** Track page is a client component, so its metadata lives here. */
+export const metadata: Metadata = {
+  title: "Track Your Order",
+  description:
+    "Re-open your Digit Socialz delivery with your order ID and email address. Account details are delivered instantly to your email and order page after payment.",
+  alternates: { canonical: "/track" },
+};
+
+export default function TrackLayout({ children }: { children: React.ReactNode }) {
+  return <>{children}</>;
+}

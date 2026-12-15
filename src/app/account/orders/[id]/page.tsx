@@ -7,7 +7,11 @@ import { deliveriesForOrder, findVariant, getOrderForEmail } from "@/lib/store";
 import type { OrderStatus } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Order details" };
+export const metadata = {
+  title: "Order Details",
+  description: "Your Digit Socialz order status and delivered account details.",
+  robots: { index: false, follow: false },
+};
 
 const STATUS_LABEL: Record<OrderStatus, string> = {
   pending_payment: "Pending payment",

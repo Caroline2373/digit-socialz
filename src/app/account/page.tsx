@@ -8,7 +8,11 @@ import type { Order } from "@/lib/types";
 import { BoltIcon, ReceiptIcon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "My purchases" };
+export const metadata = {
+  title: "My Purchases",
+  description: "Your Digit Socialz orders and delivered account details, ready to re-open any time.",
+  robots: { index: false, follow: false },
+};
 
 const itemsSummary = (order: Order) =>
   order.items

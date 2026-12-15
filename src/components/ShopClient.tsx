@@ -66,7 +66,8 @@ export default function ShopClient({
         <label className="relative min-w-0 flex-1">
           <SearchIcon className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-zinc-500" />
           <input
-            className="h-12 w-full rounded-full border border-white/[.08] bg-white/[.04] pl-11 pr-10 text-sm text-white placeholder-zinc-500 outline-none transition duration-300 focus:border-flame-500/60 focus:bg-white/[.06] focus:ring-4 focus:ring-flame-500/15"
+            type="search" autoComplete="off" enterKeyHint="search"
+            className="h-12 w-full rounded-full border border-white/[.08] bg-white/[.04] pl-11 pr-12 text-base text-white placeholder-zinc-400 outline-none transition duration-300 focus:border-flame-500/60 focus:bg-white/[.06] focus:ring-4 focus:ring-flame-500/15"
             placeholder="Search CapCut, ChatGPT, Netflix…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -74,13 +75,13 @@ export default function ShopClient({
           />
           {q && (
             <button type="button" aria-label="Clear search" onClick={() => setQ("")}
-              className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-zinc-500 transition hover:bg-white/[.06] hover:text-white">
+              className="absolute right-1 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-zinc-400 transition hover:bg-white/[.06] hover:text-white">
               <XIcon className="h-4 w-4" />
             </button>
           )}
         </label>
         <button type="button" onClick={() => setFiltersOpen((v) => !v)}
-          aria-expanded={filtersOpen}
+          aria-expanded={filtersOpen} aria-controls="shop-filters"
           className={`inline-flex h-12 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-bold transition duration-300 active:scale-95 ${
             filtersOpen || inStockOnly || sort !== "featured"
               ? "border-flame-500/60 bg-flame-500/12 text-flame-300"
@@ -92,7 +93,7 @@ export default function ShopClient({
       </div>
 
       {filtersOpen && (
-        <div className="card mt-3 flex animate-pop flex-wrap items-center gap-2.5 p-3.5">
+        <div id="shop-filters" className="card mt-3 flex animate-pop flex-wrap items-center gap-2.5 p-3.5">
           <select className="input h-11 w-auto flex-1 rounded-full py-0 sm:max-w-[220px]"
             value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort products">
             <option value="featured">Sort: Featured</option>
@@ -108,7 +109,7 @@ export default function ShopClient({
           {(q || cat !== "All" || inStockOnly || sort !== "featured") && (
             <button type="button"
               onClick={() => { setQ(""); setCat("All"); setInStockOnly(false); setSort("featured"); }}
-              className="text-sm font-bold text-flame-400 transition hover:text-flame-300">
+              className="inline-flex min-h-11 items-center px-2 text-sm font-bold text-flame-400 transition hover:text-flame-300">
               Clear all
             </button>
           )}

@@ -10,6 +10,25 @@ import { BoltIcon, CheckIcon, LockIcon, PackageIcon, ShieldIcon } from "@/compon
 
 export const dynamic = "force-dynamic";
 
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const product = await getProduct(slug).catch(() => undefined);
+  if (!product) return { title: "Product", robots: { index: false, follow: true } };
+  const description = `${product.tagline} Instant delivery to your email and order page after secure Paystack payment, with replacement warranty. Sign in to see prices and buy.`;
+  return {
+    title: product.name,
+    description,
+    alternates: { canonical: `/product/${product.slug}` },
+    openGraph: { title: product.name, description, type: "website" as const },
+    // Sign-in wall: prices/stock are members-only, so keep product pages unindexed.
+    robots: { index: false, follow: true },
+  };
+}
+
 export default async function ProductPage({
   params,
 }: {

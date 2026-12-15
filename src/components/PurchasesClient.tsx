@@ -80,10 +80,14 @@ export default function PurchasesClient({ orders }: { orders: PurchaseSummary[] 
               ? "When you buy, your orders and delivered accounts will show up here — ready to re-open anytime."
               : "Nothing here yet. Your other purchases are under the other tabs."}
           </p>
-          {orders.length === 0 && (
+          {orders.length === 0 ? (
             <Link href="/shop" className="btn-primary mt-5 px-6 py-3">
               Browse the shop <ArrowRightIcon className="h-4 w-4" />
             </Link>
+          ) : (
+            <button type="button" onClick={() => setTab("all")} className="btn-ghost mt-5 px-6 py-3">
+              View all purchases
+            </button>
           )}
         </div>
       ) : (

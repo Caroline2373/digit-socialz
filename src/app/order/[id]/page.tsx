@@ -6,6 +6,11 @@ import DeliveryBox from "@/components/DeliveryBox";
 import { CheckIcon, ClockIcon, PackageIcon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
+export const metadata = {
+  title: "Your Order",
+  description: "Your Digit Socialz order status and instant delivery details.",
+  robots: { index: false, follow: false },
+};
 
 /**
  * Order success / delivery page.
