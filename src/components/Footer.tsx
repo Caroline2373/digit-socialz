@@ -13,7 +13,6 @@ export default function Footer() {
           <p className="flex items-center gap-2">
             <span className="relative grid h-9 w-9 place-items-center overflow-hidden rounded-xl bg-gradient-to-br from-flame-600 via-flame-500 to-amber-400 text-[15px] font-black text-white shadow-glow">
               D
-              <span aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_85%_0%,rgba(255,255,255,.45),transparent_65%)]" />
             </span>
             <span className="text-[17px] font-extrabold tracking-tight text-white">
               Digit<span className="bg-gradient-to-r from-flame-400 to-amber-400 bg-clip-text text-transparent">Socialz</span>

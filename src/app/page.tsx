@@ -137,17 +137,7 @@ export default async function Home() {
 
       {/* SEARCH-LED HERO — full-width, original geometric backdrop */}
       <section className="relative -mx-3.5 overflow-hidden border-b border-white/[.07] px-3.5 pb-12 pt-10 sm:-mx-6 sm:px-6 sm:pb-16 sm:pt-14">
-        <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full opacity-[.55]">
-          <defs>
-            <pattern id="ds-grid" width="44" height="44" patternUnits="userSpaceOnUse">
-              <path d="M44 0H0v44" fill="none" stroke="rgba(255,255,255,.045)" strokeWidth="1" />
-            </pattern>
-          </defs>
-          <rect width="100%" height="100%" fill="url(#ds-grid)" />
-          <path d="M-40 320 L520 -60 L700 -60 L140 320 Z" fill="rgba(249,93,22,.07)" />
-          <path d="M420 340 L980 -40 L1080 -40 L520 340 Z" fill="rgba(255,176,32,.05)" />
-        </svg>
-        <div className="relative mx-auto max-w-3xl">
+        <div className="mx-auto max-w-3xl">
           <p className="text-[11px] font-black uppercase tracking-[.22em] text-flame-400">
             Digit Socialz · Nigeria
           </p>
@@ -229,15 +219,6 @@ export default async function Home() {
               <article key={name} className="grid items-center gap-6 lg:grid-cols-2 lg:gap-12">
                 {/* Original visual panel: diagonal hatch + product initial tiles */}
                 <div className={`relative overflow-hidden rounded-xl border border-white/[.09] bg-panel p-6 shadow-card sm:p-8 ${flip ? "lg:order-2" : ""}`}>
-                  <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full">
-                    <defs>
-                      <pattern id={`ds-hatch-${i}`} width="18" height="18" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                        <rect width="18" height="18" fill="transparent" />
-                        <rect width="2" height="18" fill="rgba(249,93,22,.10)" />
-                      </pattern>
-                    </defs>
-                    <rect width="100%" height="100%" fill={`url(#ds-hatch-${i})`} />
-                  </svg>
                   <div className="relative">
                     <p className="text-[11px] font-black uppercase tracking-[.2em] text-flame-400">{name}</p>
                     <div className="mt-5 flex flex-wrap gap-3">
@@ -352,7 +333,7 @@ export default async function Home() {
             )}
           </div>
           {locked && featured.length > 0 && (
-            <div className="absolute inset-x-0 bottom-0 flex flex-col items-center bg-gradient-to-t from-ink via-ink/92 to-transparent px-4 pb-2 pt-24 text-center">
+            <div className="absolute inset-x-0 bottom-0 flex flex-col items-center bg-ink/95 px-4 pb-2 pt-10 text-center">
               <span className="grid h-12 w-12 place-items-center rounded-lg bg-gradient-to-br from-flame-500 to-amber-400 text-white shadow-glow">
                 <LockIcon className="h-5 w-5" />
               </span>

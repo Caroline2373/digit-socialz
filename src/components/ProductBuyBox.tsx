@@ -58,7 +58,7 @@ export default function ProductBuyBox({
       </div>
 
       <div className="mt-6 flex flex-wrap items-end gap-x-3 gap-y-1">
-        <p key={variant.id} className="animate-pop text-4xl font-extrabold tracking-tight text-white">
+        <p key={variant.id} className="text-4xl font-extrabold tracking-tight text-white">
           {formatNgn(variant.priceNgn)}
         </p>
         {variant.compareAtNgn && (

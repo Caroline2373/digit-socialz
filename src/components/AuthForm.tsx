@@ -19,14 +19,11 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
   // SiteChrome), so a plain full-height section scrolls naturally.
   return (
     <div className="relative min-h-[100dvh] w-full overflow-x-clip bg-ink">
-      <div aria-hidden className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full" style={{ background: "radial-gradient(closest-side, rgba(234,67,12,.20), transparent)" }} />
-      <div aria-hidden className="pointer-events-none absolute -bottom-40 -left-32 h-96 w-96 rounded-full" style={{ background: "radial-gradient(closest-side, rgba(245,158,11,.12), transparent)" }} />
       <div className="relative mx-auto flex min-h-[100dvh] w-full max-w-xl flex-col px-5 py-6 sm:px-8">
         <div className="flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2" aria-label="Digit Socialz home">
             <span className="relative grid h-9 w-9 place-items-center overflow-hidden rounded-xl bg-gradient-to-br from-flame-600 via-flame-500 to-amber-400 text-[15px] font-black text-white shadow-glow">
               D
-              <span aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_85%_0%,rgba(255,255,255,.45),transparent_65%)]" />
             </span>
             <span className="text-[17px] font-extrabold tracking-tight text-white">
               Digit<span className="bg-gradient-to-r from-flame-400 to-amber-400 bg-clip-text text-transparent">Socialz</span>

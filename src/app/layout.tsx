@@ -79,7 +79,15 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en-GB" className={`${display.variable} ${body.variable}`}>
-      <body className="flex min-h-screen flex-col">
+      <body className="flex min-h-dvh flex-col">
+        {/* Low-end detection before first paint: globals.css turns
+            every animation/transition off under [data-low-end]. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{if((navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=4)document.documentElement.dataset.lowEnd='1'}catch(e){}",
+          }}
+        />
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-flame-500 focus:px-5 focus:py-2.5 focus:text-sm focus:font-extrabold focus:text-white focus:shadow-glow focus:outline-none focus:ring-4 focus:ring-flame-500/40"

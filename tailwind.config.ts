@@ -24,42 +24,28 @@ export default {
         none: "0", sm: "6px", DEFAULT: "10px", md: "8px", lg: "10px",
         xl: "12px", "2xl": "14px", "3xl": "14px", full: "999px",
       },
-      // Hard offset shadows (print-like) instead of soft blurred glows.
+      // Flat design: no box-shadows anywhere. Hard offset shadows forced
+      // extra raster tiles on low-end Android and ghosted while scrolling
+      // (wallet corruption, 2026-12-15). Classes kept as no-ops.
       boxShadow: {
-        card: "4px 4px 0 rgba(0,0,0,.45)",
-        glow: "5px 5px 0 rgba(194,50,12,.55)",
-        lift: "7px 7px 0 rgba(0,0,0,.55)",
-        inset: "inset 0 1px 0 rgba(255,255,255,.05)",
+        card: "none",
+        glow: "none",
+        lift: "none",
+        inset: "none",
       },
+      // Only fade + drawer remain (desktop; killed on phones in
+      // globals.css). Page/pop/float animations removed round 2 —
+      // transform/opacity layers ghosted on low-end Android.
       keyframes: {
-        // NOTE: no transform here. A retained transform (animation fill
-        // "both") makes the wrapper a containing block for fixed
-        // descendants, collapsing the full-screen auth shell to a
-        // zero-height strip — login/signup rendered invisibly.
-        pageIn: {
-          from: { opacity: "0" },
-          to: { opacity: "1" },
-        },
         fadeIn: { from: { opacity: "0" }, to: { opacity: "1" } },
         drawerIn: {
           from: { transform: "translateX(-103%)" },
           to: { transform: "translateX(0)" },
         },
-        popIn: {
-          from: { opacity: "0", transform: "translateY(8px) scale(.985)" },
-          to: { opacity: "1", transform: "translateY(0) scale(1)" },
-        },
-        floaty: {
-          "0%,100%": { transform: "translateY(0)" },
-          "50%": { transform: "translateY(-6px)" },
-        },
       },
       animation: {
-        page: "pageIn .45s cubic-bezier(.22,1,.36,1) both",
         fade: "fadeIn .25s ease both",
         drawer: "drawerIn .34s cubic-bezier(.22,1,.36,1) both",
-        pop: "popIn .4s cubic-bezier(.22,1,.36,1) both",
-        floaty: "floaty 5s ease-in-out infinite",
       },
     },
   },

@@ -54,10 +54,8 @@ export default async function AccountPage() {
   return (
     <div className="mx-auto max-w-3xl pt-6 sm:pt-8">
       {/* Profile hero */}
-      <section className="relative overflow-hidden rounded-xl bg-gradient-to-br from-flame-700 via-flame-500 to-amber-500 p-6 shadow-glow sm:p-7">
-        <span aria-hidden className="pointer-events-none absolute -right-14 -top-16 h-52 w-52 rounded-full" style={{ background: "radial-gradient(closest-side, rgba(255,255,255,.22), transparent)" }} />
-        <span aria-hidden className="pointer-events-none absolute -bottom-20 -left-8 h-44 w-44 rounded-full" style={{ background: "radial-gradient(closest-side, rgba(0,0,0,.22), transparent)" }} />
-        <div className="relative flex flex-wrap items-center gap-4">
+      <section className="rounded-xl bg-flame-700 p-6 sm:p-7">
+        <div className="flex flex-wrap items-center gap-4">
           <span className="grid h-16 w-16 shrink-0 place-items-center rounded-lg bg-black/35 text-2xl font-black text-white ring-2 ring-white/40">
             {initial}
           </span>

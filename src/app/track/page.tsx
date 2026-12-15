@@ -79,7 +79,7 @@ export default function TrackPage() {
       </form>
 
       {result && (
-        <div className="card mt-4 animate-pop p-5 sm:p-6" aria-live="polite">
+        <div className="card mt-4 p-5 sm:p-6" aria-live="polite">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-mono text-sm font-extrabold text-white">{result.id}</p>
             <span className={`rounded-lg px-3 py-1 text-xs font-extrabold capitalize ring-1 ring-inset ${

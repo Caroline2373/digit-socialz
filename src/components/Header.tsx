@@ -28,7 +28,6 @@ function Logo({ onClick }: { onClick?: () => void }) {
     <Link href="/" onClick={onClick} className="flex shrink-0 items-center gap-2" aria-label={`${SITE_NAME} home`}>
       <span className="relative grid h-9 w-9 place-items-center overflow-hidden rounded-xl bg-gradient-to-br from-flame-600 via-flame-500 to-amber-400 text-[15px] font-black text-white shadow-glow">
         D
-        <span aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_85%_0%,rgba(255,255,255,.45),transparent_65%)]" />
       </span>
       <span className="text-[17px] font-extrabold tracking-tight text-white">
         Digit<span className="bg-gradient-to-r from-flame-400 to-amber-400 bg-clip-text text-transparent">Socialz</span>
@@ -187,7 +186,7 @@ export default function Header() {
             <Link href="/cart" aria-label={`Bag, ${count} item${count === 1 ? "" : "s"}`} className="icon-btn">
               <BagIcon className="h-5 w-5" />
               {count > 0 && (
-                <span className="absolute -right-1 -top-1 grid h-5 min-w-5 animate-pop place-items-center rounded-full bg-gradient-to-r from-flame-500 to-amber-500 px-1 text-[11px] font-black text-white shadow-glow">
+                <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-gradient-to-r from-flame-500 to-amber-500 px-1 text-[11px] font-black text-white shadow-glow">
                   {count}
                 </span>
               )}
@@ -220,8 +219,7 @@ export default function Header() {
               </button>
             </div>
 
-            <div className="relative mt-6 overflow-hidden rounded-3xl bg-gradient-to-br from-flame-700 via-flame-500 to-amber-500 p-5 shadow-glow">
-              <span aria-hidden className="pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full" style={{ background: "radial-gradient(closest-side, rgba(255,255,255,.22), transparent)" }} />
+            <div className="mt-6 rounded-3xl bg-flame-700 p-5">
               <p className="relative inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[.16em] text-white/85">
                 <BoltIcon className="h-3.5 w-3.5" /> Automatic delivery
               </p>

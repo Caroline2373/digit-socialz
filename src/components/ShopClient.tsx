@@ -110,7 +110,7 @@ export default function ShopClient({
       </div>
 
       {filtersOpen && (
-        <div id="shop-filters" className="card mt-3 flex animate-pop flex-wrap items-center gap-2.5 p-3.5">
+        <div id="shop-filters" className="card mt-3 flex flex-wrap items-center gap-2.5 p-3.5">
           <select className="input h-11 w-auto flex-1 rounded-lg py-0 sm:max-w-[220px]"
             value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort products">
             <option value="featured">Sort: Featured</option>

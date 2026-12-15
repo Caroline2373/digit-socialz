@@ -88,40 +88,11 @@ function WalletIcon({ className = "h-5 w-5" }: { className?: string }) {
   );
 }
 
-/** Animated balance count-up; instant when reduced motion is preferred. */
+/** Static balance: the old rAF count-up repainted text every frame
+ *  and, combined with the gradient/shadow card, corrupted tiles on
+ *  low-end Android while scrolling. Paint once, never animate money. */
 function AnimatedBalance({ balanceKobo }: { balanceKobo: number }) {
-  const [displayKobo, setDisplayKobo] = useState(0);
-  const fromRef = useRef(0);
-
-  useEffect(() => {
-    const from = fromRef.current;
-    const to = balanceKobo;
-    if (from === to) { setDisplayKobo(to); return; }
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      fromRef.current = to;
-      setDisplayKobo(to);
-      return;
-    }
-    let raf = 0;
-    const start = performance.now();
-    const duration = 700;
-    const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / duration);
-      const eased = 1 - Math.pow(1 - t, 3);
-      const value = Math.round(from + (to - from) * eased);
-      setDisplayKobo(value);
-      if (t < 1) raf = requestAnimationFrame(tick);
-      else fromRef.current = to;
-    };
-    raf = requestAnimationFrame(tick);
-    return () => { cancelAnimationFrame(raf); fromRef.current = to; };
-  }, [balanceKobo]);
-
-  return (
-    <span className="tabular-nums" aria-label={`Wallet balance ${formatKobo(balanceKobo)}`}>
-      {formatKobo(displayKobo)}
-    </span>
-  );
+  return <span className="tabular-nums">{formatKobo(balanceKobo)}</span>;
 }
 
 type Banner = { kind: "success" | "pending" | "error"; message: string } | null;
@@ -400,10 +371,8 @@ export default function WalletClient({
       ) : (
         <>
           {/* Balance */}
-          <section className="relative mt-6 overflow-hidden rounded-xl bg-gradient-to-br from-flame-700 via-flame-500 to-amber-500 p-6 shadow-glow sm:p-7">
-            <span aria-hidden className="pointer-events-none absolute -right-14 -top-16 h-52 w-52 rounded-full" style={{ background: "radial-gradient(closest-side, rgba(255,255,255,.22), transparent)" }} />
-            <span aria-hidden className="pointer-events-none absolute -bottom-20 -left-8 h-44 w-44 rounded-full" style={{ background: "radial-gradient(closest-side, rgba(0,0,0,.22), transparent)" }} />
-            <div className="relative">
+          <section className="mt-6 rounded-xl bg-flame-700 p-6 sm:p-7">
+            <div>
               <p className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.18em] text-white/85">
                 <WalletIcon className="h-4 w-4" /> Wallet balance
               </p>
@@ -424,7 +393,7 @@ export default function WalletClient({
                 <Link
                   href="/shop"
                   className={returnTo && returnTo !== "/account/wallet"
-                    ? "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-black/35 px-5 py-3 text-sm font-bold text-white ring-1 ring-inset ring-white/30 transition duration-300 hover:bg-black/50 active:scale-95"
+                    ? "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-black/35 px-5 py-3 text-sm font-bold text-white hover:bg-black/50"
                     : "btn-white px-5 py-3"}
                 >
                   <BoltIcon className="h-4 w-4" /> Order now
@@ -464,7 +433,7 @@ export default function WalletClient({
                 <input
                   id="wallet-amount"
                   className="input mt-1.5 tabular-nums"
-                  type="number"
+                  type="text" pattern="[0-9]*"
                   inputMode="numeric"
                   min={MIN_DEPOSIT}
                   max={MAX_DEPOSIT}
@@ -528,7 +497,7 @@ export default function WalletClient({
                 <>
                   <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl ring-1 ring-inset ${
                     credit
-                      ? "bg-gradient-to-br from-flame-500 to-amber-400 text-white ring-white/20"
+                      ? "bg-flame-600 text-white"
                       : "bg-white/[.04] text-zinc-400 ring-white/[.08]"
                   }`}>
                     <WalletIcon className="h-5 w-5" />
@@ -569,7 +538,7 @@ export default function WalletClient({
                   {txn.orderCode ? (
                     <Link
                       href={`/account/orders/${encodeURIComponent(txn.orderCode)}`}
-                      className="card flex items-center gap-3.5 p-4 transition duration-300 sm:hover:-translate-y-0.5 hover:border-flame-500/40 sm:p-5"
+                      className="card flex items-center gap-3.5 p-4 hover:border-flame-500/40 sm:p-5"
                     >
                       {row}
                     </Link>
