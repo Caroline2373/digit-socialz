@@ -32,18 +32,20 @@ export interface VtuPlan { id:string; service:VtuService; provider:string; provi
 export interface VtuSettings { data:boolean; airtime:boolean; electricity:boolean; cable:boolean; exam:boolean; airtimeMarkupPercent:number; electricityFeeKobo:number }
 export interface VtuTxn { id:string; reference:string; userId:string; email:string; service:string; provider:string; planId:string|null; planName:string; recipient:string; amountKobo:number; costKobo:number; status:string; providerReference:string|null; delivery:string|null; message:string|null; createdAt:string }
 export const DEFAULT_SETTINGS: VtuSettings = { data:true, airtime:true, electricity:true, cable:true, exam:false, airtimeMarkupPercent:0, electricityFeeKobo:10000 };
+/* ClubKonnect API airtime discounts confirmed 2026-12-16; customer pays face value (markup default 0), profit is the discount. */
+export const AIRTIME_DISCOUNT:Record<string,number> = {mtn:0.03,airtel:0.032,glo:0.08,"9mobile":0.07};
 export const NETWORKS = [{id:"mtn",label:"MTN"},{id:"airtel",label:"Airtel"},{id:"glo",label:"Glo"},{id:"9mobile",label:"9mobile"}];
 export const DISCOS = ["ikedc|Ikeja Electric","ekedc|Eko Electric","aedc|Abuja Electric","ibedc|Ibadan Electric","eedc|Enugu Electric","phed|Port Harcourt Electric","bedc|Benin Electric","kaedco|Kaduna Electric","kedco|Kano Electric","jed|Jos Electric","yedc|Yola Electric","aple|Aba Electric"].map(s=>{const[id,label]=s.split("|");return{id,label};});
 const seed = (id:string,service:VtuService,provider:string,providerLabel:string,name:string,providerCode:string,costKobo:number,priceKobo:number,sortOrder:number):VtuPlan=>({id,service,provider,providerLabel,name,providerCode,costKobo,priceKobo,active:true,sortOrder});
 export const DEFAULT_PLANS: VtuPlan[] = [
- seed("mtn-data-1gb","data","mtn","MTN","1GB · 30 days","mtn-sme-1gb",43600,50000,1),
- seed("mtn-data-2gb","data","mtn","MTN","2GB · 30 days","mtn-sme-2gb",87200,98000,2),
- seed("mtn-data-5gb","data","mtn","MTN","5GB · 30 days","mtn-sme-5gb",218000,240000,3),
- seed("airtel-data-1gb","data","airtel","Airtel","1GB · 30 days","airtel-cg-1gb",45000,52000,1),
- seed("airtel-data-2gb","data","airtel","Airtel","2GB · 30 days","airtel-cg-2gb",90000,100000,2),
- seed("glo-data-1gb","data","glo","Glo","1GB · 30 days","glo-cg-1gb",41000,48000,1),
- seed("glo-data-3gb","data","glo","Glo","3GB · 30 days","glo-cg-3gb",123000,140000,2),
- seed("9mobile-data-1gb","data","9mobile","9mobile","1GB · 30 days","9mobile-cg-1gb",34700,42000,1),
+ seed("mtn-data-1gb","data","mtn","MTN","1GB · 30 days","mtn-sme-1gb",41000,55000,1),
+ seed("mtn-data-2gb","data","mtn","MTN","2GB · 30 days","mtn-sme-2gb",82000,110000,2),
+ seed("mtn-data-5gb","data","mtn","MTN","5GB · 30 days","mtn-sme-5gb",205000,275000,3),
+ seed("airtel-data-1gb","data","airtel","Airtel","1GB · 30 days","airtel-cg-1gb",47750,60000,1),
+ seed("airtel-data-2gb","data","airtel","Airtel","2GB · 30 days","airtel-cg-2gb",95500,120000,2),
+ seed("glo-data-1gb","data","glo","Glo","1GB · 30 days","glo-cg-1gb",32200,45000,1),
+ seed("glo-data-3gb","data","glo","Glo","3GB · 30 days","glo-cg-3gb",96600,135000,2),
+ seed("9mobile-data-1gb","data","9mobile","9mobile","1GB · 30 days","9mobile-cg-1gb",49200,62000,1),
  seed("dstv-padi","cable","dstv","DStv","Padi","dstv-padi",439600,450000,1),
  seed("gotv-smallie","cable","gotv","GOtv","Smallie","gotv-smallie",189800,195000,1),
  seed("startimes-nova","cable","startimes","StarTimes","Nova","startimes-nova",208950,215000,1),
@@ -197,7 +199,7 @@ export async function purchaseVtu(customer:{id?:string|null;email:string},input:
    faceNgn=Math.round(Number(input?.amountNgn));
    if(service==="airtime"){ if(!NETWORKS.some(n=>n.id===provider)) throw new VtuError("Choose a network.");
      if(!(faceNgn>=50&&faceNgn<=50000)) throw new VtuError("Airtime amount must be ₦50–₦50,000.");
-     amountKobo=Math.round(faceNgn*100*(1+settings.airtimeMarkupPercent/100)); costKobo=Math.round(faceNgn*99); planName=`${provider.toUpperCase()} airtime ₦${faceNgn.toLocaleString()}`; }
+     amountKobo=Math.round(faceNgn*100*(1+settings.airtimeMarkupPercent/100)); costKobo=Math.round(faceNgn*100*(1-(AIRTIME_DISCOUNT[provider]??0))); planName=`${provider.toUpperCase()} airtime ₦${faceNgn.toLocaleString()}`; }
    else { if(!DISCOS.some(d=>d.id===provider)) throw new VtuError("Choose your electricity provider.");
      if(!(faceNgn>=500&&faceNgn<=200000)) throw new VtuError("Electricity amount must be ₦500–₦200,000.");
      amountKobo=faceNgn*100+settings.electricityFeeKobo; costKobo=Math.round(faceNgn*99.9);

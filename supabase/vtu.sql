@@ -49,20 +49,24 @@ revoke all on public.vtu_plans, public.vtu_settings, public.vtu_transactions fro
 grant all on public.vtu_plans, public.vtu_settings, public.vtu_transactions to service_role;
 
 insert into public.vtu_settings(key, value) values
-  ('services', '{"data":true,"airtime":true,"electricity":true,"cable":true,"exam":true,"airtimeMarkupPercent":0,"electricityFeeKobo":10000}'::jsonb)
+  ('services', '{"data":true,"airtime":true,"electricity":true,"cable":true,"exam":false,"airtimeMarkupPercent":0,"electricityFeeKobo":10000}'::jsonb)
 on conflict (key) do nothing;
 
--- Starter plans (admin-editable in /ds-control; prices are placeholders
--- the owner adjusts to live provider costs before launch).
+-- Starter plans (admin-editable in /ds-control). Data costs/selling
+-- prices set from owner-confirmed ClubKonnect API rates 2026-12-16
+-- (MTN 1GB 410/550, Glo 322/450, Airtel 477.50/600, 9mobile 492/620;
+-- larger sizes scaled proportionally). Existing rows are NOT
+-- overwritten on re-run; see vtu-pricing-20261216.sql for the
+-- one-time update of already-seeded rows.
 insert into public.vtu_plans(id,service,provider,provider_label,name,provider_code,cost_kobo,price_kobo,sort_order) values
- ('mtn-data-1gb','data','mtn','MTN','1GB · 30 days','mtn-sme-1gb',43600,50000,1),
- ('mtn-data-2gb','data','mtn','MTN','2GB · 30 days','mtn-sme-2gb',87200,98000,2),
- ('mtn-data-5gb','data','mtn','MTN','5GB · 30 days','mtn-sme-5gb',218000,240000,3),
- ('airtel-data-1gb','data','airtel','Airtel','1GB · 30 days','airtel-cg-1gb',45000,52000,1),
- ('airtel-data-2gb','data','airtel','Airtel','2GB · 30 days','airtel-cg-2gb',90000,100000,2),
- ('glo-data-1gb','data','glo','Glo','1GB · 30 days','glo-cg-1gb',41000,48000,1),
- ('glo-data-3gb','data','glo','Glo','3GB · 30 days','glo-cg-3gb',123000,140000,2),
- ('9mobile-data-1gb','data','9mobile','9mobile','1GB · 30 days','9mobile-cg-1gb',34700,42000,1),
+ ('mtn-data-1gb','data','mtn','MTN','1GB · 30 days','mtn-sme-1gb',41000,55000,1),
+ ('mtn-data-2gb','data','mtn','MTN','2GB · 30 days','mtn-sme-2gb',82000,110000,2),
+ ('mtn-data-5gb','data','mtn','MTN','5GB · 30 days','mtn-sme-5gb',205000,275000,3),
+ ('airtel-data-1gb','data','airtel','Airtel','1GB · 30 days','airtel-cg-1gb',47750,60000,1),
+ ('airtel-data-2gb','data','airtel','Airtel','2GB · 30 days','airtel-cg-2gb',95500,120000,2),
+ ('glo-data-1gb','data','glo','Glo','1GB · 30 days','glo-cg-1gb',32200,45000,1),
+ ('glo-data-3gb','data','glo','Glo','3GB · 30 days','glo-cg-3gb',96600,135000,2),
+ ('9mobile-data-1gb','data','9mobile','9mobile','1GB · 30 days','9mobile-cg-1gb',49200,62000,1),
  ('dstv-padi','cable','dstv','DStv','Padi','dstv-padi',439600,450000,1),
  ('gotv-smallie','cable','gotv','GOtv','Smallie','gotv-smallie',189800,195000,1),
  ('startimes-nova','cable','startimes','StarTimes','Nova','startimes-nova',208950,215000,1),
