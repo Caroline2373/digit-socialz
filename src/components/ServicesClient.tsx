@@ -27,6 +27,26 @@ export default function ServicesClient() {
   const idem = useRef("");
   const load = () => fetch("/api/vtu").then(r => r.json()).then(setData).catch(() => setError("Could not load services. Refresh to try again."));
   useEffect(() => { load(); }, []);
+  /* While any purchase is pending, re-check automatically every
+     20s (for up to 5 minutes) — each load requeries the provider
+     server-side, so Pending Review flips to Successful/Refunded
+     on its own once ClubKonnect confirms, no manual refresh. */
+  const pendingSince = useRef(0);
+  const hasPending = (data?.transactions ?? []).some((t: any) => t.status === "pending_review" || t.status === "pending")
+    || result?.status === "pending_review" || result?.status === "pending";
+  useEffect(() => {
+    if (!hasPending) { pendingSince.current = 0; return; }
+    if (!pendingSince.current) pendingSince.current = Date.now();
+    if (Date.now() - pendingSince.current > 5 * 60_000) return;
+    const id = setTimeout(() => { if (!document.hidden) load(); }, 20_000);
+    return () => clearTimeout(id);
+  }, [hasPending, data]);
+  /* Keep the result banner in step with the polled history. */
+  useEffect(() => {
+    if (!result?.reference) return;
+    const fresh = (data?.transactions ?? []).find((t: any) => t.reference === result.reference);
+    if (fresh && fresh.status !== result.status) setResult(fresh);
+  }, [data, result?.reference, result?.status]);
   const plans = useMemo(() => (data?.plans ?? []).filter((p: any) => p.service === service), [data, service]);
   const providers = useMemo(() => {
     if (service === "data" || service === "airtime") return data?.networks ?? [];
@@ -164,9 +184,9 @@ export default function ServicesClient() {
           </div>
           {data.transactions.some((t: any) => t.status === "pending_review" || t.status === "pending") && (
             <p className="mt-2 text-sm font-semibold text-pending">
-              A purchase is still being confirmed with the provider. Tap Refresh status in a
-              couple of minutes — if it did not go through, your wallet is refunded automatically.
-              Please do not buy the same thing again yet.
+              A purchase is still being confirmed with the provider. This page checks
+              automatically every few seconds — if it did not go through, your wallet is
+              refunded automatically. Please do not buy the same thing again yet.
             </p>)}
           <ul className="mt-3 divide-y divide-line">
             {data.transactions.map((t: any) => (

@@ -276,9 +276,18 @@ export async function resolvePendingVtu(reference:string,opts:{ownerId?:string}=
 }
 /* Auto-requery stale pending rows (admin load / customer refresh).
    Rate-limited per reference so page loads cannot hammer the
-   provider; failures leave rows pending for the next attempt. */
-export async function resolveStalePendingVtu(opts:{ownerId?:string;limit?:number}={}):Promise<VtuResolution[]>{
+   provider; failures leave rows pending for the next attempt.
+   Defaults are the admin behaviour (rows older than 2 minutes,
+   at most one requery a minute per reference). The customer
+   services page passes minAgeMs 0 / rateMs 15s while it
+   auto-polls, so a just-delivered order flips to Successful
+   within seconds instead of waiting for a manual refresh —
+   2026-12-16 a CG 1GB landed by SMS while the site still showed
+   Pending Review because refresh ignored rows under 2 minutes. */
+export async function resolveStalePendingVtu(opts:{ownerId?:string;limit?:number;minAgeMs?:number;rateMs?:number}={}):Promise<VtuResolution[]>{
  const limit=opts.limit??5;
+ const minAgeMs=opts.minAgeMs??VTU_REQUERY_AFTER_MS;
+ const rateMs=opts.rateMs??60_000;
  let rows:VtuTxn[];
  if(!isSupabaseConfigured()){
    rows=demo.txns.filter((t:VtuTxn)=>(t.status==="pending_review"||t.status==="pending")&&(!opts.ownerId||t.userId===opts.ownerId));
@@ -289,8 +298,8 @@ export async function resolveStalePendingVtu(opts:{ownerId?:string;limit?:number
    }catch(e){ if(isSetupErr(e)) return []; throw e; }
  }
  const now=Date.now();
- const due=rows.filter(t=>now-new Date(t.createdAt).getTime()>=VTU_REQUERY_AFTER_MS
-   &&now-(requeryAttempts.get(t.reference)??0)>=60_000).slice(0,limit);
+ const due=rows.filter(t=>now-new Date(t.createdAt).getTime()>=minAgeMs
+   &&now-(requeryAttempts.get(t.reference)??0)>=rateMs).slice(0,limit);
  const out:VtuResolution[]=[];
  for(const t of due){
    requeryAttempts.set(t.reference,Date.now());
@@ -298,6 +307,32 @@ export async function resolveStalePendingVtu(opts:{ownerId?:string;limit?:number
    catch(e){ console.error("[vtu] auto-requery failed:",t.reference,e instanceof Error?e.message:e); }
  }
  return out;
+}
+
+/* Background status polling after ORDER_PROCESSING: requery with
+   backoff (15s, 30s, 60s, 120s) so the row flips to Successful /
+   Refunded on its own, without the customer refreshing. The API
+   route registers this with Next after() (Cloudflare waitUntil);
+   the services page also auto-polls as a second path. Resolution
+   is the same idempotent resolvePendingVtu, so background,
+   customer and admin requeries can race safely — the atomic
+   claim plus idempotent refund reference prevent doubles. */
+export const VTU_POLL_DELAYS_MS = [15_000, 30_000, 60_000, 120_000];
+const pollingRefs:Set<string>=(g.__vtuPollingRefs??=new Set());
+export async function pollPendingVtu(reference:string,delaysMs:number[]=VTU_POLL_DELAYS_MS):Promise<VtuResolution|null>{
+ if(pollingRefs.has(reference)) return null;
+ pollingRefs.add(reference);
+ try{
+   let last:VtuResolution|null=null;
+   for(const delay of delaysMs){
+     await new Promise(r=>setTimeout(r,delay));
+     requeryAttempts.set(reference,Date.now());
+     last=await resolvePendingVtu(reference).catch(e=>{
+       console.error("[vtu] background poll failed:",reference,e instanceof Error?e.message:e); return null; });
+     if(!last||last.action!=="still_pending") return last;
+   }
+   return last;
+ } finally { pollingRefs.delete(reference); }
 }
 
 const phoneOk=(v:string)=>/^0[789][01]\d{8}$/.test(v);
@@ -348,7 +383,8 @@ export async function purchaseVtu(customer:{id?:string|null;email:string},input:
  let result=await providerPurchase(txn,plan,faceNgn,phone);
  if(!result.ok&&result.unknown) result=await providerRequery(txn);
  if(result.ok){ txn.status="successful"; txn.providerReference=result.reference||null; txn.delivery=result.delivery??null; txn.message=result.message; if(result.chargedKobo)txn.costKobo=result.chargedKobo; return saveTxn(txn); }
- if(result.unknown){ txn.status="pending_review"; txn.message=`Provider: ${result.providerStatus??"UNKNOWN"} — ${result.message}. We are confirming this with the provider; your wallet will be refunded automatically if it did not go through — please do not buy again yet.`; return saveTxn(txn); }
+ if(result.unknown){ txn.status="pending_review"; requeryAttempts.set(reference,Date.now());
+   txn.message=`Provider: ${result.providerStatus??"UNKNOWN"} — ${result.message}. We are confirming this with the provider; your wallet will be refunded automatically if it did not go through — please do not buy again yet.`; return saveTxn(txn); }
  await creditWallet({ownerId,email:customer.email,amountKobo,reference:`vtu-refund:${reference}`,type:"refund",description:`Refund: ${planName}`});
  txn.status="refunded"; txn.message=`${result.message}. Your wallet has been refunded.`; return saveTxn(txn);
 }
@@ -425,6 +461,13 @@ function catalogueGroups(root:any):{key:string;products:any[]}[] {
  }
  return out;
 }
+/* Catalogue group keys vary by network branding (9mobile data is
+   listed under Etisalat / T2 in some Nellobyte catalogues), so
+   match every known alias or that network would never sync to a
+   real code and stay blocked as a placeholder. */
+const PROVIDER_ALIASES:Record<string,string[]>={mtn:["mtn"],airtel:["airtel"],glo:["glo","globacom"],
+ "9mobile":["9mobile","etisalat","t2"],dstv:["dstv"],gotv:["gotv"],startimes:["startimes"]};
+const groupMatches=(key:string,provider:string)=>(PROVIDER_ALIASES[provider]??[normKey(provider)]).includes(key);
 export function matchCatalogue(plans:VtuPlan[],dataJson:any,cableJson:any):CatalogueMatch[] {
  const dataGroups=catalogueGroups(dataJson?.MOBILE_NETWORK);
  const cableGroups=catalogueGroups(cableJson?.TV_ID);
@@ -434,7 +477,7 @@ export function matchCatalogue(plans:VtuPlan[],dataJson:any,cableJson:any):Catal
    if(plan.service==="data"){
      const size=plan.name.match(/(\d+(?:\.\d+)?)\s*GB/i)?.[1];
      const days=Number(plan.name.match(/(\d+)\s*days?/i)?.[1]||30);
-     const products=dataGroups.filter(g=>g.key===normKey(plan.provider)).flatMap(g=>g.products);
+     const products=dataGroups.filter(g=>groupMatches(g.key,plan.provider)).flatMap(g=>g.products);
      const scored=products.map((p:any)=>{
        const name=String(p.PRODUCT_NAME??"");
        /* Word-boundary size match so 11GB never matches a 1GB plan. */
@@ -466,7 +509,7 @@ export function matchCatalogue(plans:VtuPlan[],dataJson:any,cableJson:any):Catal
      strong=best.length===1?[best[0].c]:[];
      preferred=best[0]?.c??scored[0]?.c??null;
    } else {
-     const products=cableGroups.filter(g=>g.key===normKey(plan.provider)).flatMap(g=>g.products);
+     const products=cableGroups.filter(g=>groupMatches(g.key,plan.provider)).flatMap(g=>g.products);
      candidates=products.map((p:any)=>cand(String(p.PACKAGE_ID??""),String(p.PACKAGE_NAME??""),
        amountKobo(p.PACKAGE_AMOUNT),"",`${plan.providerLabel} ${plan.name}`))
        .filter(c=>c.code&&c.amountKobo>0&&c.name.toLowerCase().includes(plan.name.toLowerCase()))

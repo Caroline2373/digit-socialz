@@ -155,9 +155,10 @@ export async function GET() {
       clubkonnectConfigured: clubkonnectConfigured(),
       vtuReady,
       // Deploy marker: 2 = exact Nellobyte routes (orders/airtime etc),
-      // 3 = pending requery, 4 = MTN non-SME preference.
+      // 3 = pending requery, 4 = MTN non-SME preference,
+      // 5 = background + auto-poll status resolution.
       // If absent live, Cloudflare has not deployed that commit yet.
-      vtuRouteVersion: 4,
+      vtuRouteVersion: 5,
     },
     { headers: { "Cache-Control": "no-store" } }
   );
