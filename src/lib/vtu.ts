@@ -376,20 +376,44 @@ export async function adminSaveSettings(s:any):Promise<VtuSettings>{
    the catalogue, only accepts a code still candidate for that
    exact plan, then saves code + catalogue cost and sets selling
    price = cost + ₦100, rounded up to the nearest ₦10, so every
-   synced plan earns at least ₦100 and stays affordable. */
+   synced plan earns at least ₦100 and stays affordable. MTN SME
+   (code 10) failed twice live 2026-12-16, so MTN matching
+   prefers the cheapest CG/Gifting/Direct monthly plan and only
+   falls back to SME flagged unreliable. */
 export const VTU_PROFIT_KOBO = 10000;
 export const sellingPriceKobo = (costKobo:number) =>
   Math.ceil((costKobo + VTU_PROFIT_KOBO) / 1000) * 1000;
 export interface CatalogueCandidate { code:string; name:string; amountKobo:number; type:string;
-  sellPriceKobo:number; profitKobo:number }
+  planName:string; sellPriceKobo:number; profitKobo:number }
 export interface CatalogueMatch { planId:string; service:string; planName:string; currentCode:string;
   currentCostKobo:number; currentPriceKobo:number; recommendedCode:string|null;
-  status:"already"|"exact"|"choose"|"none"; candidates:CatalogueCandidate[] }
+  status:"already"|"exact"|"choose"|"switch"|"none"; unreliable:boolean; note:string|null;
+  candidates:CatalogueCandidate[] }
 const normKey=(s:string)=>s.toLowerCase().replace(/[^a-z0-9]/g,"").replace(/^m(?=9mobile)/,"");
 const amountKobo=(v:any)=>{ const n=Number(String(v??"").replace(/,/g,"")); return Number.isFinite(n)?Math.round(n*100):0; };
-const cand=(code:string,name:string,amt:number,type:string):CatalogueCandidate=>{
+/* Plan type label shown to admin and customers (e.g. "CG").
+   MTN SME failed twice live 2026-12-16 (ORDER_PROCESSING, then
+   refund on both sides), so MTN matching below deprioritises SME
+   in favour of CG / Gifting / Direct monthly plans. */
+export function planTypeLabel(type:string,name:string):string{
+ const hay=`${type} ${name}`;
+ if(/\bsme\b/i.test(hay)) return "SME";
+ if(/corporate\s*gifting|\bcg\b/i.test(hay)) return "CG";
+ if(/gifting/i.test(hay)) return "Gifting";
+ if(/\bdirect\b/i.test(hay)) return "Direct";
+ if(/awoof/i.test(hay)) return "Awoof";
+ const clean=type.replace(/data/gi,"").trim();
+ return clean?clean.replace(/\b\w/g,c=>c.toUpperCase()):"";
+}
+const customerPlanName=(plan:VtuPlan,type:string):string=>{
+ if(plan.service!=="data"||!type) return `${plan.providerLabel} ${plan.name}`;
+ const size=plan.name.match(/(\d+(?:\.\d+)?)\s*GB/i)?.[1];
+ const days=plan.name.match(/(\d+)\s*days?/i)?.[1]||"30";
+ return size?`${plan.providerLabel} ${size}GB ${type} · ${days} days`:`${plan.providerLabel} ${plan.name} ${type}`;
+};
+const cand=(code:string,name:string,amt:number,type:string,planName:string):CatalogueCandidate=>{
   const sell=sellingPriceKobo(amt);
-  return {code,name,amountKobo:amt,type,sellPriceKobo:sell,profitKobo:sell-amt};
+  return {code,name,amountKobo:amt,type,planName,sellPriceKobo:sell,profitKobo:sell-amt};
 };
 function catalogueGroups(root:any):{key:string;products:any[]}[] {
  const out:{key:string;products:any[]}[]=[];
@@ -406,6 +430,7 @@ export function matchCatalogue(plans:VtuPlan[],dataJson:any,cableJson:any):Catal
  const cableGroups=catalogueGroups(cableJson?.TV_ID);
  return plans.filter(p=>p.service==="data"||p.service==="cable").map(plan=>{
    let candidates:CatalogueCandidate[]=[]; let strong:CatalogueCandidate[]=[];
+   let preferred:CatalogueCandidate|null=null;
    if(plan.service==="data"){
      const size=plan.name.match(/(\d+(?:\.\d+)?)\s*GB/i)?.[1];
      const days=Number(plan.name.match(/(\d+)\s*days?/i)?.[1]||30);
@@ -416,38 +441,58 @@ export function matchCatalogue(plans:VtuPlan[],dataJson:any,cableJson:any):Catal
        const sizeOk=size?new RegExp(`(^|[^0-9])${size.replace(".","\\.")}\\s*GB\\b`,"i").test(name)
          ||new RegExp(`(^|[^0-9])${Math.round(Number(size)*1000)}\\s*MB\\b`,"i").test(name):false;
        const amt=amountKobo(p.PRODUCT_AMOUNT);
-       const type=String(p.DATA_TYPE??"");
+       const type=planTypeLabel(String(p.DATA_TYPE??""),name);
        const validityOk=days>=28?/30\s*days?|monthly|month/i.test(name)
          :new RegExp(`${days}\\s*days?`,"i").test(name);
-       const sme=/sme/i.test(type)||/sme/i.test(name);
-       /* Rank: right validity first, SME next, then cheapest —
-          so MTN 1GB recommends monthly SME code 10 (₦565), not
-          the cheaper 1-day Awoof plan. */
-       const rank=(validityOk?0:2)+(sme?0:1);
-       return {sizeOk,rank,amt,validityOk,sme,c:cand(String(p.PRODUCT_CODE??""),name,amt,type)};
+       const sme=type==="SME";
+       const reliableType=["CG","Gifting","Direct"].includes(type);
+       /* Rank: right validity first, then plan type, then cheapest.
+          MTN: CG/Gifting/Direct first (cheapest of those wins),
+          other non-SME next, SME last — SME failed twice live.
+          Other networks keep the SME preference. Daily Awoof
+          never beats a monthly plan for a 30-day slot. */
+       const typeRank=plan.provider==="mtn"
+         ?(reliableType?0:sme?2:1)
+         :(sme?0:reliableType?1:2);
+       const rank=(validityOk?0:10)+typeRank;
+       return {sizeOk,rank,amt,validityOk,sme,reliableType,
+         c:cand(String(p.PRODUCT_CODE??""),name,amt,type,customerPlanName(plan,type))};
      }).filter(x=>x.sizeOk&&x.c.code&&x.amt>0)
        .sort((a,b)=>a.rank-b.rank||a.amt-b.amt);
      candidates=scored.slice(0,8).map(x=>x.c);
-     const best=scored.filter(x=>x.validityOk&&x.sme);
+     const cur=scored.find(x=>x.c.code===plan.providerCode);
+     if(cur&&!candidates.some(c=>c.code===cur.c.code)) candidates.push(cur.c);
+     const best=scored.filter(x=>x.validityOk&&(plan.provider==="mtn"?x.reliableType:x.sme));
      strong=best.length===1?[best[0].c]:[];
+     preferred=best[0]?.c??scored[0]?.c??null;
    } else {
      const products=cableGroups.filter(g=>g.key===normKey(plan.provider)).flatMap(g=>g.products);
      candidates=products.map((p:any)=>cand(String(p.PACKAGE_ID??""),String(p.PACKAGE_NAME??""),
-       amountKobo(p.PACKAGE_AMOUNT),""))
+       amountKobo(p.PACKAGE_AMOUNT),"",`${plan.providerLabel} ${plan.name}`))
        .filter(c=>c.code&&c.amountKobo>0&&c.name.toLowerCase().includes(plan.name.toLowerCase()))
        .sort((a,b)=>a.amountKobo-b.amountKobo).slice(0,8);
      strong=candidates.length===1?candidates:[];
    }
    const current=candidates.find(c=>c.code===plan.providerCode);
-   const status=current?"already":strong.length===1?"exact":candidates.length?"choose":"none";
-   /* Recommended = current real code, else exact match, else the
-      cheapest right-validity/right-type candidate (first after
-      ranking). Admin pre-selects it; user can still change it. */
-   const recommended=current??strong[0]??candidates[0]??null;
+   /* MTN plan still on SME with a non-SME monthly option available
+      must switch, not stay "already real" — SME is the type that
+      failed. Any other current real code is kept as recommended. */
+   const switchFromSme=plan.service==="data"&&plan.provider==="mtn"&&current?.type==="SME"
+     &&!!preferred&&["CG","Gifting","Direct"].includes(preferred.type);
+   const recommended=switchFromSme?preferred
+     :current??preferred??candidates[0]??null;
+   const status=switchFromSme?"switch"
+     :current?"already":strong.length===1?"exact":candidates.length?"choose":"none";
+   const unreliable=plan.service==="data"&&plan.provider==="mtn"&&!!recommended&&recommended.type==="SME";
+   const note=switchFromSme
+     ?"MTN SME failed twice — switching this plan to the cheapest CG/Gifting/Direct monthly type."
+     :unreliable
+     ?"⚠️ Only SME is available for this MTN plan in the catalogue, and MTN SME has failed twice. It is flagged unreliable — test carefully or leave this plan off."
+     :null;
    if(recommended) candidates=[recommended,...candidates.filter(c=>c.code!==recommended.code)];
    return {planId:plan.id,service:plan.service,planName:`${plan.providerLabel} ${plan.name}`,
      currentCode:plan.providerCode,currentCostKobo:plan.costKobo,currentPriceKobo:plan.priceKobo,
-     recommendedCode:recommended?.code??null,status,candidates};
+     recommendedCode:recommended?.code??null,status,unreliable,note,candidates};
  });
 }
 function demoCatalogue(){
@@ -459,10 +504,17 @@ function demoCatalogue(){
    if(p.service==="cable") (cable.TV_ID[p.providerLabel]??=[{ID:p.provider,PRODUCT:[]}])[0]
      .PRODUCT.push({PACKAGE_ID:`demo-${p.id}`,PACKAGE_NAME:p.name,PACKAGE_AMOUNT:String(p.costKobo/100)});
  }
- /* Demo MTN 1GB mirrors the real catalogue (₦565 code 10, plus a
-    cheaper daily plan that must NOT be recommended). */
+ /* Demo MTN 1GB mirrors the real catalogue (₦565 SME code 10,
+    plus a cheaper daily plan that must NOT be recommended) and
+    adds non-SME monthly options, since MTN SME failed twice live
+    and matching must now prefer CG/Gifting/Direct. */
  data.MOBILE_NETWORK.MTN[0].PRODUCT[0]={PRODUCT_CODE:"10",PRODUCT_NAME:"1GB - Monthly (SME Data)",PRODUCT_AMOUNT:"565",DATA_TYPE:"SME"};
- data.MOBILE_NETWORK.MTN[0].PRODUCT.push({PRODUCT_CODE:"14",PRODUCT_NAME:"1GB Daily Plan - 1 day (Awoof Data)",PRODUCT_AMOUNT:"500",DATA_TYPE:"DIRECT"});
+ data.MOBILE_NETWORK.MTN[0].PRODUCT.push(
+   {PRODUCT_CODE:"14",PRODUCT_NAME:"1GB Daily Plan - 1 day (Awoof Data)",PRODUCT_AMOUNT:"500",DATA_TYPE:"DIRECT"},
+   {PRODUCT_CODE:"demo-mtn-cg-1gb",PRODUCT_NAME:"1GB - Monthly (CG Data)",PRODUCT_AMOUNT:"600",DATA_TYPE:"CG"},
+   {PRODUCT_CODE:"demo-mtn-gifting-1gb",PRODUCT_NAME:"1GB - Monthly (Gifting Data)",PRODUCT_AMOUNT:"650",DATA_TYPE:"GIFTING"},
+   {PRODUCT_CODE:"demo-mtn-cg-2gb",PRODUCT_NAME:"2GB - Monthly (CG Data)",PRODUCT_AMOUNT:"1200",DATA_TYPE:"CG"},
+   {PRODUCT_CODE:"demo-mtn-cg-5gb",PRODUCT_NAME:"5GB - Monthly (CG Data)",PRODUCT_AMOUNT:"3000",DATA_TYPE:"CG"});
  return {data,cable};
 }
 async function fetchCatalogues(){
@@ -479,7 +531,7 @@ export async function cataloguePreview():Promise<CatalogueMatch[]>{
  const [{plans},{data,cable}]=await Promise.all([getVtuCatalog(),fetchCatalogues()]);
  return matchCatalogue(plans,data,cable);
 }
-export interface CatalogueApplied { planId:string; planName:string; code:string;
+export interface CatalogueApplied { planId:string; planName:string; code:string; type:string;
   costKobo:number; priceKobo:number; profitKobo:number }
 export async function catalogueApply(selections:any):Promise<CatalogueApplied[]>{
  if(!Array.isArray(selections)||!selections.length||selections.length>50)
@@ -499,8 +551,13 @@ export async function catalogueApply(selections:any):Promise<CatalogueApplied[]>
  const applied:CatalogueApplied[]=[];
  for(const {plan,chosen} of jobs){
    const priceKobo=sellingPriceKobo(chosen.amountKobo);
-   await adminSavePlan({...plan,providerCode:chosen.code,costKobo:chosen.amountKobo,priceKobo});
-   applied.push({planId:plan.id,planName:`${plan.providerLabel} ${plan.name}`,code:chosen.code,
+   /* Customer-facing name carries the plan type, e.g.
+      "MTN 1GB CG · 30 days" (stored name drops the provider
+      label, which the UI already prefixes). */
+   const storedName=chosen.planName.startsWith(`${plan.providerLabel} `)
+     ?chosen.planName.slice(plan.providerLabel.length+1):chosen.planName;
+   await adminSavePlan({...plan,name:storedName,providerCode:chosen.code,costKobo:chosen.amountKobo,priceKobo});
+   applied.push({planId:plan.id,planName:chosen.planName,code:chosen.code,type:chosen.type,
      costKobo:chosen.amountKobo,priceKobo,profitKobo:priceKobo-chosen.amountKobo});
  }
  return applied;
