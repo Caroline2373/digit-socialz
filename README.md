@@ -445,10 +445,17 @@ key, add host secrets `CLUBKONNECT_USER_ID` + `CLUBKONNECT_API_KEY`,
 fund the ClubKonnect wallet with a small float, then set plan
 prices/provider codes in /ds-control (data plan codes come from
 their data-plans list; cable package codes from
-their cable-packages list). Leave the ClubKonnect server-IP whitelist
-OFF/empty: Cloudflare Workers egress IPs are dynamic. Exam PINs
-are off by default until the endpoint is verified in the
-Nellobyte Postman docs. Until credentials are set, purchases are
+their cable-packages list — the seeded provider codes are
+placeholders and must be replaced with real PRODUCT_CODE /
+PACKAGE_ID values before selling data/cable). Leave the
+ClubKonnect server-IP whitelist OFF/empty: Cloudflare Workers
+egress IPs are dynamic. Routes verified from the Nellobyte
+Postman collection (2026-12-16): GET /v1/wallet, POST
+/v1/orders/airtime|databundle|cabletv|electricity|waec|jamb,
+POST /v1/verify/cabletv|electricity, GET /v1/orders?RequestID=.
+Auth is Authorization: Bearer key + X-User-ID only; unknown JSON
+fields are rejected. There is no NECO/NABTEB route in REST v1,
+so exam PINs stay off by default. Until credentials are set, purchases are
 closed and no wallet is debited. Failed deliveries auto-refund;
 unknown results are held as pending_review for manual resolution
 (never double-sent). Endpoint paths are env-overridable (see

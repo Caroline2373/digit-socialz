@@ -18,6 +18,7 @@ export default function ServicesClient() {
   const [provider, setProvider] = useState("mtn");
   const [planId, setPlanId] = useState("");
   const [recipient, setRecipient] = useState("");
+  const [phone, setPhone] = useState("");
   const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -60,7 +61,7 @@ export default function ServicesClient() {
     if (!idem.current) idem.current = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     try {
       const r = await fetch("/api/vtu", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ service, provider, planId: plan?.id, recipient, amountNgn: Number(amount), idempotencyKey: idem.current }) });
+        body: JSON.stringify({ service, provider, planId: plan?.id, recipient, phone, amountNgn: Number(amount), idempotencyKey: idem.current }) });
       const j = await r.json().catch(() => ({}));
       if (j.transaction) { setResult(j.transaction); idem.current = ""; if (typeof j.balanceKobo === "number") setData((d: any) => ({ ...d, balanceKobo: j.balanceKobo })); load(); }
       else setError(j.error || "Purchase failed. Please try again.");
@@ -122,6 +123,13 @@ export default function ServicesClient() {
             placeholder={service === "electricity" ? "Meter number" : service === "cable" ? "Smartcard number" : "0803 123 4567"} />
         </div>
         {(service === "electricity" || service === "cable") && (
+          <div className="mt-4">
+            <label className="block text-sm font-bold text-cream" htmlFor="vtu-phone">Phone number</label>
+            <input id="vtu-phone" className="input mt-2" type="text" inputMode="numeric" autoComplete="tel"
+              value={phone} onChange={e => setPhone(e.target.value.replace(/[^\d]/g, ""))} placeholder="0803 123 4567" />
+          </div>
+        )}
+        {(service === "electricity" || service === "cable") && (
           <button onClick={verify} disabled={!recipient || busy} className="btn-ghost mt-3 min-h-11 px-5 text-sm">Verify number</button>
         )}
         {verified && <p className="mt-3 text-sm font-bold text-success">{verified}</p>}
@@ -141,7 +149,7 @@ export default function ServicesClient() {
             Top up wallet — you need {formatKobo(priceKobo - balance)} more
           </Link>
         ) : (
-          <button onClick={buy} disabled={busy || !data.purchasesOpen || data.setupPending || priceKobo <= 0 || !recipient}
+          <button onClick={buy} disabled={busy || !data.purchasesOpen || data.setupPending || priceKobo <= 0 || !recipient || ((service === "electricity" || service === "cable") && phone.length !== 11)}
             className="btn-primary mt-5 w-full" aria-busy={busy}>
             {busy ? "Processing…" : `Pay ${priceKobo ? formatKobo(priceKobo) : ""} from wallet`}
           </button>

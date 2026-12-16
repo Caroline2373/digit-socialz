@@ -9,12 +9,17 @@ export { InsufficientBalanceError };
  * documenter.getpostman.com/view/11035265/2sBYHaNGXy (supplied
  * 2026-12-16). Base https://api.nellobytesystems.com/v1, sandbox
  * https://sandbox-api.nellobytesystems.com/v1 (₦100,000 sandbox
- * funds). JSON POST with header auth (Authorization: Bearer
- * API key + X-User-ID), NOT the legacy .asp query API. Endpoint
- * paths/field names below are env-overridable
- * (CLUBKONNECT_*_PATH) and payloads send common aliases — verify
- * exact paths/codes against the Postman docs + sandbox before
- * live float. Exam off by default until verified.
+ * funds). JSON POST, auth headers ONLY: Authorization: Bearer
+ * <apiKey> + X-User-ID: <memberId>. Exact routes/fields verified
+ * from the Postman collection JSON 2026-12-16 after a live
+ * "route not found" on guessed paths: GET wallet,
+ * POST orders/airtime|databundle|cabletv|electricity|waec|jamb,
+ * POST verify/cabletv|electricity, GET orders?RequestID=...
+ * Unknown JSON fields are REJECTED (400), so payloads send only
+ * documented fields, as strings. Paths stay env-overridable
+ * (CLUBKONNECT_*_PATH). Data DataPlan = catalogue PRODUCT_CODE,
+ * cable Package = PACKAGE_ID (admin sets from provider lists).
+ * No NECO/NABTEB route exists in REST v1; exam stays off.
  *
  * IP whitelist: Cloudflare Workers egress IPs are dynamic/shared,
  * so the ClubKonnect server-IP whitelist must be left OFF/empty
@@ -99,7 +104,7 @@ const CABLE_CODE:Record<string,string>={dstv:"DStv",gotv:"GOtv",startimes:"Start
 async function clubkonnect(pathname:string,body:Record<string,unknown>|null={}):Promise<{status:number;json:any}>{
  const res=await fetch(`${base()}/${pathname.replace(/^\/+/,"")}`,{
   method:body===null?"GET":"POST",
-  headers:{Authorization:`Bearer ${cleanEnv(process.env.CLUBKONNECT_API_KEY)}`,"X-API-Key":cleanEnv(process.env.CLUBKONNECT_API_KEY)??"","X-User-ID":cleanEnv(process.env.CLUBKONNECT_USER_ID)??"",UserID:cleanEnv(process.env.CLUBKONNECT_USER_ID)??"","Content-Type":"application/json",Accept:"application/json"},
+  headers:{Authorization:`Bearer ${cleanEnv(process.env.CLUBKONNECT_API_KEY)}`,"X-User-ID":cleanEnv(process.env.CLUBKONNECT_USER_ID)??"",Accept:"application/json",...(body===null?{}:{"Content-Type":"application/json"})},
   ...(body===null?{}:{body:JSON.stringify(body)}),
   cache:"no-store",signal:AbortSignal.timeout(30_000)});
  const text=await res.text(); let json:any=null; try{json=JSON.parse(text);}catch{}
@@ -110,28 +115,28 @@ const field=(j:any,...names:string[]):any=>{ if(j&&typeof j==="object"&&j.data&&
   const k=Object.keys(j).find(x=>x.toLowerCase()===n.toLowerCase()); if(k&&j[k]!=null&&j[k]!=="")return j[k]; } return undefined; };
 function interpret(json:any,httpStatus:number):ProviderResult{
  const j=json??{}; const status=String(field(j,"status")??"").toUpperCase();
- const remark=String(field(j,"remark","message","description")??"");
- const orderId=field(j,"orderid","order_id","reference","transaction_id");
- const token=field(j,"token","electricity_token","pin","epin","delivery");
- const serial=field(j,"serial","serial_number");
- const delivery=token?(serial?`PIN: ${token}  Serial: ${serial}`:String(token)):undefined;
- const charged=field(j,"amountcharged","charged","amount_charged","cost");
- const chargedKobo=charged!=null&&Number.isFinite(Number(charged))?Math.round(Number(charged)*100):undefined;
- if(status==="ORDER_COMPLETED"||status==="200"||status==="SUCCESS"||status==="SUCCESSFUL")
+ const remark=String(field(j,"remark","message")??"");
+ const orderId=field(j,"orderid","transactionid");
+ const token=field(j,"metertoken","carddetails");
+ const delivery=token?String(token):undefined;
+ const before=Number(field(j,"wallet_before")), after=Number(field(j,"wallet_after"));
+ const chargedKobo=Number.isFinite(before)&&Number.isFinite(after)&&before>after?Math.round((before-after)*100):undefined;
+ if(status==="ORDER_COMPLETED")
    return {ok:true,reference:orderId?String(orderId):"",delivery,message:remark||"Successful",chargedKobo};
- if(["ORDER_RECEIVED","ORDER_PROCESSED","100","199","300","201","PENDING","PROCESSING"].includes(status))
+ if(["ORDER_RECEIVED","ORDER_PENDING","ORDER_PROCESSING","ORDER_STATUS_UNAVAILABLE","REQUEST_OUTCOME_PENDING_REVIEW","REQUEST_ID_CONFLICT"].includes(status))
    return {ok:false,unknown:true,reference:orderId?String(orderId):undefined,message:remark||"Processing"};
- if(["412","413","414","415","416","417"].includes(status))
-   return {ok:false,unknown:true,message:remark||"Provider hold"};
- if(status.startsWith("ORDER_ERROR")||/^[45]\d\d$/.test(status)||httpStatus>=400)
+ // Definite pre-purchase rejections only (docs: 400/401/403/422).
+ // 404 lookup, 429, 5xx and anything else = outcome unknown: hold,
+ // never refund on ORDER_NOT_FOUND (not proof no purchase happened).
+ if([400,401,403,422].includes(httpStatus))
    return {ok:false,message:remark||`Provider declined (${status||httpStatus})`};
  return {ok:false,unknown:true,message:remark||"Unrecognised provider response"};
 }
 export async function providerFloatKobo():Promise<number|null>{
  if(vtuMockMode()) return 5_000_000;
  if(!clubkonnectConfigured()) return null;
- try{ const {json}=await clubkonnect(path("CLUBKONNECT_BALANCE_PATH","wallet/balance"),null);
-  const v=Number(field(json,"balance","wallet_balance","wallet_credit")); return Number.isFinite(v)?Math.round(v*100):null;
+ try{ const {json}=await clubkonnect(path("CLUBKONNECT_BALANCE_PATH","wallet"),null);
+  const v=Number(String(field(json,"balance")??"").replace(/,/g,"")); return Number.isFinite(v)?Math.round(v*100):null;
  }catch{ return null; }
 }
 export async function verifyRecipient(service:string,provider:string,recipient:string):Promise<{name:string|null;message:string}>{
@@ -139,13 +144,13 @@ export async function verifyRecipient(service:string,provider:string,recipient:s
  if(!clubkonnectConfigured()) throw new VtuError("Services are not connected yet.",503);
  const isCable=service==="cable";
  const {status,json}=isCable
-  ? await clubkonnect(path("CLUBKONNECT_VERIFY_CABLE_PATH","cable/verify"),{provider,cable_tv:CABLE_CODE[provider]??provider,CableTV:CABLE_CODE[provider]??provider,smartcard_number:recipient,SmartCardNo:recipient,iuc_number:recipient})
-  : await clubkonnect(path("CLUBKONNECT_VERIFY_ELECTRICITY_PATH","electricity/verify"),{provider,disco:provider,disco_code:DISCO_CODE[provider]??provider,ElectricCompany:DISCO_CODE[provider]??provider,meter_number:recipient,MeterNo:recipient});
- const name=field(json,"customer_name","customername","name","customerName");
- if(status>=400||!name) throw new VtuError(String(field(json,"remark","message")||"Could not verify that number. Check it and try again."));
- return {name:String(name),message:"Verified"};
+  ? await clubkonnect(path("CLUBKONNECT_VERIFY_CABLE_PATH","verify/cabletv"),{CableTV:provider,SmartCardNo:recipient})
+  : await clubkonnect(path("CLUBKONNECT_VERIFY_ELECTRICITY_PATH","verify/electricity"),{ElectricCompany:DISCO_CODE[provider]??provider,MeterNo:recipient,MeterType:cleanEnv(process.env.CLUBKONNECT_METER_TYPE)||"01"});
+ const name=field(json,"customer_name");
+ if(status>=400||field(json,"valid")!==true) throw new VtuError(String(field(json,"message")||"Could not verify that number. Check it and try again."));
+ return {name:name?String(name):null,message:"Verified"};
 }
-async function providerPurchase(t:VtuTxn,plan:VtuPlan|null,amountNgn:number):Promise<ProviderResult>{
+async function providerPurchase(t:VtuTxn,plan:VtuPlan|null,amountNgn:number,phone:string):Promise<ProviderResult>{
  if(vtuMockMode()){
    if(t.recipient.endsWith("0000")||plan?.providerCode==="mock-fail")
      return {ok:false,message:"Provider declined (demo failure)"};
@@ -153,20 +158,21 @@ async function providerPurchase(t:VtuTxn,plan:VtuPlan|null,amountNgn:number):Pro
      :t.service==="electricity"?`Token: ${Array.from({length:5},()=>Math.floor(1000+Math.random()*9000)).join("-")}`:undefined;
    return {ok:true,reference:`mock-${t.reference}`,delivery,message:"Successful (demo)",chargedKobo:t.costKobo||t.amountKobo};
  }
- const callback=cleanEnv(process.env.CLUBKONNECT_CALLBACK_URL)||cleanEnv(process.env.NEXT_PUBLIC_SITE_URL)||"";
- const common={reference:t.reference,request_id:t.reference,RequestID:t.reference,...(callback?{callback_url:callback,CallBackURL:callback}:{})};
  let pathname:string,params:Record<string,unknown>;
+ const amt=String(amountNgn);
  switch(t.service){
-  case "airtime": pathname=path("CLUBKONNECT_AIRTIME_PATH","airtime");
-   params={network:t.provider,network_code:NETWORK_CODE[t.provider]??t.provider,MobileNetwork:NETWORK_CODE[t.provider]??t.provider,amount:amountNgn,Amount:amountNgn,phone:t.recipient,mobile_number:t.recipient,MobileNumber:t.recipient,...common}; break;
-  case "data": pathname=path("CLUBKONNECT_DATA_PATH","data");
-   params={network:t.provider,network_code:NETWORK_CODE[t.provider]??t.provider,MobileNetwork:NETWORK_CODE[t.provider]??t.provider,plan:plan?.providerCode??"",plan_id:plan?.providerCode??"",plan_code:plan?.providerCode??"",DataPlan:plan?.providerCode??"",phone:t.recipient,mobile_number:t.recipient,MobileNumber:t.recipient,...common}; break;
-  case "cable": pathname=path("CLUBKONNECT_CABLE_PATH","cable");
-   params={provider:t.provider,cable_tv:CABLE_CODE[t.provider]??t.provider,CableTV:CABLE_CODE[t.provider]??t.provider,package:plan?.providerCode??"",plan_id:plan?.providerCode??"",plan_code:plan?.providerCode??"",Package:plan?.providerCode??"",smartcard_number:t.recipient,SmartCardNo:t.recipient,iuc_number:t.recipient,...common}; break;
-  case "electricity": pathname=path("CLUBKONNECT_ELECTRICITY_PATH","electricity");
-   params={provider:t.provider,disco:t.provider,disco_code:DISCO_CODE[t.provider]??t.provider,ElectricCompany:DISCO_CODE[t.provider]??t.provider,meter_number:t.recipient,MeterNo:t.recipient,amount:amountNgn,Amount:amountNgn,meter_type:"prepaid",MeterType:"01",...common}; break;
-  default: pathname=path("CLUBKONNECT_EXAM_PATH","exam");
-   params={provider:t.provider,exam:t.provider,exam_type:plan?.providerCode??t.provider,plan_id:plan?.providerCode??"",ExamType:plan?.providerCode??t.provider,phone:t.recipient,MobileNumber:t.recipient,...common};
+  case "airtime": pathname=path("CLUBKONNECT_AIRTIME_PATH","orders/airtime");
+   params={MobileNetwork:NETWORK_CODE[t.provider]??t.provider,Amount:amt,MobileNumber:t.recipient,RequestID:t.reference}; break;
+  case "data": pathname=path("CLUBKONNECT_DATA_PATH","orders/databundle");
+   params={MobileNetwork:NETWORK_CODE[t.provider]??t.provider,DataPlan:plan?.providerCode??"",MobileNumber:t.recipient,RequestID:t.reference}; break;
+  case "cable": pathname=path("CLUBKONNECT_CABLE_PATH","orders/cabletv");
+   params={CableTV:t.provider,Package:plan?.providerCode??"",SmartCardNo:t.recipient,MobileNumber:phone,RequestID:t.reference}; break;
+  case "electricity": pathname=path("CLUBKONNECT_ELECTRICITY_PATH","orders/electricity");
+   params={ElectricCompany:DISCO_CODE[t.provider]??t.provider,MeterNo:t.recipient,MeterType:cleanEnv(process.env.CLUBKONNECT_METER_TYPE)||"01",PhoneNo:phone,Amount:amt,RequestID:t.reference}; break;
+  default: pathname=path("CLUBKONNECT_EXAM_PATH",t.provider==="jamb"?"orders/jamb":"orders/waec");
+   params=t.provider==="jamb"
+     ? {ExamType:plan?.providerCode??"",ProfileID:t.recipient,PhoneNo:phone,RequestID:t.reference}
+     : {ExamType:plan?.providerCode??"",PhoneNo:t.recipient,RequestID:t.reference};
  }
  let r; try{ r=await clubkonnect(pathname,params); }
  catch{ return {ok:false,unknown:true,message:"Provider did not respond"}; }
@@ -174,8 +180,8 @@ async function providerPurchase(t:VtuTxn,plan:VtuPlan|null,amountNgn:number):Pro
 }
 async function providerRequery(t:VtuTxn):Promise<ProviderResult>{
  if(vtuMockMode()) return {ok:false,message:"Not found (demo)"};
- try{ const {status,json}=await clubkonnect(path("CLUBKONNECT_REQUERY_PATH","transactions/{reference}").replace("{reference}",encodeURIComponent(t.reference)),null);
-  if(status===404) return {ok:false,message:"Not found at provider"};
+ try{ const {status,json}=await clubkonnect(path("CLUBKONNECT_REQUERY_PATH","orders?RequestID={reference}").replace("{reference}",encodeURIComponent(t.reference)),null);
+  if(status===404) return {ok:false,unknown:true,message:"Order not found yet at provider"};
   return interpret(json,status);
  }catch{ return {ok:false,unknown:true,message:"Requery failed"}; }
 }
@@ -205,7 +211,10 @@ export async function purchaseVtu(customer:{id?:string|null;email:string},input:
      amountKobo=faceNgn*100+settings.electricityFeeKobo; costKobo=Math.round(faceNgn*99.9);
      planName=`${DISCOS.find(d=>d.id===provider)?.label} ₦${faceNgn.toLocaleString()}`; }
  }
- if(service==="data"||service==="airtime"){ if(!phoneOk(recipient)) throw new VtuError("Enter a valid 11-digit phone number."); }
+ const phone=String(input?.phone??"").replace(/[\s-]/g,"");
+ if(service==="exam"&&provider!=="waec"&&provider!=="jamb") throw new VtuError("This exam PIN is not available yet.",503);
+ if((service==="cable"||service==="electricity"||(service==="exam"&&provider==="jamb"))&&!phoneOk(phone)) throw new VtuError("Enter a valid 11-digit phone number for delivery updates.");
+ if(service==="data"||service==="airtime"||(service==="exam"&&provider==="waec")){ if(!phoneOk(recipient)) throw new VtuError("Enter a valid 11-digit phone number."); }
  else if(service==="electricity"){ if(!/^\d{6,15}$/.test(recipient)) throw new VtuError("Enter a valid meter number."); }
  else if(service==="cable"){ if(!/^\d{8,12}$/.test(recipient)) throw new VtuError("Enter a valid smartcard/IUC number."); }
  const clientRef=String(input?.idempotencyKey??"").replace(/[^A-Za-z0-9_-]/g,"").slice(0,48);
@@ -217,7 +226,7 @@ export async function purchaseVtu(customer:{id?:string|null;email:string},input:
  try{
    await debitWallet({ownerId,email:customer.email,amountKobo,reference:`vtu-debit:${reference}`,description:`${planName} → ${recipient}`});
  }catch(e){ txn.status="failed"; txn.message=e instanceof Error?e.message:"Wallet debit failed"; await saveTxn(txn).catch(()=>{}); throw e; }
- let result=await providerPurchase(txn,plan,faceNgn);
+ let result=await providerPurchase(txn,plan,faceNgn,phone);
  if(!result.ok&&result.unknown) result=await providerRequery(txn);
  if(result.ok){ txn.status="successful"; txn.providerReference=result.reference||null; txn.delivery=result.delivery??null; txn.message=result.message; if(result.chargedKobo)txn.costKobo=result.chargedKobo; return saveTxn(txn); }
  if(result.unknown){ txn.status="pending_review"; txn.message="We are confirming this with the provider. Your wallet will be refunded automatically if it did not go through — please do not buy again yet."; return saveTxn(txn); }
