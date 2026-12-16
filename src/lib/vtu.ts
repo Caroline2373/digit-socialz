@@ -96,8 +96,12 @@ async function saveTxn(t:VtuTxn):Promise<VtuTxn>{
 
 /* provider */
 interface ProviderResult{ok:boolean;unknown?:boolean;reference?:string;delivery?:string;message:string;chargedKobo?:number}
-const base=()=> (cleanEnv(process.env.CLUBKONNECT_BASE_URL)||"https://api.nellobytesystems.com/v1").replace(/\/+$/,"");
-const path=(env:string,def:string)=> cleanEnv(process.env[env])||def;
+/* Normalise so a stray env override cannot recreate the 2026-12-16
+   "route not found" (404): base must end in exactly one /v1 and
+   paths must not repeat it or start with a slash. */
+const base=()=>{ let b=(cleanEnv(process.env.CLUBKONNECT_BASE_URL)||"https://api.nellobytesystems.com/v1").replace(/\/+$/,"");
+ b=b.replace(/(\/v1)+$/,"/v1"); if(!/\/v1$/.test(b)) b+="/v1"; return b; };
+const path=(env:string,def:string)=> (cleanEnv(process.env[env])||def).replace(/^\/+/,"").replace(/^v1\//,"");
 const NETWORK_CODE:Record<string,string>={mtn:"01",glo:"02","9mobile":"03",airtel:"04"};
 const DISCO_CODE:Record<string,string>={ekedc:"01",ikedc:"02",aedc:"03",kedco:"04",phed:"05",jed:"06",ibedc:"07",kaedco:"08",eedc:"09",bedc:"10",yedc:"11",aple:"12"};
 const CABLE_CODE:Record<string,string>={dstv:"DStv",gotv:"GOtv",startimes:"Startimes"};
@@ -129,8 +133,8 @@ function interpret(json:any,httpStatus:number):ProviderResult{
  // 404 lookup, 429, 5xx and anything else = outcome unknown: hold,
  // never refund on ORDER_NOT_FOUND (not proof no purchase happened).
  if([400,401,403,422].includes(httpStatus))
-   return {ok:false,message:remark||`Provider declined (${status||httpStatus})`};
- return {ok:false,unknown:true,message:remark||"Unrecognised provider response"};
+   return {ok:false,message:`${remark||"Provider declined"} (${status||httpStatus})`};
+ return {ok:false,unknown:true,message:`${remark||"Unrecognised provider response"} (${status||httpStatus})`};
 }
 export async function providerFloatKobo():Promise<number|null>{
  if(vtuMockMode()) return 5_000_000;

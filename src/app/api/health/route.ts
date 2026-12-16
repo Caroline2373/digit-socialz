@@ -154,6 +154,9 @@ export async function GET() {
       walletReady,
       clubkonnectConfigured: clubkonnectConfigured(),
       vtuReady,
+      // Deploy marker: 2 = exact Nellobyte routes (orders/airtime etc).
+      // If absent live, Cloudflare has not deployed that commit yet.
+      vtuRouteVersion: 2,
     },
     { headers: { "Cache-Control": "no-store" } }
   );
