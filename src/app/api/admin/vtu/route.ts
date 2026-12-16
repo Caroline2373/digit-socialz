@@ -1,0 +1,31 @@
+import { NextResponse } from "next/server";
+import { isAdmin } from "@/lib/admin-auth";
+import { adminSavePlan, adminSaveSettings, getVtuCatalog, listVtuTxns, clubkonnectConfigured, providerFloatKobo, VtuError, vtuMockMode } from "@/lib/vtu";
+import { logAdminAudit } from "@/lib/admin-audit";
+export const dynamic = "force-dynamic";
+const H = { "Cache-Control": "private, no-store" };
+export async function GET() {
+  if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const [{ plans, settings, setupPending }, history, floatKobo] = await Promise.all([
+    getVtuCatalog(), listVtuTxns(undefined, 50), providerFloatKobo(),
+  ]);
+  return NextResponse.json({ plans, settings, setupPending, transactions: history.txns,
+    providerConfigured: clubkonnectConfigured(), demo: vtuMockMode(), floatKobo }, { headers: H });
+}
+export async function POST(req: Request) {
+  if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  try {
+    const b = await req.json();
+    if (b.kind === "settings") {
+      const settings = await adminSaveSettings(b.settings);
+      await logAdminAudit(req, "vtu_settings", JSON.stringify(settings));
+      return NextResponse.json({ ok: true, settings }, { headers: H });
+    }
+    const plan = await adminSavePlan(b.plan);
+    await logAdminAudit(req, "vtu_plan_saved", `${plan.id} price ${plan.priceKobo} active ${plan.active}`);
+    return NextResponse.json({ ok: true, plan }, { headers: H });
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : "Failed" },
+      { status: e instanceof VtuError ? e.status : 400, headers: H });
+  }
+}

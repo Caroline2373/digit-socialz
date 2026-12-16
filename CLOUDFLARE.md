@@ -80,6 +80,8 @@ the rest as plain text. Also add the `NEXT_PUBLIC_*` ones as
 | `RESEND_API_KEY` | secret | only if used (currently Brevo) |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | text | Turnstile widget site key — set as BOTH build + runtime variable |
 | `TURNSTILE_SECRET_KEY` | **secret** | Turnstile secret key, runtime only |
+| `CLUBKONNECT_USER_ID` | **secret** | VTU provider UserID (clubkonnect.com → Developer API) |
+| `CLUBKONNECT_API_KEY` | **secret** | VTU provider API key; purchases stay closed until both set + supabase/vtu.sql run + float funded. Leave ClubKonnect IP whitelist OFF (Workers IPs are dynamic) |
 | `ALLOW_DEMO_MODE` | — | **do not set** in production |
 
 Never paste secret values into code, GitHub, or chat. Local preview

@@ -433,3 +433,24 @@ are stored in server memory only (salted PBKDF2 password hashes,
 `ds_demo` session cookie) and reset on restart. The login/signup
 pages show a "Demo mode" note in this state. Never rely on demo
 accounts on the public site — connect Supabase first.
+
+
+## VTU services (data, airtime, electricity, cable, exam PINs)
+
+`/services` (sign-in required) sells data, airtime, electricity
+tokens, cable TV and exam PINs from the customer wallet, via
+ClubKonnect (Nellobyte). Setup: run `supabase/vtu.sql` once,
+create a free ClubKonnect account, generate the Developer API
+key, add host secrets `CLUBKONNECT_USER_ID` + `CLUBKONNECT_API_KEY`,
+fund the ClubKonnect wallet with a small float, then set plan
+prices/provider codes in /ds-control (data plan codes come from
+their data-plans list; cable package codes from
+their cable-packages list). Leave the ClubKonnect server-IP whitelist
+OFF/empty: Cloudflare Workers egress IPs are dynamic. Exam PINs
+are off by default until the endpoint is verified in the
+Nellobyte Postman docs. Until credentials are set, purchases are
+closed and no wallet is debited. Failed deliveries auto-refund;
+unknown results are held as pending_review for manual resolution
+(never double-sent). Endpoint paths are env-overridable (see
+.env.example). Health reports `clubkonnectConfigured` and
+`vtuReady` booleans only.

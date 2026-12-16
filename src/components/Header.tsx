@@ -175,10 +175,12 @@ export default function Header() {
   const drawerLinks = [
     { href: "/", label: "Home", icon: HomeIcon },
     { href: "/shop", label: "Shop products", icon: GridIcon },
+    { href: "/services", label: "Data, airtime & bills", icon: BoltIcon },
     { href: "/account", label: "My purchases", icon: ReceiptIcon },
     { href: "/account/wallet", label: "My wallet", icon: WalletIcon },
     { href: "/cart", label: "My bag", icon: BagIcon },
-    { href: "/track", label: "Track an order", icon: PackageIcon },
+    { href: "/services", label: "Data & bills", icon: BoltIcon },
+            { href: "/track", label: "Track an order", icon: PackageIcon },
   ];
 
   /* Bottom tab bar stays at five tabs: at 360px a sixth (Wallet) would
@@ -237,6 +239,7 @@ export default function Header() {
           >
             {[
               { href: "/shop", label: "Shop" },
+              { href: "/services", label: "Services" },
               { href: "/account", label: "Purchases" },
               { href: "/account/wallet", label: "Wallet" },
               { href: "/track", label: "Track order" },
@@ -521,6 +524,7 @@ export default function Header() {
         <p className="section-label">Your store</p>
         <div className="mt-3 grid grid-cols-2 gap-2.5">
           {[
+            { href: "/services", label: "Data & bills", icon: BoltIcon },
             { href: "/track", label: "Track an order", icon: PackageIcon },
             { href: "/account", label: "Purchases", icon: ReceiptIcon },
             { href: "/account/wallet", label: "Wallet", icon: WalletIcon },

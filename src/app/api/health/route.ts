@@ -4,6 +4,7 @@ import {
 } from "@/lib/supabase";
 import { turnstileConfigured } from "@/lib/turnstile";
 import { isTotpConfigured } from "@/lib/totp";
+import { clubkonnectConfigured } from "@/lib/vtu";
 
 export const dynamic = "force-dynamic";
 
@@ -81,6 +82,11 @@ export async function GET() {
     }
   }
 
+  let vtuReady: boolean | null = null;
+  if (supabaseConfigured && supabaseOk) {
+    try { await sbSelect("vtu_plans", { select: "id", limit: "1" }); vtuReady = true; }
+    catch { vtuReady = false; }
+  }
   const emailProvider = cleanEnv(process.env.BREVO_API_KEY)
     ? "brevo"
     : cleanEnv(process.env.RESEND_API_KEY)
@@ -146,6 +152,8 @@ export async function GET() {
       siteUrlSet: Boolean(cleanEnv(process.env.NEXT_PUBLIC_SITE_URL)),
       turnstileConfigured: turnstileConfigured(),
       walletReady,
+      clubkonnectConfigured: clubkonnectConfigured(),
+      vtuReady,
     },
     { headers: { "Cache-Control": "no-store" } }
   );

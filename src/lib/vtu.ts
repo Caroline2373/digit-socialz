@@ -1,0 +1,237 @@
+import { randomHex } from "./crypto-util";
+import { cleanEnv, isSupabaseConfigured, sbInsert, sbSelect, sbUpdate, sbUpsert } from "./supabase";
+import { creditWallet, debitWallet, InsufficientBalanceError, walletOwnerId } from "./wallet";
+export { InsufficientBalanceError };
+
+/**
+ * VTU services (data / airtime / electricity / cable / exam pins).
+ * Provider: ClubKonnect (Nellobyte) REST API v1 — Postman docs
+ * documenter.getpostman.com/view/11035265/2sBYHaNGXy (supplied
+ * 2026-12-16). Base https://api.nellobytesystems.com/v1, sandbox
+ * https://sandbox-api.nellobytesystems.com/v1 (₦100,000 sandbox
+ * funds). JSON POST with header auth (Authorization: Bearer
+ * API key + X-User-ID), NOT the legacy .asp query API. Endpoint
+ * paths/field names below are env-overridable
+ * (CLUBKONNECT_*_PATH) and payloads send common aliases — verify
+ * exact paths/codes against the Postman docs + sandbox before
+ * live float. Exam off by default until verified.
+ *
+ * IP whitelist: Cloudflare Workers egress IPs are dynamic/shared,
+ * so the ClubKonnect server-IP whitelist must be left OFF/empty
+ * or purchases will be rejected unpredictably.
+ *
+ * Safety: production without credentials = purchases closed (503,
+ * no debit). Mock provider only in demo mode or CLUBKONNECT_MOCK.
+ * Money flow: pending ledger row -> idempotent wallet debit ->
+ * provider call -> success, or definite failure -> requery ->
+ * auto-refund. Unknown/timeout -> pending_review, NO refund and
+ * NO retry send (avoids double-delivery); admin resolves manually.
+ */
+export type VtuService = "data" | "airtime" | "electricity" | "cable" | "exam";
+export interface VtuPlan { id:string; service:VtuService; provider:string; providerLabel:string; name:string; providerCode:string; costKobo:number; priceKobo:number; active:boolean; sortOrder:number }
+export interface VtuSettings { data:boolean; airtime:boolean; electricity:boolean; cable:boolean; exam:boolean; airtimeMarkupPercent:number; electricityFeeKobo:number }
+export interface VtuTxn { id:string; reference:string; userId:string; email:string; service:string; provider:string; planId:string|null; planName:string; recipient:string; amountKobo:number; costKobo:number; status:string; providerReference:string|null; delivery:string|null; message:string|null; createdAt:string }
+export const DEFAULT_SETTINGS: VtuSettings = { data:true, airtime:true, electricity:true, cable:true, exam:false, airtimeMarkupPercent:0, electricityFeeKobo:10000 };
+export const NETWORKS = [{id:"mtn",label:"MTN"},{id:"airtel",label:"Airtel"},{id:"glo",label:"Glo"},{id:"9mobile",label:"9mobile"}];
+export const DISCOS = ["ikedc|Ikeja Electric","ekedc|Eko Electric","aedc|Abuja Electric","ibedc|Ibadan Electric","eedc|Enugu Electric","phed|Port Harcourt Electric","bedc|Benin Electric","kaedco|Kaduna Electric","kedco|Kano Electric","jed|Jos Electric","yedc|Yola Electric","aple|Aba Electric"].map(s=>{const[id,label]=s.split("|");return{id,label};});
+const seed = (id:string,service:VtuService,provider:string,providerLabel:string,name:string,providerCode:string,costKobo:number,priceKobo:number,sortOrder:number):VtuPlan=>({id,service,provider,providerLabel,name,providerCode,costKobo,priceKobo,active:true,sortOrder});
+export const DEFAULT_PLANS: VtuPlan[] = [
+ seed("mtn-data-1gb","data","mtn","MTN","1GB · 30 days","mtn-sme-1gb",43600,50000,1),
+ seed("mtn-data-2gb","data","mtn","MTN","2GB · 30 days","mtn-sme-2gb",87200,98000,2),
+ seed("mtn-data-5gb","data","mtn","MTN","5GB · 30 days","mtn-sme-5gb",218000,240000,3),
+ seed("airtel-data-1gb","data","airtel","Airtel","1GB · 30 days","airtel-cg-1gb",45000,52000,1),
+ seed("airtel-data-2gb","data","airtel","Airtel","2GB · 30 days","airtel-cg-2gb",90000,100000,2),
+ seed("glo-data-1gb","data","glo","Glo","1GB · 30 days","glo-cg-1gb",41000,48000,1),
+ seed("glo-data-3gb","data","glo","Glo","3GB · 30 days","glo-cg-3gb",123000,140000,2),
+ seed("9mobile-data-1gb","data","9mobile","9mobile","1GB · 30 days","9mobile-cg-1gb",34700,42000,1),
+ seed("dstv-padi","cable","dstv","DStv","Padi","dstv-padi",439600,450000,1),
+ seed("gotv-smallie","cable","gotv","GOtv","Smallie","gotv-smallie",189800,195000,1),
+ seed("startimes-nova","cable","startimes","StarTimes","Nova","startimes-nova",208950,215000,1),
+ seed("waec-pin","exam","waec","WAEC","Result checker PIN","waec-result",360000,400000,1),
+ seed("neco-pin","exam","neco","NECO","Result checker PIN","neco-result",360000,400000,1),
+ seed("nabteb-pin","exam","nabteb","NABTEB","Result checker PIN","nabteb-result",360000,400000,1),
+];
+export const clubkonnectConfigured = () => Boolean(cleanEnv(process.env.CLUBKONNECT_USER_ID) && cleanEnv(process.env.CLUBKONNECT_API_KEY));
+export const vtuMockMode = () => cleanEnv(process.env.CLUBKONNECT_MOCK)==="true" || (!isSupabaseConfigured() && !clubkonnectConfigured());
+export const vtuPurchasesOpen = () => clubkonnectConfigured() || vtuMockMode();
+export class VtuError extends Error { status:number; constructor(m:string,s=400){super(m);this.status=s;} }
+
+/* demo store */
+const g = globalThis as any;
+const demo = (g.__vtuDb ??= { plans: DEFAULT_PLANS.map(p=>({...p})), settings:{...DEFAULT_SETTINGS}, txns:[] as VtuTxn[] });
+const isSetupErr = (e:any)=> /vtu_|relation .* does not exist|could not find/i.test(String(e?.message??e));
+const planRow=(r:any):VtuPlan=>({id:r.id,service:r.service,provider:r.provider,providerLabel:r.provider_label,name:r.name,providerCode:r.provider_code??"",costKobo:Number(r.cost_kobo),priceKobo:Number(r.price_kobo),active:r.active!==false,sortOrder:Number(r.sort_order??0)});
+const txnRow=(r:any):VtuTxn=>({id:String(r.id),reference:r.reference,userId:String(r.user_id),email:r.email,service:r.service,provider:r.provider,planId:r.plan_id??null,planName:r.plan_name,recipient:r.recipient,amountKobo:Number(r.amount_kobo),costKobo:Number(r.cost_kobo??0),status:r.status,providerReference:r.provider_reference??null,delivery:r.delivery??null,message:r.message??null,createdAt:r.created_at});
+
+export async function getVtuCatalog():Promise<{plans:VtuPlan[];settings:VtuSettings;setupPending:boolean}>{
+ if(!isSupabaseConfigured()) return {plans:demo.plans,settings:demo.settings,setupPending:false};
+ try{
+  const [plans,settings]=await Promise.all([sbSelect("vtu_plans",{select:"*",order:"service.asc,sort_order.asc"}),sbSelect("vtu_settings",{select:"*",key:"eq.services",limit:"1"})]);
+  return {plans:plans.length?plans.map(planRow):DEFAULT_PLANS,settings:{...DEFAULT_SETTINGS,...(settings[0]?.value??{})},setupPending:false};
+ }catch(e){ if(isSetupErr(e)) return {plans:DEFAULT_PLANS,settings:DEFAULT_SETTINGS,setupPending:true}; throw e; }
+}
+export async function listVtuTxns(userId?:string,limit=50):Promise<{txns:VtuTxn[];setupPending:boolean}>{
+ if(!isSupabaseConfigured()) return {txns:demo.txns.filter((t:VtuTxn)=>!userId||t.userId===userId).slice(0,limit),setupPending:false};
+ try{ const q:any={select:"*",order:"created_at.desc",limit:String(limit)}; if(userId)q.user_id=`eq.${userId}`;
+  return {txns:(await sbSelect("vtu_transactions",q)).map(txnRow),setupPending:false};
+ }catch(e){ if(isSetupErr(e)) return {txns:[],setupPending:true}; throw e; }
+}
+async function findTxn(reference:string):Promise<VtuTxn|null>{
+ if(!isSupabaseConfigured()) return demo.txns.find((t:VtuTxn)=>t.reference===reference)??null;
+ const rows=await sbSelect("vtu_transactions",{select:"*",reference:`eq.${reference}`,limit:"1"});
+ return rows[0]?txnRow(rows[0]):null;
+}
+async function saveTxn(t:VtuTxn):Promise<VtuTxn>{
+ if(!isSupabaseConfigured()){ const i=demo.txns.findIndex((x:VtuTxn)=>x.reference===t.reference); if(i>=0)demo.txns[i]=t; else demo.txns.unshift(t); return t; }
+ const row={reference:t.reference,user_id:t.userId,email:t.email,service:t.service,provider:t.provider,plan_id:t.planId,plan_name:t.planName,recipient:t.recipient,amount_kobo:t.amountKobo,cost_kobo:t.costKobo,status:t.status,provider_reference:t.providerReference,delivery:t.delivery,message:t.message,updated_at:new Date().toISOString()};
+ const rows=await sbUpsert("vtu_transactions",[row],"reference"); return txnRow(rows[0]);
+}
+
+/* provider */
+interface ProviderResult{ok:boolean;unknown?:boolean;reference?:string;delivery?:string;message:string;chargedKobo?:number}
+const base=()=> (cleanEnv(process.env.CLUBKONNECT_BASE_URL)||"https://api.nellobytesystems.com/v1").replace(/\/+$/,"");
+const path=(env:string,def:string)=> cleanEnv(process.env[env])||def;
+const NETWORK_CODE:Record<string,string>={mtn:"01",glo:"02","9mobile":"03",airtel:"04"};
+const DISCO_CODE:Record<string,string>={ekedc:"01",ikedc:"02",aedc:"03",kedco:"04",phed:"05",jed:"06",ibedc:"07",kaedco:"08",eedc:"09",bedc:"10",yedc:"11",aple:"12"};
+const CABLE_CODE:Record<string,string>={dstv:"DStv",gotv:"GOtv",startimes:"Startimes"};
+async function clubkonnect(pathname:string,body:Record<string,unknown>|null={}):Promise<{status:number;json:any}>{
+ const res=await fetch(`${base()}/${pathname.replace(/^\/+/,"")}`,{
+  method:body===null?"GET":"POST",
+  headers:{Authorization:`Bearer ${cleanEnv(process.env.CLUBKONNECT_API_KEY)}`,"X-API-Key":cleanEnv(process.env.CLUBKONNECT_API_KEY)??"","X-User-ID":cleanEnv(process.env.CLUBKONNECT_USER_ID)??"",UserID:cleanEnv(process.env.CLUBKONNECT_USER_ID)??"","Content-Type":"application/json",Accept:"application/json"},
+  ...(body===null?{}:{body:JSON.stringify(body)}),
+  cache:"no-store",signal:AbortSignal.timeout(30_000)});
+ const text=await res.text(); let json:any=null; try{json=JSON.parse(text);}catch{}
+ return {status:res.status,json:json??{message:text.slice(0,200)}};
+}
+const field=(j:any,...names:string[]):any=>{ if(j&&typeof j==="object"&&j.data&&typeof j.data==="object"&&!Array.isArray(j.data)){const v:any=field(j.data,...names); if(v!==undefined)return v;} if(!j||typeof j!=="object")return undefined;
+ for(const n of names){ if(j[n]!=null&&j[n]!=="")return j[n];
+  const k=Object.keys(j).find(x=>x.toLowerCase()===n.toLowerCase()); if(k&&j[k]!=null&&j[k]!=="")return j[k]; } return undefined; };
+function interpret(json:any,httpStatus:number):ProviderResult{
+ const j=json??{}; const status=String(field(j,"status")??"").toUpperCase();
+ const remark=String(field(j,"remark","message","description")??"");
+ const orderId=field(j,"orderid","order_id","reference","transaction_id");
+ const token=field(j,"token","electricity_token","pin","epin","delivery");
+ const serial=field(j,"serial","serial_number");
+ const delivery=token?(serial?`PIN: ${token}  Serial: ${serial}`:String(token)):undefined;
+ const charged=field(j,"amountcharged","charged","amount_charged","cost");
+ const chargedKobo=charged!=null&&Number.isFinite(Number(charged))?Math.round(Number(charged)*100):undefined;
+ if(status==="ORDER_COMPLETED"||status==="200"||status==="SUCCESS"||status==="SUCCESSFUL")
+   return {ok:true,reference:orderId?String(orderId):"",delivery,message:remark||"Successful",chargedKobo};
+ if(["ORDER_RECEIVED","ORDER_PROCESSED","100","199","300","201","PENDING","PROCESSING"].includes(status))
+   return {ok:false,unknown:true,reference:orderId?String(orderId):undefined,message:remark||"Processing"};
+ if(["412","413","414","415","416","417"].includes(status))
+   return {ok:false,unknown:true,message:remark||"Provider hold"};
+ if(status.startsWith("ORDER_ERROR")||/^[45]\d\d$/.test(status)||httpStatus>=400)
+   return {ok:false,message:remark||`Provider declined (${status||httpStatus})`};
+ return {ok:false,unknown:true,message:remark||"Unrecognised provider response"};
+}
+export async function providerFloatKobo():Promise<number|null>{
+ if(vtuMockMode()) return 5_000_000;
+ if(!clubkonnectConfigured()) return null;
+ try{ const {json}=await clubkonnect(path("CLUBKONNECT_BALANCE_PATH","wallet/balance"),null);
+  const v=Number(field(json,"balance","wallet_balance","wallet_credit")); return Number.isFinite(v)?Math.round(v*100):null;
+ }catch{ return null; }
+}
+export async function verifyRecipient(service:string,provider:string,recipient:string):Promise<{name:string|null;message:string}>{
+ if(vtuMockMode()) return {name:"Demo Customer",message:"Verified (demo)"};
+ if(!clubkonnectConfigured()) throw new VtuError("Services are not connected yet.",503);
+ const isCable=service==="cable";
+ const {status,json}=isCable
+  ? await clubkonnect(path("CLUBKONNECT_VERIFY_CABLE_PATH","cable/verify"),{provider,cable_tv:CABLE_CODE[provider]??provider,CableTV:CABLE_CODE[provider]??provider,smartcard_number:recipient,SmartCardNo:recipient,iuc_number:recipient})
+  : await clubkonnect(path("CLUBKONNECT_VERIFY_ELECTRICITY_PATH","electricity/verify"),{provider,disco:provider,disco_code:DISCO_CODE[provider]??provider,ElectricCompany:DISCO_CODE[provider]??provider,meter_number:recipient,MeterNo:recipient});
+ const name=field(json,"customer_name","customername","name","customerName");
+ if(status>=400||!name) throw new VtuError(String(field(json,"remark","message")||"Could not verify that number. Check it and try again."));
+ return {name:String(name),message:"Verified"};
+}
+async function providerPurchase(t:VtuTxn,plan:VtuPlan|null,amountNgn:number):Promise<ProviderResult>{
+ if(vtuMockMode()){
+   if(t.recipient.endsWith("0000")||plan?.providerCode==="mock-fail")
+     return {ok:false,message:"Provider declined (demo failure)"};
+   const delivery=t.service==="exam"?`PIN: ${randomHex(6).toUpperCase()}  Serial: ${randomHex(5).toUpperCase()}`
+     :t.service==="electricity"?`Token: ${Array.from({length:5},()=>Math.floor(1000+Math.random()*9000)).join("-")}`:undefined;
+   return {ok:true,reference:`mock-${t.reference}`,delivery,message:"Successful (demo)",chargedKobo:t.costKobo||t.amountKobo};
+ }
+ const callback=cleanEnv(process.env.CLUBKONNECT_CALLBACK_URL)||cleanEnv(process.env.NEXT_PUBLIC_SITE_URL)||"";
+ const common={reference:t.reference,request_id:t.reference,RequestID:t.reference,...(callback?{callback_url:callback,CallBackURL:callback}:{})};
+ let pathname:string,params:Record<string,unknown>;
+ switch(t.service){
+  case "airtime": pathname=path("CLUBKONNECT_AIRTIME_PATH","airtime");
+   params={network:t.provider,network_code:NETWORK_CODE[t.provider]??t.provider,MobileNetwork:NETWORK_CODE[t.provider]??t.provider,amount:amountNgn,Amount:amountNgn,phone:t.recipient,mobile_number:t.recipient,MobileNumber:t.recipient,...common}; break;
+  case "data": pathname=path("CLUBKONNECT_DATA_PATH","data");
+   params={network:t.provider,network_code:NETWORK_CODE[t.provider]??t.provider,MobileNetwork:NETWORK_CODE[t.provider]??t.provider,plan:plan?.providerCode??"",plan_id:plan?.providerCode??"",plan_code:plan?.providerCode??"",DataPlan:plan?.providerCode??"",phone:t.recipient,mobile_number:t.recipient,MobileNumber:t.recipient,...common}; break;
+  case "cable": pathname=path("CLUBKONNECT_CABLE_PATH","cable");
+   params={provider:t.provider,cable_tv:CABLE_CODE[t.provider]??t.provider,CableTV:CABLE_CODE[t.provider]??t.provider,package:plan?.providerCode??"",plan_id:plan?.providerCode??"",plan_code:plan?.providerCode??"",Package:plan?.providerCode??"",smartcard_number:t.recipient,SmartCardNo:t.recipient,iuc_number:t.recipient,...common}; break;
+  case "electricity": pathname=path("CLUBKONNECT_ELECTRICITY_PATH","electricity");
+   params={provider:t.provider,disco:t.provider,disco_code:DISCO_CODE[t.provider]??t.provider,ElectricCompany:DISCO_CODE[t.provider]??t.provider,meter_number:t.recipient,MeterNo:t.recipient,amount:amountNgn,Amount:amountNgn,meter_type:"prepaid",MeterType:"01",...common}; break;
+  default: pathname=path("CLUBKONNECT_EXAM_PATH","exam");
+   params={provider:t.provider,exam:t.provider,exam_type:plan?.providerCode??t.provider,plan_id:plan?.providerCode??"",ExamType:plan?.providerCode??t.provider,phone:t.recipient,MobileNumber:t.recipient,...common};
+ }
+ let r; try{ r=await clubkonnect(pathname,params); }
+ catch{ return {ok:false,unknown:true,message:"Provider did not respond"}; }
+ return interpret(r.json,r.status);
+}
+async function providerRequery(t:VtuTxn):Promise<ProviderResult>{
+ if(vtuMockMode()) return {ok:false,message:"Not found (demo)"};
+ try{ const {status,json}=await clubkonnect(path("CLUBKONNECT_REQUERY_PATH","transactions/{reference}").replace("{reference}",encodeURIComponent(t.reference)),null);
+  if(status===404) return {ok:false,message:"Not found at provider"};
+  return interpret(json,status);
+ }catch{ return {ok:false,unknown:true,message:"Requery failed"}; }
+}
+
+const phoneOk=(v:string)=>/^0[789][01]\d{8}$/.test(v);
+export async function purchaseVtu(customer:{id?:string|null;email:string},input:any):Promise<VtuTxn>{
+ if(!vtuPurchasesOpen()) throw new VtuError("Data and bill services are opening soon — please check back shortly.",503);
+ const ownerId=walletOwnerId(customer); if(!ownerId) throw new VtuError("Please sign in again.",401);
+ const service=String(input?.service??"") as VtuService;
+ if(!["data","airtime","electricity","cable","exam"].includes(service)) throw new VtuError("Choose a service.");
+ const {plans,settings,setupPending}=await getVtuCatalog();
+ if(setupPending) throw new VtuError("Services are being set up right now. Please try again shortly.",503);
+ if(!settings[service]) throw new VtuError("This service is paused right now.",503);
+ const recipient=String(input?.recipient??"").replace(/[\s-]/g,"");
+ let plan:VtuPlan|null=null, provider=String(input?.provider??""), planName="", amountKobo=0, costKobo=0, faceNgn=0;
+ if(service==="data"||service==="cable"||service==="exam"){
+   plan=plans.find(p=>p.id===input?.planId&&p.service===service&&p.active)??null;
+   if(!plan) throw new VtuError("Choose a valid plan.");
+   provider=plan.provider; planName=`${plan.providerLabel} ${plan.name}`; amountKobo=plan.priceKobo; costKobo=plan.costKobo; faceNgn=amountKobo/100;
+ } else {
+   faceNgn=Math.round(Number(input?.amountNgn));
+   if(service==="airtime"){ if(!NETWORKS.some(n=>n.id===provider)) throw new VtuError("Choose a network.");
+     if(!(faceNgn>=50&&faceNgn<=50000)) throw new VtuError("Airtime amount must be ₦50–₦50,000.");
+     amountKobo=Math.round(faceNgn*100*(1+settings.airtimeMarkupPercent/100)); costKobo=Math.round(faceNgn*99); planName=`${provider.toUpperCase()} airtime ₦${faceNgn.toLocaleString()}`; }
+   else { if(!DISCOS.some(d=>d.id===provider)) throw new VtuError("Choose your electricity provider.");
+     if(!(faceNgn>=500&&faceNgn<=200000)) throw new VtuError("Electricity amount must be ₦500–₦200,000.");
+     amountKobo=faceNgn*100+settings.electricityFeeKobo; costKobo=Math.round(faceNgn*99.9);
+     planName=`${DISCOS.find(d=>d.id===provider)?.label} ₦${faceNgn.toLocaleString()}`; }
+ }
+ if(service==="data"||service==="airtime"){ if(!phoneOk(recipient)) throw new VtuError("Enter a valid 11-digit phone number."); }
+ else if(service==="electricity"){ if(!/^\d{6,15}$/.test(recipient)) throw new VtuError("Enter a valid meter number."); }
+ else if(service==="cable"){ if(!/^\d{8,12}$/.test(recipient)) throw new VtuError("Enter a valid smartcard/IUC number."); }
+ const clientRef=String(input?.idempotencyKey??"").replace(/[^A-Za-z0-9_-]/g,"").slice(0,48);
+ const reference=clientRef?`vtu_${clientRef}`:`vtu_${Date.now()}_${randomHex(6)}`;
+ const existing=await findTxn(reference).catch(()=>null);
+ if(existing){ if(existing.userId!==ownerId) throw new VtuError("Reference conflict. Please try again.",409); return existing; }
+ let txn:VtuTxn={id:randomHex(8),reference,userId:ownerId,email:customer.email,service,provider,planId:plan?.id??null,planName,recipient,amountKobo,costKobo,status:"pending",providerReference:null,delivery:null,message:null,createdAt:new Date().toISOString()};
+ txn=await saveTxn(txn);
+ try{
+   await debitWallet({ownerId,email:customer.email,amountKobo,reference:`vtu-debit:${reference}`,description:`${planName} → ${recipient}`});
+ }catch(e){ txn.status="failed"; txn.message=e instanceof Error?e.message:"Wallet debit failed"; await saveTxn(txn).catch(()=>{}); throw e; }
+ let result=await providerPurchase(txn,plan,faceNgn);
+ if(!result.ok&&result.unknown) result=await providerRequery(txn);
+ if(result.ok){ txn.status="successful"; txn.providerReference=result.reference||null; txn.delivery=result.delivery??null; txn.message=result.message; if(result.chargedKobo)txn.costKobo=result.chargedKobo; return saveTxn(txn); }
+ if(result.unknown){ txn.status="pending_review"; txn.message="We are confirming this with the provider. Your wallet will be refunded automatically if it did not go through — please do not buy again yet."; return saveTxn(txn); }
+ await creditWallet({ownerId,email:customer.email,amountKobo,reference:`vtu-refund:${reference}`,type:"refund",description:`Refund: ${planName}`});
+ txn.status="refunded"; txn.message=`${result.message}. Your wallet has been refunded.`; return saveTxn(txn);
+}
+/* admin */
+export async function adminSavePlan(p:any):Promise<VtuPlan>{
+ const plan:VtuPlan={id:String(p.id||`plan-${randomHex(4)}`).toLowerCase().replace(/[^a-z0-9-]/g,"-"),service:p.service,provider:String(p.provider||"").toLowerCase(),providerLabel:String(p.providerLabel||p.provider||""),name:String(p.name||""),providerCode:String(p.providerCode||""),costKobo:Math.max(0,Math.round(Number(p.costKobo)||0)),priceKobo:Math.round(Number(p.priceKobo)||0),active:p.active!==false,sortOrder:Math.round(Number(p.sortOrder)||0)};
+ if(!plan.name||!plan.provider||plan.priceKobo<=0) throw new VtuError("Plan needs provider, name and a selling price.");
+ if(!isSupabaseConfigured()){ const i=demo.plans.findIndex((x:VtuPlan)=>x.id===plan.id); if(i>=0)demo.plans[i]=plan; else demo.plans.push(plan); return plan; }
+ const rows=await sbUpsert("vtu_plans",[{id:plan.id,service:plan.service,provider:plan.provider,provider_label:plan.providerLabel,name:plan.name,provider_code:plan.providerCode,cost_kobo:plan.costKobo,price_kobo:plan.priceKobo,active:plan.active,sort_order:plan.sortOrder,updated_at:new Date().toISOString()}],"id");
+ return planRow(rows[0]);
+}
+export async function adminSaveSettings(s:any):Promise<VtuSettings>{
+ const settings:VtuSettings={data:!!s.data,airtime:!!s.airtime,electricity:!!s.electricity,cable:!!s.cable,exam:!!s.exam,airtimeMarkupPercent:Math.min(50,Math.max(0,Number(s.airtimeMarkupPercent)||0)),electricityFeeKobo:Math.max(0,Math.round(Number(s.electricityFeeKobo)||0))};
+ if(!isSupabaseConfigured()){ demo.settings=settings; return settings; }
+ await sbUpsert("vtu_settings",[{key:"services",value:settings,updated_at:new Date().toISOString()}],"key"); return settings;
+}

@@ -1,0 +1,169 @@
+"use client";
+import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { formatKobo } from "@/lib/data";
+import DeliveryBox from "./DeliveryBox";
+
+type Service = "data" | "airtime" | "electricity" | "cable" | "exam";
+const TABS: { id: Service; label: string; hint: string }[] = [
+  { id: "data", label: "Data", hint: "Instant bundles, all networks" },
+  { id: "airtime", label: "Airtime", hint: "Top up any line in seconds" },
+  { id: "electricity", label: "Electricity", hint: "Prepaid token, delivered instantly" },
+  { id: "cable", label: "Cable TV", hint: "DStv, GOtv and StarTimes" },
+  { id: "exam", label: "Exam PINs", hint: "WAEC, NECO and NABTEB" },
+];
+export default function ServicesClient() {
+  const [data, setData] = useState<any>(null);
+  const [service, setService] = useState<Service>("data");
+  const [provider, setProvider] = useState("mtn");
+  const [planId, setPlanId] = useState("");
+  const [recipient, setRecipient] = useState("");
+  const [amount, setAmount] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [result, setResult] = useState<any>(null);
+  const [verified, setVerified] = useState("");
+  const idem = useRef("");
+  const load = () => fetch("/api/vtu").then(r => r.json()).then(setData).catch(() => setError("Could not load services. Refresh to try again."));
+  useEffect(() => { load(); }, []);
+  const plans = useMemo(() => (data?.plans ?? []).filter((p: any) => p.service === service), [data, service]);
+  const providers = useMemo(() => {
+    if (service === "data" || service === "airtime") return data?.networks ?? [];
+    if (service === "electricity") return data?.discos ?? [];
+    const seen = new Map(); plans.forEach((p: any) => seen.set(p.provider, p.providerLabel));
+    return [...seen].map(([id, label]) => ({ id, label }));
+  }, [data, service, plans]);
+  const shownPlans = plans.filter((p: any) => p.provider === provider);
+  const plan = shownPlans.find((p: any) => p.id === planId) ?? shownPlans[0];
+  const priceKobo = service === "airtime"
+    ? Math.round((Number(amount) || 0) * 100 * (1 + (data?.settings?.airtimeMarkupPercent ?? 0) / 100))
+    : service === "electricity"
+      ? (Number(amount) || 0) * 100 + (data?.settings?.electricityFeeKobo ?? 0)
+      : plan?.priceKobo ?? 0;
+  const balance = data?.balanceKobo ?? 0;
+  const insufficient = priceKobo > 0 && balance < priceKobo;
+  const switchService = (s: Service) => {
+    setService(s); setError(""); setResult(null); setVerified(""); setPlanId("");
+    setProvider(s === "electricity" ? "ikedc" : s === "cable" ? "dstv" : s === "exam" ? "waec" : "mtn");
+  };
+  const verify = async () => {
+    setError(""); setVerified("");
+    const r = await fetch("/api/vtu/verify", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ service, provider, recipient }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) setError(j.error || "Could not verify that number.");
+    else setVerified(j.name ? `Verified: ${j.name}` : "Verified");
+  };
+  const buy = async () => {
+    if (busy) return;
+    setBusy(true); setError(""); setResult(null);
+    if (!idem.current) idem.current = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    try {
+      const r = await fetch("/api/vtu", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ service, provider, planId: plan?.id, recipient, amountNgn: Number(amount), idempotencyKey: idem.current }) });
+      const j = await r.json().catch(() => ({}));
+      if (j.transaction) { setResult(j.transaction); idem.current = ""; if (typeof j.balanceKobo === "number") setData((d: any) => ({ ...d, balanceKobo: j.balanceKobo })); load(); }
+      else setError(j.error || "Purchase failed. Please try again.");
+    } catch { setError("Network problem — check your history below before buying again."); }
+    setBusy(false);
+  };
+  if (!data) return <div className="skeleton-enter pt-6" role="status" aria-label="Loading services"><div className="skeleton h-9 w-56 rounded-[14px]" /><div className="skeleton mt-5 h-48 rounded-[20px]" /></div>;
+  const recipientLabel = service === "electricity" ? "Meter number" : service === "cable" ? "Smartcard / IUC number" : service === "exam" ? "Phone number (for your records)" : "Phone number";
+  return (
+    <div className="mx-auto max-w-3xl pb-16 pt-6 sm:pt-8">
+      <p className="eyebrow">Services</p>
+      <h1 className="mt-1.5 text-[28px] font-extrabold tracking-tight text-cream sm:text-3xl">Data, airtime &amp; bills</h1>
+      <p className="mt-2 text-sm leading-relaxed text-muted">Pay from your wallet, delivered in seconds. Wallet balance: <span className="money font-bold text-cream">{formatKobo(balance)}</span></p>
+      {data.demo && <p className="card mt-4 p-4 text-sm font-semibold text-pending">Demo mode — purchases are simulated, no real data or money moves.</p>}
+      {!data.purchasesOpen && <p className="card mt-4 p-4 text-sm font-semibold text-pending">Services are opening soon. You can browse plans now; buying switches on once our provider is connected.</p>}
+      {data.setupPending && <p className="card mt-4 p-4 text-sm font-semibold text-pending">Services are being set up right now — please check back shortly.</p>}
+      <div className="mt-5 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Service">
+        {TABS.filter(t => data.settings?.[t.id] !== false).map(t => (
+          <button key={t.id} role="tab" aria-selected={service === t.id} onClick={() => switchService(t.id)}
+            className={`min-h-11 shrink-0 rounded-full border px-4 text-sm font-bold transition duration-150 active:scale-[.98] ${service === t.id ? "border-accent bg-accent text-on-accent" : "border-line bg-surface text-cream"}`}>{t.label}</button>
+        ))}
+      </div>
+      <section className="card mt-4 p-5 sm:p-6">
+        <p className="text-sm font-semibold text-muted">{TABS.find(t => t.id === service)?.hint}</p>
+        <label className="mt-4 block text-sm font-bold text-cream" htmlFor="vtu-provider">{service === "electricity" ? "Provider" : service === "cable" || service === "exam" ? "Service" : "Network"}</label>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {providers.map((p: any) => (
+            <button key={p.id} onClick={() => { setProvider(p.id); setPlanId(""); setVerified(""); }} aria-pressed={provider === p.id}
+              className={`min-h-11 rounded-full border px-4 text-sm font-bold transition duration-150 active:scale-[.98] ${provider === p.id ? "border-accent bg-accent text-on-accent" : "border-line bg-raised text-cream"}`}>{p.label}</button>
+          ))}
+        </div>
+        {(service === "data" || service === "cable" || service === "exam") && (
+          <>
+            <p className="mt-5 text-sm font-bold text-cream">Choose a plan</p>
+            <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {shownPlans.map((p: any) => (
+                <button key={p.id} onClick={() => setPlanId(p.id)} aria-pressed={plan?.id === p.id}
+                  className={`min-h-14 rounded-[14px] border p-3 text-left transition duration-150 active:scale-[.98] ${plan?.id === p.id ? "border-accent bg-raised" : "border-line bg-surface"}`}>
+                  <span className="block text-sm font-bold text-cream">{p.name}</span>
+                  <span className="money block text-sm font-extrabold text-accent">{formatKobo(p.priceKobo)}</span>
+                </button>
+              ))}
+              {shownPlans.length === 0 && <p className="col-span-full text-sm text-muted">No plans for this provider yet.</p>}
+            </div>
+          </>
+        )}
+        {(service === "airtime" || service === "electricity") && (
+          <div className="mt-5">
+            <label className="block text-sm font-bold text-cream" htmlFor="vtu-amount">Amount (₦)</label>
+            <input id="vtu-amount" className="input mt-2" type="text" inputMode="numeric" autoComplete="off"
+              value={amount} onChange={e => setAmount(e.target.value.replace(/[^\d]/g, ""))} placeholder={service === "airtime" ? "e.g. 500" : "e.g. 5000"} />
+            {service === "electricity" && <p className="mt-1.5 text-xs text-muted">Includes a {formatKobo(data.settings?.electricityFeeKobo ?? 0)} service fee.</p>}
+          </div>
+        )}
+        <div className="mt-5">
+          <label className="block text-sm font-bold text-cream" htmlFor="vtu-recipient">{recipientLabel}</label>
+          <input id="vtu-recipient" className="input mt-2" type="text" inputMode="numeric" autoComplete="off"
+            value={recipient} onChange={e => { setRecipient(e.target.value.replace(/[^\d]/g, "")); setVerified(""); }}
+            placeholder={service === "electricity" ? "Meter number" : service === "cable" ? "Smartcard number" : "0803 123 4567"} />
+        </div>
+        {(service === "electricity" || service === "cable") && (
+          <button onClick={verify} disabled={!recipient || busy} className="btn-ghost mt-3 min-h-11 px-5 text-sm">Verify number</button>
+        )}
+        {verified && <p className="mt-3 text-sm font-bold text-success">{verified}</p>}
+        {error && <p role="alert" className="mt-4 rounded-[14px] border border-error/40 bg-raised p-3.5 text-sm font-semibold text-error">{error}</p>}
+        {result && (
+          <div className="mt-4 rounded-[14px] border border-line bg-raised p-4">
+            <p className={`text-sm font-extrabold ${result.status === "successful" ? "text-success" : "text-pending"}`}>
+              {result.status === "successful" ? "Done — delivered!" : result.status === "refunded" ? "Not delivered — wallet refunded" : "Confirming with provider…"}
+            </p>
+            <p className="mt-1 text-sm text-muted">{result.planName} → {result.recipient} · {formatKobo(result.amountKobo)} · Ref {result.reference}</p>
+            {result.message && <p className="mt-1 text-sm text-muted">{result.message}</p>}
+            {result.delivery && <div className="mt-3"><DeliveryBox title="Your delivery" secret={result.delivery} /></div>}
+          </div>
+        )}
+        {insufficient ? (
+          <Link href={`/account/wallet?return=${encodeURIComponent("/services")}`} className="btn-primary mt-5 w-full">
+            Top up wallet — you need {formatKobo(priceKobo - balance)} more
+          </Link>
+        ) : (
+          <button onClick={buy} disabled={busy || !data.purchasesOpen || data.setupPending || priceKobo <= 0 || !recipient}
+            className="btn-primary mt-5 w-full" aria-busy={busy}>
+            {busy ? "Processing…" : `Pay ${priceKobo ? formatKobo(priceKobo) : ""} from wallet`}
+          </button>
+        )}
+        <p className="mt-3 text-center text-xs leading-relaxed text-muted">Failed deliveries are refunded to your wallet automatically.</p>
+      </section>
+      {(data.transactions?.length ?? 0) > 0 && (
+        <section className="card mt-5 p-5 sm:p-6">
+          <h2 className="text-lg font-extrabold tracking-tight text-cream">Recent services</h2>
+          <ul className="mt-3 divide-y divide-line">
+            {data.transactions.map((t: any) => (
+              <li key={t.reference} className="flex min-w-0 flex-wrap items-baseline gap-x-3 py-3 text-sm">
+                <span className="min-w-0 font-bold text-cream">{t.planName}</span>
+                <span className="text-muted">{t.recipient}</span>
+                <span className={`ml-auto rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold capitalize ${t.status === "successful" ? "border-success/30 text-success" : t.status === "refunded" || t.status === "failed" ? "border-error/30 text-error" : "border-pending/30 text-pending"}`}>{t.status.replace(/_/g, " ")}</span>
+                <span className="money w-full text-muted sm:w-auto">{formatKobo(t.amountKobo)} · {new Date(t.createdAt).toLocaleString("en-GB")}</span>
+                {t.delivery && <span className="w-full"><DeliveryBox title="Delivery" secret={t.delivery} /></span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
