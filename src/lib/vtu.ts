@@ -58,6 +58,9 @@ export const DEFAULT_PLANS: VtuPlan[] = [
  seed("neco-pin","exam","neco","NECO","Result checker PIN","neco-result",360000,400000,1),
  seed("nabteb-pin","exam","nabteb","NABTEB","Result checker PIN","nabteb-result",360000,400000,1),
 ];
+/* Data only: seeded cable names could coincidentally be real
+   PACKAGE_IDs, and a wrong cable code fails safely with auto-refund. */
+export const PLACEHOLDER_CODES = new Set(DEFAULT_PLANS.filter(p=>p.service==="data").map(p=>p.providerCode));
 export const clubkonnectConfigured = () => Boolean(cleanEnv(process.env.CLUBKONNECT_USER_ID) && cleanEnv(process.env.CLUBKONNECT_API_KEY));
 export const vtuMockMode = () => cleanEnv(process.env.CLUBKONNECT_MOCK)==="true" || (!isSupabaseConfigured() && !clubkonnectConfigured());
 export const vtuPurchasesOpen = () => clubkonnectConfigured() || vtuMockMode();
@@ -216,6 +219,11 @@ export async function purchaseVtu(customer:{id?:string|null;email:string},input:
      planName=`${DISCOS.find(d=>d.id===provider)?.label} ₦${faceNgn.toLocaleString()}`; }
  }
  const phone=String(input?.phone??"").replace(/[\s-]/g,"");
+ /* Seeded data codes are placeholders, not ClubKonnect catalogue
+    codes. Block before any debit until admin syncs the real codes
+    (catalogue preview below), instead of a certain provider failure. */
+ if(plan&&service==="data"&&!vtuMockMode()&&PLACEHOLDER_CODES.has(plan.providerCode))
+   throw new VtuError("This plan is being updated right now. Please try again shortly — your wallet has not been charged.",503);
  if(service==="exam"&&provider!=="waec"&&provider!=="jamb") throw new VtuError("This exam PIN is not available yet.",503);
  if((service==="cable"||service==="electricity"||(service==="exam"&&provider==="jamb"))&&!phoneOk(phone)) throw new VtuError("Enter a valid 11-digit phone number for delivery updates.");
  if(service==="data"||service==="airtime"||(service==="exam"&&provider==="waec")){ if(!phoneOk(recipient)) throw new VtuError("Enter a valid 11-digit phone number."); }
@@ -249,4 +257,104 @@ export async function adminSaveSettings(s:any):Promise<VtuSettings>{
  const settings:VtuSettings={data:!!s.data,airtime:!!s.airtime,electricity:!!s.electricity,cable:!!s.cable,exam:!!s.exam,airtimeMarkupPercent:Math.min(50,Math.max(0,Number(s.airtimeMarkupPercent)||0)),electricityFeeKobo:Math.max(0,Math.round(Number(s.electricityFeeKobo)||0))};
  if(!isSupabaseConfigured()){ demo.settings=settings; return settings; }
  await sbUpsert("vtu_settings",[{key:"services",value:settings,updated_at:new Date().toISOString()}],"key"); return settings;
+}
+
+/* ClubKonnect catalogue sync (admin only).
+   Real data codes are catalogue PRODUCT_CODE values (GET
+   databundle/plans) and cable codes are PACKAGE_ID values (GET
+   cabletv/packages) — Nellobyte REST v1 docs, verified 2026-12-16.
+   Preview is read-only and never changes a plan; apply re-fetches
+   the catalogue and only accepts a code that is still a candidate
+   for that exact plan, so a stale or edited request cannot point
+   a plan at an unrelated product. Selling prices and the admin's
+   confirmed costs are never touched by a sync. */
+export interface CatalogueCandidate { code:string; name:string; amountKobo:number; type:string }
+export interface CatalogueMatch { planId:string; service:string; planName:string; currentCode:string;
+  status:"already"|"exact"|"choose"|"none"; candidates:CatalogueCandidate[] }
+const normKey=(s:string)=>s.toLowerCase().replace(/[^a-z0-9]/g,"").replace(/^m(?=9mobile)/,"");
+const amountKobo=(v:any)=>{ const n=Number(String(v??"").replace(/,/g,"")); return Number.isFinite(n)?Math.round(n*100):0; };
+function catalogueGroups(root:any):{key:string;products:any[]}[] {
+ const out:{key:string;products:any[]}[]=[];
+ if(!root||typeof root!=="object") return out;
+ for(const [key,value] of Object.entries(root)){
+   const rows=Array.isArray(value)?value:[value];
+   for(const row of rows){ const products=(row as any)?.PRODUCT;
+     if(Array.isArray(products)) out.push({key:normKey(key),products}); }
+ }
+ return out;
+}
+export function matchCatalogue(plans:VtuPlan[],dataJson:any,cableJson:any):CatalogueMatch[] {
+ const dataGroups=catalogueGroups(dataJson?.MOBILE_NETWORK);
+ const cableGroups=catalogueGroups(cableJson?.TV_ID);
+ return plans.filter(p=>p.service==="data"||p.service==="cable").map(plan=>{
+   let candidates:CatalogueCandidate[]=[]; let strong:CatalogueCandidate[]=[];
+   if(plan.service==="data"){
+     const size=plan.name.match(/(\d+(?:\.\d+)?)\s*GB/i)?.[1];
+     const products=dataGroups.filter(g=>g.key===normKey(plan.provider)).flatMap(g=>g.products);
+     const scored=products.map((p:any)=>{
+       const name=String(p.PRODUCT_NAME??""); const flat=name.toUpperCase().replace(/\s+/g,"");
+       const sizeOk=size?flat.includes(`${size}GB`)||flat.includes(`${Math.round(Number(size)*1000)}MB`):false;
+       const amt=amountKobo(p.PRODUCT_AMOUNT);
+       const monthly=/30\s*day|monthly|month/i.test(name);
+       const score=(amt===plan.costKobo?100:0)+(monthly?40:0)+(/sme/i.test(String(p.DATA_TYPE??""))?10:0)
+         -Math.min(30,Math.abs(amt-plan.costKobo)/10000);
+       return {sizeOk,score,monthly,amt,c:{code:String(p.PRODUCT_CODE??""),name,amountKobo:amt,type:String(p.DATA_TYPE??"")}};
+     }).filter(x=>x.sizeOk&&x.c.code).sort((a,b)=>b.score-a.score);
+     candidates=scored.slice(0,8).map(x=>x.c);
+     strong=scored.filter(x=>x.amt===plan.costKobo&&x.monthly).map(x=>x.c);
+   } else {
+     const products=cableGroups.filter(g=>g.key===normKey(plan.provider)).flatMap(g=>g.products);
+     candidates=products.map((p:any)=>({code:String(p.PACKAGE_ID??""),name:String(p.PACKAGE_NAME??""),
+       amountKobo:amountKobo(p.PACKAGE_AMOUNT),type:""}))
+       .filter(c=>c.code&&c.name.toLowerCase().includes(plan.name.toLowerCase()))
+       .sort((a,b)=>Math.abs(a.amountKobo-plan.costKobo)-Math.abs(b.amountKobo-plan.costKobo)).slice(0,8);
+     strong=candidates.length===1?candidates:[];
+   }
+   const status=candidates.some(c=>c.code===plan.providerCode)?"already"
+     :strong.length===1?"exact":candidates.length?"choose":"none";
+   /* Put the single strong match first so admin preselects it. */
+   if(status==="exact") candidates=[strong[0],...candidates.filter(c=>c.code!==strong[0].code)];
+   return {planId:plan.id,service:plan.service,planName:`${plan.providerLabel} ${plan.name}`,
+     currentCode:plan.providerCode,status,candidates};
+ });
+}
+function demoCatalogue(){
+ const data:any={MOBILE_NETWORK:{}}; const cable:any={TV_ID:{}};
+ for(const p of DEFAULT_PLANS){
+   if(p.service==="data") (data.MOBILE_NETWORK[p.providerLabel]??=[{ID:NETWORK_CODE[p.provider],PRODUCT:[]}])[0]
+     .PRODUCT.push({PRODUCT_CODE:`demo-${p.id}`,PRODUCT_NAME:`${p.name.replace("·","-")} (SME)`,
+       PRODUCT_AMOUNT:String(p.costKobo/100),DATA_TYPE:"SME"});
+   if(p.service==="cable") (cable.TV_ID[p.providerLabel]??=[{ID:p.provider,PRODUCT:[]}])[0]
+     .PRODUCT.push({PACKAGE_ID:`demo-${p.id}`,PACKAGE_NAME:p.name,PACKAGE_AMOUNT:String(p.costKobo/100)});
+ }
+ return {data,cable};
+}
+async function fetchCatalogues(){
+ if(vtuMockMode()) return demoCatalogue();
+ if(!clubkonnectConfigured()) throw new VtuError("ClubKonnect is not connected yet.",503);
+ const [d,c]=await Promise.all([
+   clubkonnect(path("CLUBKONNECT_DATA_PLANS_PATH","databundle/plans"),null),
+   clubkonnect(path("CLUBKONNECT_CABLE_PACKAGES_PATH","cabletv/packages"),null)]);
+ for(const r of [d,c]) if(r.status>=400)
+   throw new VtuError(`ClubKonnect catalogue could not be loaded (${String(field(r.json,"message")||r.status)}). Nothing was changed.`,502);
+ return {data:d.json,cable:c.json};
+}
+export async function cataloguePreview():Promise<CatalogueMatch[]>{
+ const [{plans},{data,cable}]=await Promise.all([getVtuCatalog(),fetchCatalogues()]);
+ return matchCatalogue(plans,data,cable);
+}
+export async function catalogueApply(selections:any):Promise<string[]>{
+ if(!Array.isArray(selections)||!selections.length||selections.length>50)
+   throw new VtuError("Choose at least one plan code to apply.");
+ const [{plans},{data,cable}]=await Promise.all([getVtuCatalog(),fetchCatalogues()]);
+ const matches=new Map(matchCatalogue(plans,data,cable).map(m=>[m.planId,m]));
+ const updated:string[]=[];
+ for(const s of selections){
+   const plan=plans.find(p=>p.id===String(s?.planId??""));
+   const code=String(s?.code??"");
+   if(!plan||!matches.get(plan.id)?.candidates.some(c=>c.code===code))
+     throw new VtuError(`That code is no longer a catalogue match for ${plan?plan.name:"that plan"}. Fetch the codes again — nothing after this point was applied.`);
+   if(plan.providerCode!==code){ await adminSavePlan({...plan,providerCode:code}); updated.push(plan.id); }
+ }
+ return updated;
 }

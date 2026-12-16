@@ -5,6 +5,29 @@ export default function VtuAdmin() {
   const [d, setD] = useState<any>(null);
   const [msg, setMsg] = useState("");
   const [draft, setDraft] = useState<any>({ service: "data", provider: "mtn", providerLabel: "MTN", name: "", providerCode: "", costNgn: "", priceNgn: "" });
+  const [matches, setMatches] = useState<any[] | null>(null);
+  const [selected, setSelected] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState("");
+  const fetchCodes = async () => {
+    setBusy("fetch"); setMsg("");
+    const r = await fetch("/api/admin/vtu", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "catalogue_preview" }) });
+    const j = await r.json().catch(() => ({}));
+    setBusy("");
+    if (!r.ok) { setMsg(j.error || "Could not fetch ClubKonnect codes."); return; }
+    setMatches(j.matches);
+    setSelected(Object.fromEntries(j.matches.filter((m: any) => m.status === "exact").map((m: any) => [m.planId, m.candidates[0].code])));
+  };
+  const applyCodes = async () => {
+    const selections = Object.entries(selected).filter(([, code]) => code).map(([planId, code]) => ({ planId, code }));
+    if (!selections.length) { setMsg("Pick a code for at least one plan first."); return; }
+    setBusy("apply"); setMsg("");
+    const r = await fetch("/api/admin/vtu", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "catalogue_apply", selections }) });
+    const j = await r.json().catch(() => ({}));
+    setBusy("");
+    if (!r.ok) { setMsg(j.error || "Applying codes failed."); return; }
+    setMsg(`Real ClubKonnect codes saved for ${j.updated.length} plan${j.updated.length === 1 ? "" : "s"}. Prices unchanged.`);
+    setMatches(null); setSelected({}); load();
+  };
   const load = () => fetch("/api/admin/vtu").then(r => r.json()).then(setD).catch(() => {});
   useEffect(() => { load(); }, []);
   const post = async (body: any) => {
@@ -40,6 +63,47 @@ export default function VtuAdmin() {
         <label className="text-sm font-bold text-cream">Electricity fee ₦
           <input className="input mt-1" type="text" inputMode="numeric" defaultValue={s.electricityFeeKobo / 100}
             onBlur={e => post({ kind: "settings", settings: { ...s, electricityFeeKobo: (Number(e.target.value) || 0) * 100 } })} /></label>
+      </div>
+      <div className="mt-6 rounded-2xl border border-line p-4">
+        <h3 className="font-extrabold text-cream">Real ClubKonnect plan codes</h3>
+        <p className="mt-1 text-sm leading-relaxed text-muted">
+          Data and cable need ClubKonnect&apos;s own codes before they can sell. Fetch them here,
+          check each match, then apply — nothing changes until you tap Apply, and your prices stay as set.
+        </p>
+        <button onClick={fetchCodes} disabled={busy !== ""} className="btn-primary mt-3 min-h-12 w-full disabled:opacity-60 sm:w-auto">
+          {busy === "fetch" ? "Fetching codes…" : matches ? "Fetch codes again" : "Fetch ClubKonnect codes"}
+        </button>
+        {matches && (
+          <div className="mt-4 grid gap-3">
+            {matches.map((m: any) => (
+              <div key={m.planId} className="min-w-0 rounded-xl border border-line p-3">
+                <p className="font-bold text-cream">{m.planName}
+                  <span className="block text-xs font-semibold capitalize text-muted">
+                    {m.service} · current code <span className="font-mono">{m.currentCode || "—"}</span>
+                    {m.status === "already" && " · already real ✓"}
+                    {m.status === "exact" && " · exact match found"}
+                    {m.status === "choose" && " · pick the right one"}
+                    {m.status === "none" && " · no match in catalogue"}
+                  </span>
+                </p>
+                {m.status !== "already" && m.candidates.length > 0 && (
+                  <select aria-label={`ClubKonnect code for ${m.planName}`} className="input mt-2 w-full"
+                    value={selected[m.planId] || ""} onChange={e => setSelected({ ...selected, [m.planId]: e.target.value })}>
+                    <option value="">Don&apos;t change this plan</option>
+                    {m.candidates.map((c: any) => (
+                      <option key={c.code} value={c.code}>
+                        {c.name} — {formatKobo(c.amountKobo)}{c.type ? ` · ${c.type}` : ""} · code {c.code}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            ))}
+            <button onClick={applyCodes} disabled={busy !== ""} className="btn-primary min-h-12 w-full disabled:opacity-60 sm:w-auto">
+              {busy === "apply" ? "Saving codes…" : "Apply selected codes"}
+            </button>
+          </div>
+        )}
       </div>
       <h3 className="mt-6 font-extrabold text-cream">Plans &amp; prices</h3>
       <div className="mt-2 overflow-x-auto">

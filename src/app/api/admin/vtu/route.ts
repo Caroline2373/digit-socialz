@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { isAdmin } from "@/lib/admin-auth";
-import { adminSavePlan, adminSaveSettings, getVtuCatalog, listVtuTxns, clubkonnectConfigured, providerFloatKobo, VtuError, vtuMockMode } from "@/lib/vtu";
+import { adminSavePlan, adminSaveSettings, catalogueApply, cataloguePreview, getVtuCatalog, listVtuTxns, clubkonnectConfigured, providerFloatKobo, VtuError, vtuMockMode } from "@/lib/vtu";
 import { logAdminAudit } from "@/lib/admin-audit";
 export const dynamic = "force-dynamic";
 const H = { "Cache-Control": "private, no-store" };
@@ -20,6 +20,14 @@ export async function POST(req: Request) {
       const settings = await adminSaveSettings(b.settings);
       await logAdminAudit(req, "vtu_settings", JSON.stringify(settings));
       return NextResponse.json({ ok: true, settings }, { headers: H });
+    }
+    if (b.kind === "catalogue_preview") {
+      return NextResponse.json({ ok: true, matches: await cataloguePreview() }, { headers: H });
+    }
+    if (b.kind === "catalogue_apply") {
+      const updated = await catalogueApply(b.selections);
+      await logAdminAudit(req, "vtu_catalogue_sync", updated.join(",") || "no changes");
+      return NextResponse.json({ ok: true, updated }, { headers: H });
     }
     const plan = await adminSavePlan(b.plan);
     await logAdminAudit(req, "vtu_plan_saved", `${plan.id} price ${plan.priceKobo} active ${plan.active}`);
