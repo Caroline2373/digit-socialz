@@ -30,7 +30,15 @@ export { InsufficientBalanceError };
  * Money flow: pending ledger row -> idempotent wallet debit ->
  * provider call -> success, or definite failure -> requery ->
  * auto-refund. Unknown/timeout -> pending_review, NO refund and
- * NO retry send (avoids double-delivery); admin resolves manually.
+ * NO retry send (avoids double-delivery). Pending rows are then
+ * resolved by REQUERY only (admin button, admin load, customer
+ * refresh): ORDER_COMPLETED -> successful; definite provider
+ * failure, or ORDER_NOT_FOUND after a 10-minute grace -> wallet
+ * refund (idempotent reference, so never twice); anything else
+ * stays pending_review with the provider status recorded. This
+ * closes the 2026-12-16 case where ClubKonnect deducted float
+ * but data never landed and the row sat in pending_review with
+ * no resolution path.
  */
 export type VtuService = "data" | "airtime" | "electricity" | "cable" | "exam";
 export interface VtuPlan { id:string; service:VtuService; provider:string; providerLabel:string; name:string; providerCode:string; costKobo:number; priceKobo:number; active:boolean; sortOrder:number }
@@ -96,7 +104,7 @@ async function saveTxn(t:VtuTxn):Promise<VtuTxn>{
 }
 
 /* provider */
-interface ProviderResult{ok:boolean;unknown?:boolean;reference?:string;delivery?:string;message:string;chargedKobo?:number}
+interface ProviderResult{ok:boolean;unknown?:boolean;notFound?:boolean;definiteFailure?:boolean;providerStatus?:string;reference?:string;delivery?:string;message:string;chargedKobo?:number}
 /* Normalise so a stray env override cannot recreate the 2026-12-16
    "route not found" (404): base must end in exactly one /v1 and
    paths must not repeat it or start with a slash. */
@@ -118,7 +126,9 @@ async function clubkonnect(pathname:string,body:Record<string,unknown>|null={}):
 const field=(j:any,...names:string[]):any=>{ if(j&&typeof j==="object"&&j.data&&typeof j.data==="object"&&!Array.isArray(j.data)){const v:any=field(j.data,...names); if(v!==undefined)return v;} if(!j||typeof j!=="object")return undefined;
  for(const n of names){ if(j[n]!=null&&j[n]!=="")return j[n];
   const k=Object.keys(j).find(x=>x.toLowerCase()===n.toLowerCase()); if(k&&j[k]!=null&&j[k]!=="")return j[k]; } return undefined; };
-function interpret(json:any,httpStatus:number):ProviderResult{
+const PENDING_STATUSES=["ORDER_RECEIVED","ORDER_PENDING","ORDER_PROCESSING","ORDER_STATUS_UNAVAILABLE","REQUEST_OUTCOME_PENDING_REVIEW","REQUEST_ID_CONFLICT","PENDING","PROCESSING"];
+const FAILED_STATUSES=["ORDER_FAILED","ORDER_FAILURE","ORDER_CANCELLED","ORDER_CANCELED","ORDER_REJECTED","ORDER_DECLINED","ORDER_REFUNDED","FAILED","FAILURE","CANCELLED","CANCELED","REJECTED","DECLINED"];
+function interpret(json:any,httpStatus:number,mode:"purchase"|"requery"="purchase"):ProviderResult{
  const j=json??{}; const status=String(field(j,"status")??"").toUpperCase();
  const remark=String(field(j,"remark","message")??"");
  const orderId=field(j,"orderid","transactionid");
@@ -126,16 +136,23 @@ function interpret(json:any,httpStatus:number):ProviderResult{
  const delivery=token?String(token):undefined;
  const before=Number(field(j,"wallet_before")), after=Number(field(j,"wallet_after"));
  const chargedKobo=Number.isFinite(before)&&Number.isFinite(after)&&before>after?Math.round((before-after)*100):undefined;
- if(status==="ORDER_COMPLETED")
-   return {ok:true,reference:orderId?String(orderId):"",delivery,message:remark||"Successful",chargedKobo};
- if(["ORDER_RECEIVED","ORDER_PENDING","ORDER_PROCESSING","ORDER_STATUS_UNAVAILABLE","REQUEST_OUTCOME_PENDING_REVIEW","REQUEST_ID_CONFLICT"].includes(status))
-   return {ok:false,unknown:true,reference:orderId?String(orderId):undefined,message:remark||"Processing"};
- // Definite pre-purchase rejections only (docs: 400/401/403/422).
- // 404 lookup, 429, 5xx and anything else = outcome unknown: hold,
- // never refund on ORDER_NOT_FOUND (not proof no purchase happened).
- if([400,401,403,422].includes(httpStatus))
-   return {ok:false,message:`${remark||"Provider declined"} (${status||httpStatus})`};
- return {ok:false,unknown:true,message:`${remark||"Unrecognised provider response"} (${status||httpStatus})`};
+ const base={providerStatus:status||String(httpStatus),reference:orderId?String(orderId):undefined,delivery,chargedKobo};
+ if(status==="ORDER_COMPLETED"||status==="COMPLETED"||status==="SUCCESSFUL")
+   return {...base,ok:true,reference:orderId?String(orderId):"",message:remark||"Successful"};
+ if(status==="ORDER_NOT_FOUND"||status==="NOT_FOUND"||httpStatus===404)
+   return {...base,ok:false,unknown:true,notFound:true,message:remark||"Order not found at provider"};
+ if(PENDING_STATUSES.includes(status))
+   return {...base,ok:false,unknown:true,message:remark||"Processing at provider"};
+ if(FAILED_STATUSES.includes(status))
+   return {...base,ok:false,definiteFailure:true,message:`${remark||"Provider reported this order failed"} (${status})`};
+ if(mode==="purchase"&&[400,401,403,422].includes(httpStatus))
+   /* Definite pre-purchase rejections only (docs: 400/401/403/422).
+      404 lookup, 429, 5xx and anything else = outcome unknown: hold,
+      never refund on ORDER_NOT_FOUND (not proof no purchase happened). */
+   return {...base,ok:false,definiteFailure:true,message:`${remark||"Provider declined"} (${status||httpStatus})`};
+ /* Requery auth/rate/server errors say nothing about the order
+    itself, so they must never trigger a refund. */
+ return {...base,ok:false,unknown:true,message:`${remark||"Unrecognised provider response"} (${status||httpStatus})`};
 }
 export async function providerFloatKobo():Promise<number|null>{
  if(vtuMockMode()) return 5_000_000;
@@ -158,7 +175,11 @@ export async function verifyRecipient(service:string,provider:string,recipient:s
 async function providerPurchase(t:VtuTxn,plan:VtuPlan|null,amountNgn:number,phone:string):Promise<ProviderResult>{
  if(vtuMockMode()){
    if(t.recipient.endsWith("0000")||plan?.providerCode==="mock-fail")
-     return {ok:false,message:"Provider declined (demo failure)"};
+     return {ok:false,definiteFailure:true,providerStatus:"ORDER_FAILED",message:"Provider declined (demo failure)"};
+   /* Demo pending paths: ...1111 completes on requery, ...2222
+      fails on requery, ...3333 is not found on requery. */
+   if(/(1111|2222|3333)$/.test(t.recipient))
+     return {ok:false,unknown:true,providerStatus:"ORDER_PROCESSING",message:"Processing at provider (demo)"};
    const delivery=t.service==="exam"?`PIN: ${randomHex(6).toUpperCase()}  Serial: ${randomHex(5).toUpperCase()}`
      :t.service==="electricity"?`Token: ${Array.from({length:5},()=>Math.floor(1000+Math.random()*9000)).join("-")}`:undefined;
    return {ok:true,reference:`mock-${t.reference}`,delivery,message:"Successful (demo)",chargedKobo:t.costKobo||t.amountKobo};
@@ -184,11 +205,99 @@ async function providerPurchase(t:VtuTxn,plan:VtuPlan|null,amountNgn:number,phon
  return interpret(r.json,r.status);
 }
 async function providerRequery(t:VtuTxn):Promise<ProviderResult>{
- if(vtuMockMode()) return {ok:false,message:"Not found (demo)"};
+ if(vtuMockMode()){
+   const seen:Set<string>=(g.__vtuDemoRequerySeen??=new Set());
+   if(!seen.has(t.reference)){ seen.add(t.reference);
+     return {ok:false,unknown:true,providerStatus:"ORDER_PROCESSING",message:"Processing at provider (demo)"}; }
+   if(t.recipient.endsWith("1111")) return {ok:true,providerStatus:"ORDER_COMPLETED",reference:`mock-${t.reference}`,message:"Successful (demo requery)",chargedKobo:t.costKobo||t.amountKobo};
+   if(t.recipient.endsWith("2222")) return {ok:false,definiteFailure:true,providerStatus:"ORDER_FAILED",message:"Provider reported this order failed (ORDER_FAILED, demo)"};
+   return {ok:false,unknown:true,notFound:true,providerStatus:"ORDER_NOT_FOUND",message:"Order not found at provider (demo)"};
+ }
+ if(!clubkonnectConfigured()) return {ok:false,unknown:true,providerStatus:"NOT_CONFIGURED",message:"ClubKonnect is not connected"};
  try{ const {status,json}=await clubkonnect(path("CLUBKONNECT_REQUERY_PATH","orders?RequestID={reference}").replace("{reference}",encodeURIComponent(t.reference)),null);
-  if(status===404) return {ok:false,unknown:true,message:"Order not found yet at provider"};
-  return interpret(json,status);
- }catch{ return {ok:false,unknown:true,message:"Requery failed"}; }
+  return interpret(json,status,"requery");
+ }catch{ return {ok:false,unknown:true,providerStatus:"NO_RESPONSE",message:"Provider did not respond to requery"}; }
+}
+
+/* ---- pending_review resolution (requery only, never re-send) ---- */
+export const VTU_REQUERY_AFTER_MS = 2 * 60_000;
+export const VTU_NOT_FOUND_GRACE_MS = 10 * 60_000;
+export interface VtuResolution { transaction:VtuTxn; action:"successful"|"refunded"|"still_pending"|"already_resolved";
+  providerStatus:string; providerMessage:string }
+const requeryAttempts:Map<string,number>=(g.__vtuRequeryAttempts??=new Map());
+async function claimTxn(t:VtuTxn):Promise<VtuTxn|null>{
+ /* Atomically move pending_review/stale-pending -> pending so two
+    requeries (admin + customer refresh) cannot both refund. The
+    wallet refund reference is idempotent as a second guard. */
+ if(!isSupabaseConfigured()){
+   const cur=demo.txns.find((x:VtuTxn)=>x.reference===t.reference);
+   if(!cur||(cur.status!=="pending_review"&&cur.status!=="pending")) return null;
+   cur.status="pending"; return cur;
+ }
+ const rows=await sbUpdate("vtu_transactions",
+   {reference:`eq.${t.reference}`,status:`in.(pending_review,pending)`},
+   {status:"pending",updated_at:new Date().toISOString()});
+ return rows[0]?txnRow(rows[0]):null;
+}
+export async function resolvePendingVtu(reference:string,opts:{ownerId?:string}={}):Promise<VtuResolution>{
+ const found=await findTxn(reference);
+ if(!found||(opts.ownerId&&found.userId!==opts.ownerId)) throw new VtuError("Transaction not found.",404);
+ if(found.status!=="pending_review"&&found.status!=="pending")
+   return {transaction:found,action:"already_resolved",providerStatus:"",providerMessage:found.message??""};
+ if(found.status==="pending"&&Date.now()-new Date(found.createdAt).getTime()<VTU_REQUERY_AFTER_MS)
+   return {transaction:found,action:"still_pending",providerStatus:"",providerMessage:"Purchase still in progress"};
+ const claimed=await claimTxn(found);
+ if(!claimed){ const cur=await findTxn(reference)??found;
+   return {transaction:cur,action:"already_resolved",providerStatus:"",providerMessage:cur.message??""}; }
+ const txn=claimed;
+ const result=await providerRequery(txn);
+ const providerStatus=result.providerStatus??"UNKNOWN";
+ const ageMs=Date.now()-new Date(txn.createdAt).getTime();
+ if(result.ok){
+   txn.status="successful"; txn.providerReference=result.reference||txn.providerReference;
+   txn.delivery=result.delivery??txn.delivery; if(result.chargedKobo)txn.costKobo=result.chargedKobo;
+   txn.message=`Provider: ${providerStatus} — ${result.message}`;
+   return {transaction:await saveTxn(txn),action:"successful",providerStatus,providerMessage:result.message};
+ }
+ const notFoundPastGrace=!!result.notFound&&ageMs>=VTU_NOT_FOUND_GRACE_MS;
+ if(result.definiteFailure||notFoundPastGrace){
+   const why=result.definiteFailure?result.message
+     :`Provider has no record of this order after ${Math.round(VTU_NOT_FOUND_GRACE_MS/60000)} minutes (${providerStatus})`;
+   await creditWallet({ownerId:txn.userId,email:txn.email,amountKobo:txn.amountKobo,
+     reference:`vtu-refund:${txn.reference}`,type:"refund",description:`Refund: ${txn.planName}`});
+   txn.status="refunded"; txn.message=`Provider: ${providerStatus} — ${why}. Your wallet has been refunded.`;
+   return {transaction:await saveTxn(txn),action:"refunded",providerStatus,providerMessage:why};
+ }
+ txn.status="pending_review";
+ txn.message=result.notFound
+   ?`Provider: ${providerStatus} — not found yet; refunding automatically if still missing ${Math.round(VTU_NOT_FOUND_GRACE_MS/60000)} minutes after purchase. Please do not buy again yet.`
+   :`Provider: ${providerStatus} — ${result.message}. Still confirming; your wallet will be refunded automatically if it did not go through — please do not buy again yet.`;
+ return {transaction:await saveTxn(txn),action:"still_pending",providerStatus,providerMessage:result.message};
+}
+/* Auto-requery stale pending rows (admin load / customer refresh).
+   Rate-limited per reference so page loads cannot hammer the
+   provider; failures leave rows pending for the next attempt. */
+export async function resolveStalePendingVtu(opts:{ownerId?:string;limit?:number}={}):Promise<VtuResolution[]>{
+ const limit=opts.limit??5;
+ let rows:VtuTxn[];
+ if(!isSupabaseConfigured()){
+   rows=demo.txns.filter((t:VtuTxn)=>(t.status==="pending_review"||t.status==="pending")&&(!opts.ownerId||t.userId===opts.ownerId));
+ }else{
+   try{ const q:any={select:"*",status:"in.(pending_review,pending)",order:"created_at.asc",limit:"20"};
+     if(opts.ownerId)q.user_id=`eq.${opts.ownerId}`;
+     rows=(await sbSelect("vtu_transactions",q)).map(txnRow);
+   }catch(e){ if(isSetupErr(e)) return []; throw e; }
+ }
+ const now=Date.now();
+ const due=rows.filter(t=>now-new Date(t.createdAt).getTime()>=VTU_REQUERY_AFTER_MS
+   &&now-(requeryAttempts.get(t.reference)??0)>=60_000).slice(0,limit);
+ const out:VtuResolution[]=[];
+ for(const t of due){
+   requeryAttempts.set(t.reference,Date.now());
+   try{ out.push(await resolvePendingVtu(t.reference,{ownerId:opts.ownerId})); }
+   catch(e){ console.error("[vtu] auto-requery failed:",t.reference,e instanceof Error?e.message:e); }
+ }
+ return out;
 }
 
 const phoneOk=(v:string)=>/^0[789][01]\d{8}$/.test(v);
@@ -239,7 +348,7 @@ export async function purchaseVtu(customer:{id?:string|null;email:string},input:
  let result=await providerPurchase(txn,plan,faceNgn,phone);
  if(!result.ok&&result.unknown) result=await providerRequery(txn);
  if(result.ok){ txn.status="successful"; txn.providerReference=result.reference||null; txn.delivery=result.delivery??null; txn.message=result.message; if(result.chargedKobo)txn.costKobo=result.chargedKobo; return saveTxn(txn); }
- if(result.unknown){ txn.status="pending_review"; txn.message="We are confirming this with the provider. Your wallet will be refunded automatically if it did not go through — please do not buy again yet."; return saveTxn(txn); }
+ if(result.unknown){ txn.status="pending_review"; txn.message=`Provider: ${result.providerStatus??"UNKNOWN"} — ${result.message}. We are confirming this with the provider; your wallet will be refunded automatically if it did not go through — please do not buy again yet.`; return saveTxn(txn); }
  await creditWallet({ownerId,email:customer.email,amountKobo,reference:`vtu-refund:${reference}`,type:"refund",description:`Refund: ${planName}`});
  txn.status="refunded"; txn.message=`${result.message}. Your wallet has been refunded.`; return saveTxn(txn);
 }

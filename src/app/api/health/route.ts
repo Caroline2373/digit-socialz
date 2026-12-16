@@ -156,7 +156,7 @@ export async function GET() {
       vtuReady,
       // Deploy marker: 2 = exact Nellobyte routes (orders/airtime etc).
       // If absent live, Cloudflare has not deployed that commit yet.
-      vtuRouteVersion: 2,
+      vtuRouteVersion: 3,
     },
     { headers: { "Cache-Control": "no-store" } }
   );

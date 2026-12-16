@@ -1,13 +1,16 @@
 import { NextResponse } from "next/server";
 import { getCurrentCustomer } from "@/lib/customer-auth";
 import { getWallet, walletOwnerId, InsufficientBalanceError, WalletSetupPendingError } from "@/lib/wallet";
-import { DISCOS, getVtuCatalog, listVtuTxns, NETWORKS, purchaseVtu, VtuError, vtuMockMode, vtuPurchasesOpen } from "@/lib/vtu";
+import { DISCOS, getVtuCatalog, listVtuTxns, NETWORKS, purchaseVtu, resolveStalePendingVtu, VtuError, vtuMockMode, vtuPurchasesOpen } from "@/lib/vtu";
 import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
 export const dynamic = "force-dynamic";
 const H = { "Cache-Control": "private, no-store" };
 export async function GET() {
   const customer = await getCurrentCustomer({ allowRefresh: true });
   if (!customer) return NextResponse.json({ error: "Sign in to use services." }, { status: 401, headers: H });
+  /* Refreshing services re-checks own pending orders (>2 min)
+     with the provider; definite failures refund automatically. */
+  await resolveStalePendingVtu({ ownerId: walletOwnerId(customer) ?? undefined, limit: 3 }).catch(() => []);
   const [{ plans, settings, setupPending }, wallet, history] = await Promise.all([
     getVtuCatalog(), getWallet(walletOwnerId(customer), customer.email, { limit: 1 }),
     listVtuTxns(walletOwnerId(customer) ?? undefined, 20),

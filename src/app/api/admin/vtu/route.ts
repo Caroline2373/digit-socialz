@@ -1,11 +1,14 @@
 import { NextResponse } from "next/server";
 import { isAdmin } from "@/lib/admin-auth";
-import { adminSavePlan, adminSaveSettings, catalogueApply, cataloguePreview, getVtuCatalog, listVtuTxns, clubkonnectConfigured, providerFloatKobo, VtuError, vtuMockMode } from "@/lib/vtu";
+import { adminSavePlan, adminSaveSettings, catalogueApply, cataloguePreview, getVtuCatalog, listVtuTxns, clubkonnectConfigured, providerFloatKobo, resolvePendingVtu, resolveStalePendingVtu, VtuError, vtuMockMode } from "@/lib/vtu";
 import { logAdminAudit } from "@/lib/admin-audit";
 export const dynamic = "force-dynamic";
 const H = { "Cache-Control": "private, no-store" };
 export async function GET() {
   if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  /* Resolve stale pending rows against the provider before
+     listing, so opening admin is enough to unstick them. */
+  await resolveStalePendingVtu({ limit: 5 }).catch(() => []);
   const [{ plans, settings, setupPending }, history, floatKobo] = await Promise.all([
     getVtuCatalog(), listVtuTxns(undefined, 50), providerFloatKobo(),
   ]);
@@ -20,6 +23,12 @@ export async function POST(req: Request) {
       const settings = await adminSaveSettings(b.settings);
       await logAdminAudit(req, "vtu_settings", JSON.stringify(settings));
       return NextResponse.json({ ok: true, settings }, { headers: H });
+    }
+    if (b.kind === "requery") {
+      const r = await resolvePendingVtu(String(b.reference ?? ""));
+      await logAdminAudit(req, "vtu_requery",
+        `${r.transaction.reference} -> ${r.action} (${r.providerStatus || "n/a"})`);
+      return NextResponse.json({ ok: true, ...r }, { headers: H });
     }
     if (b.kind === "catalogue_preview") {
       return NextResponse.json({ ok: true, matches: await cataloguePreview() }, { headers: H });

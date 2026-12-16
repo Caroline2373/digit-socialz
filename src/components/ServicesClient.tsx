@@ -158,7 +158,16 @@ export default function ServicesClient() {
       </section>
       {(data.transactions?.length ?? 0) > 0 && (
         <section className="card mt-5 p-5 sm:p-6">
-          <h2 className="text-lg font-extrabold tracking-tight text-cream">Recent services</h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="text-lg font-extrabold tracking-tight text-cream">Recent services</h2>
+            <button onClick={load} className="btn-ghost ml-auto min-h-11 px-4 text-sm">Refresh status</button>
+          </div>
+          {data.transactions.some((t: any) => t.status === "pending_review" || t.status === "pending") && (
+            <p className="mt-2 text-sm font-semibold text-pending">
+              A purchase is still being confirmed with the provider. Tap Refresh status in a
+              couple of minutes — if it did not go through, your wallet is refunded automatically.
+              Please do not buy the same thing again yet.
+            </p>)}
           <ul className="mt-3 divide-y divide-line">
             {data.transactions.map((t: any) => (
               <li key={t.reference} className="flex min-w-0 flex-wrap items-baseline gap-x-3 py-3 text-sm">
@@ -166,6 +175,8 @@ export default function ServicesClient() {
                 <span className="text-muted">{t.recipient}</span>
                 <span className={`ml-auto rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold capitalize ${t.status === "successful" ? "border-success/30 text-success" : t.status === "refunded" || t.status === "failed" ? "border-error/30 text-error" : "border-pending/30 text-pending"}`}>{t.status.replace(/_/g, " ")}</span>
                 <span className="money w-full text-muted sm:w-auto">{formatKobo(t.amountKobo)} · {new Date(t.createdAt).toLocaleString("en-GB")}</span>
+                {t.message && (t.status === "pending_review" || t.status === "pending" || t.status === "refunded") &&
+                  <span className="w-full text-xs text-muted">{t.message}</span>}
                 {t.delivery && <span className="w-full"><DeliveryBox title="Delivery" secret={t.delivery} /></span>}
               </li>
             ))}

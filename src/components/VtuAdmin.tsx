@@ -29,6 +29,18 @@ export default function VtuAdmin() {
     setMatches(null); setSelected({}); load();
   };
   const load = () => fetch("/api/admin/vtu").then(r => r.json()).then(setD).catch(() => {});
+  const requery = async (reference: string) => {
+    setBusy(`requery:${reference}`); setMsg("");
+    const r = await fetch("/api/admin/vtu", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "requery", reference }) });
+    const j = await r.json().catch(() => ({}));
+    setBusy("");
+    if (!r.ok) { setMsg(j.error || "Requery failed."); return; }
+    setMsg(j.action === "successful" ? `Provider confirmed delivery (${j.providerStatus}) — marked successful.`
+      : j.action === "refunded" ? `Provider did not deliver (${j.providerStatus}) — wallet refunded automatically.`
+      : j.action === "already_resolved" ? "That transaction was already resolved."
+      : `Still pending at provider (${j.providerStatus}): ${j.providerMessage}. No refund yet — requery again in a few minutes.`);
+    load();
+  };
   useEffect(() => { load(); }, []);
   const post = async (body: any) => {
     const r = await fetch("/api/admin/vtu", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -155,6 +167,11 @@ export default function VtuAdmin() {
             <span className="money ml-auto font-bold text-cream">{formatKobo(t.amountKobo)}</span>
             <span className="capitalize text-muted">{t.status.replace(/_/g, " ")}</span>
             <span className="w-full text-xs text-muted">{t.reference} · {new Date(t.createdAt).toLocaleString("en-GB")}{t.message ? ` · ${t.message}` : ""}</span>
+            {(t.status === "pending_review" || t.status === "pending") && (
+              <button onClick={() => requery(t.reference)} disabled={busy !== ""}
+                className="btn-primary min-h-11 w-full disabled:opacity-60 sm:w-auto">
+                {busy === `requery:${t.reference}` ? "Checking provider…" : "Requery provider"}
+              </button>)}
           </li>))}</ul>)}
     </section>
   );
