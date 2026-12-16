@@ -15,7 +15,13 @@ import type { Product } from "./types";
 
 export const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME || "Digit Socialz";
 // Support WhatsApp: 09017020999 -> international 2349017020999
-export const WHATSAPP_NUMBER = (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "2349017020999").replace(/\D/g, "");
+const rawWhatsapp = (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "2349017020999").replace(/\D/g, "");
+// Normalise local format (09017020999) to international (2349017020999)
+// so display and wa.me links are correct whatever the env var holds.
+export const WHATSAPP_NUMBER =
+  rawWhatsapp.startsWith("0") && rawWhatsapp.length === 11
+    ? `234${rawWhatsapp.slice(1)}`
+    : rawWhatsapp;
 export const WHATSAPP_DISPLAY =
   WHATSAPP_NUMBER.startsWith("234") && WHATSAPP_NUMBER.length === 13
     ? `0${WHATSAPP_NUMBER.slice(3, 6)} ${WHATSAPP_NUMBER.slice(6, 9)} ${WHATSAPP_NUMBER.slice(9)}`
