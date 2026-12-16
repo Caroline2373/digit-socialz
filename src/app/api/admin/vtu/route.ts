@@ -26,7 +26,7 @@ export async function POST(req: Request) {
     }
     if (b.kind === "catalogue_apply") {
       const updated = await catalogueApply(b.selections);
-      await logAdminAudit(req, "vtu_catalogue_sync", updated.join(",") || "no changes");
+      await logAdminAudit(req, "vtu_catalogue_sync", updated.map(u=>`${u.planId}:${u.code} cost ${u.costKobo} sell ${u.priceKobo}`).join(", ") || "no changes");
       return NextResponse.json({ ok: true, updated }, { headers: H });
     }
     const plan = await adminSavePlan(b.plan);

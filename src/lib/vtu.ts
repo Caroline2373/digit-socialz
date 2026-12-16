@@ -58,9 +58,7 @@ export const DEFAULT_PLANS: VtuPlan[] = [
  seed("neco-pin","exam","neco","NECO","Result checker PIN","neco-result",360000,400000,1),
  seed("nabteb-pin","exam","nabteb","NABTEB","Result checker PIN","nabteb-result",360000,400000,1),
 ];
-/* Data only: seeded cable names could coincidentally be real
-   PACKAGE_IDs, and a wrong cable code fails safely with auto-refund. */
-export const PLACEHOLDER_CODES = new Set(DEFAULT_PLANS.filter(p=>p.service==="data").map(p=>p.providerCode));
+export const PLACEHOLDER_CODES = new Set(DEFAULT_PLANS.filter(p=>p.service==="data"||p.service==="cable").map(p=>p.providerCode));
 export const clubkonnectConfigured = () => Boolean(cleanEnv(process.env.CLUBKONNECT_USER_ID) && cleanEnv(process.env.CLUBKONNECT_API_KEY));
 export const vtuMockMode = () => cleanEnv(process.env.CLUBKONNECT_MOCK)==="true" || (!isSupabaseConfigured() && !clubkonnectConfigured());
 export const vtuPurchasesOpen = () => clubkonnectConfigured() || vtuMockMode();
@@ -222,7 +220,7 @@ export async function purchaseVtu(customer:{id?:string|null;email:string},input:
  /* Seeded data codes are placeholders, not ClubKonnect catalogue
     codes. Block before any debit until admin syncs the real codes
     (catalogue preview below), instead of a certain provider failure. */
- if(plan&&service==="data"&&!vtuMockMode()&&PLACEHOLDER_CODES.has(plan.providerCode))
+ if(plan&&(service==="data"||service==="cable")&&!vtuMockMode()&&PLACEHOLDER_CODES.has(plan.providerCode))
    throw new VtuError("This plan is being updated right now. Please try again shortly — your wallet has not been charged.",503);
  if(service==="exam"&&provider!=="waec"&&provider!=="jamb") throw new VtuError("This exam PIN is not available yet.",503);
  if((service==="cable"||service==="electricity"||(service==="exam"&&provider==="jamb"))&&!phoneOk(phone)) throw new VtuError("Enter a valid 11-digit phone number for delivery updates.");
@@ -263,16 +261,27 @@ export async function adminSaveSettings(s:any):Promise<VtuSettings>{
    Real data codes are catalogue PRODUCT_CODE values (GET
    databundle/plans) and cable codes are PACKAGE_ID values (GET
    cabletv/packages) — Nellobyte REST v1 docs, verified 2026-12-16.
-   Preview is read-only and never changes a plan; apply re-fetches
-   the catalogue and only accepts a code that is still a candidate
-   for that exact plan, so a stale or edited request cannot point
-   a plan at an unrelated product. Selling prices and the admin's
-   confirmed costs are never touched by a sync. */
-export interface CatalogueCandidate { code:string; name:string; amountKobo:number; type:string }
+   Catalogue amounts are the true cost (e.g. MTN 1GB SME code 10
+   costs ₦565, not the ₦410 on the rates page — selling at the old
+   ₦550 would lose money). Preview is read-only; apply re-fetches
+   the catalogue, only accepts a code still candidate for that
+   exact plan, then saves code + catalogue cost and sets selling
+   price = cost + ₦100, rounded up to the nearest ₦10, so every
+   synced plan earns at least ₦100 and stays affordable. */
+export const VTU_PROFIT_KOBO = 10000;
+export const sellingPriceKobo = (costKobo:number) =>
+  Math.ceil((costKobo + VTU_PROFIT_KOBO) / 1000) * 1000;
+export interface CatalogueCandidate { code:string; name:string; amountKobo:number; type:string;
+  sellPriceKobo:number; profitKobo:number }
 export interface CatalogueMatch { planId:string; service:string; planName:string; currentCode:string;
+  currentCostKobo:number; currentPriceKobo:number; recommendedCode:string|null;
   status:"already"|"exact"|"choose"|"none"; candidates:CatalogueCandidate[] }
 const normKey=(s:string)=>s.toLowerCase().replace(/[^a-z0-9]/g,"").replace(/^m(?=9mobile)/,"");
 const amountKobo=(v:any)=>{ const n=Number(String(v??"").replace(/,/g,"")); return Number.isFinite(n)?Math.round(n*100):0; };
+const cand=(code:string,name:string,amt:number,type:string):CatalogueCandidate=>{
+  const sell=sellingPriceKobo(amt);
+  return {code,name,amountKobo:amt,type,sellPriceKobo:sell,profitKobo:sell-amt};
+};
 function catalogueGroups(root:any):{key:string;products:any[]}[] {
  const out:{key:string;products:any[]}[]=[];
  if(!root||typeof root!=="object") return out;
@@ -290,43 +299,61 @@ export function matchCatalogue(plans:VtuPlan[],dataJson:any,cableJson:any):Catal
    let candidates:CatalogueCandidate[]=[]; let strong:CatalogueCandidate[]=[];
    if(plan.service==="data"){
      const size=plan.name.match(/(\d+(?:\.\d+)?)\s*GB/i)?.[1];
+     const days=Number(plan.name.match(/(\d+)\s*days?/i)?.[1]||30);
      const products=dataGroups.filter(g=>g.key===normKey(plan.provider)).flatMap(g=>g.products);
      const scored=products.map((p:any)=>{
-       const name=String(p.PRODUCT_NAME??""); const flat=name.toUpperCase().replace(/\s+/g,"");
-       const sizeOk=size?flat.includes(`${size}GB`)||flat.includes(`${Math.round(Number(size)*1000)}MB`):false;
+       const name=String(p.PRODUCT_NAME??"");
+       /* Word-boundary size match so 11GB never matches a 1GB plan. */
+       const sizeOk=size?new RegExp(`(^|[^0-9])${size.replace(".","\\.")}\\s*GB\\b`,"i").test(name)
+         ||new RegExp(`(^|[^0-9])${Math.round(Number(size)*1000)}\\s*MB\\b`,"i").test(name):false;
        const amt=amountKobo(p.PRODUCT_AMOUNT);
-       const monthly=/30\s*day|monthly|month/i.test(name);
-       const score=(amt===plan.costKobo?100:0)+(monthly?40:0)+(/sme/i.test(String(p.DATA_TYPE??""))?10:0)
-         -Math.min(30,Math.abs(amt-plan.costKobo)/10000);
-       return {sizeOk,score,monthly,amt,c:{code:String(p.PRODUCT_CODE??""),name,amountKobo:amt,type:String(p.DATA_TYPE??"")}};
-     }).filter(x=>x.sizeOk&&x.c.code).sort((a,b)=>b.score-a.score);
+       const type=String(p.DATA_TYPE??"");
+       const validityOk=days>=28?/30\s*days?|monthly|month/i.test(name)
+         :new RegExp(`${days}\\s*days?`,"i").test(name);
+       const sme=/sme/i.test(type)||/sme/i.test(name);
+       /* Rank: right validity first, SME next, then cheapest —
+          so MTN 1GB recommends monthly SME code 10 (₦565), not
+          the cheaper 1-day Awoof plan. */
+       const rank=(validityOk?0:2)+(sme?0:1);
+       return {sizeOk,rank,amt,validityOk,sme,c:cand(String(p.PRODUCT_CODE??""),name,amt,type)};
+     }).filter(x=>x.sizeOk&&x.c.code&&x.amt>0)
+       .sort((a,b)=>a.rank-b.rank||a.amt-b.amt);
      candidates=scored.slice(0,8).map(x=>x.c);
-     strong=scored.filter(x=>x.amt===plan.costKobo&&x.monthly).map(x=>x.c);
+     const best=scored.filter(x=>x.validityOk&&x.sme);
+     strong=best.length===1?[best[0].c]:[];
    } else {
      const products=cableGroups.filter(g=>g.key===normKey(plan.provider)).flatMap(g=>g.products);
-     candidates=products.map((p:any)=>({code:String(p.PACKAGE_ID??""),name:String(p.PACKAGE_NAME??""),
-       amountKobo:amountKobo(p.PACKAGE_AMOUNT),type:""}))
-       .filter(c=>c.code&&c.name.toLowerCase().includes(plan.name.toLowerCase()))
-       .sort((a,b)=>Math.abs(a.amountKobo-plan.costKobo)-Math.abs(b.amountKobo-plan.costKobo)).slice(0,8);
+     candidates=products.map((p:any)=>cand(String(p.PACKAGE_ID??""),String(p.PACKAGE_NAME??""),
+       amountKobo(p.PACKAGE_AMOUNT),""))
+       .filter(c=>c.code&&c.amountKobo>0&&c.name.toLowerCase().includes(plan.name.toLowerCase()))
+       .sort((a,b)=>a.amountKobo-b.amountKobo).slice(0,8);
      strong=candidates.length===1?candidates:[];
    }
-   const status=candidates.some(c=>c.code===plan.providerCode)?"already"
-     :strong.length===1?"exact":candidates.length?"choose":"none";
-   /* Put the single strong match first so admin preselects it. */
-   if(status==="exact") candidates=[strong[0],...candidates.filter(c=>c.code!==strong[0].code)];
+   const current=candidates.find(c=>c.code===plan.providerCode);
+   const status=current?"already":strong.length===1?"exact":candidates.length?"choose":"none";
+   /* Recommended = current real code, else exact match, else the
+      cheapest right-validity/right-type candidate (first after
+      ranking). Admin pre-selects it; user can still change it. */
+   const recommended=current??strong[0]??candidates[0]??null;
+   if(recommended) candidates=[recommended,...candidates.filter(c=>c.code!==recommended.code)];
    return {planId:plan.id,service:plan.service,planName:`${plan.providerLabel} ${plan.name}`,
-     currentCode:plan.providerCode,status,candidates};
+     currentCode:plan.providerCode,currentCostKobo:plan.costKobo,currentPriceKobo:plan.priceKobo,
+     recommendedCode:recommended?.code??null,status,candidates};
  });
 }
 function demoCatalogue(){
  const data:any={MOBILE_NETWORK:{}}; const cable:any={TV_ID:{}};
  for(const p of DEFAULT_PLANS){
    if(p.service==="data") (data.MOBILE_NETWORK[p.providerLabel]??=[{ID:NETWORK_CODE[p.provider],PRODUCT:[]}])[0]
-     .PRODUCT.push({PRODUCT_CODE:`demo-${p.id}`,PRODUCT_NAME:`${p.name.replace("·","-")} (SME)`,
+     .PRODUCT.push({PRODUCT_CODE:`demo-${p.id}`,PRODUCT_NAME:`${p.name.replace("·","-")} Monthly (SME Data)`,
        PRODUCT_AMOUNT:String(p.costKobo/100),DATA_TYPE:"SME"});
    if(p.service==="cable") (cable.TV_ID[p.providerLabel]??=[{ID:p.provider,PRODUCT:[]}])[0]
      .PRODUCT.push({PACKAGE_ID:`demo-${p.id}`,PACKAGE_NAME:p.name,PACKAGE_AMOUNT:String(p.costKobo/100)});
  }
+ /* Demo MTN 1GB mirrors the real catalogue (₦565 code 10, plus a
+    cheaper daily plan that must NOT be recommended). */
+ data.MOBILE_NETWORK.MTN[0].PRODUCT[0]={PRODUCT_CODE:"10",PRODUCT_NAME:"1GB - Monthly (SME Data)",PRODUCT_AMOUNT:"565",DATA_TYPE:"SME"};
+ data.MOBILE_NETWORK.MTN[0].PRODUCT.push({PRODUCT_CODE:"14",PRODUCT_NAME:"1GB Daily Plan - 1 day (Awoof Data)",PRODUCT_AMOUNT:"500",DATA_TYPE:"DIRECT"});
  return {data,cable};
 }
 async function fetchCatalogues(){
@@ -343,18 +370,29 @@ export async function cataloguePreview():Promise<CatalogueMatch[]>{
  const [{plans},{data,cable}]=await Promise.all([getVtuCatalog(),fetchCatalogues()]);
  return matchCatalogue(plans,data,cable);
 }
-export async function catalogueApply(selections:any):Promise<string[]>{
+export interface CatalogueApplied { planId:string; planName:string; code:string;
+  costKobo:number; priceKobo:number; profitKobo:number }
+export async function catalogueApply(selections:any):Promise<CatalogueApplied[]>{
  if(!Array.isArray(selections)||!selections.length||selections.length>50)
    throw new VtuError("Choose at least one plan code to apply.");
  const [{plans},{data,cable}]=await Promise.all([getVtuCatalog(),fetchCatalogues()]);
  const matches=new Map(matchCatalogue(plans,data,cable).map(m=>[m.planId,m]));
- const updated:string[]=[];
- for(const s of selections){
+ /* Validate every selection before saving any, so a stale code
+    cannot leave half the plans repriced. */
+ const jobs=selections.map(s=>{
    const plan=plans.find(p=>p.id===String(s?.planId??""));
    const code=String(s?.code??"");
-   if(!plan||!matches.get(plan.id)?.candidates.some(c=>c.code===code))
-     throw new VtuError(`That code is no longer a catalogue match for ${plan?plan.name:"that plan"}. Fetch the codes again — nothing after this point was applied.`);
-   if(plan.providerCode!==code){ await adminSavePlan({...plan,providerCode:code}); updated.push(plan.id); }
+   const chosen=matches.get(plan?.id??"")?.candidates.find(c=>c.code===code);
+   if(!plan||!chosen)
+     throw new VtuError(`That code is no longer a catalogue match for ${plan?plan.name:"that plan"}. Fetch the codes again — nothing was applied.`);
+   return {plan,chosen};
+ });
+ const applied:CatalogueApplied[]=[];
+ for(const {plan,chosen} of jobs){
+   const priceKobo=sellingPriceKobo(chosen.amountKobo);
+   await adminSavePlan({...plan,providerCode:chosen.code,costKobo:chosen.amountKobo,priceKobo});
+   applied.push({planId:plan.id,planName:`${plan.providerLabel} ${plan.name}`,code:chosen.code,
+     costKobo:chosen.amountKobo,priceKobo,profitKobo:priceKobo-chosen.amountKobo});
  }
- return updated;
+ return applied;
 }

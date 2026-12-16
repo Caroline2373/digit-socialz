@@ -15,7 +15,7 @@ export default function VtuAdmin() {
     setBusy("");
     if (!r.ok) { setMsg(j.error || "Could not fetch ClubKonnect codes."); return; }
     setMatches(j.matches);
-    setSelected(Object.fromEntries(j.matches.filter((m: any) => m.status === "exact").map((m: any) => [m.planId, m.candidates[0].code])));
+    setSelected(Object.fromEntries(j.matches.filter((m: any) => m.recommendedCode).map((m: any) => [m.planId, m.recommendedCode])));
   };
   const applyCodes = async () => {
     const selections = Object.entries(selected).filter(([, code]) => code).map(([planId, code]) => ({ planId, code }));
@@ -25,7 +25,7 @@ export default function VtuAdmin() {
     const j = await r.json().catch(() => ({}));
     setBusy("");
     if (!r.ok) { setMsg(j.error || "Applying codes failed."); return; }
-    setMsg(`Real ClubKonnect codes saved for ${j.updated.length} plan${j.updated.length === 1 ? "" : "s"}. Prices unchanged.`);
+    setMsg(`Saved ${j.updated.length} plan${j.updated.length === 1 ? "" : "s"}: real code + catalogue cost, selling price set to cost + ₦100 (rounded up to nearest ₦10).`);
     setMatches(null); setSelected({}); load();
   };
   const load = () => fetch("/api/admin/vtu").then(r => r.json()).then(setD).catch(() => {});
@@ -67,8 +67,10 @@ export default function VtuAdmin() {
       <div className="mt-6 rounded-2xl border border-line p-4">
         <h3 className="font-extrabold text-cream">Real ClubKonnect plan codes</h3>
         <p className="mt-1 text-sm leading-relaxed text-muted">
-          Data and cable need ClubKonnect&apos;s own codes before they can sell. Fetch them here,
-          check each match, then apply — nothing changes until you tap Apply, and your prices stay as set.
+          Data and cable need ClubKonnect&apos;s own codes before they can sell. Fetch them here —
+          the best match is pre-selected for every plan. Apply saves the real code and true
+          catalogue cost, and sets selling price to cost + ₦100 profit (rounded up to nearest ₦10),
+          so prices stay affordable and every sale earns at least ₦100.
         </p>
         <button onClick={fetchCodes} disabled={busy !== ""} className="btn-primary mt-3 min-h-12 w-full disabled:opacity-60 sm:w-auto">
           {busy === "fetch" ? "Fetching codes…" : matches ? "Fetch codes again" : "Fetch ClubKonnect codes"}
@@ -80,49 +82,59 @@ export default function VtuAdmin() {
                 <p className="font-bold text-cream">{m.planName}
                   <span className="block text-xs font-semibold capitalize text-muted">
                     {m.service} · current code <span className="font-mono">{m.currentCode || "—"}</span>
-                    {m.status === "already" && " · already real ✓"}
+                    {m.status === "already" && " · already real ✓ — Apply still fixes cost + price"}
                     {m.status === "exact" && " · exact match found"}
                     {m.status === "choose" && " · pick the right one"}
                     {m.status === "none" && " · no match in catalogue"}
                   </span>
                 </p>
-                {m.status !== "already" && m.candidates.length > 0 && (
+                {m.candidates.length > 0 && (
                   <select aria-label={`ClubKonnect code for ${m.planName}`} className="input mt-2 w-full"
                     value={selected[m.planId] || ""} onChange={e => setSelected({ ...selected, [m.planId]: e.target.value })}>
                     <option value="">Don&apos;t change this plan</option>
                     {m.candidates.map((c: any) => (
                       <option key={c.code} value={c.code}>
-                        {c.name} — {formatKobo(c.amountKobo)}{c.type ? ` · ${c.type}` : ""} · code {c.code}
+                        {c.name} — cost {formatKobo(c.amountKobo)} → sell {formatKobo(c.sellPriceKobo)} (profit {formatKobo(c.profitKobo)}){c.type ? ` · ${c.type}` : ""} · code {c.code}
                       </option>
                     ))}
                   </select>
                 )}
+                {(() => { const c = m.candidates.find((x: any) => x.code === selected[m.planId]);
+                  return c ? <p className="money mt-2 text-sm font-bold text-success">
+                    Will save: cost {formatKobo(c.amountKobo)} → sell {formatKobo(c.sellPriceKobo)} · profit {formatKobo(c.profitKobo)}
+                  </p> : null; })()}
               </div>
             ))}
             <button onClick={applyCodes} disabled={busy !== ""} className="btn-primary min-h-12 w-full disabled:opacity-60 sm:w-auto">
-              {busy === "apply" ? "Saving codes…" : "Apply selected codes"}
+              {busy === "apply" ? "Saving codes + prices…" : "Apply codes + set prices (cost + ₦100)"}
             </button>
           </div>
         )}
       </div>
       <h3 className="mt-6 font-extrabold text-cream">Plans &amp; prices</h3>
-      <div className="mt-2 overflow-x-auto">
-        <table className="w-full min-w-[640px] text-left text-sm">
-          <thead><tr className="text-[11px] font-extrabold uppercase tracking-wide text-muted"><th className="py-2 pr-2">Plan</th><th className="pr-2">Provider code</th><th className="pr-2">Cost ₦</th><th className="pr-2">Sell ₦</th><th className="pr-2">Margin</th><th>Live</th></tr></thead>
-          <tbody>{d.plans.map((p: any) => (
-            <tr key={p.id} className="border-t border-line">
-              <td className="py-2 pr-2 font-semibold text-cream">{p.providerLabel} {p.name}<span className="block text-xs capitalize text-muted">{p.service}</span></td>
-              <td className="pr-2"><input className="input !h-10 font-mono text-sm" defaultValue={p.providerCode}
-                onBlur={e => e.target.value !== p.providerCode && post({ kind: "plan", plan: { ...p, providerCode: e.target.value } })} /></td>
-              <td className="pr-2"><input className="input !h-10 w-24" type="text" inputMode="numeric" defaultValue={p.costKobo / 100}
-                onBlur={e => post({ kind: "plan", plan: { ...p, costKobo: (Number(e.target.value) || 0) * 100 } })} /></td>
-              <td className="pr-2"><input className="input !h-10 w-24" type="text" inputMode="numeric" defaultValue={p.priceKobo / 100}
-                onBlur={e => post({ kind: "plan", plan: { ...p, priceKobo: (Number(e.target.value) || 0) * 100 } })} /></td>
-              <td className="money pr-2 font-bold text-accent">{formatKobo(p.priceKobo - p.costKobo)}</td>
-              <td><button onClick={() => post({ kind: "plan", plan: { ...p, active: !p.active } })}
-                className={`min-h-10 rounded-full border px-3 text-xs font-extrabold ${p.active ? "border-success/40 text-success" : "border-line text-muted"}`}>{p.active ? "On" : "Off"}</button></td>
-            </tr>))}</tbody>
-        </table>
+      <div className="mt-3 grid min-w-0 gap-3">
+        {d.plans.map((p: any) => (
+          <div key={p.id} className="min-w-0 rounded-xl border border-line p-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <p className="min-w-0 flex-1 font-bold text-cream">{p.providerLabel} {p.name}
+                <span className="block text-xs capitalize text-muted">{p.service}</span></p>
+              <span className={`money text-sm font-extrabold ${p.priceKobo - p.costKobo >= 10000 ? "text-success" : "text-pending"}`}>
+                Profit {formatKobo(p.priceKobo - p.costKobo)}</span>
+              <button onClick={() => post({ kind: "plan", plan: { ...p, active: !p.active } })}
+                className={`min-h-10 shrink-0 rounded-full border px-3 text-xs font-extrabold ${p.active ? "border-success/40 text-success" : "border-line text-muted"}`}>{p.active ? "On" : "Off"}</button>
+            </div>
+            <div className="mt-3 grid min-w-0 grid-cols-2 gap-2">
+              <label className="col-span-2 min-w-0 text-xs font-bold text-muted">Provider code
+                <input className="input mt-1 w-full min-w-0 font-mono text-sm" defaultValue={p.providerCode}
+                  onBlur={e => e.target.value !== p.providerCode && post({ kind: "plan", plan: { ...p, providerCode: e.target.value } })} /></label>
+              <label className="min-w-0 text-xs font-bold text-muted">Cost ₦
+                <input className="input mt-1 w-full min-w-0" type="text" inputMode="numeric" defaultValue={p.costKobo / 100}
+                  onBlur={e => post({ kind: "plan", plan: { ...p, costKobo: (Number(e.target.value) || 0) * 100 } })} /></label>
+              <label className="min-w-0 text-xs font-bold text-muted">Sell ₦
+                <input className="input mt-1 w-full min-w-0" type="text" inputMode="numeric" defaultValue={p.priceKobo / 100}
+                  onBlur={e => post({ kind: "plan", plan: { ...p, priceKobo: (Number(e.target.value) || 0) * 100 } })} /></label>
+            </div>
+          </div>))}
       </div>
       <form className="mt-4 grid gap-2 sm:grid-cols-4" onSubmit={e => { e.preventDefault();
         post({ kind: "plan", plan: { ...draft, costKobo: (Number(draft.costNgn) || 0) * 100, priceKobo: (Number(draft.priceNgn) || 0) * 100 } }); }}>
