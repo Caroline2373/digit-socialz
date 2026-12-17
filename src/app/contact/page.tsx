@@ -59,9 +59,9 @@ export default async function ContactPage() {
             href={whatsappLink("Hi Digit Socialz! I need support.")}
             target="_blank"
             rel="noreferrer"
-            className="btn-primary px-6 py-3.5 text-[15px]"
+            className="btn-primary px-6 py-3.5 text-[15px] text-on-accent"
           >
-            <ChatIcon className="h-4 w-4" /> Chat on WhatsApp —{" "}
+            <ChatIcon className="h-4 w-4 text-on-accent" /> Chat on WhatsApp —{" "}
             {WHATSAPP_DISPLAY}
           </a>
         </p>

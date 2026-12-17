@@ -87,7 +87,10 @@ export function LegalSection({
       <h2 className="flex items-center gap-2.5 text-lg font-extrabold tracking-tight text-cream before:h-4 before:w-1 before:rounded-full before:bg-accent before:content-['']">
         {heading}
       </h2>
-      <div className="mt-2.5 space-y-3 text-[15px] leading-[1.75] text-muted [&_a]:font-semibold [&_a]:text-accent [&_a]:underline-offset-4 [&_a:hover]:underline [&_strong]:font-bold [&_strong]:text-cream">
+      {/* Inline links are accent-coloured, but button links must keep
+          their own text colour (e.g. .btn-primary is on-accent on an
+          accent background) — exclude every .btn-* variant here. */}
+      <div className="mt-2.5 space-y-3 text-[15px] leading-[1.75] text-muted [&_a:not(.btn-primary,.btn-accent,.btn-secondary,.btn-ghost,.btn-white,.btn-inverse)]:font-semibold [&_a:not(.btn-primary,.btn-accent,.btn-secondary,.btn-ghost,.btn-white,.btn-inverse)]:text-accent [&_a:not(.btn-primary,.btn-accent,.btn-secondary,.btn-ghost,.btn-white,.btn-inverse)]:underline-offset-4 [&_a:not(.btn-primary,.btn-accent,.btn-secondary,.btn-ghost,.btn-white,.btn-inverse):hover]:underline [&_strong]:font-bold [&_strong]:text-cream">
         {children}
       </div>
     </section>
