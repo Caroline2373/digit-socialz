@@ -68,6 +68,18 @@ export const DEFAULT_PLANS: VtuPlan[] = [
 ];
 export const PLACEHOLDER_CODES = new Set(DEFAULT_PLANS.filter(p=>p.service==="data"||p.service==="cable").map(p=>p.providerCode));
 export const clubkonnectConfigured = () => Boolean(cleanEnv(process.env.CLUBKONNECT_USER_ID) && cleanEnv(process.env.CLUBKONNECT_API_KEY));
+/* Vtyield (vtyield.com/api-docs, verified 2026-12-17): base
+   https://vtyield.com/api/v1, X-API-Key header, GET data/plans,
+   POST data/purchase {product_id,phone,reference}, GET
+   transactions/status?reference=, GET account/balance; 409 =
+   duplicate reference. MTN data only: ClubKonnect MTN SME failed
+   twice live and its catalogue has no CG, while Vtyield lists
+   MTN 1GB CG 30 days. MTN plans routed here carry provider_code
+   "vtyield:<product_id>" — reusing the existing column, so no
+   DB migration. Other networks/services stay ClubKonnect. */
+export const VTYIELD_PREFIX = "vtyield:";
+export const vtyieldConfigured = () => Boolean(cleanEnv(process.env.VTYIELD_API_KEY));
+export const isVtyieldPlan = (plan:VtuPlan|null) => !!plan && plan.service==="data" && plan.provider==="mtn" && plan.providerCode.startsWith(VTYIELD_PREFIX);
 export const vtuMockMode = () => cleanEnv(process.env.CLUBKONNECT_MOCK)==="true" || (!isSupabaseConfigured() && !clubkonnectConfigured());
 export const vtuPurchasesOpen = () => clubkonnectConfigured() || vtuMockMode();
 export class VtuError extends Error { status:number; constructor(m:string,s=400){super(m);this.status=s;} }
@@ -154,6 +166,47 @@ function interpret(json:any,httpStatus:number,mode:"purchase"|"requery"="purchas
     itself, so they must never trigger a refund. */
  return {...base,ok:false,unknown:true,message:`${remark||"Unrecognised provider response"} (${status||httpStatus})`};
 }
+async function vtyield(pathname:string,body:Record<string,unknown>|null=null):Promise<{status:number;json:any}>{
+ const res=await fetch(`https://vtyield.com/api/v1/${pathname.replace(/^\/+/,"")}`,{
+  method:body===null?"GET":"POST",
+  headers:{"X-API-Key":cleanEnv(process.env.VTYIELD_API_KEY)??"",Accept:"application/json",...(body===null?{}:{"Content-Type":"application/json"})},
+  ...(body===null?{}:{body:JSON.stringify(body)}),
+  cache:"no-store",signal:AbortSignal.timeout(45_000)});
+ const text=await res.text(); let json:any=null; try{json=JSON.parse(text);}catch{}
+ return {status:res.status,json:json??{message:text.slice(0,200)}};
+}
+function interpretVtyield(json:any,httpStatus:number,mode:"purchase"|"requery"="purchase"):ProviderResult{
+ const j=json??{};
+ const txn=j.transaction??j.data??j;
+ const status=String(field(txn,"status")??field(j,"status")??"").toUpperCase();
+ const remark=String(field(j,"message")??field(txn,"message")??"");
+ const id=field(txn,"id","transaction_id","providerReference");
+ const amt=Number(field(txn,"amount","amount_charged"));
+ const base={providerStatus:status||String(httpStatus),reference:id?`vtyield:${id}`:"vtyield:pending",
+   chargedKobo:Number.isFinite(amt)&&amt>0?Math.round(amt*100):undefined};
+ if(["COMPLETED","SUCCESS","SUCCESSFUL"].includes(status)||(mode==="purchase"&&httpStatus<300&&(j.success===true||status==="SUCCESS")))
+   return {...base,ok:true,message:remark||"Successful"};
+ if(httpStatus===404||["NOT_FOUND","TRANSACTION_NOT_FOUND"].includes(status))
+   return {...base,ok:false,unknown:true,notFound:true,message:remark||"Order not found at provider"};
+ if(["PENDING","PROCESSING","IN_PROGRESS","QUEUED"].includes(status))
+   return {...base,ok:false,unknown:true,message:remark||"Processing at provider"};
+ if(["FAILED","FAILURE","REFUNDED","CANCELLED","CANCELED","REJECTED","DECLINED"].includes(status))
+   return {...base,ok:false,definiteFailure:true,message:`${remark||"Provider reported this order failed"} (${status})`};
+ if(mode==="purchase"&&httpStatus===409)
+   return {...base,ok:false,unknown:true,providerStatus:"DUPLICATE_REFERENCE",message:"Duplicate reference at provider — confirming original order"};
+ if(mode==="purchase"&&[400,401,403,422].includes(httpStatus))
+   /* Docs: 400 = invalid payload / insufficient balance, 401 =
+      invalid key. Both are pre-fulfilment rejections, safe to refund. */
+   return {...base,ok:false,definiteFailure:true,message:`${remark||"Provider declined"} (${status||httpStatus})`};
+ return {...base,ok:false,unknown:true,message:`${remark||"Unrecognised provider response"} (${status||httpStatus})`};
+}
+export async function vtyieldFloatKobo():Promise<number|null>{
+ if(vtuMockMode()) return 100_000;
+ if(!vtyieldConfigured()) return null;
+ try{ const {json}=await vtyield("account/balance");
+  const v=Number(String(field(json,"balance")??"").replace(/,/g,"")); return Number.isFinite(v)?Math.round(v*100):null;
+ }catch{ return null; }
+}
 export async function providerFloatKobo():Promise<number|null>{
  if(vtuMockMode()) return 5_000_000;
  if(!clubkonnectConfigured()) return null;
@@ -184,6 +237,12 @@ async function providerPurchase(t:VtuTxn,plan:VtuPlan|null,amountNgn:number,phon
      :t.service==="electricity"?`Token: ${Array.from({length:5},()=>Math.floor(1000+Math.random()*9000)).join("-")}`:undefined;
    return {ok:true,reference:`mock-${t.reference}`,delivery,message:"Successful (demo)",chargedKobo:t.costKobo||t.amountKobo};
  }
+ if(isVtyieldPlan(plan)){
+   if(!vtyieldConfigured()) return {ok:false,definiteFailure:true,providerStatus:"NOT_CONFIGURED",message:"Vtyield is not connected"};
+   try{ const r=await vtyield("data/purchase",{product_id:plan!.providerCode.slice(VTYIELD_PREFIX.length),phone:t.recipient,reference:t.reference});
+     return interpretVtyield(r.json,r.status);
+   }catch{ return {ok:false,unknown:true,providerStatus:"NO_RESPONSE",reference:"vtyield:pending",message:"Provider did not respond"}; }
+ }
  let pathname:string,params:Record<string,unknown>;
  const amt=String(amountNgn);
  switch(t.service){
@@ -212,6 +271,12 @@ async function providerRequery(t:VtuTxn):Promise<ProviderResult>{
    if(t.recipient.endsWith("1111")) return {ok:true,providerStatus:"ORDER_COMPLETED",reference:`mock-${t.reference}`,message:"Successful (demo requery)",chargedKobo:t.costKobo||t.amountKobo};
    if(t.recipient.endsWith("2222")) return {ok:false,definiteFailure:true,providerStatus:"ORDER_FAILED",message:"Provider reported this order failed (ORDER_FAILED, demo)"};
    return {ok:false,unknown:true,notFound:true,providerStatus:"ORDER_NOT_FOUND",message:"Order not found at provider (demo)"};
+ }
+ if((t.providerReference??"").startsWith("vtyield:")||(t.service==="data"&&t.provider==="mtn"&&vtyieldConfigured()&&t.message?.includes("Vtyield"))){
+   if(!vtyieldConfigured()) return {ok:false,unknown:true,providerStatus:"NOT_CONFIGURED",message:"Vtyield is not connected"};
+   try{ const r=await vtyield(`transactions/status?reference=${encodeURIComponent(t.reference)}`);
+     return interpretVtyield(r.json,r.status,"requery");
+   }catch{ return {ok:false,unknown:true,providerStatus:"NO_RESPONSE",message:"Provider did not respond to requery"}; }
  }
  if(!clubkonnectConfigured()) return {ok:false,unknown:true,providerStatus:"NOT_CONFIGURED",message:"ClubKonnect is not connected"};
  try{ const {status,json}=await clubkonnect(path("CLUBKONNECT_REQUERY_PATH","orders?RequestID={reference}").replace("{reference}",encodeURIComponent(t.reference)),null);
@@ -364,6 +429,8 @@ export async function purchaseVtu(customer:{id?:string|null;email:string},input:
  /* Seeded data codes are placeholders, not ClubKonnect catalogue
     codes. Block before any debit until admin syncs the real codes
     (catalogue preview below), instead of a certain provider failure. */
+ if(isVtyieldPlan(plan)&&!vtuMockMode()&&!vtyieldConfigured())
+   throw new VtuError("MTN data is being updated right now. Please try again shortly — your wallet has not been charged.",503);
  if(plan&&(service==="data"||service==="cable")&&!vtuMockMode()&&PLACEHOLDER_CODES.has(plan.providerCode))
    throw new VtuError("This plan is being updated right now. Please try again shortly — your wallet has not been charged.",503);
  if(service==="exam"&&provider!=="waec"&&provider!=="jamb") throw new VtuError("This exam PIN is not available yet.",503);
@@ -375,7 +442,7 @@ export async function purchaseVtu(customer:{id?:string|null;email:string},input:
  const reference=clientRef?`vtu_${clientRef}`:`vtu_${Date.now()}_${randomHex(6)}`;
  const existing=await findTxn(reference).catch(()=>null);
  if(existing){ if(existing.userId!==ownerId) throw new VtuError("Reference conflict. Please try again.",409); return existing; }
- let txn:VtuTxn={id:randomHex(8),reference,userId:ownerId,email:customer.email,service,provider,planId:plan?.id??null,planName,recipient,amountKobo,costKobo,status:"pending",providerReference:null,delivery:null,message:null,createdAt:new Date().toISOString()};
+ let txn:VtuTxn={id:randomHex(8),reference,userId:ownerId,email:customer.email,service,provider,planId:plan?.id??null,planName,recipient,amountKobo,costKobo,status:"pending",providerReference:isVtyieldPlan(plan)?"vtyield:pending":null,delivery:null,message:null,createdAt:new Date().toISOString()};
  txn=await saveTxn(txn);
  try{
    await debitWallet({ownerId,email:customer.email,amountKobo,reference:`vtu-debit:${reference}`,description:`${planName} → ${recipient}`});
@@ -383,7 +450,7 @@ export async function purchaseVtu(customer:{id?:string|null;email:string},input:
  let result=await providerPurchase(txn,plan,faceNgn,phone);
  if(!result.ok&&result.unknown) result=await providerRequery(txn);
  if(result.ok){ txn.status="successful"; txn.providerReference=result.reference||null; txn.delivery=result.delivery??null; txn.message=result.message; if(result.chargedKobo)txn.costKobo=result.chargedKobo; return saveTxn(txn); }
- if(result.unknown){ txn.status="pending_review"; requeryAttempts.set(reference,Date.now());
+ if(result.unknown){ txn.status="pending_review"; if(result.reference)txn.providerReference=result.reference; requeryAttempts.set(reference,Date.now());
    txn.message=`Provider: ${result.providerStatus??"UNKNOWN"} — ${result.message}. We are confirming this with the provider; your wallet will be refunded automatically if it did not go through — please do not buy again yet.`; return saveTxn(txn); }
  await creditWallet({ownerId,email:customer.email,amountKobo,reference:`vtu-refund:${reference}`,type:"refund",description:`Refund: ${planName}`});
  txn.status="refunded"; txn.message=`${result.message}. Your wallet has been refunded.`; return saveTxn(txn);
@@ -597,6 +664,91 @@ export async function catalogueApply(selections:any):Promise<CatalogueApplied[]>
    /* Customer-facing name carries the plan type, e.g.
       "MTN 1GB CG · 30 days" (stored name drops the provider
       label, which the UI already prefixes). */
+   const storedName=chosen.planName.startsWith(`${plan.providerLabel} `)
+     ?chosen.planName.slice(plan.providerLabel.length+1):chosen.planName;
+   await adminSavePlan({...plan,name:storedName,providerCode:chosen.code,costKobo:chosen.amountKobo,priceKobo});
+   applied.push({planId:plan.id,planName:chosen.planName,code:chosen.code,type:chosen.type,
+     costKobo:chosen.amountKobo,priceKobo,profitKobo:priceKobo-chosen.amountKobo});
+ }
+ return applied;
+}
+
+/* ---- Vtyield MTN catalogue sync (admin only) ----
+   GET data/plans?network=MTN returns product_id/name/size/
+   validity/category/price. Match each MTN plan by size + 30-day
+   validity, preferring CORPORATE (CG), then GIFTING, SME last.
+   Apply re-fetches and only accepts a still-candidate product_id,
+   then saves provider_code "vtyield:<product_id>", real cost and
+   selling price = cost + ₦100 rounded up to nearest ₦10. */
+function demoVtyieldPlans(){
+ return {success:true,data:[
+  {product_id:"demo-vtyield-mtn-1gb-cg",network:"MTN",name:"1GB (CG)",size:"1GB",validity:"30 Days",category:"CORPORATE",price:415},
+  {product_id:"demo-vtyield-mtn-1gb-sme",network:"MTN",name:"1GB (SME)",size:"1GB",validity:"30 Days",category:"SME",price:400},
+  {product_id:"demo-vtyield-mtn-2gb-cg",network:"MTN",name:"2GB (CG)",size:"2GB",validity:"30 Days",category:"CORPORATE",price:800},
+  {product_id:"demo-vtyield-mtn-5gb-cg",network:"MTN",name:"5GB (CG)",size:"5GB",validity:"30 Days",category:"CORPORATE",price:1900},
+ ]};
+}
+async function fetchVtyieldMtnPlans():Promise<any[]>{
+ if(vtuMockMode()) return demoVtyieldPlans().data;
+ if(!vtyieldConfigured()) throw new VtuError("Vtyield is not connected yet — add the VTYIELD_API_KEY secret.",503);
+ const {status,json}=await vtyield("data/plans?network=MTN");
+ if(status>=400) throw new VtuError(`Vtyield plans could not be loaded (${String(field(json,"message")||status)}). Nothing was changed.`,502);
+ const rows=Array.isArray(json?.data)?json.data:Array.isArray(json)?json:[];
+ if(!rows.length) throw new VtuError("Vtyield returned no MTN plans. Nothing was changed.",502);
+ return rows;
+}
+export function matchVtyieldMtn(plans:VtuPlan[],rows:any[]):CatalogueMatch[]{
+ return plans.filter(p=>p.service==="data"&&p.provider==="mtn").map(plan=>{
+  const size=plan.name.match(/(\d+(?:\.\d+)?)\s*GB/i)?.[1];
+  const days=Number(plan.name.match(/(\d+)\s*days?/i)?.[1]||30);
+  const scored=rows.map((r:any)=>{
+    const name=String(r.name??""); const validity=String(r.validity??"");
+    const category=String(r.category??"").toUpperCase();
+    const type=category==="CORPORATE"?"CG":planTypeLabel(category,name);
+    const sizeOk=size?(String(r.size??"").toUpperCase()===`${size}GB`
+      ||new RegExp(`(^|[^0-9])${size.replace(".","\\.")}\\s*GB\\b`,"i").test(name)):false;
+    const validityOk=days>=28?/30\s*days?|monthly|month/i.test(validity)
+      :new RegExp(`${days}\\s*days?`,"i").test(validity);
+    const amt=amountKobo(r.price);
+    const typeRank=type==="CG"?0:type==="Gifting"?1:type==="SME"?3:2;
+    return {sizeOk,validityOk,rank:(validityOk?0:10)+typeRank,amt,
+      c:cand(`${VTYIELD_PREFIX}${r.product_id}`,`${name} · ${validity}`,amt,type,customerPlanName(plan,type))};
+  }).filter(x=>x.sizeOk&&x.amt>0&&x.c.code.length>VTYIELD_PREFIX.length)
+    .sort((a,b)=>a.rank-b.rank||a.amt-b.amt);
+  let candidates=scored.slice(0,8).map(x=>x.c);
+  const current=candidates.find(c=>c.code===plan.providerCode);
+  const preferred=scored.find(x=>x.validityOk)?.c??scored[0]?.c??null;
+  const recommended=current??preferred;
+  if(recommended) candidates=[recommended,...candidates.filter(c=>c.code!==recommended.code)];
+  return {planId:plan.id,service:plan.service,planName:`${plan.providerLabel} ${plan.name}`,
+    currentCode:plan.providerCode,currentCostKobo:plan.costKobo,currentPriceKobo:plan.priceKobo,
+    recommendedCode:recommended?.code??null,
+    status:current?"already":candidates.length?"choose":"none",
+    unreliable:!!recommended&&recommended.type==="SME",
+    note:recommended?.type==="SME"?"⚠️ Only SME matches this size/validity on Vtyield — test carefully.":null,
+    candidates};
+ });
+}
+export async function vtyieldPreview():Promise<CatalogueMatch[]>{
+ const [{plans},rows]=await Promise.all([getVtuCatalog(),fetchVtyieldMtnPlans()]);
+ return matchVtyieldMtn(plans,rows);
+}
+export async function vtyieldApply(selections:any):Promise<CatalogueApplied[]>{
+ if(!Array.isArray(selections)||!selections.length||selections.length>20)
+   throw new VtuError("Choose at least one MTN plan to apply.");
+ const [{plans},rows]=await Promise.all([getVtuCatalog(),fetchVtyieldMtnPlans()]);
+ const matches=new Map(matchVtyieldMtn(plans,rows).map(m=>[m.planId,m]));
+ const jobs=selections.map(s=>{
+   const plan=plans.find(p=>p.id===String(s?.planId??"")&&p.provider==="mtn"&&p.service==="data");
+   const code=String(s?.code??"");
+   const chosen=matches.get(plan?.id??"")?.candidates.find(c=>c.code===code);
+   if(!plan||!chosen)
+     throw new VtuError(`That Vtyield plan is no longer a match for ${plan?plan.name:"that plan"}. Fetch again — nothing was applied.`);
+   return {plan,chosen};
+ });
+ const applied:CatalogueApplied[]=[];
+ for(const {plan,chosen} of jobs){
+   const priceKobo=sellingPriceKobo(chosen.amountKobo);
    const storedName=chosen.planName.startsWith(`${plan.providerLabel} `)
      ?chosen.planName.slice(plan.providerLabel.length+1):chosen.planName;
    await adminSavePlan({...plan,name:storedName,providerCode:chosen.code,costKobo:chosen.amountKobo,priceKobo});

@@ -4,7 +4,7 @@ import {
 } from "@/lib/supabase";
 import { turnstileConfigured } from "@/lib/turnstile";
 import { isTotpConfigured } from "@/lib/totp";
-import { clubkonnectConfigured } from "@/lib/vtu";
+import { clubkonnectConfigured, vtyieldConfigured } from "@/lib/vtu";
 
 export const dynamic = "force-dynamic";
 
@@ -153,12 +153,14 @@ export async function GET() {
       turnstileConfigured: turnstileConfigured(),
       walletReady,
       clubkonnectConfigured: clubkonnectConfigured(),
+      vtyieldConfigured: vtyieldConfigured(),
       vtuReady,
       // Deploy marker: 2 = exact Nellobyte routes (orders/airtime etc),
       // 3 = pending requery, 4 = MTN non-SME preference,
-      // 5 = background + auto-poll status resolution.
+      // 5 = background + auto-poll status resolution,
+      // 6 = Vtyield MTN data provider.
       // If absent live, Cloudflare has not deployed that commit yet.
-      vtuRouteVersion: 5,
+      vtuRouteVersion: 6,
     },
     { headers: { "Cache-Control": "no-store" } }
   );

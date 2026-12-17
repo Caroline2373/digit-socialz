@@ -8,6 +8,28 @@ export default function VtuAdmin() {
   const [matches, setMatches] = useState<any[] | null>(null);
   const [selected, setSelected] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState("");
+  const [vyMatches, setVyMatches] = useState<any[] | null>(null);
+  const [vySelected, setVySelected] = useState<Record<string, string>>({});
+  const fetchVtyield = async () => {
+    setBusy("vy-fetch"); setMsg("");
+    const r = await fetch("/api/admin/vtu", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "vtyield_preview" }) });
+    const j = await r.json().catch(() => ({}));
+    setBusy("");
+    if (!r.ok) { setMsg(j.error || "Could not fetch Vtyield MTN plans."); return; }
+    setVyMatches(j.matches);
+    setVySelected(Object.fromEntries(j.matches.filter((m: any) => m.recommendedCode).map((m: any) => [m.planId, m.recommendedCode])));
+  };
+  const applyVtyield = async () => {
+    const selections = Object.entries(vySelected).filter(([, code]) => code).map(([planId, code]) => ({ planId, code }));
+    if (!selections.length) { setMsg("Pick a Vtyield plan for at least one MTN plan first."); return; }
+    setBusy("vy-apply"); setMsg("");
+    const r = await fetch("/api/admin/vtu", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "vtyield_apply", selections }) });
+    const j = await r.json().catch(() => ({}));
+    setBusy("");
+    if (!r.ok) { setMsg(j.error || "Applying Vtyield plans failed."); return; }
+    setMsg(`MTN data now routes via Vtyield for ${j.updated.length} plan${j.updated.length === 1 ? "" : "s"}: real cost saved, selling price = cost + ₦100 (rounded up to nearest ₦10).`);
+    setVyMatches(null); setVySelected({}); load();
+  };
   const fetchCodes = async () => {
     setBusy("fetch"); setMsg("");
     const r = await fetch("/api/admin/vtu", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "catalogue_preview" }) });
@@ -66,6 +88,9 @@ export default function VtuAdmin() {
           : d.demo ? <span className="font-bold text-pending">demo/mock mode</span>
           : <span className="font-bold text-pending">not connected — add CLUBKONNECT_USER_ID + CLUBKONNECT_API_KEY secrets; purchases stay closed until then</span>}
         {" · "}Float: <span className="money font-bold text-cream">{d.floatKobo == null ? "—" : formatKobo(d.floatKobo)}</span>
+        {" · "}MTN data: {d.vtyieldConfigured ? <span className="font-bold text-success">Vtyield connected</span>
+          : <span className="font-bold text-pending">Vtyield not connected — add VTYIELD_API_KEY secret</span>}
+        {" · "}Vtyield float: <span className="money font-bold text-cream">{d.vtyieldFloatKobo == null ? "—" : formatKobo(d.vtyieldFloatKobo)}</span>
         {d.setupPending && <> · <span className="font-bold text-pending">run supabase/vtu.sql once</span></>}
       </p>
       {msg && <p className="mt-2 text-sm font-bold text-accent">{msg}</p>}
@@ -143,6 +168,51 @@ export default function VtuAdmin() {
             ))}
             <button onClick={applyCodes} disabled={busy !== ""} className="btn-primary min-h-12 w-full disabled:opacity-60 sm:w-auto">
               {busy === "apply" ? "Saving codes + prices…" : "Apply codes + set prices (cost + ₦100)"}
+            </button>
+          </div>
+        )}
+      </div>
+      <div className="mt-6 rounded-2xl border border-line p-4">
+        <h3 className="font-extrabold text-cream">MTN data via Vtyield</h3>
+        <p className="mt-1 text-sm leading-relaxed text-muted">
+          ClubKonnect MTN SME failed twice and has no CG type, so MTN data routes through
+          Vtyield instead. Fetch their real MTN plans — CG 30-day types are pre-selected —
+          check cost → sell → profit, then Apply. Other networks stay on ClubKonnect.
+        </p>
+        <button onClick={fetchVtyield} disabled={busy !== ""} className="btn-primary mt-3 min-h-12 w-full disabled:opacity-60 sm:w-auto">
+          {busy === "vy-fetch" ? "Fetching Vtyield plans…" : vyMatches ? "Fetch Vtyield plans again" : "Fetch Vtyield MTN plans"}
+        </button>
+        {vyMatches && (
+          <div className="mt-4 grid gap-3">
+            {vyMatches.map((m: any) => (
+              <div key={m.planId} className="min-w-0 rounded-xl border border-line p-3">
+                <p className="font-bold text-cream">{m.planName}
+                  <span className="block text-xs font-semibold text-muted">
+                    current code <span className="font-mono">{m.currentCode || "—"}</span>
+                    {m.status === "already" && " · already on Vtyield ✓ — Apply still fixes cost + price"}
+                    {m.status === "none" && " · no match in Vtyield catalogue"}
+                  </span>
+                </p>
+                {m.note && <p className="mt-1 text-sm font-bold text-pending">{m.note}</p>}
+                {m.candidates.length > 0 && (
+                  <select aria-label={`Vtyield plan for ${m.planName}`} className="input mt-2 w-full"
+                    value={vySelected[m.planId] || ""} onChange={e => setVySelected({ ...vySelected, [m.planId]: e.target.value })}>
+                    <option value="">Don&apos;t change this plan</option>
+                    {m.candidates.map((c: any) => (
+                      <option key={c.code} value={c.code}>
+                        {c.type ? `[${c.type}] ` : ""}{c.name} — cost {formatKobo(c.amountKobo)} → sell {formatKobo(c.sellPriceKobo)} (profit {formatKobo(c.profitKobo)})
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {(() => { const c = m.candidates.find((x: any) => x.code === vySelected[m.planId]);
+                  return c ? <p className="money mt-2 text-sm font-bold text-success">
+                    Will save as {c.planName} via Vtyield: cost {formatKobo(c.amountKobo)} → sell {formatKobo(c.sellPriceKobo)} · profit {formatKobo(c.profitKobo)}
+                  </p> : null; })()}
+              </div>
+            ))}
+            <button onClick={applyVtyield} disabled={busy !== ""} className="btn-primary min-h-12 w-full disabled:opacity-60 sm:w-auto">
+              {busy === "vy-apply" ? "Saving Vtyield plans…" : "Apply Vtyield MTN plans (cost + ₦100)"}
             </button>
           </div>
         )}
