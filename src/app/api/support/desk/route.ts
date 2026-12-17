@@ -8,6 +8,7 @@ import {
   listAgents,
   listMessages,
   listTickets,
+  markTicketRead,
   logSupportAudit,
   publicAgent,
   setTicketStatus,
@@ -160,6 +161,7 @@ export async function GET(req: Request) {
     if (ticketRef) {
       const ticket = await getTicket(ticketRef);
       if (!ticket) return err("Ticket not found.", 404);
+      await markTicketRead(ticket.ref, "agent");
       const [messages, panel, agents] = await Promise.all([
         listMessages(ticket.ref, { includeInternal: true }),
         customerPanel(ticket),
@@ -174,19 +176,34 @@ export async function GET(req: Request) {
       });
     }
 
-    const filter = url.searchParams.get("filter") || "all";
+    const filter = url.searchParams.get("filter") || "attention";
     const search = url.searchParams.get("search") || "";
-    const opts: Parameters<typeof listTickets>[0] = { search, limit: 100 };
-    if (TICKET_STATUSES.includes(filter as TicketStatus)) opts.status = filter;
-    else if (filter === "mine") opts.assignedAgentId = agent.id;
-    else if (filter === "unassigned") opts.assignedAgentId = null;
-    const [{ tickets, setupPending }, agents] = await Promise.all([
-      listTickets(opts),
+    // One fetch, filtered + counted here so every filter tab shows
+    // its count and "Needs reply" (unread/new first) is the default.
+    const [{ tickets: all, setupPending }, agents] = await Promise.all([
+      listTickets({ search, limit: 200 }),
       listAgents(),
     ]);
+    const counts = {
+      attention: all.filter((t) => t.unreadForAgent && t.status !== "resolved").length,
+      new: all.filter((t) => t.status === "new").length,
+      open: all.filter((t) => t.status === "open").length,
+      waiting: all.filter((t) => t.status === "waiting").length,
+      resolved: all.filter((t) => t.status === "resolved").length,
+      mine: all.filter((t) => t.assignedAgentId === agent.id && t.status !== "resolved").length,
+      unassigned: all.filter((t) => !t.assignedAgentId && t.status !== "resolved").length,
+      all: all.length,
+    };
+    const tickets =
+      filter === "attention" ? all.filter((t) => t.unreadForAgent && t.status !== "resolved")
+      : filter === "mine" ? all.filter((t) => t.assignedAgentId === agent.id)
+      : filter === "unassigned" ? all.filter((t) => !t.assignedAgentId)
+      : TICKET_STATUSES.includes(filter as TicketStatus) ? all.filter((t) => t.status === filter)
+      : all;
     return NextResponse.json({
       agent: publicAgent(agent),
       tickets,
+      counts,
       agents: agents.agents.filter((a) => a.active),
       setupPending,
     });
@@ -255,6 +272,7 @@ export async function POST(req: Request) {
             result.message.body,
             "",
             `Reply here: ${url}`,
+            "Or sign in and open My support in your account.",
           ].join("\n"),
         }).catch(() => {});
       }

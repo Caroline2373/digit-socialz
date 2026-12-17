@@ -12,6 +12,7 @@ import {
 import { formatNgn } from "@/lib/data";
 import { listOrdersForCustomer } from "@/lib/store";
 import { getWallet, walletOwnerId } from "@/lib/wallet";
+import { listTicketsForCustomer } from "@/lib/support";
 import type { Order } from "@/lib/types";
 import {
   ArrowRightIcon,
@@ -69,6 +70,8 @@ export default async function AccountPage() {
     }),
   ]);
   const { orders, loadError } = ordersResult;
+  const support = await listTicketsForCustomer(customer).catch(() => ({ tickets: [], setupPending: true }));
+  const unreadSupport = support.tickets.filter((t) => t.unreadForCustomer).length;
 
   const delivered = orders.filter((o) => o.status === "delivered");
   const totalSpent = delivered.reduce((s, o) => s + o.totalNgn, 0);
@@ -227,16 +230,40 @@ export default async function AccountPage() {
 
       {/* Support */}
       <section aria-labelledby="account-support-title" className="mt-10">
-        <h2 id="account-support-title" className="flex items-center gap-2 text-[22px] font-extrabold tracking-tight text-cream">
-          <HeadsetIcon className="h-5 w-5 text-accent" /> Support
-        </h2>
-        <div className="card mt-4 flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
-          <p className="min-w-0 flex-1 text-sm leading-relaxed text-muted">
-            Problem with an order or data purchase? Raise a support ticket
-            and follow the reply by email.
-          </p>
-          <Link href="/contact" className="btn-primary shrink-0">Raise a ticket</Link>
+        <div className="flex items-end justify-between gap-3">
+          <h2 id="account-support-title" className="flex items-center gap-2 text-[22px] font-extrabold tracking-tight text-cream">
+            <HeadsetIcon className="h-5 w-5 text-accent" /> My support
+            {unreadSupport > 0 && (
+              <span className="grid h-6 min-w-6 place-items-center rounded-full bg-accent px-1.5 text-xs font-extrabold text-on-accent">{unreadSupport}</span>
+            )}
+          </h2>
+          <Link href="/account/support" className="inline-flex min-h-11 shrink-0 items-center text-[13px] font-bold text-accent">View all</Link>
         </div>
+        {support.tickets.length === 0 ? (
+          <div className="card mt-4 flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
+            <p className="min-w-0 flex-1 text-sm leading-relaxed text-muted">
+              Problem with an order or data purchase? Raise a ticket and the reply will appear here.
+            </p>
+            <Link href="/contact" className="btn-primary min-h-[52px] shrink-0 px-5">Raise a ticket</Link>
+          </div>
+        ) : (
+          <ul className="mt-4 space-y-2.5">
+            {support.tickets.slice(0, 3).map((t) => (
+              <li key={t.ref}>
+                <Link href={`/account/support/${t.ref}`} className={`card flex min-h-[64px] min-w-0 items-center gap-3 p-4 hover:border-accent/60 ${t.unreadForCustomer ? "border-accent/60" : ""}`}>
+                  {t.unreadForCustomer && <span aria-label="Unread reply" className="h-2.5 w-2.5 shrink-0 rounded-full bg-accent" />}
+                  <span className="min-w-0 flex-1">
+                    <span className={`block truncate text-[15px] text-cream ${t.unreadForCustomer ? "font-extrabold" : "font-bold"}`}>{t.subject}</span>
+                    <span className="mt-0.5 block truncate text-sm text-muted">
+                      {t.lastPublicMessage ? `${t.lastPublicMessage.senderType === "customer" ? "You: " : "Support: "}${t.lastPublicMessage.body}` : t.ref}
+                    </span>
+                  </span>
+                  <span className="shrink-0 rounded-full border border-accent/40 bg-accent/10 px-2 py-0.5 text-[11px] font-extrabold capitalize text-accent">{t.status === "waiting" ? "Replied" : t.status}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       {/* Settings */}

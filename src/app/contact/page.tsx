@@ -24,14 +24,15 @@ export default async function ContactPage() {
     >
       <LegalSection heading="Send a support ticket">
         <p>
-          Fill this in and our support team will reply by email. You will get a
-          ticket reference and a private link to follow the conversation.
+          Fill this in and our support team will reply in your account under
+          My support, and by email. Signed in? Your details are already filled in.
         </p>
         <div className="pt-2">
           <SupportContactForm
             turnstileSiteKey={turnstileConfigured() ? turnstileSiteKey() : ""}
             initialName={customer?.name ?? ""}
             initialEmail={customer?.email ?? ""}
+            initialPhone={customer?.phone ?? ""}
           />
         </div>
       </LegalSection>

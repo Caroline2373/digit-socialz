@@ -32,6 +32,8 @@ interface Ticket {
   escalated: boolean;
   createdAt: string;
   lastMessageAt: string;
+  unreadForAgent?: boolean;
+  lastPublicMessage?: { body: string; senderType: string; createdAt: string } | null;
 }
 interface Message {
   id: string;
@@ -44,14 +46,27 @@ interface Message {
 }
 
 const FILTERS = [
+  ["attention", "Needs reply"],
   ["new", "New"],
+  ["mine", "Mine"],
+  ["unassigned", "Unassigned"],
   ["open", "Open"],
   ["waiting", "Waiting"],
   ["resolved", "Resolved"],
-  ["mine", "Mine"],
-  ["unassigned", "Unassigned"],
   ["all", "All"],
 ] as const;
+
+const STATUS_LABEL: Record<string, string> = {
+  new: "New", open: "Open", waiting: "Waiting for customer", resolved: "Resolved",
+};
+const relTime = (iso: string) => {
+  const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  if (mins < 1) return "now";
+  if (mins < 60) return `${mins}m`;
+  const hrs = Math.round(mins / 60);
+  if (hrs < 24) return `${hrs}h`;
+  return `${Math.round(hrs / 24)}d`;
+};
 
 const CANNED = [
   "Hi! Thanks for reaching out. Please share your order ID or the phone number the data/airtime was sent to, so I can check it for you.",
@@ -394,7 +409,8 @@ function Desk(props: {
   setNotice: (s: string) => void;
 }) {
   const { agent, setAgent, setupPending, setSetupPending, error, setError, notice, setNotice } = props;
-  const [filter, setFilter] = useState<string>("new");
+  const [filter, setFilter] = useState<string>("attention");
+  const [counts, setCounts] = useState<Record<string, number>>({});
   const [search, setSearch] = useState("");
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [agents, setAgents] = useState<Agent[]>([]);
@@ -419,6 +435,7 @@ function Desk(props: {
           `/api/support/desk?filter=${encodeURIComponent(f)}&search=${encodeURIComponent(s)}`
         );
         setTickets(data.tickets ?? []);
+        setCounts(data.counts ?? {});
         setAgents(data.agents ?? []);
         setSetupPending(Boolean(data.setupPending));
       } catch (err) {
@@ -434,6 +451,18 @@ function Desk(props: {
     void loadInbox();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filter]);
+
+  // Live search (debounced) + gentle auto-refresh of the inbox.
+  useEffect(() => {
+    const t = setTimeout(() => void loadInbox(filter, search), 350);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search]);
+  useEffect(() => {
+    const t = setInterval(() => { if (!document.hidden) void loadInbox(); }, 30000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filter, search]);
 
   const openTicket = useCallback(
     async (ref: string) => {
@@ -543,13 +572,16 @@ function Desk(props: {
               setOpenRef(null);
               setThread(null);
             }}
-            className={`min-h-11 rounded-full border px-4 py-2 text-sm font-bold transition duration-150 ${
+            className={`inline-flex min-h-[48px] items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-bold transition duration-150 ${
               filter === value
                 ? "border-accent bg-accent text-on-accent"
                 : "border-line bg-surface text-cream hover:border-accent/60"
             }`}
           >
             {label}
+            {counts[value] ? (
+              <span className={`grid h-5 min-w-5 place-items-center rounded-full px-1 text-[11px] font-extrabold ${filter === value ? "bg-on-accent text-accent" : "bg-accent text-on-accent"}`}>{counts[value]}</span>
+            ) : null}
           </button>
         ))}
       </div>
@@ -565,7 +597,7 @@ function Desk(props: {
           className="input min-w-0 flex-1"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search ref, subject, customer, email, order…"
+          placeholder="Search name, email, subject, ref…"
           aria-label="Search tickets"
         />
         <button type="submit" className="btn-ghost shrink-0 px-4">
@@ -574,12 +606,14 @@ function Desk(props: {
       </form>
 
       <div className="mt-5 grid min-w-0 gap-5 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
-        <section className="min-w-0" aria-label="Tickets">
+        <section className={`min-w-0 ${openRef ? "hidden lg:block" : ""}`} aria-label="Tickets">
           {loading ? (
             <p className="text-muted">Loading tickets…</p>
           ) : tickets.length === 0 ? (
             <p className="card p-5 text-sm text-muted">
-              No tickets here. New customer tickets will appear in this list.
+{filter === "attention"
+                ? "All caught up — no ticket is waiting for a reply."
+                : "No tickets here. New customer tickets will appear in this list."}
             </p>
           ) : (
             <ul className="space-y-2">
@@ -588,28 +622,31 @@ function Desk(props: {
                   <button
                     type="button"
                     onClick={() => void openTicket(t.ref)}
-                    className={`card w-full min-w-0 p-4 text-left transition duration-150 hover:border-accent/60 ${
+                    className={`card min-h-[88px] w-full min-w-0 p-4 text-left transition duration-150 hover:border-accent/60 ${t.unreadForAgent ? "border-accent/60" : ""} ${
                       openRef === t.ref ? "border-accent" : ""
                     }`}
                   >
-                    <span className="flex min-w-0 flex-wrap items-center gap-2">
-                      <span className="font-mono text-sm font-extrabold text-cream">{t.ref}</span>
-                      <span
-                        className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-extrabold capitalize ${statusCls(t.status)}`}
-                      >
-                        {t.status}
+                    <span className="flex min-w-0 items-center gap-2">
+                      {t.unreadForAgent && <span aria-label="Unread" className="h-2.5 w-2.5 shrink-0 rounded-full bg-accent" />}
+                      <span className={`min-w-0 flex-1 truncate text-[15px] text-cream ${t.unreadForAgent ? "font-extrabold" : "font-bold"}`}>{t.customerName}</span>
+                      <span className="shrink-0 text-xs font-semibold text-muted">{relTime(t.lastMessageAt)}</span>
+                    </span>
+                    <span className="mt-1 block truncate font-semibold text-cream">{t.subject}</span>
+                    <span className="mt-0.5 block truncate text-sm text-muted">
+                      {t.lastPublicMessage
+                        ? `${t.lastPublicMessage.senderType === "customer" ? "" : "You: "}${t.lastPublicMessage.body}`
+                        : t.customerEmail}
+                    </span>
+                    <span className="mt-2 flex min-w-0 flex-wrap items-center gap-1.5">
+                      <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-extrabold ${statusCls(t.status)}`}>
+                        {STATUS_LABEL[t.status] ?? t.status}
                       </span>
                       {t.escalated && (
-                        <span className="inline-flex rounded-full border border-error/40 bg-error/10 px-2 py-0.5 text-[11px] font-extrabold text-error">
-                          Escalated
-                        </span>
+                        <span className="inline-flex rounded-full border border-error/40 bg-error/10 px-2 py-0.5 text-[11px] font-extrabold text-error">Escalated</span>
                       )}
-                      <span className="ml-auto text-xs text-muted">{fmtDate(t.lastMessageAt)}</span>
-                    </span>
-                    <span className="mt-1.5 block truncate font-bold text-cream">{t.subject}</span>
-                    <span className="mt-0.5 block truncate text-sm text-muted">
-                      {t.customerName} · {t.customerEmail}
-                      {t.assignedAgentId ? ` · ${t.assignedAgentId}` : " · unassigned"}
+                      <span className="text-[11px] font-semibold text-faint">
+                        {t.ref}{t.assignedAgentId ? ` · ${t.assignedAgentId}` : " · unassigned"}
+                      </span>
                     </span>
                   </button>
                 </li>
@@ -629,7 +666,9 @@ function Desk(props: {
             <p className="text-muted">Opening ticket…</p>
           ) : (
             <div className="space-y-4">
-              <div className="card min-w-0 p-5">
+              <button type="button" onClick={() => { setOpenRef(null); setThread(null); void loadInbox(); }}
+                className="btn-ghost min-h-[48px] px-4 py-2 lg:hidden">← Back to inbox</button>
+              <div className="card min-w-0 p-4 sm:p-5">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="min-w-0 break-words text-lg font-extrabold text-cream">
                     {thread.ticket.subject}
@@ -637,7 +676,7 @@ function Desk(props: {
                   <span
                     className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-extrabold capitalize ${statusCls(thread.ticket.status)}`}
                   >
-                    {thread.ticket.status}
+                    {STATUS_LABEL[thread.ticket.status] ?? thread.ticket.status}
                   </span>
                   {thread.ticket.escalated && (
                     <span className="inline-flex rounded-full border border-error/40 bg-error/10 px-2 py-0.5 text-[11px] font-extrabold text-error">
@@ -707,27 +746,18 @@ function Desk(props: {
                       </option>
                     ))}
                   </select>
-                  <select
-                    className="input min-h-11 w-auto py-2 capitalize"
-                    aria-label="Ticket status"
-                    value={thread.ticket.status}
-                    onChange={async (e) => {
-                      const data = await act(
-                        { action: "status", ticketRef: thread.ticket.ref, status: e.target.value },
-                        "Status updated."
-                      );
-                      if (data) {
-                        await openTicket(thread.ticket.ref);
-                        void loadInbox();
-                      }
-                    }}
-                  >
-                    {["new", "open", "waiting", "resolved"].map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
+                  <span className="flex flex-wrap gap-1.5" role="group" aria-label="Set status">
+                    {(["open", "waiting", "resolved"] as const).map((st) => (
+                      <button key={st} type="button" disabled={busy || thread.ticket.status === st}
+                        onClick={async () => {
+                          const data = await act({ action: "status", ticketRef: thread.ticket.ref, status: st }, `Marked ${STATUS_LABEL[st].toLowerCase()}.`);
+                          if (data) { await openTicket(thread.ticket.ref); void loadInbox(); }
+                        }}
+                        className={`min-h-[48px] rounded-full border px-3.5 py-2 text-[13px] font-bold transition duration-150 disabled:opacity-60 ${thread.ticket.status === st ? "border-accent bg-accent text-on-accent" : "border-line bg-surface text-cream hover:border-accent/60"}`}>
+                        {st === "waiting" ? "Waiting" : STATUS_LABEL[st]}
+                      </button>
                     ))}
-                  </select>
+                  </span>
                   <button
                     type="button"
                     className="btn-ghost min-h-11 px-4 py-2 text-error"
@@ -783,24 +813,15 @@ function Desk(props: {
                 </ul>
 
                 <div className="mt-5">
-                  <label className="mb-1.5 block text-sm font-bold text-cream" htmlFor="sup-canned">
-                    Canned reply
-                  </label>
-                  <select
-                    id="sup-canned"
-                    className="input"
-                    value=""
-                    onChange={(e) => {
-                      if (e.target.value) setReply(e.target.value);
-                    }}
-                  >
-                    <option value="">Pick a ready-made reply…</option>
-                    {CANNED.map((c) => (
-                      <option key={c} value={c}>
-                        {c.slice(0, 72)}…
-                      </option>
+                  <p className="mb-1.5 text-sm font-bold text-cream">Quick replies — tap to use:</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {CANNED.map((c, i) => (
+                      <button key={c} type="button" onClick={() => setReply(c)}
+                        className="min-h-[44px] rounded-full border border-line bg-surface px-3 py-2 text-left text-[12px] font-semibold text-cream transition duration-150 hover:border-accent/60">
+                        {["Ask for order ID", "Still processing", "Check email / order page", "Escalated to admin", "Resolved"][i]}
+                      </button>
                     ))}
-                  </select>
+                  </div>
                   <label className="mb-1.5 mt-4 block text-sm font-bold text-cream" htmlFor="sup-reply">
                     Reply / internal note
                   </label>
@@ -815,7 +836,7 @@ function Desk(props: {
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button
                       type="button"
-                      className="btn-primary min-h-11 px-5 py-2"
+                      className="btn-primary min-h-[52px] flex-1 px-5 py-3 sm:flex-none"
                       disabled={busy || !reply.trim()}
                       onClick={() => void sendReply(false)}
                     >
@@ -823,7 +844,7 @@ function Desk(props: {
                     </button>
                     <button
                       type="button"
-                      className="btn-ghost min-h-11 px-5 py-2"
+                      className="btn-ghost min-h-[52px] px-5 py-3"
                       disabled={busy || !reply.trim()}
                       onClick={() => void sendReply(true)}
                     >

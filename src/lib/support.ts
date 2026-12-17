@@ -65,9 +65,17 @@ export interface SupportTicket {
   status: TicketStatus;
   assignedAgentId: string | null;
   escalated: boolean;
+  customerLastReadAt: string | null;
+  agentLastReadAt: string | null;
   createdAt: string;
   updatedAt: string;
   lastMessageAt: string;
+}
+
+export interface SupportTicketSummary extends SupportTicket {
+  lastPublicMessage: { body: string; senderType: string; createdAt: string } | null;
+  unreadForCustomer: boolean;
+  unreadForAgent: boolean;
 }
 
 export interface SupportMessage {
@@ -156,6 +164,8 @@ const ticketRow = (r: any): SupportTicket => ({
   status: r.status,
   assignedAgentId: r.assigned_agent_id ?? null,
   escalated: r.escalated === true,
+  customerLastReadAt: r.customer_last_read_at ?? null,
+  agentLastReadAt: r.agent_last_read_at ?? null,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
   lastMessageAt: r.last_message_at ?? r.updated_at ?? r.created_at,
@@ -551,6 +561,8 @@ export async function createTicket(input: {
     status: "new" as TicketStatus,
     assignedAgentId: null,
     escalated: false,
+    customerLastReadAt: now,
+    agentLastReadAt: null,
     createdAt: now,
     updatedAt: now,
     lastMessageAt: now,
@@ -634,7 +646,7 @@ export async function listTickets(opts: {
   assignedAgentId?: string | null; // undefined = any, null = unassigned
   search?: string;
   limit?: number;
-} = {}): Promise<{ tickets: SupportTicket[]; setupPending: boolean }> {
+} = {}): Promise<{ tickets: SupportTicketSummary[]; setupPending: boolean }> {
   const limit = Math.min(200, Math.max(1, opts.limit ?? 100));
   const search = (opts.search ?? "").trim().toLowerCase();
   const matches = (t: SupportTicket) =>
@@ -646,7 +658,7 @@ export async function listTickets(opts: {
 
   if (!isSupabaseConfigured()) {
     return {
-      tickets: demo.tickets
+      tickets: await summarizeTickets(demo.tickets
         .filter(
           (t: SupportTicket) =>
             (!opts.status || t.status === opts.status) &&
@@ -654,7 +666,7 @@ export async function listTickets(opts: {
               t.assignedAgentId === opts.assignedAgentId) &&
             matches(t)
         )
-        .slice(0, limit),
+        .slice(0, limit)),
       setupPending: false,
     };
   }
@@ -670,7 +682,7 @@ export async function listTickets(opts: {
     else if (opts.assignedAgentId) q.assigned_agent_id = `eq.${opts.assignedAgentId}`;
     const rows = await sbSelect("support_tickets", q);
     return {
-      tickets: rows.map(ticketRow).filter(matches).slice(0, limit),
+      tickets: await summarizeTickets(rows.map(ticketRow).filter(matches).slice(0, limit)),
       setupPending: false,
     };
   } catch (e) {
@@ -719,11 +731,21 @@ async function patchTicket(
     return ticket;
   }
   try {
-    const rows = await sbUpdate(
-      "support_tickets",
-      { ref: `eq.${ref}` },
-      { ...patch, updated_at: now }
-    );
+    let rows;
+    try {
+      rows = await sbUpdate(
+        "support_tickets",
+        { ref: `eq.${ref}` },
+        { ...patch, updated_at: now }
+      );
+    } catch (e) {
+      // Read-receipt columns arrive with the updated support.sql;
+      // until it is re-run, retry without them so replies still work.
+      if (!/customer_last_read_at|agent_last_read_at/.test(String((e as Error)?.message ?? e))) throw e;
+      const { customer_last_read_at, agent_last_read_at, ...rest } = patch as any;
+      void customer_last_read_at; void agent_last_read_at;
+      rows = await sbUpdate("support_tickets", { ref: `eq.${ref}` }, { ...rest, updated_at: now });
+    }
     if (!rows[0]) throw new SupportError("Ticket not found.", 404);
     return ticketRow(rows[0]);
   } catch (e) {
@@ -781,18 +803,131 @@ export async function addMessage(input: {
     }
   }
 
+  // Read state: a public agent reply is unread for the customer
+  // (their read marker stays behind); a customer reply is unread
+  // for agents. Internal notes touch neither side's unread flag.
+  const readPatch: Record<string, unknown> = internal
+    ? { agent_last_read_at: now }
+    : input.senderType === "customer"
+      ? { customer_last_read_at: now }
+      : { agent_last_read_at: now };
+  const readDemo: Partial<SupportTicket> = internal
+    ? { agentLastReadAt: now }
+    : input.senderType === "customer"
+      ? { customerLastReadAt: now }
+      : { agentLastReadAt: now };
   const ticket = await patchTicket(
     input.ticket.ref,
     {
       last_message_at: now,
+      ...readPatch,
       ...(input.nextStatus ? { status: input.nextStatus } : {}),
     },
     {
       lastMessageAt: now,
+      ...readDemo,
       ...(input.nextStatus ? { status: input.nextStatus } : {}),
     }
   );
   return { ticket, message };
+}
+
+/** Attach last public message + unread flags; unread/new first. */
+export async function summarizeTickets(
+  tickets: SupportTicket[]
+): Promise<SupportTicketSummary[]> {
+  if (!tickets.length) return [];
+  const refs = new Set(tickets.map((t) => t.ref));
+  let messages: SupportMessage[] = [];
+  if (!isSupabaseConfigured()) {
+    messages = demo.messages.filter((m: SupportMessage) => refs.has(m.ticketRef) && !m.internal);
+  } else {
+    try {
+      const rows = await sbSelect("support_messages", {
+        select: "*",
+        ticket_ref: `in.(${[...refs].join(",")})`,
+        internal: "eq.false",
+        order: "created_at.desc",
+        limit: "500",
+      });
+      messages = rows.map(messageRow);
+    } catch { messages = []; }
+  }
+  const lastByRef = new Map<string, SupportMessage>();
+  for (const m of [...messages].sort((a, b) => b.createdAt.localeCompare(a.createdAt)))
+    if (!lastByRef.has(m.ticketRef)) lastByRef.set(m.ticketRef, m);
+  const summaries = tickets.map((t) => {
+    const last = lastByRef.get(t.ref) ?? null;
+    const unreadForCustomer = Boolean(
+      last && last.senderType !== "customer" &&
+      (!t.customerLastReadAt || last.createdAt > t.customerLastReadAt)
+    );
+    const unreadForAgent = Boolean(
+      t.status === "new" ||
+      (last && last.senderType === "customer" &&
+        (!t.agentLastReadAt || last.createdAt > t.agentLastReadAt))
+    );
+    return {
+      ...t,
+      lastPublicMessage: last
+        ? { body: last.body, senderType: last.senderType, createdAt: last.createdAt }
+        : null,
+      unreadForCustomer,
+      unreadForAgent,
+    };
+  });
+  const rank = (t: SupportTicketSummary) =>
+    t.unreadForAgent || t.unreadForCustomer ? 0 : t.status === "resolved" ? 2 : 1;
+  return summaries.sort(
+    (a, b) => rank(a) - rank(b) || b.lastMessageAt.localeCompare(a.lastMessageAt)
+  );
+}
+
+/** Own tickets for a signed-in customer: account id OR account email. */
+export async function listTicketsForCustomer(customer: {
+  id: string;
+  email: string;
+}): Promise<{ tickets: SupportTicketSummary[]; setupPending: boolean }> {
+  const email = customer.email.trim().toLowerCase();
+  if (!isSupabaseConfigured()) {
+    const mine = demo.tickets.filter(
+      (t: SupportTicket) => t.userId === customer.id || t.customerEmail === email
+    );
+    return { tickets: await summarizeTickets(mine), setupPending: false };
+  }
+  try {
+    const pattern = email.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+    const [byId, byEmail] = await Promise.all([
+      sbSelect("support_tickets", {
+        select: "*", user_id: `eq.${customer.id}`,
+        order: "last_message_at.desc", limit: "100",
+      }).catch(() => []),
+      sbSelect("support_tickets", {
+        select: "*", customer_email: `ilike.${pattern}`,
+        order: "last_message_at.desc", limit: "100",
+      }),
+    ]);
+    const seen = new Map<string, SupportTicket>();
+    for (const r of [...byId, ...byEmail]) { const t = ticketRow(r); seen.set(t.ref, t); }
+    return { tickets: await summarizeTickets([...seen.values()]), setupPending: false };
+  } catch (e) {
+    if (isSetupErr(e)) return { tickets: [], setupPending: true };
+    throw e;
+  }
+}
+
+export async function markTicketRead(
+  ref: string,
+  who: "customer" | "agent"
+): Promise<void> {
+  const now = new Date().toISOString();
+  try {
+    await patchTicket(
+      ref.trim().toUpperCase(),
+      who === "customer" ? { customer_last_read_at: now } : { agent_last_read_at: now },
+      who === "customer" ? { customerLastReadAt: now } : { agentLastReadAt: now }
+    );
+  } catch { /* read receipts never block reading the thread */ }
 }
 
 export async function setTicketStatus(

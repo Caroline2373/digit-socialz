@@ -51,6 +51,11 @@ create table if not exists public.support_tickets (
   updated_at timestamptz not null default now(),
   last_message_at timestamptz not null default now()
 );
+-- Unread/read receipts (added later; safe to re-run this file).
+alter table public.support_tickets
+  add column if not exists customer_last_read_at timestamptz,
+  add column if not exists agent_last_read_at timestamptz;
+
 create index if not exists support_tickets_status_idx
   on public.support_tickets (status, last_message_at desc);
 create index if not exists support_tickets_email_idx

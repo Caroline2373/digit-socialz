@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import BottomSheet from "./BottomSheet";
 import { ChatIcon, ChevronRightIcon, HeadsetIcon, ReceiptIcon } from "./icons";
@@ -19,6 +19,12 @@ export default function SupportLauncher() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    fetch("/api/account/support").then((r) => r.json()).then((w) => {
+      if (typeof w?.unreadCount === "number") setUnread(w.unreadCount);
+    }).catch(() => {});
+  }, [open]);
 
   async function track(e: React.FormEvent) {
     e.preventDefault();
@@ -53,20 +59,36 @@ export default function SupportLauncher() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label="Open support menu"
+        aria-label={unread > 0 ? `Open support menu, ${unread} unread replies` : "Open support menu"}
         aria-haspopup="dialog"
         className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-40 flex h-[52px] min-w-[52px] items-center justify-center gap-2 rounded-full bg-accent px-3.5 text-on-accent shadow-card transition duration-150 hover:bg-accent-strong active:scale-95 md:bottom-6 md:right-6"
       >
-        <HeadsetIcon className="h-6 w-6 shrink-0" />
+        <span className="relative shrink-0">
+          <HeadsetIcon className="h-6 w-6" />
+          {unread > 0 && (
+            <span className="absolute -right-2 -top-2 grid h-5 min-w-5 place-items-center rounded-full border-2 border-base bg-error px-0.5 text-[10px] font-extrabold text-white">{unread}</span>
+          )}
+        </span>
         <span className="hidden text-sm font-bold sm:inline">Support</span>
       </button>
 
       <BottomSheet open={open} onClose={() => setOpen(false)} title="Support">
         <p className="text-sm leading-relaxed text-muted">
-          Raise a complaint here on the website and our support team will
-          reply by email with a ticket reference you can follow.
+          Raise a complaint here on the website. Replies appear in your
+          account under My support, and by email.
         </p>
         <div className="mt-4 space-y-2.5">
+          <Link href="/account/support" onClick={() => setOpen(false)} className={row}>
+            <HeadsetIcon className="h-5 w-5 shrink-0 text-accent" />
+            <span className="min-w-0 flex-1">
+              My support tickets
+              <span className="block text-xs font-medium text-muted">
+                {unread > 0 ? `${unread} unread ${unread === 1 ? "reply" : "replies"} waiting` : "See replies and answer support"}
+              </span>
+            </span>
+            {unread > 0 && <span className="grid h-6 min-w-6 shrink-0 place-items-center rounded-full bg-accent px-1 text-xs font-extrabold text-on-accent">{unread}</span>}
+            <ChevronRightIcon className="h-4 w-4 shrink-0 text-faint" />
+          </Link>
           <Link href="/contact" onClick={() => setOpen(false)} className={row}>
             <HeadsetIcon className="h-5 w-5 shrink-0 text-accent" />
             <span className="min-w-0 flex-1">

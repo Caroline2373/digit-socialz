@@ -60,6 +60,7 @@ export default function Header() {
   const [moreOpen, setMoreOpen] = useState(false);
   const [name, setName] = useState<string | null>(null);
   const [balance, setBalance] = useState<number | null>(null);
+  const [supportUnread, setSupportUnread] = useState(0);
   const menuBtnRef = useRef<HTMLButtonElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const wasDrawerOpen = useRef(false);
@@ -84,6 +85,9 @@ export default function Header() {
           fetch("/api/wallet?limit=1").then((r) => r.json()).then((w) => {
             if (live && typeof w?.balanceNgn === "number") setBalance(w.balanceNgn);
           }).catch(() => {});
+          fetch("/api/account/support").then((r) => r.json()).then((w) => {
+            if (live && typeof w?.unreadCount === "number") setSupportUnread(w.unreadCount);
+          }).catch(() => {});
         }
       })
       .catch(() => {
@@ -92,6 +96,13 @@ export default function Header() {
     return () => {
       live = false;
     };
+  }, [pathname]);
+
+  useEffect(() => {
+    if (emailRef.current)
+      fetch("/api/account/support").then((r) => r.json()).then((w) => {
+        if (typeof w?.unreadCount === "number") setSupportUnread(w.unreadCount);
+      }).catch(() => {});
   }, [pathname]);
 
   useEffect(() => {
@@ -191,7 +202,7 @@ export default function Header() {
     { href: "/", label: "Home", icon: HomeIcon },
     { href: "/shop", label: "Shop", icon: GridIcon },
     { href: "/cart", label: "Bag", icon: BagIcon, badge: count },
-    { href: "/account", label: "Purchases", icon: ReceiptIcon },
+    { href: "/account", label: "Purchases", icon: ReceiptIcon, badge: supportUnread },
     { href: "/account/wallet", label: "Wallet", icon: WalletIcon },
   ];
 
@@ -454,6 +465,18 @@ export default function Header() {
                 </Link>
               ))}
               <Link
+                href="/account/support"
+                onClick={closeDrawer}
+                className="flex items-center gap-3 rounded-lg border border-transparent px-3.5 py-3 text-[15px] font-semibold text-muted transition duration-150 hover:bg-surface hover:text-cream"
+              >
+                <HeadsetIcon className="h-5 w-5 text-faint" />
+                <span className="min-w-0 flex-1 truncate">My support tickets</span>
+                {supportUnread > 0 && (
+                  <span className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-bold text-on-accent">{supportUnread}</span>
+                )}
+                <ChevronRightIcon className="h-4 w-4 text-faint" />
+              </Link>
+              <Link
                 href="/contact"
                 onClick={closeDrawer}
                 className="flex items-center gap-3 rounded-lg border border-transparent px-3.5 py-3 text-[15px] font-semibold text-muted transition duration-150 hover:bg-surface hover:text-cream"
@@ -533,7 +556,7 @@ export default function Header() {
           {[
             { href: "/services", label: "Data & airtime", icon: BoltIcon },
             { href: "/track", label: "Track an order", icon: PackageIcon },
-            { href: "/account", label: "Purchases", icon: ReceiptIcon },
+            { href: "/account", label: "Purchases", icon: ReceiptIcon, badge: supportUnread },
             { href: "/account/wallet", label: "Wallet", icon: WalletIcon },
             { href: "/cart", label: "My bag", icon: BagIcon },
           ].map(({ href, label, icon: Icon }) => (
@@ -544,6 +567,11 @@ export default function Header() {
         </div>
         <p className="section-label mt-6">Help &amp; settings</p>
         <div className="mt-3 space-y-2.5">
+          <Link href="/account/support" onClick={() => setMoreOpen(false)} className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3.5 text-sm font-semibold text-cream">
+            <HeadsetIcon className="h-5 w-5 text-accent" />
+            <span className="min-w-0 flex-1">My support tickets</span>
+            {supportUnread > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-bold text-on-accent">{supportUnread}</span>}
+          </Link>
           <Link href="/contact" onClick={() => setMoreOpen(false)} className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3.5 text-sm font-semibold text-cream">
             <HeadsetIcon className="h-5 w-5 text-accent" /> Support — raise a ticket
           </Link>

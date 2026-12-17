@@ -4,6 +4,7 @@ import {
   getTicket,
   listMessages,
   logSupportAudit,
+  markTicketRead,
   SupportError,
   verifyTicketToken,
 } from "@/lib/support";
@@ -38,6 +39,7 @@ export async function GET(
     if (!ticket)
       return NextResponse.json({ error: "Ticket not found." }, { status: 404 });
     const messages = await listMessages(ticket.ref, { includeInternal: false });
+    await markTicketRead(ticket.ref, "customer");
     return NextResponse.json({
       ticket: {
         ref: ticket.ref,
