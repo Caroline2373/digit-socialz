@@ -138,7 +138,7 @@ export default function SupportAdmin() {
         throw new Error(data.error || "Telegram connect failed. Try again.");
       setTgConfigured(true);
       setTgNotice(
-        "Telegram bot connected. Support agents can now link Telegram from My settings in the support desk."
+        "Telegram bot connected and command menu published. Agents can type / in Telegram to see all commands, and link from My settings in the support desk."
       );
     } catch (err) {
       setTgError(
@@ -169,7 +169,7 @@ export default function SupportAdmin() {
         <h3 className="font-extrabold text-cream">Telegram support bot</h3>
         <p className="mt-1 break-words text-sm leading-relaxed text-muted">
           {tgConfigured
-            ? `@${tgUsername} token is saved. Tap Connect to register the webhook with Telegram — do this once after adding the token, and again only if the token ever changes.`
+            ? `@${tgUsername} token is saved. Tap Connect to register the webhook and publish the / command menu with Telegram — do this once after adding the token, and again only if the token ever changes.`
             : `Not connected yet. Add the TELEGRAM_BOT_TOKEN secret in Cloudflare — that is the only Telegram value needed — wait for the deploy to finish, then come back here and tap Connect.`}
         </p>
         {tgError && (

@@ -470,7 +470,10 @@ active, Telegram-linked agent: fewest open tickets first, then fewest
 assignments in the last 7 days, then fewest all-time, then longest since
 last assignment. Only the assigned agent is notified. Agents toggle
 availability in the desk or with Telegram `/online` / `/offline`
-(`/status` checks); offline agents receive no new tickets and admin sees
+(`/status` checks). Typing `/` in the bot lists every command
+(setMyCommands, registered on admin Connect and refreshed on bot
+interaction): `/start /online /offline /status /tickets /reply
+/claim /resolve /desk /help`; offline agents receive no new tickets and admin sees
 online/offline, workload (open, assigned 7d/total, resolved 7d/total,
 replies, last assigned) and offline count/time in the Support workload
 report. Customer replies go to the assigned agent; if they are offline,

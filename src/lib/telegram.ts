@@ -33,6 +33,9 @@ import { SITE_NAME } from "./data";
  *
  * Graceful off: with no token the desk shows "not set up yet",
  * notifications are skipped, and the webhook answers 503.
+ * The "/" command menu (setMyCommands) + bot descriptions are
+ * (re)registered on admin Connect and on bot interaction, so
+ * typing "/" in Telegram lists every agent command.
  * Ticket creation/replies NEVER block on Telegram.
  *
  * Messages carry ticket ref/customer/subject/preview only — never
@@ -94,6 +97,107 @@ const g = globalThis as any;
 export const telegramOutbox: any[] = (g.__telegramOutbox ??= []);
 
 /**
+ * Commands shown when an agent types "/" in Telegram.
+ * Registered with Telegram via setMyCommands (see
+ * registerTelegramBotProfile). Every command listed here has a
+ * handler in /api/telegram/webhook — keep the two in sync.
+ * Claim/Resolve/Escalate also remain inline buttons under each
+ * ticket notification; the commands are the typed equivalents
+ * (escalate stays button-only so it cannot fire by accident).
+ */
+export const TELEGRAM_BOT_COMMANDS = [
+  { command: "start", description: "Link or check your support account" },
+  { command: "online", description: "Go online and receive new tickets" },
+  { command: "offline", description: "Go offline and pause new tickets" },
+  { command: "status", description: "Check your availability and Support ID" },
+  { command: "tickets", description: "See your open assigned tickets" },
+  { command: "reply", description: "Reply: /reply TKT-XXXXXX your message" },
+  { command: "claim", description: "Claim a ticket: /claim TKT-XXXXXX" },
+  { command: "resolve", description: "Resolve a ticket: /resolve TKT-XXXXXX" },
+  { command: "desk", description: "Open the support desk" },
+  { command: "help", description: "Show how to use this bot" },
+] as const;
+
+export const TELEGRAM_BOT_DESCRIPTION =
+  "Digit Socialz support agents only. Link your Telegram from the support desk (My settings), then new tickets and customer replies arrive here. Reply to a ticket message and your answer goes straight to the customer. Type / to see all commands.";
+export const TELEGRAM_BOT_SHORT_DESCRIPTION =
+  "Digit Socialz support desk for linked agents. Type / for commands.";
+
+async function callTelegramBotApi(
+  method: string,
+  payload: Record<string, unknown>
+): Promise<boolean> {
+  const token = telegramBotToken();
+  if (!token) return false;
+  if (cleanEnv(process.env.TELEGRAM_MOCK) === "true") {
+    telegramOutbox.push({ [method]: payload });
+    console.info(`[telegram mock] ${method}`, JSON.stringify(payload));
+    return true;
+  }
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(10_000),
+    });
+    const data = (await res.json().catch(() => ({}))) as any;
+    if (!res.ok || data?.ok !== true) {
+      console.error(`[telegram] ${method} failed`, res.status);
+      return false;
+    }
+    return true;
+  } catch (e) {
+    console.error(
+      `[telegram] ${method} error:`,
+      e instanceof Error ? e.name : "unknown"
+    );
+    return false;
+  }
+}
+
+let botProfileRegisteredAt = 0;
+let botProfileRegistration: Promise<boolean> | null = null;
+
+/**
+ * Register the "/" command menu + bot descriptions with
+ * Telegram. Idempotent and throttled per isolate (at most once
+ * an hour unless forced), so it is safe to call on admin
+ * Connect, on agent linking and on any bot interaction — the
+ * first such trigger after a deploy publishes the menu.
+ * Never throws; with no token it is a graceful no-op.
+ */
+export async function registerTelegramBotProfile(
+  force = false
+): Promise<boolean> {
+  if (!telegramConfigured()) return false;
+  const now = Date.now();
+  if (!force && now - botProfileRegisteredAt < 60 * 60_000) return true;
+  if (botProfileRegistration) return botProfileRegistration;
+  botProfileRegistration = (async () => {
+    const results = await Promise.all([
+      callTelegramBotApi("setMyCommands", {
+        commands: TELEGRAM_BOT_COMMANDS.map((c) => ({ ...c })),
+      }),
+      callTelegramBotApi("setMyDescription", {
+        description: TELEGRAM_BOT_DESCRIPTION,
+      }),
+      callTelegramBotApi("setMyShortDescription", {
+        short_description: TELEGRAM_BOT_SHORT_DESCRIPTION,
+      }),
+    ]);
+    const ok = results.every(Boolean);
+    if (ok) botProfileRegisteredAt = Date.now();
+    return ok;
+  })();
+  try {
+    return await botProfileRegistration;
+  } finally {
+    botProfileRegistration = null;
+  }
+}
+
+/**
  * Register the webhook with Telegram (admin "Connect Telegram
  * bot" button). Origin: NEXT_PUBLIC_SITE_URL when set, else the
  * live store domain — so the owner's whole setup is: add the
@@ -140,6 +244,7 @@ export async function connectTelegramWebhook(): Promise<{
   if (cleanEnv(process.env.TELEGRAM_MOCK) === "true") {
     // Demo/local mock: capture the target only, never the secret.
     telegramOutbox.push({ setWebhook: { url: webhookUrl } });
+    await registerTelegramBotProfile(true);
     return { ok: true, status: 200 };
   }
   try {
@@ -188,6 +293,11 @@ export async function connectTelegramWebhook(): Promise<{
           "Telegram did not accept the webhook. Wait a minute and tap Connect again.",
       };
     }
+    // Publish the "/" command menu + descriptions too. A
+    // profile failure must not undo a working webhook, so the
+    // result is logged inside and Connect still succeeds; the
+    // next bot interaction retries registration.
+    await registerTelegramBotProfile(true);
     return { ok: true, status: 200 };
   } catch (e) {
     console.error(
@@ -224,6 +334,8 @@ export async function sendTelegramMessage(input: {
     // Demo/local mock: capture instead of sending (no real bot).
     const messageId = telegramOutbox.length + 1000;
     telegramOutbox.push({ ...payload, message_id: messageId });
+    if (cleanEnv(process.env.TELEGRAM_MOCK) === "true")
+      console.info("[telegram mock] sendMessage", JSON.stringify(payload));
     return { ok: true, messageId };
   }
   try {

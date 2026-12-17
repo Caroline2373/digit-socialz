@@ -16,6 +16,7 @@ import {
 } from "@/lib/support";
 import { generateTotpSecret, otpauthUrl, verifyTotpCode } from "@/lib/totp";
 import {
+  registerTelegramBotProfile,
   telegramBotUsername,
   telegramConfigured,
   telegramLinkUrl,
@@ -156,6 +157,9 @@ export async function PATCH(req: Request) {
           { error: "Telegram is not set up yet. Ask admin to finish the bot setup." },
           { status: 503 }
         );
+      // Publish/refresh the "/" command menu before the agent
+      // opens the bot (throttled; never blocks linking).
+      void registerTelegramBotProfile().catch(() => {});
       const { code, expiresAt } = await generateTelegramLinkCode(agent);
       return NextResponse.json({
         ok: true,
