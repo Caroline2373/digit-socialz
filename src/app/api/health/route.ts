@@ -6,6 +6,7 @@ import { turnstileConfigured } from "@/lib/turnstile";
 import { isTotpConfigured } from "@/lib/totp";
 import { clubkonnectConfigured, vtyieldConfigured } from "@/lib/vtu";
 import { supportReady } from "@/lib/support";
+import { telegramConfigured } from "@/lib/telegram";
 
 export const dynamic = "force-dynamic";
 
@@ -160,16 +161,19 @@ export async function GET() {
       vtyieldConfigured: vtyieldConfigured(),
       vtuReady,
       supportReady: supportReadyValue,
+      // Boolean only — bot token/webhook secret never reported.
+      telegramConfigured: telegramConfigured(),
       // Deploy marker: 2 = exact Nellobyte routes (orders/airtime etc),
       // 3 = pending requery, 4 = MTN non-SME preference,
       // 5 = background + auto-poll status resolution,
       // 6 = Vtyield MTN data provider.
       // If absent live, Cloudflare has not deployed that commit yet.
       vtuRouteVersion: 6,
+      // 4 = Telegram support bot (one bot, agents self-link).
       // 1 = customer support system (agents SUP-IDs, /ds-support
       // desk, tickets from /contact). supportReady false until
       // supabase/support.sql is run.
-      supportVersion: 3,
+      supportVersion: 4,
     },
     { headers: { "Cache-Control": "no-store" } }
   );

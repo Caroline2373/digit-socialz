@@ -19,6 +19,8 @@ interface Agent {
   active: boolean;
   mustChangePassword: boolean;
   totpEnabled: boolean;
+  telegramLinked?: boolean;
+  telegramUsername?: string | null;
 }
 interface Ticket {
   ref: string;
@@ -1029,6 +1031,15 @@ function AgentSettings({
   const [otpauth, setOtpauth] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
+  const [tgConfigured, setTgConfigured] = useState<boolean | null>(null);
+  const [tgLink, setTgLink] = useState("");
+  const [tgCode, setTgCode] = useState("");
+
+  useEffect(() => {
+    void api("/api/support/auth")
+      .then((d) => setTgConfigured(Boolean(d.telegram?.configured)))
+      .catch(() => setTgConfigured(false));
+  }, []);
 
   async function run(fn: () => Promise<void>) {
     if (busy) return;
@@ -1050,6 +1061,88 @@ function AgentSettings({
       <p className="mt-1 text-sm text-muted">
         {agent.id} · {agent.name} · {agent.email}
       </p>
+      <div className="mt-4 border-t border-line pt-4">
+        <h3 className="text-sm font-extrabold text-cream">
+          Telegram {agent.telegramLinked ? "(linked)" : "(not linked)"}
+        </h3>
+        <p className="mt-1 text-sm leading-relaxed text-muted">
+          Link your own Telegram and new tickets arrive there. Reply to a
+          ticket message in Telegram and your answer goes straight to the
+          customer — no need to open this desk.
+        </p>
+        {tgConfigured === false && (
+          <p className="mt-2 text-sm text-pending">
+            Telegram is not set up yet. Ask admin to finish the bot setup.
+          </p>
+        )}
+        {agent.telegramLinked ? (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="text-sm font-bold text-success">
+              Linked{agent.telegramUsername ? ` as @${agent.telegramUsername}` : ""} to {agent.id}
+            </span>
+            <button
+              type="button"
+              className="btn-ghost min-h-11 px-4 py-2 text-error"
+              disabled={busy}
+              onClick={() =>
+                run(async () => {
+                  const data = await api("/api/support/auth", {
+                    method: "PATCH",
+                    body: JSON.stringify({ action: "telegram-unlink" }),
+                  });
+                  setAgent(data.agent);
+                  setTgLink("");
+                  setTgCode("");
+                  setNotice("Telegram unlinked. Ticket messages will stop.");
+                })
+              }
+            >
+              Unlink Telegram
+            </button>
+          </div>
+        ) : tgConfigured ? (
+          <div className="mt-3 space-y-3">
+            {!tgLink ? (
+              <button
+                type="button"
+                className="btn-primary min-h-11 px-5 py-2"
+                disabled={busy}
+                onClick={() =>
+                  run(async () => {
+                    const data = await api("/api/support/auth", {
+                      method: "PATCH",
+                      body: JSON.stringify({ action: "telegram-link-code" }),
+                    });
+                    setTgLink(data.linkUrl);
+                    setTgCode(data.code);
+                  })
+                }
+              >
+                Link Telegram
+              </button>
+            ) : (
+              <>
+                <a
+                  href={tgLink}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn-primary inline-flex min-h-11 items-center px-5 py-2"
+                >
+                  Open Telegram and press Start
+                </a>
+                <p className="text-sm leading-relaxed text-muted">
+                  One-time code (15 minutes):{" "}
+                  <span className="break-all font-mono font-bold text-cream">{tgCode}</span>
+                  <br />
+                  After pressing Start, close and reopen My settings to see
+                  “linked”. If the link does not open, message the bot{" "}
+                  <span className="font-mono font-bold text-cream">/start {tgCode}</span>
+                </p>
+              </>
+            )}
+          </div>
+        ) : null}
+      </div>
       <div className="mt-4 border-t border-line pt-4">
         <h3 className="text-sm font-extrabold text-cream">
           Two-factor authentication {agent.totpEnabled ? "(on)" : "(off)"}

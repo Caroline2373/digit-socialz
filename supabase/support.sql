@@ -100,3 +100,36 @@ revoke all on public.support_agents, public.support_tickets,
 grant all on public.support_agents, public.support_tickets,
   public.support_messages, public.support_audit to service_role;
 grant usage, select on sequence public.support_agent_seq to service_role;
+
+-- ============================================================
+-- Telegram support bot (added later; safe to re-run this file).
+-- One bot, many agents: each agent self-links their Telegram
+-- from the support desk with a one-time code. Bot notification
+-- messages are mapped to tickets so replying to a notification
+-- in Telegram posts the reply onto that ticket.
+-- ============================================================
+alter table public.support_agents
+  add column if not exists telegram_chat_id text,
+  add column if not exists telegram_username text,
+  add column if not exists telegram_link_code text,
+  add column if not exists telegram_link_code_expires_at timestamptz;
+create unique index if not exists support_agents_telegram_chat_idx
+  on public.support_agents (telegram_chat_id)
+  where telegram_chat_id is not null;
+create unique index if not exists support_agents_telegram_link_code_idx
+  on public.support_agents (telegram_link_code)
+  where telegram_link_code is not null;
+
+create table if not exists public.support_telegram_messages (
+  chat_id text not null,
+  message_id bigint not null,
+  ticket_ref text not null references public.support_tickets(ref) on delete cascade,
+  agent_id text not null,
+  created_at timestamptz not null default now(),
+  primary key (chat_id, message_id)
+);
+create index if not exists support_telegram_messages_ticket_idx
+  on public.support_telegram_messages (ticket_ref, created_at desc);
+alter table public.support_telegram_messages enable row level security;
+revoke all on public.support_telegram_messages from anon, authenticated;
+grant all on public.support_telegram_messages to service_role;

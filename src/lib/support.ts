@@ -44,14 +44,19 @@ export interface SupportAgent {
   active: boolean;
   mustChangePassword: boolean;
   totpEnabled: boolean;
+  telegramLinked: boolean;
+  telegramUsername: string | null;
   lastLoginAt: string | null;
   createdAt: string;
 }
 
-interface AgentRecord extends SupportAgent {
+export interface AgentRecord extends SupportAgent {
   passwordHash: string;
   passwordSalt: string;
   totpSecret: string | null;
+  telegramChatId: string | null;
+  telegramLinkCode: string | null;
+  telegramLinkCodeExpiresAt: string | null;
 }
 
 export interface SupportTicket {
@@ -113,6 +118,7 @@ const demo = (g.__supportDb ??= {
   tickets: [] as SupportTicket[],
   messages: [] as SupportMessage[],
   audit: [] as any[],
+  telegramMessages: [] as { chatId: string; messageId: number; ticketRef: string; agentId: string; createdAt: string }[],
   nextAgent: 1,
 });
 
@@ -139,9 +145,14 @@ const agentRow = (r: any): AgentRecord => ({
   totpEnabled: Boolean(r.totp_secret),
   lastLoginAt: r.last_login_at ?? null,
   createdAt: r.created_at,
+  telegramLinked: Boolean(r.telegram_chat_id),
+  telegramUsername: r.telegram_username ?? null,
   passwordHash: r.password_hash,
   passwordSalt: r.password_salt,
   totpSecret: r.totp_secret ?? null,
+  telegramChatId: r.telegram_chat_id != null ? String(r.telegram_chat_id) : null,
+  telegramLinkCode: r.telegram_link_code ?? null,
+  telegramLinkCodeExpiresAt: r.telegram_link_code_expires_at ?? null,
 });
 export const publicAgent = (a: AgentRecord): SupportAgent => ({
   id: a.id,
@@ -150,6 +161,8 @@ export const publicAgent = (a: AgentRecord): SupportAgent => ({
   active: a.active,
   mustChangePassword: a.mustChangePassword,
   totpEnabled: a.totpEnabled,
+  telegramLinked: a.telegramLinked,
+  telegramUsername: a.telegramUsername,
   lastLoginAt: a.lastLoginAt,
   createdAt: a.createdAt,
 });
@@ -291,6 +304,11 @@ export async function createAgent(input: {
       active: true,
       mustChangePassword: true,
       totpEnabled: false,
+      telegramLinked: false,
+      telegramUsername: null,
+      telegramChatId: null,
+      telegramLinkCode: null,
+      telegramLinkCodeExpiresAt: null,
       lastLoginAt: null,
       createdAt: new Date().toISOString(),
       passwordHash: hash,
@@ -345,6 +363,8 @@ async function patchAgent(
     return agentRow(rows[0]);
   } catch (e) {
     if (e instanceof SupportError) throw e;
+    if (/telegram_|support_telegram/.test(String((e as Error)?.message ?? e)))
+      throw new SupportError("Telegram support needs the updated supabase/support.sql run once in Supabase.", 503);
     if (isSetupErr(e)) throw setupError();
     throw e;
   }
@@ -971,6 +991,206 @@ export async function escalateTicket(ref: string): Promise<SupportTicket> {
     { escalated: true, status: "open" },
     { escalated: true, status: "open" }
   );
+}
+
+
+/* ---------------- Telegram linking ----------------
+ * One bot, many agents. Each agent self-links from the desk:
+ * a one-time code (15 min) is opened as t.me/<bot>?start=<code>;
+ * the webhook exchanges it for that agent's Telegram chat id.
+ * Deactivated agents are blocked everywhere below.
+ */
+export const TELEGRAM_LINK_CODE_TTL_MS = 15 * 60_000;
+
+export async function generateTelegramLinkCode(
+  record: AgentRecord
+): Promise<{ code: string; expiresAt: string }> {
+  if (!record.active) throw new SupportError("This Support ID is deactivated.", 403);
+  const code = `link_${randomHex(12)}`;
+  const expiresAt = new Date(Date.now() + TELEGRAM_LINK_CODE_TTL_MS).toISOString();
+  await patchAgent(
+    record.id,
+    { telegram_link_code: code, telegram_link_code_expires_at: expiresAt },
+    { telegramLinkCode: code, telegramLinkCodeExpiresAt: expiresAt }
+  );
+  await logSupportAudit(record.id, "telegram_link_code_created");
+  return { code, expiresAt };
+}
+
+export async function unlinkTelegram(record: AgentRecord): Promise<SupportAgent> {
+  const updated = await patchAgent(
+    record.id,
+    {
+      telegram_chat_id: null,
+      telegram_username: null,
+      telegram_link_code: null,
+      telegram_link_code_expires_at: null,
+    },
+    {
+      telegramChatId: null,
+      telegramUsername: null,
+      telegramLinked: false,
+      telegramLinkCode: null,
+      telegramLinkCodeExpiresAt: null,
+    }
+  );
+  await logSupportAudit(record.id, "telegram_unlinked");
+  return publicAgent(updated);
+}
+
+async function findAgentByField(
+  field: string,
+  value: string,
+  demoPick: (a: AgentRecord) => string | null
+): Promise<AgentRecord | null> {
+  if (!isSupabaseConfigured())
+    return demo.agents.find((a: AgentRecord) => demoPick(a) === value) ?? null;
+  try {
+    const rows = await sbSelect("support_agents", {
+      select: "*",
+      [field]: `eq.${value}`,
+      limit: "1",
+    });
+    return rows[0] ? agentRow(rows[0]) : null;
+  } catch (e) {
+    if (/telegram_/.test(String((e as Error)?.message ?? e))) return null;
+    if (isSetupErr(e)) throw setupError();
+    throw e;
+  }
+}
+
+export const findAgentByTelegramChat = (chatId: string) =>
+  findAgentByField("telegram_chat_id", chatId, (a) => a.telegramChatId);
+
+/** Exchange a one-time link code for a Telegram chat. Single use. */
+export async function linkTelegramByCode(input: {
+  code: string;
+  chatId: string;
+  username?: string | null;
+}): Promise<AgentRecord> {
+  const code = input.code.trim();
+  if (!/^link_[a-f0-9]{24}$/.test(code))
+    throw new SupportError("That link code is not valid. Generate a fresh one in My settings.", 400);
+  const record = await findAgentByField(
+    "telegram_link_code",
+    code,
+    (a) => a.telegramLinkCode
+  );
+  if (!record)
+    throw new SupportError("That link code is not valid or was already used. Generate a fresh one in My settings.", 400);
+  if (!record.active)
+    throw new SupportError("This Support ID is deactivated, so Telegram cannot be linked.", 403);
+  if (
+    !record.telegramLinkCodeExpiresAt ||
+    new Date(record.telegramLinkCodeExpiresAt).getTime() < Date.now()
+  )
+    throw new SupportError("That link code has expired. Generate a fresh one in My settings.", 400);
+  const other = await findAgentByTelegramChat(input.chatId);
+  if (other && other.id !== record.id)
+    throw new SupportError(
+      `This Telegram is already linked to ${other.id}. Unlink it there first.`,
+      409
+    );
+  const username = (input.username ?? "").replace(/^@/, "").slice(0, 64) || null;
+  try {
+    const updated = await patchAgent(
+      record.id,
+      {
+        telegram_chat_id: input.chatId,
+        telegram_username: username,
+        telegram_link_code: null,
+        telegram_link_code_expires_at: null,
+      },
+      {
+        telegramChatId: input.chatId,
+        telegramUsername: username,
+        telegramLinked: true,
+        telegramLinkCode: null,
+        telegramLinkCodeExpiresAt: null,
+      }
+    );
+    await logSupportAudit(record.id, "telegram_linked", "", username ? `@${username}` : "");
+    return updated;
+  } catch (e) {
+    if (/duplicate|unique/i.test(String((e as Error)?.message ?? e)))
+      throw new SupportError("This Telegram is already linked to another Support ID. Unlink it there first.", 409);
+    throw e;
+  }
+}
+
+/** Active agents who can receive Telegram notifications. */
+export async function listTelegramLinkedAgents(): Promise<AgentRecord[]> {
+  if (!isSupabaseConfigured())
+    return demo.agents.filter((a: AgentRecord) => a.active && a.telegramChatId);
+  try {
+    const rows = await sbSelect("support_agents", {
+      select: "*",
+      active: "eq.true",
+      telegram_chat_id: "not.is.null",
+      order: "created_at.asc",
+    });
+    return rows.map(agentRow).filter((a) => a.active && a.telegramChatId);
+  } catch {
+    return []; // columns not added yet / setup pending: notify nobody
+  }
+}
+
+/* Bot message -> ticket mapping, so an agent replying to a bot
+ * notification in Telegram lands on the right ticket. */
+export async function recordTelegramMessage(input: {
+  chatId: string;
+  messageId: number;
+  ticketRef: string;
+  agentId: string;
+}): Promise<void> {
+  const entry = { ...input, createdAt: new Date().toISOString() };
+  if (!isSupabaseConfigured()) {
+    demo.telegramMessages = demo.telegramMessages.filter(
+      (m: any) => !(m.chatId === input.chatId && m.messageId === input.messageId)
+    );
+    demo.telegramMessages.push(entry);
+    return;
+  }
+  try {
+    await sbInsert(
+      "support_telegram_messages",
+      [{
+        chat_id: input.chatId,
+        message_id: input.messageId,
+        ticket_ref: input.ticketRef,
+        agent_id: input.agentId,
+      }],
+      { on_conflict: "chat_id,message_id" },
+      "resolution=merge-duplicates,return=minimal"
+    );
+  } catch {
+    /* mapping is best-effort; reply routing falls back to commands */
+  }
+}
+
+export async function findTelegramMessage(
+  chatId: string,
+  messageId: number
+): Promise<{ ticketRef: string; agentId: string } | null> {
+  if (!isSupabaseConfigured()) {
+    const m = demo.telegramMessages.find(
+      (x: any) => x.chatId === chatId && x.messageId === messageId
+    );
+    return m ? { ticketRef: m.ticketRef, agentId: m.agentId } : null;
+  }
+  try {
+    const rows = await sbSelect("support_telegram_messages", {
+      select: "*",
+      chat_id: `eq.${chatId}`,
+      message_id: `eq.${messageId}`,
+      limit: "1",
+    });
+    return rows[0]
+      ? { ticketRef: rows[0].ticket_ref, agentId: rows[0].agent_id }
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 /* ---------------- customer ticket link token ----------------

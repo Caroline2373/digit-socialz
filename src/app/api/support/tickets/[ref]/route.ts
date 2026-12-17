@@ -9,6 +9,7 @@ import {
   verifyTicketToken,
 } from "@/lib/support";
 import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
+import { notifyTelegramTicket } from "@/lib/telegram";
 
 export const dynamic = "force-dynamic";
 
@@ -91,6 +92,7 @@ export async function POST(
       nextStatus: "open",
     });
     await logSupportAudit("customer", "ticket_customer_reply", ticket.ref);
+    await notifyTelegramTicket({ ticket: result.ticket, kind: "customer-reply", preview: message, origin: new URL(req.url).origin });
     return NextResponse.json({
       ok: true,
       status: result.ticket.status,

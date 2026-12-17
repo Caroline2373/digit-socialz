@@ -9,6 +9,7 @@ import { getCurrentCustomer, isValidEmail, normalizeEmail } from "@/lib/customer
 import { turnstileConfigured, verifyTurnstile } from "@/lib/turnstile";
 import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
 import { sendPlainEmail } from "@/lib/notify";
+import { notifyTelegramTicket } from "@/lib/telegram";
 import { SITE_NAME, WHATSAPP_DISPLAY } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
@@ -88,6 +89,8 @@ export async function POST(req: Request) {
 
     const origin = new URL(req.url).origin;
     const url = await ticketUrl(origin, ticket);
+    // Telegram to linked agents; failures never block the ticket.
+    await notifyTelegramTicket({ ticket, kind: "new", preview: message, origin });
     void sendPlainEmail({
       to: ticket.customerEmail,
       name: ticket.customerName,

@@ -1,17 +1,24 @@
 import { NextResponse } from "next/server";
 import {
   changeAgentPassword,
+  generateTelegramLinkCode,
   getCurrentAgent,
   logSupportAudit,
   loginAgent,
   publicAgent,
   setAgentTotp,
+  unlinkTelegram,
   SUPPORT_COOKIE,
   supportCookieOptions,
   supportCookieValue,
   SupportError,
 } from "@/lib/support";
 import { generateTotpSecret, otpauthUrl, verifyTotpCode } from "@/lib/totp";
+import {
+  telegramBotUsername,
+  telegramConfigured,
+  telegramLinkUrl,
+} from "@/lib/telegram";
 import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +35,13 @@ export const dynamic = "force-dynamic";
  */
 export async function GET() {
   const agent = await getCurrentAgent();
-  return NextResponse.json({ agent: agent ? publicAgent(agent) : null });
+  return NextResponse.json({
+    agent: agent ? publicAgent(agent) : null,
+    telegram: {
+      configured: telegramConfigured(),
+      username: telegramBotUsername() || null,
+    },
+  });
 }
 
 export async function POST(req: Request) {
@@ -135,6 +148,25 @@ export async function PATCH(req: Request) {
         );
       const updated = await setAgentTotp(agent, null);
       return NextResponse.json({ ok: true, agent: publicAgent(updated) });
+    }
+    if (action === "telegram-link-code") {
+      if (!telegramConfigured())
+        return NextResponse.json(
+          { error: "Telegram is not set up yet. Ask admin to finish the bot setup." },
+          { status: 503 }
+        );
+      const { code, expiresAt } = await generateTelegramLinkCode(agent);
+      return NextResponse.json({
+        ok: true,
+        code,
+        expiresAt,
+        linkUrl: telegramLinkUrl(code),
+        username: telegramBotUsername(),
+      });
+    }
+    if (action === "telegram-unlink") {
+      const updated = await unlinkTelegram(agent);
+      return NextResponse.json({ ok: true, agent: updated });
     }
     return NextResponse.json({ error: "Unknown action." }, { status: 400 });
   } catch (e) {

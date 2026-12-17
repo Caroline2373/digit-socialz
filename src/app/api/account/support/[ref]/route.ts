@@ -4,6 +4,7 @@ import {
   addMessage, getTicket, listMessages, logSupportAudit, markTicketRead, SupportError,
 } from "@/lib/support";
 import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
+import { notifyTelegramTicket } from "@/lib/telegram";
 
 export const dynamic = "force-dynamic";
 
@@ -61,6 +62,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ ref: st
       body: message, internal: false, nextStatus: "open",
     });
     await logSupportAudit("customer", "ticket_customer_reply", ticket.ref);
+    await notifyTelegramTicket({ ticket: result.ticket, kind: "customer-reply", preview: message, origin: new URL(req.url).origin });
     return NextResponse.json({
       ok: true, status: result.ticket.status,
       message: {
