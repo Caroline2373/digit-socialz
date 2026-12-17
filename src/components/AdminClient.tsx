@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Product } from "@/lib/types";
+import { LogoLockup } from "./LogoMark";
 
 /* Turnstile widget for admin login (action "admin-login").
    Same explicit-render lifecycle as the sign-up widget: parent
@@ -76,7 +77,13 @@ export function AdminLogin({
   const [error, setError] = useState("");
   const router = useRouter();
   return (
-    <div className="mx-auto max-w-md py-16">
+    <div className="mx-auto w-full min-w-0 max-w-md py-10 sm:py-16">
+      <div className="mb-6 flex items-center justify-center gap-3">
+        <LogoLockup markClassName="h-8 w-[43px]" textClassName="text-[24px]" />
+        <span className="rounded-full border border-line px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-muted">
+          Admin
+        </span>
+      </div>
       <form
         className="card space-y-4 p-6 sm:p-8"
         onSubmit={async (e) => {

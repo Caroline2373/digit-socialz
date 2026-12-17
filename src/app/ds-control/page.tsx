@@ -68,15 +68,20 @@ export default async function AdminPage({
   const orders = ordersPage.slice(0, ordersLimit);
 
   return (
-    <div className="py-10">
-      <p className="eyebrow">Admin</p>
-      <div className="mt-1.5 flex min-w-0 items-center justify-between gap-3">
-        <h1 className="flex min-w-0 items-center gap-3 text-[28px] font-extrabold tracking-tight text-cream sm:text-3xl">
-          <LogoLockup markClassName="h-8 w-[43px]" textClassName="text-[24px]" />
-          <span className="min-w-0 truncate">dashboard</span>
-        </h1>
+    <div className="pb-10">
+      {/* Standalone admin header — no customer chrome on this page. */}
+      <header className="sticky top-0 z-40 -mx-4 flex min-w-0 items-center justify-between gap-3 border-b border-line bg-base px-4 py-3 sm:-mx-6 sm:px-6">
+        <div className="flex min-w-0 items-center gap-3">
+          <LogoLockup markClassName="h-7 w-[38px] shrink-0" textClassName="text-[20px]" />
+          <span className="shrink-0 rounded-full border border-line px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-muted">
+            Admin
+          </span>
+        </div>
         <AdminLogoutButton />
-      </div>
+      </header>
+      <h1 className="mt-6 text-[28px] font-extrabold tracking-tight text-cream sm:text-3xl">
+        Admin dashboard
+      </h1>
       <p className="card mt-4 p-4 text-sm leading-relaxed text-muted sm:p-5">
         Payments:{" "}
         {paymentsNotConfigured() ? (

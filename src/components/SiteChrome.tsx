@@ -20,6 +20,11 @@ const AUTH_ROUTES = [
   "/reset-password",
 ];
 
+// Admin is a completely separate page: no customer header, bottom nav,
+// drawer, search, cart, avatar or balance — even when the same phone is
+// also signed in as a customer. It renders its own minimal admin header.
+const ADMIN_ROUTES = ["/ds-control"];
+
 export default function SiteChrome({
   children,
 }: {
@@ -30,9 +35,25 @@ export default function SiteChrome({
     (r) => pathname === r || pathname.startsWith(`${r}/`),
   );
 
+  const isAdmin = ADMIN_ROUTES.some(
+    (r) => pathname === r || pathname.startsWith(`${r}/`),
+  );
+
   if (isAuth) {
     return (
       <main id="main" className="w-full min-w-0 max-w-full flex-1 bg-base text-cream">
+        {children}
+      </main>
+    );
+  }
+
+  if (isAdmin) {
+    return (
+      <main
+        id="main"
+        data-admin-shell="standalone"
+        className="mx-auto w-full min-w-0 max-w-7xl flex-1 bg-base px-4 pb-16 text-cream sm:px-6"
+      >
         {children}
       </main>
     );
