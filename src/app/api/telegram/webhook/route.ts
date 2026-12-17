@@ -10,6 +10,7 @@ import {
   linkTelegramByCode,
   listTickets,
   logSupportAudit,
+  recordTelegramMessage,
   setAgentAvailability,
   setTicketStatus,
   SupportError,
@@ -19,7 +20,6 @@ import {
   answerTelegramCallback,
   registerTelegramBotProfile,
   sendTelegramMessage,
-  TELEGRAM_BOT_COMMANDS,
   siteOrigin,
   sweepSupportEscalations,
   telegramConfigured,
@@ -47,7 +47,10 @@ export const dynamic = "force-dynamic";
  *                  the one-time code in the support desk
  *  reply to a bot ticket notification -> reply lands on the
  *                  ticket (customer unread + email), status waiting
- *  /reply TKT-XXXX <text>  same, without replying to a message
+ *  plain text      goes to the agent's active ticket, else their
+ *                  latest assigned ticket needing a reply
+ *  Reply button    force-reply prompt targeted at that ticket
+ *  /reply          tappable ticket picker (or /reply TKT-XXXX <text>)
  *  /online /offline /status  availability
  *  /tickets        my open assigned tickets
  *  /claim /resolve TKT-XXXX  typed equivalents of the buttons
@@ -61,28 +64,95 @@ export const dynamic = "force-dynamic";
  */
 
 const NO_ACCESS =
-  "This bot is for Digit Socialz support agents only. If you are a support agent, sign in to the support desk, open My settings, and tap Link Telegram. Customers: please use the support form on the website or WhatsApp.";
+  "🟠 Digit Socialz Support\nAgents only. Sign in to the support desk → My settings → Link Telegram.\nCustomers: use the website support form or WhatsApp.";
 
 async function reply(
   chatId: string,
   text: string,
   replyTo?: number,
-  buttons?: { text: string; url: string }[][]
+  buttons?: { text: string; url?: string; callback_data?: string }[][],
+  persistentKeyboard = false
 ) {
-  await sendTelegramMessage({
+  return sendTelegramMessage({
     chatId,
     text,
     replyToMessageId: replyTo,
     buttons,
+    persistentKeyboard,
   });
+}
+
+/**
+ * Active ticket per chat, stored in the existing bot-message
+ * mapping table under message_id 0 (no new SQL needed). Set by
+ * tapping a ticket in /tickets or /reply, the Reply button, a
+ * claim, or any successful reply — so plain follow-up messages
+ * keep going to the same customer until the agent switches.
+ */
+const ACTIVE_TICKET_MESSAGE_ID = 0;
+const setActiveTicket = (chatId: string, agentId: string, ref: string) =>
+  recordTelegramMessage({
+    chatId,
+    messageId: ACTIVE_TICKET_MESSAGE_ID,
+    ticketRef: ref,
+    agentId,
+  });
+
+type TicketSummary = Awaited<ReturnType<typeof listTickets>>["tickets"][number];
+
+async function openAssignedTickets(agentId: string): Promise<TicketSummary[]> {
+  const { tickets } = await listTickets({ assignedAgentId: agentId, limit: 50 });
+  return tickets
+    .filter((t) => t.status !== "resolved")
+    .sort((a, b) => {
+      const aWait = a.awaitingAgentSince ? Date.parse(a.awaitingAgentSince) : 0;
+      const bWait = b.awaitingAgentSince ? Date.parse(b.awaitingAgentSince) : 0;
+      if (bWait !== aWait) return bWait - aWait;
+      return Date.parse(b.lastMessageAt) - Date.parse(a.lastMessageAt);
+    });
+}
+
+const ticketPickerButtons = (tickets: TicketSummary[], activeRef?: string | null) =>
+  tickets.slice(0, 8).map((t) => [
+    {
+      text: `${t.ref === activeRef ? "▶ " : t.unreadForAgent ? "● " : ""}${t.ref} · ${t.customerName} — ${t.subject}`.slice(0, 60),
+      callback_data: `reply:${t.ref}`,
+    },
+  ]);
+
+const activeTicketRef = async (chatId: string) =>
+  (await findTelegramMessage(chatId, ACTIVE_TICKET_MESSAGE_ID))?.ticketRef ?? null;
+
+/** Force-reply prompt pre-targeted to one ticket. */
+async function promptReply(
+  chatId: string,
+  agent: { id: string },
+  ticket: { ref: string; customerName: string; subject: string }
+) {
+  await setActiveTicket(chatId, agent.id, ticket.ref);
+  const sent = await sendTelegramMessage({
+    chatId,
+    text: `▶ Active: ${ticket.ref} · ${ticket.customerName}\n${ticket.subject}\nType your reply now:`,
+    forceReplyPlaceholder: `Reply to ${ticket.customerName}…`,
+  });
+  if (sent.ok && sent.messageId)
+    await recordTelegramMessage({
+      chatId,
+      messageId: sent.messageId,
+      ticketRef: ticket.ref,
+      agentId: agent.id,
+    });
 }
 
 const commandGuide = (origin: string) =>
   [
-    "Commands (type / to pick from the list):",
-    ...TELEGRAM_BOT_COMMANDS.map((c) => `/${c.command} — ${c.description}`),
+    "🟠 Digit Socialz Support",
+    "Just type your reply — it goes to your active/latest ticket.",
     "",
-    "Fastest reply: reply directly to a ticket message here and your answer goes straight to the customer. Claim / Resolve / Escalate buttons sit under every ticket notification.",
+    "My tickets · Help · Online · Offline (buttons below)",
+    "/tickets pick a ticket · /reply pick + reply",
+    "/status availability + active ticket",
+    "/claim /resolve TKT-XXXXXX · /desk",
     `Desk: ${origin}/ds-support`,
   ].join("\n");
 
@@ -125,12 +195,16 @@ export async function POST(req: Request) {
         await answerTelegramCallback(String(cb.id), "Ticket not found.");
         return NextResponse.json({ ok: true });
       }
-      if (action === "claim") {
+      if (action === "reply") {
+        await answerTelegramCallback(String(cb.id), `Replying to ${ticket.ref}`);
+        await promptReply(chatId, agent, ticket);
+      } else if (action === "claim") {
         try {
           const updated = await claimTicket(ticket.ref, agent.id);
+          await setActiveTicket(chatId, agent.id, updated.ref);
           await logSupportAudit(agent.id, "ticket_claim", ticket.ref, "via telegram");
           await answerTelegramCallback(String(cb.id), `Claimed ${updated.ref} (${agent.id}).`);
-          await reply(chatId, `${ticket.ref} is now assigned to you (${agent.id}). Reply to the ticket message to answer the customer.`);
+          await reply(chatId, `${ticket.ref} is yours (${agent.id}). Just type your reply.`);
         } catch (e) {
           await answerTelegramCallback(String(cb.id), e instanceof SupportError ? e.message : "Could not claim ticket.");
           await reply(chatId, e instanceof SupportError ? e.message : "Could not claim that ticket.");
@@ -173,7 +247,16 @@ export async function POST(req: Request) {
     const msg = update?.message;
     if (!msg) return NextResponse.json({ ok: true });
     const chatId = String(msg.chat?.id ?? "");
-    const text = String(msg.text || "").trim();
+    let text = String(msg.text || "").trim();
+    // Persistent keyboard buttons send their label as a message.
+    const keyboardCommand: Record<string, string> = {
+      "my tickets": "/tickets",
+      help: "/help",
+      online: "/online",
+      offline: "/offline",
+    };
+    if (!msg.reply_to_message && keyboardCommand[text.toLowerCase()])
+      text = keyboardCommand[text.toLowerCase()];
     const username = msg.from?.username ? String(msg.from.username) : null;
     if (!chatId || !text) return NextResponse.json({ ok: true });
 
@@ -193,7 +276,10 @@ export async function POST(req: Request) {
         });
         await reply(
           chatId,
-          `Linked. This Telegram is now ${agent.id} (${agent.name}). New tickets and customer replies will arrive here — reply to a ticket message and your answer goes straight to the customer. Type / to see all commands.`
+          `🟠 Welcome to Digit Socialz Support\nLinked as ${agent.id} (${agent.name}).\n\nTickets arrive here. Tap Reply on a ticket, or just type — it goes to your active/latest ticket. Use the buttons below any time.`,
+          undefined,
+          undefined,
+          true
         );
       } catch (e) {
         await reply(
@@ -207,11 +293,15 @@ export async function POST(req: Request) {
     }
     if (/^\/start(?:@\S+)?$/.test(text) || /^\/help(?:@\S+)?$/.test(text)) {
       const agent = await findAgentByTelegramChat(chatId);
+      const activeRef = agent?.active ? await activeTicketRef(chatId) : null;
       await reply(
         chatId,
         agent && agent.active
-          ? `You are linked as ${agent.id} (${agent.name}).\n\n${commandGuide(origin)}`
-          : NO_ACCESS
+          ? `${commandGuide(origin)}\n\n${agent.id} · ${agent.online ? "Online" : "Offline"}${activeRef ? ` · ▶ Active ${activeRef}` : ""}`
+          : NO_ACCESS,
+        undefined,
+        undefined,
+        Boolean(agent?.active)
       );
       return NextResponse.json({ ok: true });
     }
@@ -225,16 +315,29 @@ export async function POST(req: Request) {
       const online = /^\/online/i.test(text);
       try {
         await setAgentAvailability(agent.id, online, agent.id);
-        await reply(chatId, online
-          ? `You are ONLINE (${agent.id}). New tickets will be shared fairly with you based on current load.`
-          : `You are OFFLINE (${agent.id}). You will not receive new tickets until you send /online. Admin can see offline status/time.`);
+        await reply(
+          chatId,
+          online
+            ? `● Online (${agent.id}) — new tickets will be shared with you.`
+            : `○ Offline (${agent.id}) — no new tickets until you tap Online.`,
+          undefined,
+          undefined,
+          true
+        );
       } catch (e) {
         await reply(chatId, e instanceof SupportError ? e.message : "Could not update availability.");
       }
       return NextResponse.json({ ok: true });
     }
     if (/^\/status(?:@\S+)?$/i.test(text)) {
-      await reply(chatId, `${agent.id} (${agent.name}) is ${agent.online ? "ONLINE" : "OFFLINE"}. Send /online or /offline to change.`);
+      const activeRef = await activeTicketRef(chatId);
+      await reply(
+        chatId,
+        `${agent.id} · ${agent.online ? "● Online" : "○ Offline"}${activeRef ? ` · ▶ Active ${activeRef}` : " · No active ticket"}`,
+        undefined,
+        undefined,
+        true
+      );
       return NextResponse.json({ ok: true });
     }
 
@@ -243,37 +346,23 @@ export async function POST(req: Request) {
         chatId,
         `Support desk for ${agent.id}: ${origin}/ds-support`,
         undefined,
-        [[{ text: "Open support desk", url: `${origin}/ds-support` }]]
+        [[{ text: "Desk", url: `${origin}/ds-support` }]]
       );
       return NextResponse.json({ ok: true });
     }
-    if (/^\/tickets(?:@\S+)?$/i.test(text)) {
-      const { tickets } = await listTickets({
-        assignedAgentId: agent.id,
-        limit: 50,
-      });
-      const open = tickets.filter((t) => t.status !== "resolved");
+    if (/^\/(tickets|reply)(?:@\S+)?$/i.test(text)) {
+      const open = await openAssignedTickets(agent.id);
       if (!open.length) {
         await reply(
           chatId,
-          `No open tickets assigned to ${agent.id}. New tickets are shared fairly as they arrive${agent.online ? "" : " — you are OFFLINE, send /online to receive them"}.`
+          `No open tickets assigned to you${agent.online ? "" : " — you are OFFLINE, send /online"}.`
         );
       } else {
-        const lines = open.slice(0, 10).map(
-          (t) =>
-            `${t.ref} · ${t.status}${t.unreadForAgent ? " · NEW REPLY" : ""} · ${t.customerName} — ${t.subject}`
-        );
         await reply(
           chatId,
-          [
-            `${open.length} open ticket${open.length === 1 ? "" : "s"} assigned to ${agent.id}:`,
-            ...lines,
-            ...(open.length > lines.length
-              ? [`…and ${open.length - lines.length} more in the desk.`]
-              : []),
-            "",
-            "Reply with /reply TKT-XXXXXX your message, or open the desk with /desk.",
-          ].join("\n")
+          `${open.length} open ticket${open.length === 1 ? "" : "s"} — tap one to reply:`,
+          undefined,
+          ticketPickerButtons(open, await activeTicketRef(chatId))
         );
       }
       return NextResponse.json({ ok: true });
@@ -285,9 +374,14 @@ export async function POST(req: Request) {
       const action = actionMatch[1].toLowerCase();
       const ref = actionMatch[2]?.toUpperCase();
       if (!ref) {
+        const open = await openAssignedTickets(agent.id);
         await reply(
           chatId,
-          `Use /${action} TKT-XXXXXX — or tap the ${action === "claim" ? "Claim" : "Resolve"} button under the ticket message.`
+          open.length
+            ? `Tap a ticket, then use its ${action === "claim" ? "Claim" : "Resolve"} button — or send /${action} TKT-XXXXXX.`
+            : `No open tickets. Send /${action} TKT-XXXXXX with a ticket reference.`,
+          undefined,
+          open.length ? ticketPickerButtons(open, await activeTicketRef(chatId)) : undefined
         );
         return NextResponse.json({ ok: true });
       }
@@ -299,8 +393,9 @@ export async function POST(req: Request) {
       try {
         if (action === "claim") {
           const updated = await claimTicket(ticket.ref, agent.id);
+          await setActiveTicket(chatId, agent.id, updated.ref);
           await logSupportAudit(agent.id, "ticket_claim", ticket.ref, "via telegram command");
-          await reply(chatId, `${updated.ref} is now assigned to you (${agent.id}). Reply with /reply ${updated.ref} your message.`);
+          await reply(chatId, `${updated.ref} is yours. Just type your reply.`);
         } else {
           await setTicketStatus(ticket.ref, "resolved");
           await logSupportAudit(agent.id, "ticket_status", ticket.ref, "resolved via telegram command");
@@ -313,12 +408,14 @@ export async function POST(req: Request) {
     }
 
     if (/^\//.test(text) && !/^\/reply(?:@\S+)?\b/i.test(text)) {
-      await reply(chatId, `Unknown command.\n\n${commandGuide(origin)}`);
+      await reply(chatId, "Unknown command. Type / to see commands, or just type your reply.");
       return NextResponse.json({ ok: true });
     }
 
-    // Work out which ticket this answers: reply-to mapping first,
-    // then an explicit /reply TKT-XXXX command.
+    // Work out which ticket this answers, easiest first:
+    // reply-to a bot message > /reply TKT-XXXX text > active
+    // ticket (tapped in /tickets) > latest assigned ticket
+    // needing a reply > latest unassigned. Plain text just works.
     let ticketRef: string | null = null;
     let body = text;
     const replyToId = Number(msg.reply_to_message?.message_id);
@@ -326,16 +423,47 @@ export async function POST(req: Request) {
       const mapped = await findTelegramMessage(chatId, replyToId);
       if (mapped) ticketRef = mapped.ticketRef;
     }
-    const cmdMatch = text.match(/^\/reply(?:@\S+)?\s+(TKT-[A-Z0-9]+)\s+([\s\S]+)$/i);
-    if (!ticketRef && cmdMatch) {
+    const cmdMatch = text.match(
+      /^\/reply(?:@\S+)?\s+(TKT-[A-Z0-9]+)(?:\s+([\s\S]+))?$/i
+    );
+    if (cmdMatch) {
       ticketRef = cmdMatch[1].toUpperCase();
-      body = cmdMatch[2].trim();
+      body = (cmdMatch[2] || "").trim();
+      if (!body) {
+        const target = await getTicket(ticketRef).catch(() => null);
+        if (!target) await reply(chatId, `Ticket ${ticketRef} was not found.`);
+        else await promptReply(chatId, agent, target);
+        return NextResponse.json({ ok: true });
+      }
     }
     if (!ticketRef) {
-      await reply(
-        chatId,
-        "Reply directly to a ticket message so I know which customer it is for, or use /reply TKT-XXXXXX your message. Type /help for all commands."
-      );
+      const active = await findTelegramMessage(chatId, ACTIVE_TICKET_MESSAGE_ID);
+      if (active) {
+        const t = await getTicket(active.ticketRef).catch(() => null);
+        if (
+          t &&
+          t.status !== "resolved" &&
+          (!t.assignedAgentId || t.assignedAgentId === agent.id)
+        )
+          ticketRef = t.ref;
+      }
+    }
+    let openCount = 0;
+    if (!ticketRef) {
+      const open = await openAssignedTickets(agent.id);
+      openCount = open.length;
+      if (open.length) ticketRef = open[0].ref;
+    }
+    if (!ticketRef) {
+      const { tickets: unassigned } = await listTickets({
+        assignedAgentId: null,
+        limit: 20,
+      });
+      const open = unassigned.filter((t) => t.status !== "resolved");
+      if (open.length) ticketRef = open[0].ref;
+    }
+    if (!ticketRef) {
+      await reply(chatId, "No open ticket waiting for a reply. Send /tickets to check.");
       return NextResponse.json({ ok: true });
     }
     const ticket = await getTicket(ticketRef).catch(() => null);
@@ -343,8 +471,12 @@ export async function POST(req: Request) {
       await reply(chatId, `Ticket ${ticketRef} was not found.`);
       return NextResponse.json({ ok: true });
     }
+    if (ticket.status === "resolved") {
+      await reply(chatId, `${ticket.ref} is resolved. Send /tickets for open tickets.`);
+      return NextResponse.json({ ok: true });
+    }
     if (!body) {
-      await reply(chatId, "Write your reply after the ticket reference.");
+      await promptReply(chatId, agent, ticket);
       return NextResponse.json({ ok: true });
     }
 
@@ -360,6 +492,7 @@ export async function POST(req: Request) {
     let updated = result.ticket;
     if (!updated.assignedAgentId)
       updated = await claimTicket(updated.ref, agent.id).catch(() => updated);
+    await setActiveTicket(chatId, agent.id, updated.ref);
     await logSupportAudit(agent.id, "ticket_reply", ticket.ref, "via telegram");
     const url = await ticketUrl(origin, updated);
     void sendPlainEmail({
@@ -375,10 +508,14 @@ export async function POST(req: Request) {
         "Or sign in and open My support in your account.",
       ].join("\n"),
     }).catch(() => {});
+    if (!openCount)
+      openCount = (await openAssignedTickets(agent.id)).length;
     await reply(
       chatId,
-      `Sent to the customer on ${ticket.ref} as ${agent.id}.`,
-      Number(msg.message_id) || undefined
+      `✓ Sent to customer on ${ticket.ref} (${ticket.customerName}).${openCount > 1 ? " Type again to continue, or tap My tickets to switch." : ""}`,
+      Number(msg.message_id) || undefined,
+      undefined,
+      true
     );
     return NextResponse.json({ ok: true });
   } catch (e) {

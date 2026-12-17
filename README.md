@@ -473,7 +473,11 @@ availability in the desk or with Telegram `/online` / `/offline`
 (`/status` checks). Typing `/` in the bot lists every command
 (setMyCommands, registered on admin Connect and refreshed on bot
 interaction): `/start /online /offline /status /tickets /reply
-/claim /resolve /desk /help`; offline agents receive no new tickets and admin sees
+/claim /resolve /desk /help`. Replying is effortless: plain text
+(no command, no reply-to) goes to the agent's active ticket, else
+their latest assigned ticket needing a reply; the Reply button
+under a notification opens a force-reply prompt for that ticket;
+`/reply` and `/tickets` show tappable ticket buttons to switch; offline agents receive no new tickets and admin sees
 online/offline, workload (open, assigned 7d/total, resolved 7d/total,
 replies, last assigned) and offline count/time in the Support workload
 report. Customer replies go to the assigned agent; if they are offline,

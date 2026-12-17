@@ -169,6 +169,8 @@ export async function GET() {
       // 6 = Vtyield MTN data provider.
       // If absent live, Cloudflare has not deployed that commit yet.
       vtuRouteVersion: 6,
+      // 8 = effortless Telegram replies: plain text to latest/
+      // active ticket, Reply force-reply button, /reply picker.
       // 7 = Telegram "/" command menu (setMyCommands +
       // descriptions; /tickets /desk /claim /resolve handlers).
       // 6 = fair routing: least-busy + round-robin fairness,
@@ -179,7 +181,7 @@ export async function GET() {
       // 1 = customer support system (agents SUP-IDs, /ds-support
       // desk, tickets from /contact). supportReady false until
       // supabase/support.sql is run.
-      supportVersion: 7,
+      supportVersion: 8,
     },
     { headers: { "Cache-Control": "no-store" } }
   );

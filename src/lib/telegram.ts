@@ -111,7 +111,7 @@ export const TELEGRAM_BOT_COMMANDS = [
   { command: "offline", description: "Go offline and pause new tickets" },
   { command: "status", description: "Check your availability and Support ID" },
   { command: "tickets", description: "See your open assigned tickets" },
-  { command: "reply", description: "Reply: /reply TKT-XXXXXX your message" },
+  { command: "reply", description: "Pick a ticket and reply" },
   { command: "claim", description: "Claim a ticket: /claim TKT-XXXXXX" },
   { command: "resolve", description: "Resolve a ticket: /resolve TKT-XXXXXX" },
   { command: "desk", description: "Open the support desk" },
@@ -122,6 +122,14 @@ export const TELEGRAM_BOT_DESCRIPTION =
   "Digit Socialz support agents only. Link your Telegram from the support desk (My settings), then new tickets and customer replies arrive here. Reply to a ticket message and your answer goes straight to the customer. Type / to see all commands.";
 export const TELEGRAM_BOT_SHORT_DESCRIPTION =
   "Digit Socialz support desk for linked agents. Type / for commands.";
+
+/** Persistent reply keyboard shown under the message box.
+ * Tapping a button sends its label as a message; the webhook
+ * maps those labels to /tickets, /online, /offline and /help. */
+export const TELEGRAM_REPLY_KEYBOARD = [
+  [{ text: "My tickets" }, { text: "Help" }],
+  [{ text: "Online" }, { text: "Offline" }],
+] as const;
 
 async function callTelegramBotApi(
   method: string,
@@ -317,6 +325,10 @@ export async function sendTelegramMessage(input: {
   text: string;
   buttons?: TelegramButton[][];
   replyToMessageId?: number;
+  /** Opens Telegram's reply box pre-targeted to this message. */
+  forceReplyPlaceholder?: string;
+  /** Show the persistent My tickets/Help/Online/Offline keyboard. */
+  persistentKeyboard?: boolean;
 }): Promise<{ ok: boolean; messageId?: number }> {
   const token = telegramBotToken();
   const payload: Record<string, unknown> = {
@@ -328,7 +340,26 @@ export async function sendTelegramMessage(input: {
       : {}),
     ...(input.buttons?.length
       ? { reply_markup: { inline_keyboard: input.buttons } }
-      : {}),
+      : input.forceReplyPlaceholder
+        ? {
+            reply_markup: {
+              force_reply: true,
+              selective: true,
+              input_field_placeholder: input.forceReplyPlaceholder.slice(0, 64),
+            },
+          }
+        : input.persistentKeyboard
+          ? {
+              reply_markup: {
+                keyboard: TELEGRAM_REPLY_KEYBOARD.map((row) =>
+                  row.map((b) => ({ ...b }))
+                ),
+                resize_keyboard: true,
+                is_persistent: true,
+                input_field_placeholder: "Type your reply…",
+              },
+            }
+          : {}),
   };
   if (!token || cleanEnv(process.env.TELEGRAM_MOCK) === "true") {
     // Demo/local mock: capture instead of sending (no real bot).
@@ -381,15 +412,19 @@ export async function answerTelegramCallback(
   }
 }
 
-/** Inline buttons under every ticket notification. */
+/** Inline buttons under every ticket notification. Reply opens
+ * a force-reply prompt targeted at this exact ticket. */
 export function ticketButtons(ticket: SupportTicket, origin: string): TelegramButton[][] {
   return [
     [
+      { text: "Reply", callback_data: `reply:${ticket.ref}` },
       { text: "Claim", callback_data: `claim:${ticket.ref}` },
+    ],
+    [
       { text: "Resolve", callback_data: `resolve:${ticket.ref}` },
       { text: "Escalate", callback_data: `escalate:${ticket.ref}` },
     ],
-    [{ text: "Open support desk", url: `${origin}/ds-support` }],
+    [{ text: "Desk", url: `${origin}/ds-support` }],
   ];
 }
 
@@ -397,14 +432,20 @@ async function sendTicketToAgents(input:{
   ticket:SupportTicket; targets:AgentRecord[]; heading:string; preview:string; origin?:string; note?:string;
 }) {
   const origin=siteOrigin(input.origin);
+  const time=new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Lagos",day:"numeric",month:"short",hour:"numeric",minute:"2-digit",hour12:true}).format(new Date(input.ticket.lastMessageAt||input.ticket.createdAt));
   const text=[
-    `${SITE_NAME} support`,input.heading,
+    `🟠 ${SITE_NAME} Support`,
+    input.heading,
+    "────────────",
+    `Ticket: ${input.ticket.ref}`,
     `Customer: ${input.ticket.customerName}`,
     `Subject: ${input.ticket.subject}`,
-    ...(input.ticket.orderRef?[`Order/service ref: ${input.ticket.orderRef}`]:[]),
-    ...(input.ticket.assignedAgentId?[`Assigned: ${input.ticket.assignedAgentId}`]:["Unassigned — first to Claim owns it"]),
-    "",input.preview.trim().slice(0,600),"",
-    input.note || "Reply to this message in Telegram and your reply goes straight to the customer ticket.",
+    ...(input.ticket.orderRef?[`Order/service: ${input.ticket.orderRef}`]:[]),
+    `Assigned: ${input.ticket.assignedAgentId ?? "Unassigned"} · ${time}`,
+    "",
+    `“${input.preview.trim().slice(0,600)}”`,
+    "",
+    input.note || "Tap Reply and type — or just type here.",
   ].join("\n");
   for(const agent of input.targets){
     if(!agent.telegramChatId) continue;
@@ -451,7 +492,7 @@ export async function notifyTelegramTicket(input:{
       }
       await adminFallback(ticket,"no online linked agent");
       if(linked.length&&(telegramConfigured()||!isSupabaseConfigured()))
-        await sendTicketToAgents({ticket,targets:linked,heading:`New support ticket ${ticket.ref} — no agent online`,preview:input.preview,origin:input.origin,note:"No online agent was available. Tap Claim if you can take this ticket; replying to this message answers the customer."});
+        await sendTicketToAgents({ticket,targets:linked,heading:`New support ticket ${ticket.ref} — no agent online`,preview:input.preview,origin:input.origin,note:"No online agent was available. Tap Reply to answer, or Claim to take it."});
       return ticket;
     }
     // customer reply (or pre-assigned new)
@@ -468,12 +509,12 @@ export async function notifyTelegramTicket(input:{
       ticket=await assignTicket(ticket.ref,chosen.id);
       await logSupportAudit("system","ticket_reassign",ticket.ref,`${previous??"unassigned"} -> ${chosen.id} assigned agent offline/unavailable`);
       if(telegramConfigured()||!isSupabaseConfigured())
-        await sendTicketToAgents({ticket,targets:[chosen],heading:`Customer replied on ${ticket.ref} — reassigned to you`,preview:input.preview,origin:input.origin,note:"The previous agent is offline/unavailable, so this ticket was fairly reassigned to you. Reply to this message to answer the customer."});
+        await sendTicketToAgents({ticket,targets:[chosen],heading:`Customer replied on ${ticket.ref} — reassigned to you`,preview:input.preview,origin:input.origin,note:"Reassigned to you (previous agent offline). Tap Reply and type."});
       return ticket;
     }
     await adminFallback(ticket,"assigned agent offline and no online linked replacement");
     if(linked.length&&(telegramConfigured()||!isSupabaseConfigured()))
-      await sendTicketToAgents({ticket,targets:linked,heading:`Customer replied on ${ticket.ref} — needs an online agent`,preview:input.preview,origin:input.origin,note:"Tap Claim if you can take this ticket; replying to this message answers the customer."});
+      await sendTicketToAgents({ticket,targets:linked,heading:`Customer replied on ${ticket.ref} — needs an online agent`,preview:input.preview,origin:input.origin,note:"Tap Reply to answer, or Claim to take it."});
     return ticket;
   }catch(e){
     console.error("[telegram] routing/notify failed:",e instanceof Error?e.message:e);
@@ -512,7 +553,7 @@ export async function sweepSupportEscalations(origin?:string,force=false):Promis
       const online=(await listTelegramLinkedAgents()).filter(a=>a.online);
       const targets=online.length?online:await listTelegramLinkedAgents();
       if(targets.length&&(telegramConfigured()||!isSupabaseConfigured()))
-        await sendTicketToAgents({ticket,targets,heading:`ESCALATED — no agent reply in 15 minutes: ${ticket.ref}`,preview:ticket.subject,origin,note:chosen?`Reassigned to ${chosen.id}. ${chosen.id}: reply to this message to answer the customer. Others: tap Claim only if ${chosen.id} cannot take it.`:"No other online agent could take it. Tap Claim if you can; replying to this message answers the customer."});
+        await sendTicketToAgents({ticket,targets,heading:`ESCALATED — no agent reply in 15 minutes: ${ticket.ref}`,preview:ticket.subject,origin,note:chosen?`Reassigned to ${chosen.id} — tap Reply and type. Others: Claim only if ${chosen.id} cannot take it.`:"Tap Reply to answer, or Claim to take it."});
       void sendAdminAlertEmail(`${SITE_NAME} support escalation ${ticket.ref}`,[
         `Ticket ${ticket.ref} had no agent reply within 15 minutes and was escalated.`,
         `Previous agent: ${previous??"unassigned"}`,`Now assigned: ${ticket.assignedAgentId??"unassigned"}`,
