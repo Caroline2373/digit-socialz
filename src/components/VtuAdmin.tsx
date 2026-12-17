@@ -69,7 +69,7 @@ export default function VtuAdmin() {
     const j = await r.json().catch(() => ({}));
     setMsg(r.ok ? "Saved." : j.error || "Save failed."); if (r.ok) load();
   };
-  if (!d) return <section className="card mt-6 p-5"><h2 className="text-lg font-extrabold text-cream">Data, airtime &amp; bills (VTU)</h2><p className="mt-2 text-sm text-muted">Loading…</p></section>;
+  if (!d) return <section className="card mt-6 p-5"><h2 className="text-lg font-extrabold text-cream">Data &amp; airtime (VTU)</h2><p className="mt-2 text-sm text-muted">Loading…</p></section>;
   const s = d.settings;
   /* Warning: a plan whose last 2 transactions both refunded /
      failed / stuck pending is probably a bad provider plan type
@@ -82,7 +82,7 @@ export default function VtuAdmin() {
   });
   return (
     <section className="card mt-6 min-w-0 max-w-full p-5 sm:p-6">
-      <h2 className="text-lg font-extrabold tracking-tight text-cream">Data, airtime &amp; bills (VTU)</h2>
+      <h2 className="text-lg font-extrabold tracking-tight text-cream">Data &amp; airtime (VTU)</h2>
       <p className="mt-2 text-sm leading-relaxed text-muted">
         Provider: {d.providerConfigured ? <span className="font-bold text-success">ClubKonnect connected</span>
           : d.demo ? <span className="font-bold text-pending">demo/mock mode</span>
@@ -107,11 +107,14 @@ export default function VtuAdmin() {
       )}
       <div className="mt-4 flex flex-wrap gap-2">
         {(["data", "airtime", "electricity", "cable", "exam"] as const).map(k => (
-          <button key={k} onClick={() => post({ kind: "settings", settings: { ...s, [k]: !s[k] } })}
-            className={`min-h-11 rounded-full border px-4 text-sm font-bold capitalize ${s[k] ? "border-success/40 text-success" : "border-line text-muted"}`}>
-            {k}: {s[k] ? "on" : "off"}
+          <button key={k} disabled={k === "exam"}
+            title={k === "exam" ? "Exam PINs stay off until the provider endpoints are verified" : undefined}
+            onClick={() => post({ kind: "settings", settings: { ...s, [k]: !s[k] } })}
+            className={`min-h-11 rounded-full border px-4 text-sm font-bold capitalize disabled:opacity-50 ${s[k] ? "border-success/40 text-success" : "border-line text-muted"}`}>
+            {k}: {s[k] ? "on" : "off"}{k === "exam" ? " (locked)" : ""}
           </button>
         ))}
+        <p className="w-full text-xs text-muted">Electricity and cable are off until tested — tap to re-enable when ready. Exam PINs stay locked off.</p>
       </div>
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
         <label className="text-sm font-bold text-cream">Airtime markup %

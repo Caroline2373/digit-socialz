@@ -175,11 +175,11 @@ export default function Header() {
   const drawerLinks = [
     { href: "/", label: "Home", icon: HomeIcon },
     { href: "/shop", label: "Shop products", icon: GridIcon },
-    { href: "/services", label: "Data, airtime & bills", icon: BoltIcon },
+    { href: "/services", label: "Data & airtime", icon: BoltIcon },
     { href: "/account", label: "My purchases", icon: ReceiptIcon },
     { href: "/account/wallet", label: "My wallet", icon: WalletIcon },
     { href: "/cart", label: "My bag", icon: BagIcon },
-    { href: "/services", label: "Data & bills", icon: BoltIcon },
+    { href: "/services", label: "Data & airtime", icon: BoltIcon },
             { href: "/track", label: "Track an order", icon: PackageIcon },
   ];
 
@@ -524,7 +524,7 @@ export default function Header() {
         <p className="section-label">Your store</p>
         <div className="mt-3 grid grid-cols-2 gap-2.5">
           {[
-            { href: "/services", label: "Data & bills", icon: BoltIcon },
+            { href: "/services", label: "Data & airtime", icon: BoltIcon },
             { href: "/track", label: "Track an order", icon: PackageIcon },
             { href: "/account", label: "Purchases", icon: ReceiptIcon },
             { href: "/account/wallet", label: "Wallet", icon: WalletIcon },

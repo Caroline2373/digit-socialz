@@ -42,9 +42,18 @@ export { InsufficientBalanceError };
  */
 export type VtuService = "data" | "airtime" | "electricity" | "cable" | "exam";
 export interface VtuPlan { id:string; service:VtuService; provider:string; providerLabel:string; name:string; providerCode:string; costKobo:number; priceKobo:number; active:boolean; sortOrder:number }
-export interface VtuSettings { data:boolean; airtime:boolean; electricity:boolean; cable:boolean; exam:boolean; airtimeMarkupPercent:number; electricityFeeKobo:number }
+export interface VtuSettings { data:boolean; airtime:boolean; electricity:boolean; cable:boolean; exam:boolean; airtimeMarkupPercent:number; electricityFeeKobo:number; billsReviewed?:boolean }
 export interface VtuTxn { id:string; reference:string; userId:string; email:string; service:string; provider:string; planId:string|null; planName:string; recipient:string; amountKobo:number; costKobo:number; status:string; providerReference:string|null; delivery:string|null; message:string|null; createdAt:string }
-export const DEFAULT_SETTINGS: VtuSettings = { data:true, airtime:true, electricity:true, cable:true, exam:false, airtimeMarkupPercent:0, electricityFeeKobo:10000 };
+/* Electricity/cable/exam OFF by owner decision 2026-12-17 (untested).
+   Stored settings from before that decision still say electricity/
+   cable true, so until admin explicitly saves settings again
+   (billsReviewed), those services are forced off here — tabs hide,
+   purchases block pre-debit. Admin toggle re-enables electricity/
+   cable later; exam stays off until its endpoints are verified. */
+export const DEFAULT_SETTINGS: VtuSettings = { data:true, airtime:true, electricity:false, cable:false, exam:false, airtimeMarkupPercent:0, electricityFeeKobo:10000 };
+export const normalizeSettings=(raw:any):VtuSettings=>{ const s:VtuSettings={...DEFAULT_SETTINGS,...(raw??{})};
+  if(!s.billsReviewed){ s.electricity=false; s.cable=false; }
+  s.exam=false; return s; };
 /* ClubKonnect API airtime discounts confirmed 2026-12-16; customer pays face value (markup default 0), profit is the discount. */
 export const AIRTIME_DISCOUNT:Record<string,number> = {mtn:0.03,airtel:0.032,glo:0.08,"9mobile":0.07};
 export const NETWORKS = [{id:"mtn",label:"MTN"},{id:"airtel",label:"Airtel"},{id:"glo",label:"Glo"},{id:"9mobile",label:"9mobile"}];
@@ -95,8 +104,8 @@ export async function getVtuCatalog():Promise<{plans:VtuPlan[];settings:VtuSetti
  if(!isSupabaseConfigured()) return {plans:demo.plans,settings:demo.settings,setupPending:false};
  try{
   const [plans,settings]=await Promise.all([sbSelect("vtu_plans",{select:"*",order:"service.asc,sort_order.asc"}),sbSelect("vtu_settings",{select:"*",key:"eq.services",limit:"1"})]);
-  return {plans:plans.length?plans.map(planRow):DEFAULT_PLANS,settings:{...DEFAULT_SETTINGS,...(settings[0]?.value??{})},setupPending:false};
- }catch(e){ if(isSetupErr(e)) return {plans:DEFAULT_PLANS,settings:DEFAULT_SETTINGS,setupPending:true}; throw e; }
+  return {plans:plans.length?plans.map(planRow):DEFAULT_PLANS,settings:normalizeSettings(settings[0]?.value),setupPending:false};
+ }catch(e){ if(isSetupErr(e)) return {plans:DEFAULT_PLANS,settings:normalizeSettings(null),setupPending:true}; throw e; }
 }
 export async function listVtuTxns(userId?:string,limit=50):Promise<{txns:VtuTxn[];setupPending:boolean}>{
  if(!isSupabaseConfigured()) return {txns:demo.txns.filter((t:VtuTxn)=>!userId||t.userId===userId).slice(0,limit),setupPending:false};
@@ -215,6 +224,9 @@ export async function providerFloatKobo():Promise<number|null>{
  }catch{ return null; }
 }
 export async function verifyRecipient(service:string,provider:string,recipient:string):Promise<{name:string|null;message:string}>{
+ const {settings}=await getVtuCatalog();
+ if(service!=="electricity"&&service!=="cable") throw new VtuError("Verification is only for electricity and cable.",400);
+ if(!settings[service as VtuService]) throw new VtuError("This service is not available yet — data and airtime are open.",503);
  if(vtuMockMode()) return {name:"Demo Customer",message:"Verified (demo)"};
  if(!clubkonnectConfigured()) throw new VtuError("Services are not connected yet.",503);
  const isCable=service==="cable";
@@ -408,7 +420,7 @@ export async function purchaseVtu(customer:{id?:string|null;email:string},input:
  if(!["data","airtime","electricity","cable","exam"].includes(service)) throw new VtuError("Choose a service.");
  const {plans,settings,setupPending}=await getVtuCatalog();
  if(setupPending) throw new VtuError("Services are being set up right now. Please try again shortly.",503);
- if(!settings[service]) throw new VtuError("This service is paused right now.",503);
+ if(!settings[service]) throw new VtuError(service==="data"||service==="airtime"?"This service is paused right now.":"This service is not available yet — data and airtime are open. Your wallet has not been charged.",503);
  const recipient=String(input?.recipient??"").replace(/[\s-]/g,"");
  let plan:VtuPlan|null=null, provider=String(input?.provider??""), planName="", amountKobo=0, costKobo=0, faceNgn=0;
  if(service==="data"||service==="cable"||service==="exam"){
@@ -430,6 +442,14 @@ export async function purchaseVtu(customer:{id?:string|null;email:string},input:
     codes. Block before any debit until admin syncs the real codes
     (catalogue preview below), instead of a certain provider failure. */
  if(isVtyieldPlan(plan)&&!vtuMockMode()&&!vtyieldConfigured())
+   throw new VtuError("MTN data is being updated right now. Please try again shortly — your wallet has not been charged.",503);
+ /* MTN data is Vtyield-only once Vtyield is connected (owner
+    decision 2026-12-17 after ClubKonnect MTN SME failed twice).
+    A plan still carrying a ClubKonnect code — Apply not tapped
+    yet, or overwritten by a ClubKonnect catalogue sync — is
+    blocked before any debit instead of falling through to
+    ClubKonnect. MTN airtime is unaffected. */
+ if(plan&&service==="data"&&plan.provider==="mtn"&&!isVtyieldPlan(plan)&&!vtuMockMode()&&vtyieldConfigured())
    throw new VtuError("MTN data is being updated right now. Please try again shortly — your wallet has not been charged.",503);
  if(plan&&(service==="data"||service==="cable")&&!vtuMockMode()&&PLACEHOLDER_CODES.has(plan.providerCode))
    throw new VtuError("This plan is being updated right now. Please try again shortly — your wallet has not been charged.",503);
@@ -464,7 +484,7 @@ export async function adminSavePlan(p:any):Promise<VtuPlan>{
  return planRow(rows[0]);
 }
 export async function adminSaveSettings(s:any):Promise<VtuSettings>{
- const settings:VtuSettings={data:!!s.data,airtime:!!s.airtime,electricity:!!s.electricity,cable:!!s.cable,exam:!!s.exam,airtimeMarkupPercent:Math.min(50,Math.max(0,Number(s.airtimeMarkupPercent)||0)),electricityFeeKobo:Math.max(0,Math.round(Number(s.electricityFeeKobo)||0))};
+ const settings:VtuSettings={data:!!s.data,airtime:!!s.airtime,electricity:!!s.electricity,cable:!!s.cable,exam:false,billsReviewed:true,airtimeMarkupPercent:Math.min(50,Math.max(0,Number(s.airtimeMarkupPercent)||0)),electricityFeeKobo:Math.max(0,Math.round(Number(s.electricityFeeKobo)||0))};
  if(!isSupabaseConfigured()){ demo.settings=settings; return settings; }
  await sbUpsert("vtu_settings",[{key:"services",value:settings,updated_at:new Date().toISOString()}],"key"); return settings;
 }
@@ -538,7 +558,11 @@ const groupMatches=(key:string,provider:string)=>(PROVIDER_ALIASES[provider]??[n
 export function matchCatalogue(plans:VtuPlan[],dataJson:any,cableJson:any):CatalogueMatch[] {
  const dataGroups=catalogueGroups(dataJson?.MOBILE_NETWORK);
  const cableGroups=catalogueGroups(cableJson?.TV_ID);
- return plans.filter(p=>p.service==="data"||p.service==="cable").map(plan=>{
+ /* MTN data belongs to Vtyield once it is connected — keep it
+    out of the ClubKonnect sync entirely so a catalogue apply can
+    never overwrite a Vtyield MTN code back to ClubKonnect. */
+ return plans.filter(p=>(p.service==="data"||p.service==="cable")
+   &&!(p.service==="data"&&p.provider==="mtn"&&vtyieldConfigured())).map(plan=>{
    let candidates:CatalogueCandidate[]=[]; let strong:CatalogueCandidate[]=[];
    let preferred:CatalogueCandidate|null=null;
    if(plan.service==="data"){

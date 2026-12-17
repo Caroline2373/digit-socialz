@@ -93,7 +93,7 @@ export default function ServicesClient() {
   return (
     <div className="mx-auto max-w-3xl pb-16 pt-6 sm:pt-8">
       <p className="eyebrow">Services</p>
-      <h1 className="mt-1.5 text-[28px] font-extrabold tracking-tight text-cream sm:text-3xl">Data, airtime &amp; bills</h1>
+      <h1 className="mt-1.5 text-[28px] font-extrabold tracking-tight text-cream sm:text-3xl">Data &amp; airtime</h1>
       <p className="mt-2 text-sm leading-relaxed text-muted">Pay from your wallet, delivered in seconds. Wallet balance: <span className="money font-bold text-cream">{formatKobo(balance)}</span></p>
       {data.demo && <p className="card mt-4 p-4 text-sm font-semibold text-pending">Demo mode — purchases are simulated, no real data or money moves.</p>}
       {!data.purchasesOpen && <p className="card mt-4 p-4 text-sm font-semibold text-pending">Services are opening soon. You can browse plans now; buying switches on once our provider is connected.</p>}
