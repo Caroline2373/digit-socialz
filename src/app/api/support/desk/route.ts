@@ -1,0 +1,355 @@
+import { NextResponse } from "next/server";
+import {
+  addMessage,
+  assignTicket,
+  escalateTicket,
+  getCurrentAgent,
+  getTicket,
+  listAgents,
+  listMessages,
+  listTickets,
+  logSupportAudit,
+  publicAgent,
+  setTicketStatus,
+  SupportError,
+  ticketUrl,
+  TICKET_STATUSES,
+  type SupportTicket,
+  type TicketStatus,
+} from "@/lib/support";
+import {
+  deliveriesForOrder,
+  getOrder,
+  getOrderByReference,
+  listOrdersByEmail,
+} from "@/lib/store";
+import { listVtuTxns, resolvePendingVtu, type VtuTxn } from "@/lib/vtu";
+import { sendAdminAlertEmail, sendDeliveryEmail, sendPlainEmail } from "@/lib/notify";
+import { SITE_NAME, formatNgn, whatsappLink } from "@/lib/data";
+import { formatKobo } from "@/lib/wallet";
+import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
+import type { Order } from "@/lib/types";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * Support desk API (/ds-support). Agent session required; agents on
+ * a temporary password are blocked until they set their own.
+ *
+ * Read-only by design: order/VTU lookup returns status only —
+ * never delivery credentials, VTU tokens/PINs, provider cost,
+ * wallet balances/liability or revenue. No manual refunds, no
+ * product/price/stock editing. Every action is audit-logged with
+ * the agent's Support ID.
+ *
+ * GET  ?filter=new|open|waiting|resolved|mine|unassigned|all&search=
+ * GET  ?ticket=TKT-XXXXXX   thread incl. internal notes + customer panel
+ * POST {action, ...} reply | note | status | assign | escalate |
+ *                    lookup | resend-delivery | vtu-requery
+ */
+
+const err = (message: string, status = 400) =>
+  NextResponse.json({ error: message }, { status });
+
+async function requireAgent() {
+  const agent = await getCurrentAgent();
+  if (!agent) return { agent: null, res: err("Sign in first.", 401) };
+  if (agent.mustChangePassword)
+    return {
+      agent: null,
+      res: err("Set your own password before using the support desk.", 403),
+    };
+  return { agent, res: null };
+}
+
+/* Sanitised views — the ONLY order/VTU shapes an agent can receive. */
+const safeOrder = (o: Order, deliveryCount?: number) => ({
+  kind: "order" as const,
+  id: o.id,
+  reference: o.reference,
+  status: o.status,
+  customerName: o.customerName,
+  email: o.email,
+  items: o.items.map((i) => `${i.productName} ${i.variantLabel} ×${i.qty}`),
+  total: formatNgn(o.totalNgn),
+  paidVia: o.paymentMethod === "wallet" ? "Wallet" : "Paystack",
+  createdAt: o.createdAt,
+  ...(deliveryCount !== undefined
+    ? { deliveredItems: deliveryCount }
+    : {}),
+});
+
+const safeVtu = (t: VtuTxn) => ({
+  kind: "vtu" as const,
+  reference: t.reference,
+  service: t.service,
+  provider: t.provider,
+  planName: t.planName,
+  recipient: t.recipient,
+  amount: formatKobo(t.amountKobo),
+  status: t.status,
+  message: t.message,
+  email: t.email,
+  createdAt: t.createdAt,
+  // delivery (token/PIN) and costKobo are deliberately excluded.
+});
+
+async function lookup(qRaw: string) {
+  const q = qRaw.trim();
+  if (!q) throw new SupportError("Enter an order ID, service reference or customer email.");
+  const orders: ReturnType<typeof safeOrder>[] = [];
+  const vtu: ReturnType<typeof safeVtu>[] = [];
+
+  if (q.includes("@")) {
+    const email = q.toLowerCase();
+    for (const o of await listOrdersByEmail(email, { limit: 10 }))
+      orders.push(safeOrder(o));
+    const { txns } = await listVtuTxns(undefined, 200);
+    for (const t of txns.filter((t) => t.email.toLowerCase() === email).slice(0, 10))
+      vtu.push(safeVtu(t));
+    return { orders, vtu };
+  }
+
+  const order =
+    (await getOrder(q).catch(() => undefined)) ??
+    (await getOrderByReference(q).catch(() => undefined));
+  if (order) {
+    const deliveries = await deliveriesForOrder(order.id).catch(() => []);
+    orders.push(safeOrder(order, deliveries.length));
+  }
+  const { txns } = await listVtuTxns(undefined, 200);
+  const exact = txns.find(
+    (t) => t.reference === q || t.recipient === q.replace(/\s+/g, "")
+  );
+  if (exact) vtu.push(safeVtu(exact));
+  else
+    for (const t of txns.filter((t) => t.recipient === q).slice(0, 5))
+      vtu.push(safeVtu(t));
+  return { orders, vtu };
+}
+
+async function customerPanel(ticket: SupportTicket) {
+  // Recent orders/services for this customer, status only.
+  const [orders, vtu] = await Promise.all([
+    listOrdersByEmail(ticket.customerEmail, { limit: 5 }).catch(() => []),
+    listVtuTxns(undefined, 100)
+      .then(({ txns }) =>
+        txns
+          .filter((t) => t.email.toLowerCase() === ticket.customerEmail.toLowerCase())
+          .slice(0, 5)
+      )
+      .catch(() => [] as VtuTxn[]),
+  ]);
+  return {
+    orders: orders.map((o) => safeOrder(o)),
+    vtu: vtu.map(safeVtu),
+    whatsappUrl: ticket.customerPhone
+      ? `https://wa.me/${ticket.customerPhone.replace(/\D/g, "").replace(/^0/, "234")}?text=${encodeURIComponent(
+          `Hi ${ticket.customerName}, this is ${SITE_NAME} support about ticket ${ticket.ref}.`
+        )}`
+      : whatsappLink(`Hi! About support ticket ${ticket.ref}.`),
+  };
+}
+
+export async function GET(req: Request) {
+  const { agent, res } = await requireAgent();
+  if (!agent) return res;
+  const url = new URL(req.url);
+  try {
+    const ticketRef = url.searchParams.get("ticket");
+    if (ticketRef) {
+      const ticket = await getTicket(ticketRef);
+      if (!ticket) return err("Ticket not found.", 404);
+      const [messages, panel, agents] = await Promise.all([
+        listMessages(ticket.ref, { includeInternal: true }),
+        customerPanel(ticket),
+        listAgents(),
+      ]);
+      return NextResponse.json({
+        agent: publicAgent(agent),
+        ticket,
+        messages,
+        panel,
+        agents: agents.agents.filter((a) => a.active),
+      });
+    }
+
+    const filter = url.searchParams.get("filter") || "all";
+    const search = url.searchParams.get("search") || "";
+    const opts: Parameters<typeof listTickets>[0] = { search, limit: 100 };
+    if (TICKET_STATUSES.includes(filter as TicketStatus)) opts.status = filter;
+    else if (filter === "mine") opts.assignedAgentId = agent.id;
+    else if (filter === "unassigned") opts.assignedAgentId = null;
+    const [{ tickets, setupPending }, agents] = await Promise.all([
+      listTickets(opts),
+      listAgents(),
+    ]);
+    return NextResponse.json({
+      agent: publicAgent(agent),
+      tickets,
+      agents: agents.agents.filter((a) => a.active),
+      setupPending,
+    });
+  } catch (e) {
+    if (e instanceof SupportError) return err(e.message, e.status);
+    console.error("[support] desk GET failed:", e instanceof Error ? e.message : e);
+    return err("Could not load the support desk.", 500);
+  }
+}
+
+export async function POST(req: Request) {
+  const { agent, res } = await requireAgent();
+  if (!agent) return res;
+  const blocked = enforceRateLimits([
+    {
+      key: `support-desk:${agent.id}:${clientIp(req)}`,
+      rule: { limit: 240, windowMs: 60 * 60_000 },
+    },
+  ]);
+  if (blocked) return rateLimitedResponse(blocked);
+
+  const body = await req.json().catch(() => ({}));
+  const action = String(body?.action || "");
+  const ref = String(body?.ticketRef || "").trim().toUpperCase();
+
+  try {
+    if (action === "lookup") {
+      const q = String(body?.query || "");
+      const result = await lookup(q);
+      await logSupportAudit(agent.id, "lookup", "", q.slice(0, 80));
+      return NextResponse.json({ ok: true, ...result });
+    }
+
+    const ticket = ref ? await getTicket(ref) : null;
+    if (!ticket) return err("Ticket not found.", 404);
+
+    if (action === "reply" || action === "note") {
+      const internal = action === "note";
+      const result = await addMessage({
+        ticket,
+        senderType: "agent",
+        senderName: `${agent.name} (${agent.id})`,
+        agentId: agent.id,
+        body: String(body?.message || ""),
+        internal,
+        nextStatus: internal ? undefined : "waiting",
+      });
+      // First agent touch claims an unassigned ticket.
+      let updated = result.ticket;
+      if (!internal && !updated.assignedAgentId)
+        updated = await assignTicket(updated.ref, agent.id).catch(() => updated);
+      await logSupportAudit(
+        agent.id,
+        internal ? "ticket_internal_note" : "ticket_reply",
+        ticket.ref
+      );
+      if (!internal) {
+        const url = await ticketUrl(new URL(req.url).origin, updated);
+        void sendPlainEmail({
+          to: updated.customerEmail,
+          name: updated.customerName,
+          subject: `${SITE_NAME} support ticket ${updated.ref} — reply`,
+          body: [
+            `Hi ${updated.customerName}, support replied to your ticket ${updated.ref}:`,
+            "",
+            result.message.body,
+            "",
+            `Reply here: ${url}`,
+          ].join("\n"),
+        }).catch(() => {});
+      }
+      return NextResponse.json({ ok: true, ticket: updated, message: result.message });
+    }
+
+    if (action === "status") {
+      const status = String(body?.status || "") as TicketStatus;
+      if (!TICKET_STATUSES.includes(status)) return err("Unknown status.");
+      const updated = await setTicketStatus(ticket.ref, status);
+      await logSupportAudit(agent.id, "ticket_status", ticket.ref, status);
+      return NextResponse.json({ ok: true, ticket: updated });
+    }
+
+    if (action === "assign") {
+      const target =
+        body?.agentId === null || body?.agentId === ""
+          ? null
+          : String(body?.agentId || agent.id);
+      const updated = await assignTicket(ticket.ref, target);
+      await logSupportAudit(
+        agent.id,
+        "ticket_assign",
+        ticket.ref,
+        target ?? "unassigned"
+      );
+      return NextResponse.json({ ok: true, ticket: updated });
+    }
+
+    if (action === "escalate") {
+      const note = String(body?.message || "").trim();
+      const updated = await escalateTicket(ticket.ref);
+      await addMessage({
+        ticket: updated,
+        senderType: "agent",
+        senderName: `${agent.name} (${agent.id})`,
+        agentId: agent.id,
+        body: `Escalated to admin by ${agent.id}.${note ? ` ${note}` : ""}`,
+        internal: true,
+      }).catch(() => {});
+      await logSupportAudit(agent.id, "ticket_escalate", ticket.ref, note.slice(0, 200));
+      void sendAdminAlertEmail(
+        `${SITE_NAME} support escalation ${ticket.ref}`,
+        [
+          `Ticket ${ticket.ref} was escalated by ${agent.name} (${agent.id}).`,
+          `Customer: ${ticket.customerName} <${ticket.customerEmail}>`,
+          `Subject: ${ticket.subject}`,
+          ...(ticket.orderRef ? [`Order/service reference: ${ticket.orderRef}`] : []),
+          ...(note ? ["", note] : []),
+          "",
+          "Open the admin dashboard Support section to review all tickets.",
+        ].join("\n")
+      ).catch(() => {});
+      return NextResponse.json({ ok: true, ticket: updated });
+    }
+
+    if (action === "resend-delivery") {
+      const orderId = String(body?.orderId || ticket.orderRef || "").trim();
+      const order = orderId ? await getOrder(orderId).catch(() => undefined) : undefined;
+      if (!order) return err("Order not found. Look it up first.", 404);
+      const deliveries = await deliveriesForOrder(order.id);
+      if (!deliveries.length)
+        return err("That order has no delivery to resend yet.");
+      const sent = await sendDeliveryEmail(order, deliveries);
+      await logSupportAudit(agent.id, "resend_delivery_email", ticket.ref, order.id);
+      return NextResponse.json({
+        ok: true,
+        sent: sent.sent,
+        message: sent.sent
+          ? `Delivery email resent to ${order.email}.`
+          : "Email could not be sent — ask the customer to check the order page.",
+      });
+    }
+
+    if (action === "vtu-requery") {
+      const reference = String(body?.reference || "").trim();
+      if (!reference) return err("Enter the service reference.");
+      const resolution = await resolvePendingVtu(reference);
+      await logSupportAudit(
+        agent.id,
+        "vtu_requery",
+        ticket.ref,
+        `${reference} -> ${resolution.action}`
+      );
+      return NextResponse.json({
+        ok: true,
+        action: resolution.action,
+        transaction: safeVtu(resolution.transaction),
+      });
+    }
+
+    return err("Unknown action.");
+  } catch (e) {
+    if (e instanceof SupportError) return err(e.message, e.status);
+    console.error("[support] desk POST failed:", e instanceof Error ? e.message : e);
+    return err("Request failed. Try again.", 500);
+  }
+}

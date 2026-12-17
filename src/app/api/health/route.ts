@@ -5,6 +5,7 @@ import {
 import { turnstileConfigured } from "@/lib/turnstile";
 import { isTotpConfigured } from "@/lib/totp";
 import { clubkonnectConfigured, vtyieldConfigured } from "@/lib/vtu";
+import { supportReady } from "@/lib/support";
 
 export const dynamic = "force-dynamic";
 
@@ -87,6 +88,9 @@ export async function GET() {
     try { await sbSelect("vtu_plans", { select: "id", limit: "1" }); vtuReady = true; }
     catch { vtuReady = false; }
   }
+  // Support probe: proves supabase/support.sql ran (agents/tickets).
+  const supportReadyValue =
+    supabaseConfigured && supabaseOk ? await supportReady() : null;
   const emailProvider = cleanEnv(process.env.BREVO_API_KEY)
     ? "brevo"
     : cleanEnv(process.env.RESEND_API_KEY)
@@ -155,12 +159,17 @@ export async function GET() {
       clubkonnectConfigured: clubkonnectConfigured(),
       vtyieldConfigured: vtyieldConfigured(),
       vtuReady,
+      supportReady: supportReadyValue,
       // Deploy marker: 2 = exact Nellobyte routes (orders/airtime etc),
       // 3 = pending requery, 4 = MTN non-SME preference,
       // 5 = background + auto-poll status resolution,
       // 6 = Vtyield MTN data provider.
       // If absent live, Cloudflare has not deployed that commit yet.
       vtuRouteVersion: 6,
+      // 1 = customer support system (agents SUP-IDs, /ds-support
+      // desk, tickets from /contact). supportReady false until
+      // supabase/support.sql is run.
+      supportVersion: 1,
     },
     { headers: { "Cache-Control": "no-store" } }
   );

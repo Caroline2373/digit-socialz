@@ -152,3 +152,71 @@ export async function sendAdminAlertEmail(subject: string, body: string) {
   }
   return { sent: false, skipped: false as const };
 }
+
+/**
+ * Plain transactional email (support ticket confirmations/replies).
+ * Same Brevo -> Resend -> demo selection as delivery email. The body
+ * may contain a signed ticket link, so in production with no
+ * provider configured the body is NEVER logged.
+ */
+export async function sendPlainEmail(input: {
+  to: string;
+  name?: string;
+  subject: string;
+  body: string;
+}): Promise<{ sent: boolean; demo: boolean }> {
+  const { to, name, subject, body } = input;
+  try {
+    if (process.env.BREVO_API_KEY) {
+      const sender = parseSender(process.env.EMAIL_FROM);
+      if (!sender.email) {
+        console.error("[email] Brevo error: EMAIL_FROM is not set.");
+        return { sent: false, demo: false };
+      }
+      const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+        method: "POST",
+        headers: {
+          "api-key": process.env.BREVO_API_KEY,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        signal: AbortSignal.timeout(15_000),
+        body: JSON.stringify({
+          sender,
+          to: [{ email: to, ...(name ? { name } : {}) }],
+          subject,
+          textContent: body,
+        }),
+      });
+      if (!res.ok) console.error("[email] Brevo error", res.status);
+      return { sent: res.ok, demo: false };
+    }
+    if (process.env.RESEND_API_KEY) {
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        signal: AbortSignal.timeout(15_000),
+        body: JSON.stringify({
+          from: process.env.EMAIL_FROM || "orders@example.com",
+          to: [to],
+          subject,
+          text: body,
+        }),
+      });
+      if (!res.ok) console.error("[email] Resend error", res.status);
+      return { sent: res.ok, demo: false };
+    }
+  } catch (e) {
+    console.error("[email] plain email failed:", e instanceof Error ? e.message : e);
+    return { sent: false, demo: false };
+  }
+  if (process.env.NODE_ENV === "production") {
+    console.error("[email] No email provider configured — support email was NOT sent.");
+  } else {
+    console.log(`[demo-email] To: ${to}\nSubject: ${subject}\n${body}`);
+  }
+  return { sent: false, demo: true };
+}

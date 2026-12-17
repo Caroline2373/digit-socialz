@@ -64,8 +64,8 @@ export const totpSecretFromEnv = (): string =>
 export const isTotpConfigured = (): boolean =>
   base32Decode(totpSecretFromEnv()) !== null;
 
-export function otpauthUrl(secret: string): string {
-  const label = encodeURIComponent("Digit Socialz:admin");
+export function otpauthUrl(secret: string, account = "admin"): string {
+  const label = encodeURIComponent(`Digit Socialz:${account}`);
   return `otpauth://totp/${label}?secret=${secret}&issuer=${encodeURIComponent(
     "Digit Socialz"
   )}&algorithm=SHA1&digits=6&period=30`;

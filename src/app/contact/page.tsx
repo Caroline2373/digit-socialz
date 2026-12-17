@@ -3,6 +3,8 @@ import Link from "next/link";
 import LegalPage, { LegalList, LegalSection } from "@/components/LegalPage";
 import { WHATSAPP_DISPLAY, whatsappLink } from "@/lib/data";
 import { ChatIcon, PackageIcon } from "@/components/icons";
+import SupportContactForm from "@/components/SupportContactForm";
+import { turnstileConfigured, turnstileSiteKey } from "@/lib/turnstile";
 
 export const metadata: Metadata = {
   title: "Contact & Support",
@@ -16,8 +18,20 @@ export default function ContactPage() {
     <LegalPage
       eyebrow="Company"
       title="Contact & support"
-      intro="The fastest way to reach Digit Socialz is WhatsApp. Whether you have a question before buying, need a replacement under warranty, or paid and cannot find your delivery, message us with your order ID and we will help."
+      intro="Send a support ticket below, or reach Digit Socialz on WhatsApp. Whether you have a question before buying, need a replacement under warranty, or paid and cannot find your delivery, message us with your order ID and we will help."
     >
+      <LegalSection heading="Send a support ticket">
+        <p>
+          Fill this in and our support team will reply by email. You will get a
+          ticket reference and a private link to follow the conversation.
+        </p>
+        <div className="pt-2">
+          <SupportContactForm
+            turnstileSiteKey={turnstileConfigured() ? turnstileSiteKey() : ""}
+          />
+        </div>
+      </LegalSection>
+
       <LegalSection heading="WhatsApp support">
         <p>
           Chat with us on WhatsApp at <strong>{WHATSAPP_DISPLAY}</strong>.

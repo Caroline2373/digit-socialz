@@ -25,6 +25,10 @@ const AUTH_ROUTES = [
 // also signed in as a customer. It renders its own minimal admin header.
 const ADMIN_ROUTES = ["/ds-control"];
 
+// Support desk is standalone too: agents get their own page with no
+// customer header/nav/cart/account, like the admin dashboard.
+const SUPPORT_ROUTES = ["/ds-support"];
+
 export default function SiteChrome({
   children,
 }: {
@@ -39,6 +43,10 @@ export default function SiteChrome({
     (r) => pathname === r || pathname.startsWith(`${r}/`),
   );
 
+  const isSupport = SUPPORT_ROUTES.some(
+    (r) => pathname === r || pathname.startsWith(`${r}/`),
+  );
+
   if (isAuth) {
     return (
       <main id="main" className="w-full min-w-0 max-w-full flex-1 bg-base text-cream">
@@ -47,11 +55,12 @@ export default function SiteChrome({
     );
   }
 
-  if (isAdmin) {
+  if (isAdmin || isSupport) {
     return (
       <main
         id="main"
-        data-admin-shell="standalone"
+        data-admin-shell={isAdmin ? "standalone" : undefined}
+        data-support-shell={isSupport ? "standalone" : undefined}
         className="mx-auto w-full min-w-0 max-w-7xl flex-1 bg-base px-4 pb-16 text-cream sm:px-6"
       >
         {children}

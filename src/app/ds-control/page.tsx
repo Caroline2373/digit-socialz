@@ -15,6 +15,7 @@ import { turnstileConfigured, turnstileSiteKey } from "@/lib/turnstile";
 import { listAdminAudit } from "@/lib/admin-audit";
 import ProductManager from "@/components/ProductManager";
 import VtuAdmin from "@/components/VtuAdmin";
+import SupportAdmin from "@/components/SupportAdmin";
 import ProductLogo from "@/components/ProductLogo";
 import { LogoLockup } from "@/components/LogoMark";
 
@@ -153,6 +154,7 @@ export default async function AdminPage({
 
       <ProductManager initialProducts={products} stock={stock} />
       <VtuAdmin />
+      <SupportAdmin />
 
       <div className="mt-6">
         <AddStockForm products={products} />
