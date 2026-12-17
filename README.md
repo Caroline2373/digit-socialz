@@ -473,7 +473,7 @@ availability in the desk or with Telegram `/online` / `/offline`
 (`/status` checks). Typing `/` in the bot lists every command
 (setMyCommands, registered on admin Connect and refreshed on bot
 interaction): `/start /online /offline /status /tickets /reply
-/claim /resolve /desk /help`. Replying is effortless: plain text
+/claim /resolve /close /history /desk /help`. Replying is effortless: plain text
 (no command, no reply-to) goes to the agent's active ticket, else
 their latest assigned ticket needing a reply; the Reply button
 under a notification opens a force-reply prompt for that ticket;
@@ -486,3 +486,12 @@ an opportunistic sweep on ticket/desk/Telegram activity (no cron) reassigns
 away from the previous agent when possible, notifies all online agents +
 admin, and audits it. Claim is first-come and cannot steal another agent's
 ticket. Re-run `supabase/support.sql` once after deploying routing changes.
+
+Support agents can close a resolved ticket from the desk or Telegram
+(Close button or `/close` for the active ticket): closing asks to
+confirm, accepts an optional closing message, notifies the customer by
+email and in My support, and a customer reply reopens it. The desk
+ticket panel and Telegram `/history` / History button show the
+customer's recent orders, data/airtime and wallet transactions
+(latest first, matched by account/email/phone, masked and read-only —
+no delivery credentials, PINs/tokens, provider cost or wallet balance).

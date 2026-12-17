@@ -26,9 +26,14 @@ import {
   listOrdersByEmail,
 } from "@/lib/store";
 import { listVtuTxns, resolvePendingVtu, type VtuTxn } from "@/lib/vtu";
+import {
+  closeSupportTicket,
+  customerRecentTransactions,
+  safeSupportOrder,
+  safeSupportVtu,
+} from "@/lib/support-actions";
 import { sendAdminAlertEmail, sendDeliveryEmail, sendPlainEmail } from "@/lib/notify";
-import { SITE_NAME, formatNgn, whatsappLink } from "@/lib/data";
-import { formatKobo } from "@/lib/wallet";
+import { SITE_NAME } from "@/lib/data";
 import { sweepSupportEscalations } from "@/lib/telegram";
 import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
 import type { Order } from "@/lib/types";
@@ -48,7 +53,7 @@ export const dynamic = "force-dynamic";
  * GET  ?filter=new|open|waiting|resolved|mine|unassigned|all&search=
  * GET  ?ticket=TKT-XXXXXX   thread incl. internal notes + customer panel
  * POST {action, ...} reply | note | status | assign | escalate |
- *                    lookup | resend-delivery | vtu-requery
+ *                    lookup | close | resend-delivery | vtu-requery
  */
 
 const err = (message: string, status = 400) =>
@@ -67,35 +72,13 @@ async function requireAgent() {
 
 /* Sanitised views — the ONLY order/VTU shapes an agent can receive. */
 const safeOrder = (o: Order, deliveryCount?: number) => ({
-  kind: "order" as const,
-  id: o.id,
-  reference: o.reference,
-  status: o.status,
-  customerName: o.customerName,
-  email: o.email,
-  items: o.items.map((i) => `${i.productName} ${i.variantLabel} ×${i.qty}`),
-  total: formatNgn(o.totalNgn),
-  paidVia: o.paymentMethod === "wallet" ? "Wallet" : "Paystack",
-  createdAt: o.createdAt,
+  ...safeSupportOrder(o),
   ...(deliveryCount !== undefined
     ? { deliveredItems: deliveryCount }
     : {}),
 });
 
-const safeVtu = (t: VtuTxn) => ({
-  kind: "vtu" as const,
-  reference: t.reference,
-  service: t.service,
-  provider: t.provider,
-  planName: t.planName,
-  recipient: t.recipient,
-  amount: formatKobo(t.amountKobo),
-  status: t.status,
-  message: t.message,
-  email: t.email,
-  createdAt: t.createdAt,
-  // delivery (token/PIN) and costKobo are deliberately excluded.
-});
+const safeVtu = safeSupportVtu;
 
 async function lookup(qRaw: string) {
   const q = qRaw.trim();
@@ -121,37 +104,20 @@ async function lookup(qRaw: string) {
     orders.push(safeOrder(order, deliveries.length));
   }
   const { txns } = await listVtuTxns(undefined, 200);
-  const exact = txns.find(
-    (t) => t.reference === q || t.recipient === q.replace(/\s+/g, "")
-  );
+  const phone = q.replace(/\D/g, "").replace(/^234/, "0");
+  const exact = txns.find((t) => t.reference === q);
   if (exact) vtu.push(safeVtu(exact));
-  else
-    for (const t of txns.filter((t) => t.recipient === q).slice(0, 5))
+  else if (phone.length >= 10)
+    for (const t of txns
+      .filter((t) => t.recipient.replace(/\D/g, "").replace(/^234/, "0") === phone)
+      .slice(0, 5))
       vtu.push(safeVtu(t));
   return { orders, vtu };
 }
 
 async function customerPanel(ticket: SupportTicket) {
-  // Recent orders/services for this customer, status only.
-  const [orders, vtu] = await Promise.all([
-    listOrdersByEmail(ticket.customerEmail, { limit: 5 }).catch(() => []),
-    listVtuTxns(undefined, 100)
-      .then(({ txns }) =>
-        txns
-          .filter((t) => t.email.toLowerCase() === ticket.customerEmail.toLowerCase())
-          .slice(0, 5)
-      )
-      .catch(() => [] as VtuTxn[]),
-  ]);
-  return {
-    orders: orders.map((o) => safeOrder(o)),
-    vtu: vtu.map(safeVtu),
-    whatsappUrl: ticket.customerPhone
-      ? `https://wa.me/${ticket.customerPhone.replace(/\D/g, "").replace(/^0/, "234")}?text=${encodeURIComponent(
-          `Hi ${ticket.customerName}, this is ${SITE_NAME} support about ticket ${ticket.ref}.`
-        )}`
-      : whatsappLink(`Hi! About support ticket ${ticket.ref}.`),
-  };
+  // Recent orders + VTU + wallet, latest first, masked/read-only.
+  return customerRecentTransactions(ticket, 8);
 }
 
 export async function GET(req: Request) {
@@ -280,6 +246,17 @@ export async function POST(req: Request) {
         }).catch(() => {});
       }
       return NextResponse.json({ ok: true, ticket: updated, message: result.message });
+    }
+
+    if (action === "close" || (action === "status" && String(body?.status || "") === "resolved")) {
+      const result = await closeSupportTicket({
+        ticket,
+        agent,
+        closingMessage: String(body?.message || body?.closingMessage || ""),
+        via: "desk",
+        origin: new URL(req.url).origin,
+      });
+      return NextResponse.json({ ok: true, ticket: result.ticket, alreadyClosed: result.alreadyClosed });
     }
 
     if (action === "status") {

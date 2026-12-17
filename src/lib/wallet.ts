@@ -363,6 +363,61 @@ export async function getWalletTransactionByReference(
   }
 }
 
+/**
+ * Recent wallet ledger rows for support, matched by account id
+ * and/or wallet email. Transactions only — callers must not expose
+ * balanceAfterKobo (that reveals the customer's balance).
+ */
+export async function listWalletTransactionsForSupport(input: {
+  userId?: string | null;
+  email?: string;
+  limit?: number;
+}): Promise<WalletTransaction[]> {
+  const limit = Math.min(25, Math.max(1, input.limit ?? 8));
+  const email = (input.email ?? "").trim().toLowerCase();
+  if (isWalletDemoMode()) {
+    const rows: WalletTransaction[] = [];
+    for (const [ownerId, wallet] of demoDb.wallets) {
+      if (ownerId === input.userId || (email && wallet.email.trim().toLowerCase() === email))
+        rows.push(...wallet.transactions);
+    }
+    const seen = new Set<string>();
+    return rows
+      .filter((t) => (seen.has(t.id) ? false : (seen.add(t.id), true)))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, limit)
+      .map(cloneTxn);
+  }
+  try {
+    const ownerIds = new Set<string>();
+    if (input.userId && isUuid(input.userId)) ownerIds.add(input.userId);
+    if (email) {
+      const pattern = email.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+      const wallets = await sbSelect("wallets", {
+        select: "user_id", email: `ilike.${pattern}`, limit: "5",
+      }).catch(() => []);
+      for (const w of wallets) if (w.user_id) ownerIds.add(String(w.user_id));
+    }
+    if (!ownerIds.size) return [];
+    const batches = await Promise.all(
+      [...ownerIds].map((ownerId) =>
+        sbSelect("wallet_transactions", {
+          select: "*", user_id: `eq.${ownerId}`,
+          order: "created_at.desc", limit: String(limit),
+        }).catch(() => [])
+      )
+    );
+    const seen = new Set<string>();
+    return batches.flat().map(rowToTransaction)
+      .filter((t) => (seen.has(t.id) ? false : (seen.add(t.id), true)))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, limit);
+  } catch (e) {
+    if (isWalletSetupError(e)) return [];
+    throw e;
+  }
+}
+
 export async function createPendingDeposit(input: {
   ownerId: string | null; email: string; amountKobo: number;
   reference: string; description?: string;

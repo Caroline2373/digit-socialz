@@ -8,7 +8,8 @@ import { LogoLockup } from "./LogoMark";
  * Login with Support ID/email + password (+ TOTP when enrolled),
  * forced password change on temporary passwords, ticket inbox,
  * thread with reply/internal-note/canned replies, read-only
- * order/VTU lookup, resend delivery email, VTU requery, escalate.
+ * order/VTU/wallet recent history, close with customer note,
+ * resend delivery email, VTU requery, escalate.
  * No credentials, wallet, revenue or editing anywhere here.
  */
 
@@ -431,6 +432,8 @@ function Desk(props: {
   const [lookupQ, setLookupQ] = useState("");
   const [lookupResult, setLookupResult] = useState<any>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [showClose, setShowClose] = useState(false);
+  const [closingMessage, setClosingMessage] = useState("");
 
   const loadInbox = useCallback(
     async (f = filter, s = search) => {
@@ -474,6 +477,8 @@ function Desk(props: {
       setOpenRef(ref);
       setThread(null);
       setReply("");
+      setShowClose(false);
+      setClosingMessage("");
       setLookupResult(null);
       try {
         const data = await api(`/api/support/desk?ticket=${encodeURIComponent(ref)}`);
@@ -755,7 +760,7 @@ function Desk(props: {
                     ))}
                   </select>
                   <span className="flex flex-wrap gap-1.5" role="group" aria-label="Set status">
-                    {(["open", "waiting", "resolved"] as const).map((st) => (
+                    {(["open", "waiting"] as const).map((st) => (
                       <button key={st} type="button" disabled={busy || thread.ticket.status === st}
                         onClick={async () => {
                           const data = await act({ action: "status", ticketRef: thread.ticket.ref, status: st }, `Marked ${STATUS_LABEL[st].toLowerCase()}.`);
@@ -766,6 +771,12 @@ function Desk(props: {
                       </button>
                     ))}
                   </span>
+                  {thread.ticket.status !== "resolved" && (
+                    <button type="button" disabled={busy} onClick={() => setShowClose((v) => !v)}
+                      className="min-h-[48px] rounded-full border border-success/40 bg-success/10 px-4 py-2 text-sm font-extrabold text-success transition duration-150 hover:border-success">
+                      Close ticket
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="btn-ghost min-h-11 px-4 py-2 text-error"
@@ -786,6 +797,37 @@ function Desk(props: {
                   </button>
                 </div>
               </div>
+
+              {showClose && thread.ticket.status !== "resolved" && (
+                <div className="card min-w-0 border-success/30 p-5" role="group" aria-label="Confirm close ticket">
+                  <h3 className="font-extrabold text-cream">Close {thread.ticket.ref}?</h3>
+                  <p className="mt-1 text-sm leading-relaxed text-muted">
+                    The customer will be notified by email and in My support.
+                    If they reply, the ticket reopens.
+                  </p>
+                  <label className="mb-1.5 mt-4 block text-sm font-bold text-cream" htmlFor="sup-closing">
+                    Closing message (optional)
+                  </label>
+                  <textarea id="sup-closing" className="input min-h-24" value={closingMessage}
+                    onChange={(e) => setClosingMessage(e.target.value)} maxLength={4000}
+                    placeholder="e.g. Your data has now been delivered. Thank you for your patience." />
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button type="button" disabled={busy}
+                      className="btn-primary min-h-[52px] px-5 py-3"
+                      onClick={async () => {
+                        const data = await act(
+                          { action: "close", ticketRef: thread.ticket.ref, message: closingMessage },
+                          "Ticket closed. Customer notified."
+                        );
+                        if (data) { setShowClose(false); setClosingMessage(""); await openTicket(thread.ticket.ref); void loadInbox(); }
+                      }}>
+                      Confirm close
+                    </button>
+                    <button type="button" disabled={busy} className="btn-ghost min-h-[52px] px-5 py-3"
+                      onClick={() => setShowClose(false)}>Cancel</button>
+                  </div>
+                </div>
+              )}
 
               <CustomerPanel panel={thread.panel} />
 
@@ -923,34 +965,40 @@ function Desk(props: {
 
 function CustomerPanel({ panel }: { panel: any }) {
   if (!panel) return null;
-  const orders = panel.orders ?? [];
-  const vtu = panel.vtu ?? [];
-  if (!orders.length && !vtu.length) return null;
+  const recent = panel.recent ?? [...(panel.orders ?? []), ...(panel.vtu ?? []), ...(panel.wallet ?? [])]
+    .sort((a: any, b: any) => String(b.createdAt).localeCompare(String(a.createdAt)));
   return (
     <div className="card min-w-0 p-5">
-      <h3 className="font-extrabold text-cream">Customer history (status only)</h3>
-      <ul className="mt-3 space-y-2 text-sm">
-        {orders.map((o: any) => (
-          <li key={o.id} className="flex flex-wrap gap-x-2 break-words text-muted">
-            <span className="font-mono font-bold text-cream">{o.id}</span>
-            <span className="capitalize">{o.status.replace(/_/g, " ")}</span>
-            <span>{o.items.join(", ")}</span>
-            <span>{o.total}</span>
-            <span>{fmtDate(o.createdAt)}</span>
-          </li>
-        ))}
-        {vtu.map((t: any) => (
-          <li key={t.reference} className="flex flex-wrap gap-x-2 break-words text-muted">
-            <span className="font-mono font-bold text-cream">{t.reference}</span>
-            <span className="capitalize">{t.status.replace(/_/g, " ")}</span>
-            <span>
-              {t.provider} {t.planName} → {t.recipient}
-            </span>
-            <span>{t.amount}</span>
-            <span>{fmtDate(t.createdAt)}</span>
-          </li>
-        ))}
-      </ul>
+      <h3 className="font-extrabold text-cream">Customer recent transactions</h3>
+      <p className="mt-1 text-sm text-muted">
+        Latest first — orders, data/airtime and wallet, matched by {(panel.matchedBy ?? ["email"]).join(", ")}.
+        Read-only and masked; no delivery details, PINs or balance.
+      </p>
+      {!recent.length ? (
+        <p className="mt-3 text-sm text-muted">No recent transactions found for this customer.</p>
+      ) : (
+        <ul className="mt-3 space-y-2">
+          {recent.map((item: any) => (
+            <li key={`${item.kind}-${item.reference || item.id}-${item.createdAt}`}
+              className="min-w-0 rounded-lg border border-line bg-raised p-3.5 text-sm">
+              <p className="flex flex-wrap gap-x-2 gap-y-1">
+                <span className="font-extrabold text-cream">
+                  {item.kind === "order" ? "Order" : item.kind === "vtu" ? "Data / airtime" : "Wallet"}
+                </span>
+                <span className="break-all font-mono font-bold text-cream">{item.id || item.reference}</span>
+                <span className="capitalize text-muted">{String(item.status).replace(/_/g, " ")}</span>
+                <span className="font-bold text-cream">{item.amount || item.total}</span>
+                <span className="text-muted">{fmtDate(item.createdAt)}</span>
+              </p>
+              <p className="mt-1 break-words leading-relaxed text-muted">
+                {item.kind === "order" && `${(item.items ?? []).join(", ")} · ${item.paidVia} · ${item.email}`}
+                {item.kind === "vtu" && `${item.provider} ${item.planName} → ${item.recipient}${item.message ? ` · ${item.message}` : ""}`}
+                {item.kind === "wallet" && `${item.type}${item.description ? ` · ${item.description}` : ""}${item.orderCode ? ` · ${item.orderCode}` : ""}`}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

@@ -12,7 +12,6 @@ import {
   logSupportAudit,
   recordTelegramMessage,
   setAgentAvailability,
-  setTicketStatus,
   SupportError,
   ticketUrl,
 } from "@/lib/support";
@@ -26,6 +25,11 @@ import {
   telegramWebhookSecret,
 } from "@/lib/telegram";
 import { sendAdminAlertEmail, sendPlainEmail } from "@/lib/notify";
+import {
+  closeSupportTicket,
+  customerRecentTransactions,
+  formatTelegramHistory,
+} from "@/lib/support-actions";
 import { SITE_NAME } from "@/lib/data";
 import { timingSafeEqualStr } from "@/lib/crypto-util";
 import { enforceRateLimits } from "@/lib/rate-limit";
@@ -53,7 +57,9 @@ export const dynamic = "force-dynamic";
  *  /reply          tappable ticket picker (or /reply TKT-XXXX <text>)
  *  /online /offline /status  availability
  *  /tickets        my open assigned tickets
- *  /claim /resolve TKT-XXXX  typed equivalents of the buttons
+ *  /claim /resolve /close [TKT-XXXX]  close asks to confirm,
+ *                  optional closing message notifies customer
+ *  /history [TKT-XXXX]  customer recent orders/VTU/wallet
  *  /desk /help     support desk link / command guide
  *  buttons         Claim / Resolve / Escalate / Open support desk
  * Typing "/" lists these commands (setMyCommands, registered
@@ -112,6 +118,16 @@ async function openAssignedTickets(agentId: string): Promise<TicketSummary[]> {
     });
 }
 
+/** Active > my latest open > latest unassigned open. */
+async function fallbackTicketRef(chatId: string, agentId: string) {
+  const active = await activeTicketRef(chatId);
+  if (active) return active;
+  const mine = await openAssignedTickets(agentId);
+  if (mine[0]) return mine[0].ref;
+  const { tickets } = await listTickets({ assignedAgentId: null, limit: 20 });
+  return tickets.find((t) => t.status !== "resolved")?.ref;
+}
+
 const ticketPickerButtons = (tickets: TicketSummary[], activeRef?: string | null) =>
   tickets.slice(0, 8).map((t) => [
     {
@@ -144,6 +160,62 @@ async function promptReply(
     });
 }
 
+
+const CLOSE_PROMPT_PREFIX = "🟠 Closing message for ";
+
+/** Ask before closing: close now, add a closing message, or cancel. */
+async function promptClose(
+  chatId: string,
+  agent: { id: string },
+  ticket: { ref: string; customerName: string; subject: string; status: string }
+) {
+  if (ticket.status === "resolved") {
+    await reply(chatId, `${ticket.ref} is already resolved.`);
+    return;
+  }
+  await setActiveTicket(chatId, agent.id, ticket.ref);
+  await reply(
+    chatId,
+    `Close ${ticket.ref} (${ticket.customerName})?\n${ticket.subject}\n\nThe customer will be notified. If they reply, it reopens.`,
+    undefined,
+    [
+      [{ text: "Confirm close", callback_data: `close-confirm:${ticket.ref}` }],
+      [{ text: "Add closing message", callback_data: `close-msg:${ticket.ref}` }],
+      [{ text: "Cancel", callback_data: `close-cancel:${ticket.ref}` }],
+    ]
+  );
+}
+
+async function promptClosingMessage(
+  chatId: string,
+  agent: { id: string },
+  ticket: { ref: string; customerName: string }
+) {
+  await setActiveTicket(chatId, agent.id, ticket.ref);
+  const sent = await sendTelegramMessage({
+    chatId,
+    text: `${CLOSE_PROMPT_PREFIX}${ticket.ref} · ${ticket.customerName}\nType the closing message now — sending it closes the ticket and notifies the customer:`,
+    forceReplyPlaceholder: "Closing message…",
+  });
+  if (sent.ok && sent.messageId)
+    await recordTelegramMessage({
+      chatId,
+      messageId: sent.messageId,
+      ticketRef: ticket.ref,
+      agentId: agent.id,
+    });
+}
+
+async function sendHistory(chatId: string, ticket: any) {
+  const history = await customerRecentTransactions(ticket, 8);
+  await reply(chatId, formatTelegramHistory(ticket, history), undefined, [
+    [
+      { text: "Reply", callback_data: `reply:${ticket.ref}` },
+      { text: "Close", callback_data: `close:${ticket.ref}` },
+    ],
+  ]);
+}
+
 const commandGuide = (origin: string) =>
   [
     "🟠 Digit Socialz Support",
@@ -152,7 +224,8 @@ const commandGuide = (origin: string) =>
     "My tickets · Help · Online · Offline (buttons below)",
     "/tickets pick a ticket · /reply pick + reply",
     "/status availability + active ticket",
-    "/claim /resolve TKT-XXXXXX · /desk",
+    "/close close active ticket · /history recent transactions",
+    "/claim TKT-XXXXXX · /desk",
     `Desk: ${origin}/ds-support`,
   ].join("\n");
 
@@ -209,11 +282,28 @@ export async function POST(req: Request) {
           await answerTelegramCallback(String(cb.id), e instanceof SupportError ? e.message : "Could not claim ticket.");
           await reply(chatId, e instanceof SupportError ? e.message : "Could not claim that ticket.");
         }
-      } else if (action === "resolve") {
-        await setTicketStatus(ticket.ref, "resolved");
-        await logSupportAudit(agent.id, "ticket_status", ticket.ref, "resolved via telegram");
-        await answerTelegramCallback(String(cb.id), `${ticket.ref} resolved.`);
-        await reply(chatId, `${ticket.ref} marked resolved by ${agent.id}.`);
+      } else if (action === "history") {
+        await answerTelegramCallback(String(cb.id), `Recent transactions for ${ticket.customerName}`);
+        await setActiveTicket(chatId, agent.id, ticket.ref);
+        await logSupportAudit(agent.id, "lookup", ticket.ref, "recent transactions via telegram");
+        await sendHistory(chatId, ticket);
+      } else if (action === "resolve" || action === "close") {
+        await answerTelegramCallback(String(cb.id), `Confirm closing ${ticket.ref}`);
+        await promptClose(chatId, agent, ticket);
+      } else if (action === "close-confirm") {
+        const result = await closeSupportTicket({
+          ticket, agent, via: "telegram", origin,
+        });
+        await answerTelegramCallback(String(cb.id), result.alreadyClosed ? `${ticket.ref} already resolved.` : `${ticket.ref} closed.`);
+        await reply(chatId, result.alreadyClosed
+          ? `${ticket.ref} was already resolved.`
+          : `✓ ${ticket.ref} closed by ${agent.id}. Customer notified — a reply from them reopens it.`);
+      } else if (action === "close-msg") {
+        await answerTelegramCallback(String(cb.id), "Type the closing message");
+        await promptClosingMessage(chatId, agent, ticket);
+      } else if (action === "close-cancel") {
+        await answerTelegramCallback(String(cb.id), "Not closed.");
+        await reply(chatId, `${ticket.ref} not closed.`);
       } else if (action === "escalate") {
         const updated = await escalateTicket(ticket.ref);
         await addMessage({
@@ -367,8 +457,37 @@ export async function POST(req: Request) {
       }
       return NextResponse.json({ ok: true });
     }
+
+    const historyMatch = text.match(/^\/history(?:@\S+)?(?:\s+(TKT-[A-Z0-9]+))?$/i);
+    if (historyMatch) {
+      let ref: string | undefined = historyMatch[1]?.toUpperCase();
+      if (!ref) ref = await fallbackTicketRef(chatId, agent.id);
+      const ticket = ref ? await getTicket(ref).catch(() => null) : null;
+      if (!ticket) await reply(chatId, "No active ticket. Send /history TKT-XXXXXX or tap History under a ticket.");
+      else {
+        await setActiveTicket(chatId, agent.id, ticket.ref);
+        await logSupportAudit(agent.id, "lookup", ticket.ref, "recent transactions via telegram command");
+        await sendHistory(chatId, ticket);
+      }
+      return NextResponse.json({ ok: true });
+    }
+    const closeMatch = text.match(/^\/(?:close|resolve)(?:@\S+)?(?:\s+(TKT-[A-Z0-9]+))?(?:\s+([\s\S]+))?$/i);
+    if (closeMatch) {
+      let ref: string | undefined = closeMatch[1]?.toUpperCase();
+      const closingMessage = (closeMatch[2] || "").trim();
+      if (!ref) ref = await fallbackTicketRef(chatId, agent.id);
+      const ticket = ref ? await getTicket(ref).catch(() => null) : null;
+      if (!ticket) await reply(chatId, "No active ticket to close. Send /close TKT-XXXXXX or tap Close under a ticket.");
+      else if (closingMessage && closeMatch[1]) {
+        // Explicit /close TKT-XXXX <message>: confirm with buttons,
+        // message is re-typed via Add closing message if wanted.
+        await promptClose(chatId, agent, ticket);
+      } else await promptClose(chatId, agent, ticket);
+      return NextResponse.json({ ok: true });
+    }
+
     const actionMatch = text.match(
-      /^\/(claim|resolve)(?:@\S+)?(?:\s+(TKT-[A-Z0-9]+))?$/i
+      /^\/(claim)(?:@\S+)?(?:\s+(TKT-[A-Z0-9]+))?$/i
     );
     if (actionMatch) {
       const action = actionMatch[1].toLowerCase();
@@ -378,7 +497,7 @@ export async function POST(req: Request) {
         await reply(
           chatId,
           open.length
-            ? `Tap a ticket, then use its ${action === "claim" ? "Claim" : "Resolve"} button — or send /${action} TKT-XXXXXX.`
+            ? `Tap a ticket, then use its Claim button — or send /claim TKT-XXXXXX.`
             : `No open tickets. Send /${action} TKT-XXXXXX with a ticket reference.`,
           undefined,
           open.length ? ticketPickerButtons(open, await activeTicketRef(chatId)) : undefined
@@ -396,10 +515,6 @@ export async function POST(req: Request) {
           await setActiveTicket(chatId, agent.id, updated.ref);
           await logSupportAudit(agent.id, "ticket_claim", ticket.ref, "via telegram command");
           await reply(chatId, `${updated.ref} is yours. Just type your reply.`);
-        } else {
-          await setTicketStatus(ticket.ref, "resolved");
-          await logSupportAudit(agent.id, "ticket_status", ticket.ref, "resolved via telegram command");
-          await reply(chatId, `${ticket.ref} marked resolved by ${agent.id}.`);
         }
       } catch (e) {
         await reply(chatId, e instanceof SupportError ? e.message : `Could not ${action} that ticket.`);
@@ -418,6 +533,7 @@ export async function POST(req: Request) {
     // needing a reply > latest unassigned. Plain text just works.
     let ticketRef: string | null = null;
     let body = text;
+    const isClosingMessage = String(msg.reply_to_message?.text || "").startsWith(CLOSE_PROMPT_PREFIX);
     const replyToId = Number(msg.reply_to_message?.message_id);
     if (Number.isFinite(replyToId) && replyToId > 0) {
       const mapped = await findTelegramMessage(chatId, replyToId);
@@ -477,6 +593,21 @@ export async function POST(req: Request) {
     }
     if (!body) {
       await promptReply(chatId, agent, ticket);
+      return NextResponse.json({ ok: true });
+    }
+    if (isClosingMessage) {
+      const result = await closeSupportTicket({
+        ticket, agent, closingMessage: body, via: "telegram", origin,
+      });
+      await reply(
+        chatId,
+        result.alreadyClosed
+          ? `${ticket.ref} was already resolved.`
+          : `✓ ${ticket.ref} closed by ${agent.id} with your closing message. Customer notified.`,
+        Number(msg.message_id) || undefined,
+        undefined,
+        true
+      );
       return NextResponse.json({ ok: true });
     }
 

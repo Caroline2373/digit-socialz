@@ -113,7 +113,9 @@ export const TELEGRAM_BOT_COMMANDS = [
   { command: "tickets", description: "See your open assigned tickets" },
   { command: "reply", description: "Pick a ticket and reply" },
   { command: "claim", description: "Claim a ticket: /claim TKT-XXXXXX" },
-  { command: "resolve", description: "Resolve a ticket: /resolve TKT-XXXXXX" },
+  { command: "resolve", description: "Close a resolved ticket: /resolve TKT-XXXXXX" },
+  { command: "close", description: "Close your active ticket (asks to confirm)" },
+  { command: "history", description: "Customer recent orders, data/airtime and wallet" },
   { command: "desk", description: "Open the support desk" },
   { command: "help", description: "Show how to use this bot" },
 ] as const;
@@ -418,13 +420,16 @@ export function ticketButtons(ticket: SupportTicket, origin: string): TelegramBu
   return [
     [
       { text: "Reply", callback_data: `reply:${ticket.ref}` },
-      { text: "Claim", callback_data: `claim:${ticket.ref}` },
+      { text: "History", callback_data: `history:${ticket.ref}` },
     ],
     [
-      { text: "Resolve", callback_data: `resolve:${ticket.ref}` },
-      { text: "Escalate", callback_data: `escalate:${ticket.ref}` },
+      { text: "Claim", callback_data: `claim:${ticket.ref}` },
+      { text: "Close", callback_data: `close:${ticket.ref}` },
     ],
-    [{ text: "Desk", url: `${origin}/ds-support` }],
+    [
+      { text: "Escalate", callback_data: `escalate:${ticket.ref}` },
+      { text: "Desk", url: `${origin}/ds-support` },
+    ],
   ];
 }
 
