@@ -4,6 +4,7 @@ import LegalPage, { LegalList, LegalSection } from "@/components/LegalPage";
 import { WHATSAPP_DISPLAY, whatsappLink } from "@/lib/data";
 import { ChatIcon, PackageIcon } from "@/components/icons";
 import SupportContactForm from "@/components/SupportContactForm";
+import { getCurrentCustomer } from "@/lib/customer-auth";
 import { turnstileConfigured, turnstileSiteKey } from "@/lib/turnstile";
 
 export const metadata: Metadata = {
@@ -13,7 +14,8 @@ export const metadata: Metadata = {
   alternates: { canonical: "/contact" },
 };
 
-export default function ContactPage() {
+export default async function ContactPage() {
+  const customer = await getCurrentCustomer().catch(() => null);
   return (
     <LegalPage
       eyebrow="Company"
@@ -28,6 +30,8 @@ export default function ContactPage() {
         <div className="pt-2">
           <SupportContactForm
             turnstileSiteKey={turnstileConfigured() ? turnstileSiteKey() : ""}
+            initialName={customer?.name ?? ""}
+            initialEmail={customer?.email ?? ""}
           />
         </div>
       </LegalSection>

@@ -169,7 +169,7 @@ export async function GET() {
       // 1 = customer support system (agents SUP-IDs, /ds-support
       // desk, tickets from /contact). supportReady false until
       // supabase/support.sql is run.
-      supportVersion: 1,
+      supportVersion: 2,
     },
     { headers: { "Cache-Control": "no-store" } }
   );

@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SITE_NAME, WHATSAPP_DISPLAY, whatsappLink } from "@/lib/data";
-import { BoltIcon, ChatIcon, ShieldIcon } from "./icons";
+import { BoltIcon, ShieldIcon } from "./icons";
+import SupportLauncher from "./SupportLauncher";
 import { LogoLockup } from "./LogoMark";
 
 /**
  * Fully themed footer (design tokens only, both themes): link
  * columns first, then the large Digit Socialz logo along the
- * bottom, clear of the mobile tab bar. The WhatsApp chat float is
+ * bottom, clear of the mobile tab bar. The support float is
  * hidden on wallet / checkout / cart so it never covers actions.
  */
 const FLOAT_HIDDEN = ["/account/wallet", "/checkout", "/cart"];
@@ -151,6 +152,11 @@ export default function Footer() {
           <p className={head}>Support</p>
           <ul className={list}>
             <li>
+              <Link href="/contact" className={link}>
+                Raise a support ticket
+              </Link>
+            </li>
+            <li>
               <a
                 className={link}
                 target="_blank"
@@ -188,17 +194,7 @@ export default function Footer() {
         </div>
       </div>
 
-      {!hideFloat && (
-      <a
-        href={whatsappLink("Hi! I want to buy an account.")}
-        target="_blank"
-        rel="noreferrer"
-        aria-label={`Chat with ${SITE_NAME} support on WhatsApp (${WHATSAPP_DISPLAY})`}
-        className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-40 grid h-12 w-12 place-items-center rounded-full border border-line bg-raised text-cream shadow-card transition duration-150 hover:border-accent/70 active:scale-95 md:bottom-6 md:right-6"
-      >
-        <ChatIcon className="h-6 w-6" />
-      </a>
-      )}
+      {!hideFloat && <SupportLauncher />}
     </footer>
   );
 }

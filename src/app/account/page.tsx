@@ -20,8 +20,7 @@ import {
   PlusIcon,
   ReceiptIcon,
   SlidersIcon,
-  WalletIcon,
-} from "@/components/icons";
+  WalletIcon, HeadsetIcon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
@@ -225,6 +224,20 @@ export default async function AccountPage() {
           />
         )}
       </div>
+
+      {/* Support */}
+      <section aria-labelledby="account-support-title" className="mt-10">
+        <h2 id="account-support-title" className="flex items-center gap-2 text-[22px] font-extrabold tracking-tight text-cream">
+          <HeadsetIcon className="h-5 w-5 text-accent" /> Support
+        </h2>
+        <div className="card mt-4 flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
+          <p className="min-w-0 flex-1 text-sm leading-relaxed text-muted">
+            Problem with an order or data purchase? Raise a support ticket
+            and follow the reply by email.
+          </p>
+          <Link href="/contact" className="btn-primary shrink-0">Raise a ticket</Link>
+        </div>
+      </section>
 
       {/* Settings */}
       <section aria-labelledby="account-settings-title" className="mt-10">

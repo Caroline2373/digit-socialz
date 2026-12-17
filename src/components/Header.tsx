@@ -263,15 +263,13 @@ export default function Header() {
           </nav>
 
           <div className="ml-auto flex min-w-0 items-center gap-2 lg:ml-0">
-            <a
-              href={whatsappLink("Hi Digit Socialz! I need support.")}
-              target="_blank"
-              rel="noreferrer"
+            <Link
+              href="/contact"
               className="icon-btn hidden min-[400px]:grid"
-              aria-label="WhatsApp support"
+              aria-label="Support — raise a ticket"
             >
-              <ChatIcon className="h-5 w-5" />
-            </a>
+              <HeadsetIcon className="h-5 w-5" />
+            </Link>
             {email ? (
               <Link
                 href="/account"
@@ -455,14 +453,23 @@ export default function Header() {
                   <ChevronRightIcon className="h-4 w-4 text-faint" />
                 </Link>
               ))}
+              <Link
+                href="/contact"
+                onClick={closeDrawer}
+                className="flex items-center gap-3 rounded-lg border border-transparent px-3.5 py-3 text-[15px] font-semibold text-muted transition duration-150 hover:bg-surface hover:text-cream"
+              >
+                <HeadsetIcon className="h-5 w-5 text-faint" />
+                <span className="min-w-0 flex-1 truncate">Support — raise a ticket</span>
+                <ChevronRightIcon className="h-4 w-4 text-faint" />
+              </Link>
               <a
                 href={whatsappLink("Hi Digit Socialz! I need support.")}
                 target="_blank"
                 rel="noreferrer"
                 className="flex items-center gap-3 rounded-lg border border-transparent px-3.5 py-3 text-[15px] font-semibold text-muted transition duration-150 hover:bg-surface hover:text-cream"
               >
-                <HeadsetIcon className="h-5 w-5 text-faint" />
-                <span className="min-w-0 flex-1 truncate">Help &amp; support</span>
+                <ChatIcon className="h-5 w-5 text-faint" />
+                <span className="min-w-0 flex-1 truncate">Chat on WhatsApp</span>
                 <ChevronRightIcon className="h-4 w-4 text-faint" />
               </a>
             </nav>
@@ -537,8 +544,11 @@ export default function Header() {
         </div>
         <p className="section-label mt-6">Help &amp; settings</p>
         <div className="mt-3 space-y-2.5">
+          <Link href="/contact" onClick={() => setMoreOpen(false)} className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3.5 text-sm font-semibold text-cream">
+            <HeadsetIcon className="h-5 w-5 text-accent" /> Support — raise a ticket
+          </Link>
           <a href={whatsappLink("Hi Digit Socialz! I need support.")} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3.5 text-sm font-semibold text-cream">
-            <HeadsetIcon className="h-5 w-5 text-accent" /> Help &amp; support
+            <ChatIcon className="h-5 w-5 text-accent" /> Chat on WhatsApp
           </a>
           <ThemeToggle />
         </div>

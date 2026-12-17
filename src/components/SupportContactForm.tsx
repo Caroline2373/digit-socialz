@@ -13,11 +13,15 @@ const labelCls = "mb-1.5 block text-sm font-bold text-cream";
  */
 export default function SupportContactForm({
   turnstileSiteKey,
+  initialName = "",
+  initialEmail = "",
 }: {
   turnstileSiteKey: string;
+  initialName?: string;
+  initialEmail?: string;
 }) {
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [name, setName] = useState(initialName);
+  const [email, setEmail] = useState(initialEmail);
   const [phone, setPhone] = useState("");
   const [orderRef, setOrderRef] = useState("");
   const [subject, setSubject] = useState("");
