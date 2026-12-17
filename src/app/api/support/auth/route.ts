@@ -6,6 +6,7 @@ import {
   logSupportAudit,
   loginAgent,
   publicAgent,
+  setAgentAvailability,
   setAgentTotp,
   unlinkTelegram,
   SUPPORT_COOKIE,
@@ -163,6 +164,10 @@ export async function PATCH(req: Request) {
         linkUrl: telegramLinkUrl(code),
         username: telegramBotUsername(),
       });
+    }
+    if (action === "availability") {
+      const updated = await setAgentAvailability(agent.id, body?.online === true, agent.id);
+      return NextResponse.json({ ok: true, agent: updated });
     }
     if (action === "telegram-unlink") {
       const updated = await unlinkTelegram(agent);

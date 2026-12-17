@@ -169,11 +169,15 @@ export async function GET() {
       // 6 = Vtyield MTN data provider.
       // If absent live, Cloudflare has not deployed that commit yet.
       vtuRouteVersion: 6,
+      // 6 = fair routing: least-busy + round-robin fairness,
+      // online/offline, 15-min escalation reassign, workload report.
+      // 5 = Telegram one-secret setup (token only + admin Connect
+      // button registers webhook; username/secret derived).
       // 4 = Telegram support bot (one bot, agents self-link).
       // 1 = customer support system (agents SUP-IDs, /ds-support
       // desk, tickets from /contact). supportReady false until
       // supabase/support.sql is run.
-      supportVersion: 4,
+      supportVersion: 6,
     },
     { headers: { "Cache-Control": "no-store" } }
   );

@@ -46,6 +46,9 @@ export interface SupportAgent {
   totpEnabled: boolean;
   telegramLinked: boolean;
   telegramUsername: string | null;
+  online: boolean;
+  lastAssignedAt: string | null;
+  availabilityUpdatedAt: string | null;
   lastLoginAt: string | null;
   createdAt: string;
 }
@@ -69,7 +72,11 @@ export interface SupportTicket {
   subject: string;
   status: TicketStatus;
   assignedAgentId: string | null;
+  assignedAt: string | null;
+  awaitingAgentSince: string | null;
   escalated: boolean;
+  escalatedAt: string | null;
+  escalationNotifiedAt: string | null;
   customerLastReadAt: string | null;
   agentLastReadAt: string | null;
   createdAt: string;
@@ -147,6 +154,11 @@ const agentRow = (r: any): AgentRecord => ({
   createdAt: r.created_at,
   telegramLinked: Boolean(r.telegram_chat_id),
   telegramUsername: r.telegram_username ?? null,
+  // Routing columns arrive with updated support.sql; before that
+  // every active agent defaults online (previous behaviour).
+  online: r.is_online !== false,
+  lastAssignedAt: r.last_assigned_at ?? null,
+  availabilityUpdatedAt: r.availability_updated_at ?? null,
   passwordHash: r.password_hash,
   passwordSalt: r.password_salt,
   totpSecret: r.totp_secret ?? null,
@@ -163,6 +175,9 @@ export const publicAgent = (a: AgentRecord): SupportAgent => ({
   totpEnabled: a.totpEnabled,
   telegramLinked: a.telegramLinked,
   telegramUsername: a.telegramUsername,
+  online: a.online,
+  lastAssignedAt: a.lastAssignedAt,
+  availabilityUpdatedAt: a.availabilityUpdatedAt,
   lastLoginAt: a.lastLoginAt,
   createdAt: a.createdAt,
 });
@@ -176,7 +191,11 @@ const ticketRow = (r: any): SupportTicket => ({
   subject: r.subject,
   status: r.status,
   assignedAgentId: r.assigned_agent_id ?? null,
+  assignedAt: r.assigned_at ?? null,
+  awaitingAgentSince: r.awaiting_agent_since ?? null,
   escalated: r.escalated === true,
+  escalatedAt: r.escalated_at ?? null,
+  escalationNotifiedAt: r.escalation_notified_at ?? null,
   customerLastReadAt: r.customer_last_read_at ?? null,
   agentLastReadAt: r.agent_last_read_at ?? null,
   createdAt: r.created_at,
@@ -306,6 +325,9 @@ export async function createAgent(input: {
       totpEnabled: false,
       telegramLinked: false,
       telegramUsername: null,
+      online: true,
+      lastAssignedAt: null,
+      availabilityUpdatedAt: null,
       telegramChatId: null,
       telegramLinkCode: null,
       telegramLinkCodeExpiresAt: null,
@@ -363,8 +385,8 @@ async function patchAgent(
     return agentRow(rows[0]);
   } catch (e) {
     if (e instanceof SupportError) throw e;
-    if (/telegram_|support_telegram/.test(String((e as Error)?.message ?? e)))
-      throw new SupportError("Telegram support needs the updated supabase/support.sql run once in Supabase.", 503);
+    if (/telegram_|support_telegram|is_online|last_assigned_at|availability_updated_at/.test(String((e as Error)?.message ?? e)))
+      throw new SupportError("Support routing needs the updated supabase/support.sql run once in Supabase.", 503);
     if (isSetupErr(e)) throw setupError();
     throw e;
   }
@@ -580,7 +602,11 @@ export async function createTicket(input: {
     subject: input.subject.trim().slice(0, 140),
     status: "new" as TicketStatus,
     assignedAgentId: null,
+    assignedAt: null,
+    awaitingAgentSince: now,
     escalated: false,
+    escalatedAt: null,
+    escalationNotifiedAt: null,
     customerLastReadAt: now,
     agentLastReadAt: null,
     createdAt: now,
@@ -622,7 +648,8 @@ export async function createTicket(input: {
           status: "new",
         },
       ]);
-      const ticket = ticketRow(rows[0]);
+      let ticket = ticketRow(rows[0]);
+      ticket = await patchTicket(ref,{awaiting_agent_since:now},{awaitingAgentSince:now}).catch(()=>ticket);
       const msgRows = await sbInsert("support_messages", [
         {
           ticket_ref: ref,
@@ -761,9 +788,9 @@ async function patchTicket(
     } catch (e) {
       // Read-receipt columns arrive with the updated support.sql;
       // until it is re-run, retry without them so replies still work.
-      if (!/customer_last_read_at|agent_last_read_at/.test(String((e as Error)?.message ?? e))) throw e;
-      const { customer_last_read_at, agent_last_read_at, ...rest } = patch as any;
-      void customer_last_read_at; void agent_last_read_at;
+      if (!/customer_last_read_at|agent_last_read_at|assigned_at|awaiting_agent_since|escalated_at|escalation_notified_at/.test(String((e as Error)?.message ?? e))) throw e;
+      const rest = { ...(patch as any) };
+      for (const k of ["customer_last_read_at","agent_last_read_at","assigned_at","awaiting_agent_since","escalated_at","escalation_notified_at"]) delete rest[k];
       rows = await sbUpdate("support_tickets", { ref: `eq.${ref}` }, { ...rest, updated_at: now });
     }
     if (!rows[0]) throw new SupportError("Ticket not found.", 404);
@@ -836,15 +863,25 @@ export async function addMessage(input: {
     : input.senderType === "customer"
       ? { customerLastReadAt: now }
       : { agentLastReadAt: now };
+  const routingPatch: Record<string, unknown> = internal ? {} :
+    input.senderType === "customer"
+      ? { awaiting_agent_since: now, escalation_notified_at: null }
+      : { awaiting_agent_since: null };
+  const routingDemo: Partial<SupportTicket> = internal ? {} :
+    input.senderType === "customer"
+      ? { awaitingAgentSince: now, escalationNotifiedAt: null }
+      : { awaitingAgentSince: null };
   const ticket = await patchTicket(
     input.ticket.ref,
     {
       last_message_at: now,
+      ...routingPatch,
       ...readPatch,
       ...(input.nextStatus ? { status: input.nextStatus } : {}),
     },
     {
       lastMessageAt: now,
+      ...routingDemo,
       ...readDemo,
       ...(input.nextStatus ? { status: input.nextStatus } : {}),
     }
@@ -954,7 +991,7 @@ export async function setTicketStatus(
   ref: string,
   status: TicketStatus
 ): Promise<SupportTicket> {
-  return patchTicket(ref, { status }, { status });
+  return patchTicket(ref, { status, ...(status === "resolved" ? { awaiting_agent_since: null } : {}) }, { status, ...(status === "resolved" ? { awaitingAgentSince: null } : {}) });
 }
 
 export async function assignTicket(
@@ -969,28 +1006,167 @@ export async function assignTicket(
   }
   const ticket = await getTicket(ref);
   if (!ticket) throw new SupportError("Ticket not found.", 404);
-  return patchTicket(
+  const now = new Date().toISOString();
+  const updated = await patchTicket(
     ref,
     {
       assigned_agent_id: agentId,
+      assigned_at: agentId ? now : null,
       // Claiming a brand-new ticket moves it to open.
       ...(agentId && ticket.status === "new" ? { status: "open" } : {}),
     },
     {
       assignedAgentId: agentId,
+      assignedAt: agentId ? now : null,
       ...(agentId && ticket.status === "new"
         ? { status: "open" as TicketStatus }
         : {}),
     }
   );
+  if (agentId) await patchAgent(agentId,{last_assigned_at:now},{lastAssignedAt:now}).catch(()=>{});
+  return updated;
+}
+
+/** Claim only if unassigned (or already mine): prevents two agents
+ *  taking the same ticket from a broadcast/escalation. */
+export async function claimTicket(ref: string, agentId: string): Promise<SupportTicket> {
+  const ticket = await getTicket(ref);
+  if (!ticket) throw new SupportError("Ticket not found.",404);
+  if (ticket.assignedAgentId === agentId) return ticket;
+  if (ticket.assignedAgentId)
+    throw new SupportError(`Already assigned to ${ticket.assignedAgentId}.`,409);
+  const agent = await findAgentRecord(agentId);
+  if (!agent?.active) throw new SupportError("That Support ID cannot take tickets.",403);
+  if (!isSupabaseConfigured()) return assignTicket(ref,agentId);
+  const now = new Date().toISOString();
+  try {
+    let rows;
+    try { rows = await sbUpdate("support_tickets",{ref:`eq.${ref}`,assigned_agent_id:"is.null"},{assigned_agent_id:agentId,assigned_at:now,status:ticket.status==="new"?"open":ticket.status,updated_at:now}); }
+    catch(e) {
+      if(!/assigned_at/.test(String((e as Error)?.message??e))) throw e;
+      rows = await sbUpdate("support_tickets",{ref:`eq.${ref}`,assigned_agent_id:"is.null"},{assigned_agent_id:agentId,status:ticket.status==="new"?"open":ticket.status,updated_at:now});
+    }
+    if (!rows[0]) {
+      const current = await getTicket(ref);
+      throw new SupportError(current?.assignedAgentId ? `Already assigned to ${current.assignedAgentId}.` : "Ticket was just claimed.",409);
+    }
+    await patchAgent(agentId,{last_assigned_at:now},{lastAssignedAt:now}).catch(()=>{});
+    return ticketRow(rows[0]);
+  } catch(e) {
+    if(e instanceof SupportError) throw e;
+    if(isSetupErr(e)) throw setupError();
+    throw e;
+  }
 }
 
 export async function escalateTicket(ref: string): Promise<SupportTicket> {
+  const now = new Date().toISOString();
   return patchTicket(
     ref,
-    { escalated: true, status: "open" },
-    { escalated: true, status: "open" }
+    { escalated: true, escalated_at: now, status: "open" },
+    { escalated: true, escalatedAt: now, status: "open" }
   );
+}
+
+export const updateSupportTicket = patchTicket;
+
+/* ---------------- fair routing / workload ----------------
+ * Salaried team: everybody online must share work fairly.
+ * Selection order: fewest currently open (new/open/waiting),
+ * then fewest assignments in the last 7 days, then fewest
+ * assignments all-time, then longest since last assignment.
+ * Resolved tickets never count towards current load.
+ */
+export interface AgentWorkload {
+  agentId: string; online: boolean; telegramLinked: boolean;
+  openLoad: number; assignedTotal: number; assigned7d: number;
+  resolvedTotal: number; resolved7d: number; repliesTotal: number;
+  lastAssignedAt: string | null; availabilityUpdatedAt: string | null;
+  offlineCount: number; offlineMinutesTotal: number; offlineSince: string | null;
+}
+async function allAgentRecords(): Promise<AgentRecord[]> {
+  if (!isSupabaseConfigured()) return [...demo.agents];
+  try {
+    const rows = await sbSelect("support_agents",{select:"*",order:"created_at.asc"});
+    return rows.map(agentRow);
+  } catch(e) { if(isSetupErr(e)) return []; throw e; }
+}
+export const listAgentRecords = allAgentRecords;
+async function routingRows() {
+  if (!isSupabaseConfigured()) return { tickets:[...demo.tickets], messages:[...demo.messages], audit:[...demo.audit] };
+  const [tickets,messages,audit] = await Promise.all([
+    sbSelect("support_tickets",{select:"*",order:"created_at.desc",limit:"1000"}).catch(()=>[]),
+    sbSelect("support_messages",{select:"agent_id,sender_type,internal,created_at",order:"created_at.desc",limit:"1000"}).catch(()=>[]),
+    sbSelect("support_audit",{select:"actor,action,ticket_ref,details,created_at",order:"created_at.asc",limit:"1000"}).catch(()=>[]),
+  ]);
+  return { tickets:tickets.map(ticketRow), messages:messages.map((r:any)=>({agentId:r.agent_id,senderType:r.sender_type,internal:r.internal===true,createdAt:r.created_at})), audit };
+}
+const ASSIGN_ACTIONS = new Set(["ticket_assign","ticket_auto_assign","ticket_reassign","ticket_claim","ticket_escalation_reassign"]);
+export async function agentWorkloads(): Promise<AgentWorkload[]> {
+  const [agents,{tickets,messages,audit}] = await Promise.all([allAgentRecords(),routingRows()]);
+  const since7 = Date.now()-7*24*3600_000;
+  return agents.map((a)=>{
+    const assignedEvents = audit.filter((e:any)=>{
+      if(!ASSIGN_ACTIONS.has(e.action)) return false;
+      const details=String(e.details||"");
+      const target=details.includes("->") ? details.split("->")[1].trim().split(/\s+/)[0] : details.trim().split(/\s+/)[0];
+      return target===a.id || (e.action==="ticket_claim" && e.actor===a.id && !/^SUP-/.test(target));
+    });
+    // Current ownership is a floor if audit history predates routing.
+    const assignedTotal = Math.max(assignedEvents.length, tickets.filter(t=>t.assignedAgentId===a.id).length);
+    const resolvedEvents = audit.filter((e:any)=>e.actor===a.id && ((e.action==="ticket_status" && /resolved/.test(e.details)) || e.action==="ticket_resolved"));
+    let offlineCount=0, offlineMs=0, offlineSince:string|null=null;
+    for(const e of audit.filter((x:any)=>x.actor===a.id && (x.action==="agent_offline"||x.action==="agent_online"))) {
+      if(e.action==="agent_offline" && !offlineSince){offlineCount++;offlineSince=e.created_at;}
+      if(e.action==="agent_online" && offlineSince){offlineMs+=Math.max(0,new Date(e.created_at).getTime()-new Date(offlineSince).getTime());offlineSince=null;}
+    }
+    if(!a.online && !offlineSince) offlineSince=a.availabilityUpdatedAt;
+    if(offlineSince) offlineMs+=Math.max(0,Date.now()-new Date(offlineSince).getTime());
+    return {
+      agentId:a.id, online:a.online, telegramLinked:a.telegramLinked,
+      openLoad:tickets.filter(t=>t.assignedAgentId===a.id && t.status!=="resolved").length,
+      assignedTotal,
+      assigned7d:assignedEvents.filter((e:any)=>new Date(e.created_at).getTime()>=since7).length,
+      resolvedTotal:resolvedEvents.length,
+      resolved7d:resolvedEvents.filter((e:any)=>new Date(e.created_at).getTime()>=since7).length,
+      repliesTotal:messages.filter((m:any)=>m.agentId===a.id && !m.internal).length,
+      lastAssignedAt:a.lastAssignedAt, availabilityUpdatedAt:a.availabilityUpdatedAt,
+      offlineCount, offlineMinutesTotal:Math.round(offlineMs/60000), offlineSince:a.online?null:offlineSince,
+    };
+  });
+}
+export async function chooseFairAgent(opts:{excludeAgentId?:string|null; requireLinked?:boolean}={}): Promise<AgentRecord|null> {
+  const [agents,loads]=await Promise.all([allAgentRecords(),agentWorkloads()]);
+  const byId=new Map(loads.map(l=>[l.agentId,l]));
+  const eligible=agents.filter(a=>a.active && a.online && !a.mustChangePassword && a.id!==opts.excludeAgentId && (opts.requireLinked===false || a.telegramChatId));
+  eligible.sort((x,y)=>{
+    const a=byId.get(x.id)!,b=byId.get(y.id)!;
+    return a.openLoad-b.openLoad || a.assigned7d-b.assigned7d || a.assignedTotal-b.assignedTotal ||
+      String(x.lastAssignedAt??"").localeCompare(String(y.lastAssignedAt??"")) || x.id.localeCompare(y.id);
+  });
+  return eligible[0]??null;
+}
+export async function setAgentAvailability(id:string,online:boolean,actor=id): Promise<SupportAgent> {
+  const now=new Date().toISOString();
+  const record=await patchAgent(id,{is_online:online,availability_updated_at:now},{online,availabilityUpdatedAt:now});
+  await logSupportAudit(actor,online?"agent_online":"agent_offline","",id);
+  return publicAgent(record);
+}
+export async function ticketsAwaitingEscalation(nowMs=Date.now()): Promise<SupportTicket[]> {
+  const mockMinutes=cleanEnv(process.env.TELEGRAM_MOCK)==="true" ? Number(cleanEnv(process.env.SUPPORT_ESCALATION_MINUTES)) : NaN;
+  const cutoff=nowMs-(Number.isFinite(mockMinutes)&&mockMinutes>0?mockMinutes:15)*60_000;
+  let tickets:SupportTicket[];
+  if(!isSupabaseConfigured()) tickets=[...demo.tickets];
+  else {
+    try { tickets=(await sbSelect("support_tickets",{select:"*",status:"in.(new,open,waiting)",order:"last_message_at.asc",limit:"200"})).map(ticketRow); }
+    catch(e){ if(isSetupErr(e)) return []; throw e; }
+  }
+  return tickets.filter(t=>{
+    if(t.status==="resolved") return false;
+    const since=t.awaitingAgentSince ?? (t.status==="waiting"?null:t.lastMessageAt);
+    if(!since || new Date(since).getTime()>cutoff) return false;
+    return !t.escalationNotifiedAt || new Date(t.escalationNotifiedAt).getTime()<new Date(since).getTime();
+  }).slice(0,20);
 }
 
 
@@ -1025,8 +1201,12 @@ export async function unlinkTelegram(record: AgentRecord): Promise<SupportAgent>
       telegram_username: null,
       telegram_link_code: null,
       telegram_link_code_expires_at: null,
+      is_online: false,
+      availability_updated_at: new Date().toISOString(),
     },
     {
+      online: false,
+      availabilityUpdatedAt: new Date().toISOString(),
       telegramChatId: null,
       telegramUsername: null,
       telegramLinked: false,
@@ -1100,8 +1280,12 @@ export async function linkTelegramByCode(input: {
         telegram_username: username,
         telegram_link_code: null,
         telegram_link_code_expires_at: null,
+        is_online: true,
+        availability_updated_at: new Date().toISOString(),
       },
       {
+        online: true,
+        availabilityUpdatedAt: new Date().toISOString(),
         telegramChatId: input.chatId,
         telegramUsername: username,
         telegramLinked: true,

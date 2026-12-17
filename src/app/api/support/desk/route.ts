@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   addMessage,
   assignTicket,
+  claimTicket,
   escalateTicket,
   getCurrentAgent,
   getTicket,
@@ -28,6 +29,7 @@ import { listVtuTxns, resolvePendingVtu, type VtuTxn } from "@/lib/vtu";
 import { sendAdminAlertEmail, sendDeliveryEmail, sendPlainEmail } from "@/lib/notify";
 import { SITE_NAME, formatNgn, whatsappLink } from "@/lib/data";
 import { formatKobo } from "@/lib/wallet";
+import { sweepSupportEscalations } from "@/lib/telegram";
 import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
 import type { Order } from "@/lib/types";
 
@@ -156,6 +158,7 @@ export async function GET(req: Request) {
   const { agent, res } = await requireAgent();
   if (!agent) return res;
   const url = new URL(req.url);
+  void sweepSupportEscalations(url.origin).catch(() => {});
   try {
     const ticketRef = url.searchParams.get("ticket");
     if (ticketRef) {
@@ -292,10 +295,13 @@ export async function POST(req: Request) {
         body?.agentId === null || body?.agentId === ""
           ? null
           : String(body?.agentId || agent.id);
-      const updated = await assignTicket(ticket.ref, target);
+      // Assign-to-me is a claim: never steal another agent's ticket.
+      const updated = target === agent.id
+        ? await claimTicket(ticket.ref, agent.id)
+        : await assignTicket(ticket.ref, target);
       await logSupportAudit(
         agent.id,
-        "ticket_assign",
+        target === agent.id ? "ticket_claim" : "ticket_assign",
         ticket.ref,
         target ?? "unassigned"
       );

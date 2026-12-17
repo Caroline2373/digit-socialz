@@ -2,12 +2,14 @@ import { NextResponse } from "next/server";
 import {
   addMessage,
   assignTicket,
+  claimTicket,
   escalateTicket,
   findAgentByTelegramChat,
   findTelegramMessage,
   getTicket,
   linkTelegramByCode,
   logSupportAudit,
+  setAgentAvailability,
   setTicketStatus,
   SupportError,
   ticketUrl,
@@ -16,6 +18,7 @@ import {
   answerTelegramCallback,
   sendTelegramMessage,
   siteOrigin,
+  sweepSupportEscalations,
   telegramConfigured,
   telegramWebhookSecret,
 } from "@/lib/telegram";
@@ -29,8 +32,10 @@ export const dynamic = "force-dynamic";
 /**
  * POST /api/telegram/webhook — Telegram Bot API updates.
  *
- * Security: Telegram echoes TELEGRAM_WEBHOOK_SECRET in the
- * X-Telegram-Bot-Api-Secret-Token header (set via setWebhook);
+ * Security: Telegram echoes the webhook secret in the
+ * X-Telegram-Bot-Api-Secret-Token header (registered by the
+ * admin "Connect Telegram bot" button; derived from the bot
+ * token unless TELEGRAM_WEBHOOK_SECRET overrides it);
  * anything else is rejected. Only chats linked to an ACTIVE
  * Support ID can act — everyone else gets a polite no-access
  * reply. Deactivated agents are blocked instantly.
@@ -57,11 +62,13 @@ export async function POST(req: Request) {
   if (!telegramConfigured())
     return NextResponse.json({ ok: false, error: "Telegram is not set up yet." }, { status: 503 });
   const secret = req.headers.get("x-telegram-bot-api-secret-token") || "";
-  if (!timingSafeEqualStr(secret, telegramWebhookSecret()))
+  const expected = await telegramWebhookSecret();
+  if (!expected || !timingSafeEqualStr(secret, expected))
     return NextResponse.json({ ok: false }, { status: 401 });
 
   const update = await req.json().catch(() => ({}));
   const origin = siteOrigin(new URL(req.url).origin);
+  void sweepSupportEscalations(origin).catch(() => {});
 
   try {
     /* ---------- inline button taps ---------- */
@@ -89,10 +96,15 @@ export async function POST(req: Request) {
         return NextResponse.json({ ok: true });
       }
       if (action === "claim") {
-        const updated = await assignTicket(ticket.ref, agent.id);
-        await logSupportAudit(agent.id, "ticket_assign", ticket.ref, "via telegram");
-        await answerTelegramCallback(String(cb.id), `Claimed ${updated.ref} (${agent.id}).`);
-        await reply(chatId, `${ticket.ref} is now assigned to you (${agent.id}). Reply to the ticket message to answer the customer.`);
+        try {
+          const updated = await claimTicket(ticket.ref, agent.id);
+          await logSupportAudit(agent.id, "ticket_claim", ticket.ref, "via telegram");
+          await answerTelegramCallback(String(cb.id), `Claimed ${updated.ref} (${agent.id}).`);
+          await reply(chatId, `${ticket.ref} is now assigned to you (${agent.id}). Reply to the ticket message to answer the customer.`);
+        } catch (e) {
+          await answerTelegramCallback(String(cb.id), e instanceof SupportError ? e.message : "Could not claim ticket.");
+          await reply(chatId, e instanceof SupportError ? e.message : "Could not claim that ticket.");
+        }
       } else if (action === "resolve") {
         await setTicketStatus(ticket.ref, "resolved");
         await logSupportAudit(agent.id, "ticket_status", ticket.ref, "resolved via telegram");
@@ -168,7 +180,7 @@ export async function POST(req: Request) {
       await reply(
         chatId,
         agent && agent.active
-          ? `You are linked as ${agent.id} (${agent.name}). Reply to any ticket message here to answer the customer, or use /reply TKT-XXXXXX your message. Buttons under a ticket claim, resolve or escalate it. Desk: ${origin}/ds-support`
+          ? `You are linked as ${agent.id} (${agent.name}). Reply to any ticket message here to answer the customer, or use /reply TKT-XXXXXX your message. Buttons under a ticket claim, resolve or escalate it. Send /online or /offline for availability, /status to check. Desk: ${origin}/ds-support`
           : NO_ACCESS
       );
       return NextResponse.json({ ok: true });
@@ -177,6 +189,22 @@ export async function POST(req: Request) {
     const agent = await findAgentByTelegramChat(chatId);
     if (!agent || !agent.active) {
       await reply(chatId, NO_ACCESS);
+      return NextResponse.json({ ok: true });
+    }
+    if (/^\/(online|offline)(?:@\S+)?$/i.test(text)) {
+      const online = /^\/online/i.test(text);
+      try {
+        await setAgentAvailability(agent.id, online, agent.id);
+        await reply(chatId, online
+          ? `You are ONLINE (${agent.id}). New tickets will be shared fairly with you based on current load.`
+          : `You are OFFLINE (${agent.id}). You will not receive new tickets until you send /online. Admin can see offline status/time.`);
+      } catch (e) {
+        await reply(chatId, e instanceof SupportError ? e.message : "Could not update availability.");
+      }
+      return NextResponse.json({ ok: true });
+    }
+    if (/^\/status(?:@\S+)?$/i.test(text)) {
+      await reply(chatId, `${agent.id} (${agent.name}) is ${agent.online ? "ONLINE" : "OFFLINE"}. Send /online or /offline to change.`);
       return NextResponse.json({ ok: true });
     }
 
@@ -222,7 +250,7 @@ export async function POST(req: Request) {
     });
     let updated = result.ticket;
     if (!updated.assignedAgentId)
-      updated = await assignTicket(updated.ref, agent.id).catch(() => updated);
+      updated = await claimTicket(updated.ref, agent.id).catch(() => updated);
     await logSupportAudit(agent.id, "ticket_reply", ticket.ref, "via telegram");
     const url = await ticketUrl(origin, updated);
     void sendPlainEmail({

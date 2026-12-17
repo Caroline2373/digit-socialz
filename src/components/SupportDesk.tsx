@@ -21,6 +21,9 @@ interface Agent {
   totpEnabled: boolean;
   telegramLinked?: boolean;
   telegramUsername?: string | null;
+  online?: boolean;
+  lastAssignedAt?: string | null;
+  availabilityUpdatedAt?: string | null;
 }
 interface Ticket {
   ref: string;
@@ -531,6 +534,9 @@ function Desk(props: {
         <h1 className="text-2xl font-extrabold tracking-tight text-cream">
           Support desk
         </h1>
+        <span className={`inline-flex min-h-11 items-center rounded-full border px-3.5 py-2 text-sm font-extrabold ${agent.online === false ? "border-pending/40 bg-pending/10 text-pending" : "border-success/30 bg-success/10 text-success"}`}>
+          {agent.online === false ? "Offline — no new tickets" : "Online — receiving fair share"}
+        </span>
         <button
           type="button"
           className="btn-ghost min-h-11 px-4 py-2"
@@ -1061,6 +1067,31 @@ function AgentSettings({
       <p className="mt-1 text-sm text-muted">
         {agent.id} · {agent.name} · {agent.email}
       </p>
+      <div className="mt-4 border-t border-line pt-4">
+        <h3 className="text-sm font-extrabold text-cream">
+          Availability {agent.online === false ? "(offline)" : "(online)"}
+        </h3>
+        <p className="mt-1 text-sm leading-relaxed text-muted">
+          Online agents share new tickets fairly by current load. Go offline
+          when off duty — you will receive no new tickets, and admin can see
+          offline status/time. In Telegram you can also send /online or /offline.
+        </p>
+        <button
+          type="button"
+          className={agent.online === false ? "btn-primary mt-3 min-h-11 px-5 py-2" : "btn-ghost mt-3 min-h-11 px-5 py-2"}
+          disabled={busy}
+          onClick={() => run(async () => {
+            const data = await api("/api/support/auth", {
+              method: "PATCH",
+              body: JSON.stringify({ action: "availability", online: agent.online === false }),
+            });
+            setAgent(data.agent);
+            setNotice(data.agent.online ? "You are online and will receive your fair share." : "You are offline and will receive no new tickets.");
+          })}
+        >
+          {agent.online === false ? "Go online" : "Go offline"}
+        </button>
+      </div>
       <div className="mt-4 border-t border-line pt-4">
         <h3 className="text-sm font-extrabold text-cream">
           Telegram {agent.telegramLinked ? "(linked)" : "(not linked)"}

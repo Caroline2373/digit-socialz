@@ -133,3 +133,27 @@ create index if not exists support_telegram_messages_ticket_idx
 alter table public.support_telegram_messages enable row level security;
 revoke all on public.support_telegram_messages from anon, authenticated;
 grant all on public.support_telegram_messages to service_role;
+
+-- ============================================================
+-- Fair support routing (added later; safe to re-run this file).
+-- Salaried agents share work fairly: least current load first,
+-- then fewest recent/total assignments, then longest since last
+-- assignment. Offline agents receive no new tickets. Tickets
+-- awaiting an agent reply for 15 minutes escalate/reassign on
+-- the next ticket/desk/Telegram activity (opportunistic sweep,
+-- no cron dependency).
+-- ============================================================
+alter table public.support_agents
+  add column if not exists is_online boolean not null default true,
+  add column if not exists last_assigned_at timestamptz,
+  add column if not exists availability_updated_at timestamptz;
+alter table public.support_tickets
+  add column if not exists assigned_at timestamptz,
+  add column if not exists awaiting_agent_since timestamptz,
+  add column if not exists escalated_at timestamptz,
+  add column if not exists escalation_notified_at timestamptz;
+create index if not exists support_tickets_awaiting_idx
+  on public.support_tickets (awaiting_agent_since)
+  where awaiting_agent_since is not null and status <> 'resolved';
+create index if not exists support_agents_online_idx
+  on public.support_agents (active, is_online, last_assigned_at);

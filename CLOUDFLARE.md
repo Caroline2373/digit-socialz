@@ -81,9 +81,9 @@ the rest as plain text. Also add the `NEXT_PUBLIC_*` ones as
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | text | Turnstile widget site key — set as BOTH build + runtime variable |
 | `TURNSTILE_SECRET_KEY` | **secret** | Turnstile secret key, runtime only |
 | `CLUBKONNECT_USER_ID` | **secret** | VTU provider UserID (clubkonnect.com → Developer API) |
-| `TELEGRAM_BOT_TOKEN` | **secret** | Telegram support bot token from @BotFather; unset = Telegram off |
-| `TELEGRAM_BOT_USERNAME` | plain var | Bot username without @, for agent self-link deep links |
-| `TELEGRAM_WEBHOOK_SECRET` | **secret** | Random secret echoed by Telegram webhook header; set same value in setWebhook secret_token |
+| `TELEGRAM_BOT_TOKEN` | **secret** | Telegram support bot token from @BotFather; the ONLY Telegram value to add — after saving it, tap **Connect Telegram bot** in admin (/ds-control → Support) once and the server registers the webhook. Unset = Telegram off |
+| `TELEGRAM_BOT_USERNAME` | plain var | OPTIONAL override only; defaults to `digitsocialzsupport_bot` in code — do not add unless the bot is renamed |
+| `TELEGRAM_WEBHOOK_SECRET` | **secret** | OPTIONAL override only; derived from the bot token server-side when unset — do not add |
 | `VTYIELD_API_KEY` | **secret** | MTN data provider live key (vtyield.com → API Keys); MTN plans sync via admin Fetch Vtyield MTN plans |
 | `CLUBKONNECT_API_KEY` | **secret** | VTU provider API key; purchases stay closed until both set + supabase/vtu.sql run + float funded. Leave ClubKonnect IP whitelist OFF (Workers IPs are dynamic) |
 | `ALLOW_DEMO_MODE` | — | **do not set** in production |

@@ -461,3 +461,21 @@ unknown results are held as pending_review for manual resolution
 (never double-sent). Endpoint paths are env-overridable (see
 .env.example). Health reports `clubkonnectConfigured` and
 `vtuReady` booleans only.
+
+## Customer support routing (fair workload)
+
+Agents are created by admin with Support IDs and self-link Telegram from
+`/ds-support` → My settings. New tickets auto-assign fairly to an online,
+active, Telegram-linked agent: fewest open tickets first, then fewest
+assignments in the last 7 days, then fewest all-time, then longest since
+last assignment. Only the assigned agent is notified. Agents toggle
+availability in the desk or with Telegram `/online` / `/offline`
+(`/status` checks); offline agents receive no new tickets and admin sees
+online/offline, workload (open, assigned 7d/total, resolved 7d/total,
+replies, last assigned) and offline count/time in the Support workload
+report. Customer replies go to the assigned agent; if they are offline,
+the ticket fairly reassigns. No agent reply within 15 minutes escalates:
+an opportunistic sweep on ticket/desk/Telegram activity (no cron) reassigns
+away from the previous agent when possible, notifies all online agents +
+admin, and audits it. Claim is first-come and cannot steal another agent's
+ticket. Re-run `supabase/support.sql` once after deploying routing changes.

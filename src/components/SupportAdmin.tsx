@@ -15,8 +15,20 @@ interface Agent {
   active: boolean;
   mustChangePassword: boolean;
   totpEnabled: boolean;
+  telegramLinked?: boolean;
+  telegramUsername?: string | null;
+  online?: boolean;
+  lastAssignedAt?: string | null;
+  availabilityUpdatedAt?: string | null;
   lastLoginAt: string | null;
   createdAt: string;
+}
+interface Workload {
+  agentId: string; online: boolean; telegramLinked: boolean;
+  openLoad: number; assignedTotal: number; assigned7d: number;
+  resolvedTotal: number; resolved7d: number; repliesTotal: number;
+  lastAssignedAt: string | null; offlineCount: number;
+  offlineMinutesTotal: number; offlineSince: string | null;
 }
 interface Ticket {
   ref: string;
@@ -49,6 +61,7 @@ const fmtDate = (iso: string) =>
 
 export default function SupportAdmin() {
   const [agents, setAgents] = useState<Agent[]>([]);
+  const [workload, setWorkload] = useState<Workload[]>([]);
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [setupPending, setSetupPending] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -58,17 +71,33 @@ export default function SupportAdmin() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [temp, setTemp] = useState<{ agentId: string; password: string } | null>(null);
+  const [tgConfigured, setTgConfigured] = useState<boolean | null>(null);
+  const [tgUsername, setTgUsername] = useState("digitsocialzsupport_bot");
+  const [tgBusy, setTgBusy] = useState(false);
+  const [tgError, setTgError] = useState("");
+  const [tgNotice, setTgNotice] = useState("");
 
   const load = useCallback(async () => {
     try {
       const data = await api();
       setAgents(data.agents ?? []);
+      setWorkload(data.workload ?? []);
       setTickets(data.tickets ?? []);
       setSetupPending(Boolean(data.setupPending));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load support.");
     } finally {
       setLoading(false);
+    }
+    try {
+      const res = await fetch("/api/admin/telegram/connect");
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setTgConfigured(Boolean(data.configured));
+        if (data.username) setTgUsername(String(data.username));
+      }
+    } catch {
+      /* Telegram status is best-effort; the button still works. */
     }
   }, []);
 
@@ -93,6 +122,33 @@ export default function SupportAdmin() {
     }
   }
 
+  async function connectTelegram() {
+    if (tgBusy) return;
+    setTgBusy(true);
+    setTgError("");
+    setTgNotice("");
+    try {
+      const res = await fetch("/api/admin/telegram/connect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.ok !== true)
+        throw new Error(data.error || "Telegram connect failed. Try again.");
+      setTgConfigured(true);
+      setTgNotice(
+        "Telegram bot connected. Support agents can now link Telegram from My settings in the support desk."
+      );
+    } catch (err) {
+      setTgError(
+        err instanceof Error ? err.message : "Telegram connect failed. Try again."
+      );
+    } finally {
+      setTgBusy(false);
+    }
+  }
+
   return (
     <section className="card mt-6 min-w-0 max-w-full p-5 sm:p-6" aria-label="Customer support">
       <h2 className="text-lg font-extrabold tracking-tight text-cream">
@@ -100,10 +156,41 @@ export default function SupportAdmin() {
       </h2>
       <p className="mt-1 text-sm leading-relaxed text-muted">
         Support agents sign in at the standalone support page with their Support
-        ID. They see tickets and read-only order/service status only — never
+        ID. New tickets are shared fairly: least-busy online agent first,
+        then fewest recent/total assignments, so nobody is starved or
+        overloaded. Offline agents get no new tickets. No reply in 15
+        minutes escalates and reassigns. They see tickets and read-only
+        order/service status only — never
         delivery details, wallet money or revenue. Every action is logged with
         their Support ID.
       </p>
+
+      <div className="mt-4 min-w-0 rounded-lg border border-line bg-raised p-4">
+        <h3 className="font-extrabold text-cream">Telegram support bot</h3>
+        <p className="mt-1 break-words text-sm leading-relaxed text-muted">
+          {tgConfigured
+            ? `@${tgUsername} token is saved. Tap Connect to register the webhook with Telegram — do this once after adding the token, and again only if the token ever changes.`
+            : `Not connected yet. Add the TELEGRAM_BOT_TOKEN secret in Cloudflare — that is the only Telegram value needed — wait for the deploy to finish, then come back here and tap Connect.`}
+        </p>
+        {tgError && (
+          <p className="field-error mt-3" role="alert">
+            {tgError}
+          </p>
+        )}
+        {tgNotice && (
+          <p className="mt-3 text-sm font-bold text-success" role="status">
+            {tgNotice}
+          </p>
+        )}
+        <button
+          type="button"
+          className="btn-primary mt-3 min-h-12 w-full px-5 sm:w-auto"
+          disabled={tgBusy}
+          onClick={() => void connectTelegram()}
+        >
+          {tgBusy ? "Connecting…" : "Connect Telegram bot"}
+        </button>
+      </div>
 
       {setupPending ? (
         <p className="mt-4 text-sm leading-relaxed text-pending" role="status">
@@ -239,6 +326,16 @@ export default function SupportAdmin() {
               >
                 {a.active ? "Active" : "Deactivated"}
               </span>
+              <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-extrabold ${a.online === false ? "border-pending/40 bg-pending/10 text-pending" : "border-success/30 bg-success/10 text-success"}`}>
+                {a.online === false ? "Offline" : "Online"}{a.telegramLinked ? " · Telegram linked" : " · Telegram not linked"}
+              </span>
+              {(() => { const w = workload.find((x) => x.agentId === a.id); return w ? (
+                <span className="w-full text-xs leading-relaxed text-muted">
+                  Workload: <strong className="text-cream">{w.openLoad} open</strong> · assigned {w.assigned7d} in 7 days / {w.assignedTotal} total · resolved {w.resolved7d} in 7 days / {w.resolvedTotal} total · {w.repliesTotal} replies
+                  {w.lastAssignedAt ? ` · last assigned ${fmtDate(w.lastAssignedAt)}` : " · never assigned"}
+                  {` · offline ${w.offlineCount} time(s), ${w.offlineMinutesTotal} min total`}
+                  {w.offlineSince ? ` · offline since ${fmtDate(w.offlineSince)}` : ""}
+                </span>) : null; })()}
               <span className="ml-auto flex flex-wrap gap-2">
                 <button
                   type="button"
@@ -278,6 +375,11 @@ export default function SupportAdmin() {
         </ul>
       )}
 
+      <h3 className="mt-6 font-extrabold text-cream">Workload report</h3>
+      <p className="mt-1 text-sm leading-relaxed text-muted">
+        Fair distribution is automatic for online linked agents. Use this
+        report to spot anyone offline too long, overloaded, or not resolving.
+      </p>
       <h3 className="mt-6 font-extrabold text-cream">
         All tickets{" "}
         <span className="text-sm font-semibold text-muted">

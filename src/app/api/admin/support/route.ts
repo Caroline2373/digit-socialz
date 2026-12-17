@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isAdmin } from "@/lib/admin-auth";
 import {
+  agentWorkloads,
   assignTicket,
   createAgent,
   listAgents,
@@ -10,6 +11,7 @@ import {
   setAgentActive,
   SupportError,
 } from "@/lib/support";
+import { sweepSupportEscalations } from "@/lib/telegram";
 import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -27,12 +29,15 @@ const err = (message: string, status = 400) =>
 
 export async function GET() {
   if (!(await isAdmin())) return err("Admin sign-in required.", 401);
-  const [agents, tickets] = await Promise.all([
+  void sweepSupportEscalations().catch(() => {});
+  const [agents, tickets, workload] = await Promise.all([
     listAgents(),
     listTickets({ limit: 100 }),
+    agentWorkloads().catch(() => []),
   ]);
   return NextResponse.json({
     agents: agents.agents,
+    workload,
     tickets: tickets.tickets,
     setupPending: agents.setupPending || tickets.setupPending,
   });
