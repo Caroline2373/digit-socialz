@@ -84,8 +84,9 @@ export default function ShopClient({
   useEffect(() => {
     if (paramCat && categories.includes(paramCat)) setCat(paramCat);
   }, [paramCat, categories]);
-  const [sort, setSort] = useState("featured");
-  const [inStockOnly, setInStockOnly] = useState(false);
+  const paramSort = params.get("sort");
+  const [sort, setSort] = useState(["price-asc","price-desc","name"].includes(paramSort ?? "") ? paramSort! : "featured");
+  const [inStockOnly, setInStockOnly] = useState(params.get("stock") === "1");
   const [filtersOpen, setFiltersOpen] = useState(false);
   // Render in pages: a large catalog should not build hundreds of
   // cards (and logo images) at once. Filtering still runs over the
@@ -97,7 +98,7 @@ export default function ShopClient({
   /* Wishlist: loaded after mount (localStorage is client-only, so
      first paint matches the server), kept in sync across tabs. */
   const [savedSlugs, setSavedSlugs] = useState<string[]>([]);
-  const [savedOnly, setSavedOnly] = useState(false);
+  const [savedOnly, setSavedOnly] = useState(params.get("saved") === "1");
   useEffect(() => {
     setSavedSlugs(readWishlist());
     const onStorage = (e: StorageEvent) => {
@@ -132,7 +133,7 @@ export default function ShopClient({
         (cat === "All" || p.category === cat) &&
         (!savedOnly || savedSet.has(p.slug)) &&
         (!inStockOnly || (stockBySlug[p.slug] ?? 0) > 0) &&
-        (p.name + " " + p.tagline + " " + p.category)
+        (p.name + " " + p.tagline + " " + p.category + " " + p.description + " " + p.features.join(" "))
           .toLowerCase()
           .includes(debouncedQ.trim().toLowerCase()),
     );
@@ -198,6 +199,26 @@ export default function ShopClient({
   );
 
   useEffect(() => {
+    if (params.get("filters") === "1") {
+      if (window.matchMedia("(max-width: 767px)").matches) setSheetOpen(true);
+      else setFiltersOpen(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  /* Keep filter state in the URL (replaceState, no refetch) so
+     opening a product and going back restores the exact view. */
+  useEffect(() => {
+    const sp = new URLSearchParams();
+    if (debouncedQ.trim()) sp.set("q", debouncedQ.trim());
+    if (cat !== "All") sp.set("category", cat);
+    if (sort !== "featured") sp.set("sort", sort);
+    if (inStockOnly) sp.set("stock", "1");
+    if (savedOnly) sp.set("saved", "1");
+    const qs = sp.toString();
+    window.history.replaceState(null, "", qs ? `/shop?${qs}` : "/shop");
+  }, [debouncedQ, cat, sort, inStockOnly, savedOnly]);
+
+  useEffect(() => {
     setShown(PAGE_SIZE);
   }, [debouncedQ, cat, sort, inStockOnly, savedOnly]);
 
@@ -248,7 +269,7 @@ export default function ShopClient({
             autoComplete="off"
             enterKeyHint="search"
             className="input h-12 w-full min-w-0 rounded-full border-line bg-surface pl-11 pr-12 text-base text-cream shadow-none placeholder:text-faint focus:border-accent focus:shadow-none"
-            placeholder="Search CapCut, ChatGPT, Netflix…"
+            placeholder="Search products…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             aria-label="Search products"
@@ -285,6 +306,7 @@ export default function ShopClient({
         >
           <SlidersIcon className="h-[18px] w-[18px]" />
           <span className="hidden min-[480px]:inline">Filters</span>
+          {(inStockOnly || sort !== "featured") && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-bold text-on-accent">{(inStockOnly ? 1 : 0) + (sort !== "featured" ? 1 : 0)}</span>}
         </button>
       </div>
 
@@ -299,7 +321,7 @@ export default function ShopClient({
 
       {/* Category chips + saved, snap-scrolling with icons */}
       <div
-        className="no-scrollbar mt-4 flex max-w-full snap-x gap-2 overflow-x-auto pb-1"
+        className="no-scrollbar sticky top-[7.75rem] z-20 -mx-1 mt-4 flex max-w-full snap-x gap-2 overflow-x-auto bg-base px-1 py-2 md:top-[4.25rem]"
         role="group"
         aria-label="Filter by category"
       >
@@ -321,6 +343,7 @@ export default function ShopClient({
                 className={`h-4 w-4 ${active ? "text-accent-strong" : "text-accent"}`}
               />
               {c === "All" ? "All products" : c}
+              <span className="money text-[11px] font-bold opacity-70">{c === "All" ? products.length : products.filter((p) => p.category === c).length}</span>
             </button>
           );
         })}

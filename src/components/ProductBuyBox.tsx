@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Product } from "@/lib/types";
 import { formatNgn } from "@/lib/data";
@@ -22,6 +22,11 @@ export default function ProductBuyBox({
     product.variants.find((v) => (stock[v.id] ?? 0) > 0) ?? product.variants[0];
   const [selected, setSelected] = useState(firstAvailable?.id ?? "");
   const [added, setAdded] = useState(false);
+  useEffect(() => {
+    if (!added) return;
+    const t = setTimeout(() => setAdded(false), 2200);
+    return () => clearTimeout(t);
+  }, [added]);
 
   if (product.variants.length === 0)
     return (

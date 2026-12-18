@@ -59,6 +59,8 @@ function ProductCard({
       <div className="relative min-w-0 max-w-full overflow-hidden rounded-[14px] border border-line bg-tile">
         <Link
           href={href}
+          tabIndex={-1}
+          aria-hidden="true"
           aria-label={`${product.name} — ${locked ? "sign in to view" : "view product"}`}
           className="grid aspect-[4/3] w-full min-w-0 max-w-full place-items-center sm:aspect-[16/10]"
         >
@@ -108,6 +110,9 @@ function ProductCard({
         </h3>
       </Link>
 
+      {!locked && product.variants[0] && (
+        <p className="mt-1 truncate text-xs font-medium text-muted">{product.variants[0].label} · {product.warrantyDays}-day warranty</p>
+      )}
       <div className="mt-auto min-w-0 pt-2.5">
         {locked ? (
           <p className="flex min-w-0 flex-wrap items-center gap-1.5 text-sm font-bold">
@@ -156,7 +161,7 @@ function ProductCard({
           }
           className={`mt-3 inline-flex min-h-11 w-full min-w-0 max-w-full items-center justify-center rounded-full px-3 text-center text-sm font-bold transition-colors duration-150 active:scale-[.98] ${actionCls}`}
         >
-          {locked ? "Sign in to view" : inStock ? "Buy" : "Sold out"}
+          {locked ? "Sign in to view" : inStock ? "Choose plan" : "Sold out"}
         </Link>
       </div>
     </article>

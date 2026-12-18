@@ -65,6 +65,7 @@ export default async function ProductPage({
   const totalStock = Object.values(stock).reduce((s, n) => s + n, 0);
   const related = all
     .filter((p) => p.slug !== slug && p.category === product.category)
+    .sort((a, b) => Number(b.featured) - Number(a.featured))
     .slice(0, 4);
   const fallback = related.length
     ? related
@@ -91,13 +92,13 @@ export default async function ProductPage({
           {product.category}
         </Link>
         <span className="mx-2 text-line">/</span>
-        <span className="font-semibold text-cream">{product.name}</span>
+        <span aria-current="page" className="inline-block max-w-[42vw] truncate align-bottom font-semibold text-cream">{product.name}</span>
       </nav>
 
       <div className="mt-4 grid gap-5 lg:grid-cols-2 lg:gap-8">
         <div>
           <div
-            className="relative grid aspect-[16/10] w-full place-items-center overflow-hidden rounded-[20px] border border-line bg-raised sm:aspect-[4/3]"
+            className="relative grid aspect-[16/9] w-full place-items-center overflow-hidden rounded-[20px] border border-line bg-raised sm:aspect-[4/3]"
           >
             <ProductLogo name={product.name} logoUrl={product.logoUrl} size="xl" />
             {product.featured && (
@@ -121,26 +122,6 @@ export default async function ProductPage({
               </span>
             )}
           </div>
-          <div className="mt-3 grid grid-cols-3 gap-2.5 text-center">
-            {[
-              { icon: BoltIcon, label: "Instant delivery" },
-              {
-                icon: ShieldIcon,
-                label: `${product.warrantyDays}-day warranty`,
-              },
-              { icon: LockIcon, label: "Secure checkout" },
-            ].map(({ icon: Icon, label }) => (
-              <div
-                key={label}
-                className="card rounded-[20px] border-line bg-surface px-2 py-3.5 shadow-none"
-              >
-                <Icon className="mx-auto h-5 w-5 text-accent" />
-                <p className="mt-1.5 text-xs font-bold text-cream">
-                  {label}
-                </p>
-              </div>
-            ))}
-          </div>
         </div>
 
         <div>
@@ -154,14 +135,10 @@ export default async function ProductPage({
           <div className="mt-5">
             <ProductBuyBox product={product} stock={stock} />
           </div>
-          <a
-            target="_blank"
-            rel="noreferrer"
-            href={whatsappLink(`Hi! I have a question about ${product.name}.`)}
-            className="mt-3.5 flex min-h-11 items-center justify-center text-center text-sm font-bold text-accent hover:text-accent-strong"
-          >
-            Ask on WhatsApp ({WHATSAPP_DISPLAY}) before buying
-          </a>
+          <div className="mt-3.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-center text-sm font-bold">
+            <Link href="/contact" className="inline-flex min-h-11 items-center text-accent hover:text-accent-strong">Ask support before buying</Link>
+            <a target="_blank" rel="noreferrer" href={whatsappLink(`Hi! I have a question about ${product.name}.`)} className="inline-flex min-h-11 items-center text-muted hover:text-accent-strong">WhatsApp ({WHATSAPP_DISPLAY})</a>
+          </div>
         </div>
       </div>
 
@@ -209,8 +186,8 @@ export default async function ProductPage({
                   {product.warrantyDays}-day replacement warranty
                 </b>{" "}
                 — if it stops working within the warranty period, we replace it
-                free. Send your order ID to WhatsApp support ({WHATSAPP_DISPLAY}
-                ).
+                free. Raise a support ticket with your order ID and we will
+                sort it out — WhatsApp ({WHATSAPP_DISPLAY}) is a backup.
               </span>
             </li>
             <li className="flex gap-2.5">
