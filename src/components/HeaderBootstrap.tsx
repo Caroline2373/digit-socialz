@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { fetchWithTimeout } from "./fetchWithTimeout";
 
 /**
@@ -56,6 +56,7 @@ export default function HeaderBootstrap({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [state, setState] = useState<Omit<HeaderState, "refresh">>({
     loaded: false,
     email: null,
@@ -99,6 +100,31 @@ export default function HeaderBootstrap({
   useEffect(() => {
     void load();
   }, [load]);
+
+  /* Warm the main signed-in routes during idle time so the first
+     tap on Shop/Bag/Purchases/Wallet/Services is instant. Staggered
+     + idle-only: never competes with the current page on slow
+     phones/data. Guests skip (links gate to login anyway). */
+  const warmedRef = useRef(false);
+  useEffect(() => {
+    if (!state.email || warmedRef.current) return;
+    warmedRef.current = true;
+    const routes = ["/shop", "/services", "/account", "/account/wallet", "/cart"];
+    let i = 0; let timer = 0; let idle = 0;
+    const step = () => {
+      if (i >= routes.length) return;
+      router.prefetch(routes[i++]);
+      timer = window.setTimeout(step, 900);
+    };
+    const ric = (window as any).requestIdleCallback as
+      | ((cb: () => void, opts?: { timeout: number }) => number) | undefined;
+    if (ric) idle = ric(step, { timeout: 4000 });
+    else timer = window.setTimeout(step, 2500);
+    return () => {
+      window.clearTimeout(timer);
+      (window as any).cancelIdleCallback?.(idle);
+    };
+  }, [state.email, router]);
 
   useEffect(() => {
     if (!emailRef.current) {

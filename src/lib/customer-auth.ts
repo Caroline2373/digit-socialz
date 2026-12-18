@@ -394,11 +394,26 @@ async function supabaseLogin(email: string, password: string): Promise<AuthResul
   return { ok: false, status: 401, field: "form", error: "Invalid email or password." };
 }
 
+/* Smoothness round 2: validating the session used to be a GoTrue
+   network call on EVERY page + API tap. Cache a successful
+   validation per isolate for 60s (token still expires on its own
+   schedule; logout clears cookies, and a revoked token is caught
+   within a minute). Failures are never cached. */
+const validatedTokens = new Map<string, { at: number; customer: Customer }>();
 async function validateAccessToken(accessToken: string): Promise<Customer | null> {
+  const hit = validatedTokens.get(accessToken);
+  if (hit && Date.now() - hit.at < 60_000) return hit.customer;
   try {
     const r = await gotrue("user", { method: "GET", accessToken });
-    if (r.status >= 200 && r.status < 300 && r.json?.email)
-      return customerFromGoTrueUser(r.json, normalizeEmail(r.json.email));
+    if (r.status >= 200 && r.status < 300 && r.json?.email) {
+      const customer = customerFromGoTrueUser(r.json, normalizeEmail(r.json.email));
+      if (customer) {
+        if (validatedTokens.size > 500) validatedTokens.clear();
+        validatedTokens.set(accessToken, { at: Date.now(), customer });
+      }
+      return customer;
+    }
+    validatedTokens.delete(accessToken);
     return null;
   } catch {
     return null; // network hiccup: treat as logged out, never throw
@@ -520,6 +535,7 @@ export async function logoutCustomer(): Promise<void> {
   } else {
     const accessToken = c.get(DS_ACCESS_COOKIE)?.value;
     if (accessToken) {
+      validatedTokens.delete(accessToken);
       // Best effort: revoke server-side; cookies are cleared regardless.
       try { await gotrue("logout", { accessToken }); } catch { /* ignore */ }
     }

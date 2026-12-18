@@ -412,6 +412,35 @@ function markCatalogDown(where: string, e: unknown) {
 const seedCatalog = (includeInactive: boolean): Product[] =>
   structuredClone(includeInactive ? SEED_PRODUCTS : SEED_PRODUCTS.filter((p) => p.active));
 
+/* Smoothness round 2: short in-isolate caches for DISPLAY reads.
+   Catalogue/stock were re-queried from Supabase on every tap
+   (home/shop/product/cart), adding a full DB round trip to each
+   navigation. 15s/10s TTL + in-flight dedupe makes repeat taps
+   instant in a warm isolate. Money paths pass { fresh: true }
+   (order creation, wallet stock re-check) and admin writes
+   invalidate, so prices/stock at checkout are never stale. */
+const CATALOG_TTL_MS = 15_000;
+const STOCK_TTL_MS = 10_000;
+let catalogCache: { at: number; data: Product[] } | null = null;
+let catalogInFlight: Promise<Product[]> | null = null;
+let stockCache: { at: number; data: Record<string, number> } | null = null;
+let stockInFlight: Promise<Record<string, number>> | null = null;
+export function invalidateCatalogCache() {
+  catalogCache = null; stockCache = null;
+}
+async function cachedCatalog(fresh: boolean): Promise<Product[]> {
+  if (!fresh && catalogCache && Date.now() - catalogCache.at < CATALOG_TTL_MS)
+    return structuredClone(catalogCache.data);
+  if (!fresh && catalogInFlight) return structuredClone(await catalogInFlight);
+  const load = sbCatalog(true, 1000, 0);
+  if (!fresh) catalogInFlight = load;
+  try {
+    const data = await load;
+    catalogCache = { at: Date.now(), data: structuredClone(data) };
+    return data;
+  } finally { if (catalogInFlight === load) catalogInFlight = null; }
+}
+
 /**
  * Catalog list. Default = whole catalog (capped at 1000), which is
  * what the shop/cart/admin need: it is small and admin-managed, and
@@ -419,13 +448,17 @@ const seedCatalog = (includeInactive: boolean): Product[] =>
  * for API callers that want pages; no UI paginates the catalog.
  */
 export async function listProducts(
-  opts: { includeInactive?: boolean; limit?: number; offset?: number } = {}
+  opts: { includeInactive?: boolean; limit?: number; offset?: number; fresh?: boolean } = {}
 ): Promise<Product[]> {
   const { limit, offset } = clampLimitOffset(opts.limit, opts.offset, 1000, 1000);
   if (isSupabaseMode()) {
     if (catalogDown())
       return seedCatalog(!!opts.includeInactive).slice(offset, offset + limit);
     try {
+      if (offset === 0 && limit >= 1000) {
+        const all = await cachedCatalog(!!opts.fresh);
+        return (opts.includeInactive ? all : all.filter((x) => x.active)).slice(0, limit);
+      }
       return await sbCatalog(!!opts.includeInactive, limit, offset);
     } catch (e) {
       markCatalogDown("listProducts", e);
@@ -491,6 +524,7 @@ export async function findVariants(
 }
 
 export async function createProduct(input: any): Promise<Product> {
+  invalidateCatalogCache();
   const catalog = await listProducts({ includeInactive: true });
   const product = sanitizeProduct(input, undefined, catalog);
   if (!isSupabaseMode()) {
@@ -510,6 +544,7 @@ export async function createProduct(input: any): Promise<Product> {
 }
 
 export async function updateProduct(slug: string, input: any): Promise<Product> {
+  invalidateCatalogCache();
   const catalog = await listProducts({ includeInactive: true });
   const before = catalog.find((p) => p.slug === slug);
   if (!before) throw new Error("Product not found.");
@@ -547,6 +582,7 @@ export async function updateProduct(slug: string, input: any): Promise<Product> 
 }
 
 export async function deleteProduct(slug: string): Promise<void> {
+  invalidateCatalogCache();
   if (!isSupabaseMode()) {
     const idx = demoDb.products.findIndex((p) => p.slug === slug);
     if (idx === -1) throw new Error("Product not found.");
@@ -571,21 +607,30 @@ export async function deleteProduct(slug: string): Promise<void> {
 
 /* ================= Stock / orders ================= */
 
-export async function stockByVariant(): Promise<Record<string, number>> {
+export async function stockByVariant(opts: { fresh?: boolean } = {}): Promise<Record<string, number>> {
   if (isSupabaseMode()) {
     // Zero stock (not demo stock) while the DB is down: pages render,
     // but nothing can be bought until Supabase is fixed. See above.
     const zeroStock = () =>
       Object.fromEntries(SEED_PRODUCTS.flatMap((p) => p.variants.map((v) => [v.id, 0])));
     if (catalogDown()) return zeroStock();
-    try {
+    if (!opts.fresh && stockCache && Date.now() - stockCache.at < STOCK_TTL_MS)
+      return { ...stockCache.data };
+    if (!opts.fresh && stockInFlight) return { ...(await stockInFlight) };
+    const load = (async () => {
       await ensureSeeded();
       const rows = await sbRpc<{ sku: string; available: number }[]>("stock_counts");
       return Object.fromEntries(rows.map((r) => [r.sku, r.available]));
+    })();
+    if (!opts.fresh) stockInFlight = load;
+    try {
+      const data = await load;
+      stockCache = { at: Date.now(), data: { ...data } };
+      return data;
     } catch (e) {
       markCatalogDown("stockByVariant", e);
       return zeroStock();
-    }
+    } finally { if (stockInFlight === load) stockInFlight = null; }
   }
   const out: Record<string, number> = {};
   for (const p of demoDb.products) for (const v of p.variants) out[v.id] = demoStockCount(v.id);
@@ -670,7 +715,7 @@ export async function createOrder(input: {
   }
   // Prices/stock always come from the live admin-managed catalog.
   const [catalog, stock] = await Promise.all([
-    listProducts({ includeInactive: true }), stockByVariant(),
+    listProducts({ includeInactive: true, fresh: true }), stockByVariant({ fresh: true }),
   ]);
   // Aggregate duplicate cart lines before the stock check, so two
   // lines of the same plan cannot each pass against the same units.

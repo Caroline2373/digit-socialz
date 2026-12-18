@@ -1,4 +1,7 @@
+import { after } from "next/server";
 import { requireCustomer } from "@/lib/customer-auth";
+import { resolveStalePendingVtu } from "@/lib/vtu";
+import { walletOwnerId } from "@/lib/wallet";
 import { pageMetadata } from "@/lib/page-metadata";
 import { getServicesPayload } from "@/lib/vtu";
 import ServicesClient from "@/components/ServicesClient";
@@ -15,6 +18,9 @@ export default async function ServicesPage() {
   // Server data passed straight to the client: no mount-then-fetch
   // waterfall or skeleton flash on first paint. The client still
   // re-fetches /api/vtu when polling a pending purchase.
+  after(() =>
+    resolveStalePendingVtu({ ownerId: walletOwnerId(customer) ?? undefined, limit: 3, minAgeMs: 0, rateMs: 15_000 }).catch(() => []),
+  );
   const initialData = await getServicesPayload(customer).catch(() => null);
   return <ServicesClient initialData={initialData} />;
 }

@@ -808,7 +808,10 @@ export async function vtyieldApply(selections:any):Promise<CatalogueApplied[]>{
  * neither ever reaches the browser.
  */
 export async function getServicesPayload(customer:{id:string;email:string}){
- await resolveStalePendingVtu({ ownerId: walletOwnerId(customer) ?? undefined, limit: 3, minAgeMs: 0, rateMs: 15_000 }).catch(() => []);
+ // Smoothness round 2: stale-pending provider requeries used to
+ // block first paint (provider timeouts up to 45s). Callers now
+ // schedule resolveStalePendingVtu via after(); the client polls
+ // and picks up the flip. Resolution logic itself is unchanged.
  const [{ plans, settings, setupPending }, wallet, history] = await Promise.all([
   getVtuCatalog(), getWallet(walletOwnerId(customer), customer.email, { limit: 1 }),
   listVtuTxns(walletOwnerId(customer) ?? undefined, 20),

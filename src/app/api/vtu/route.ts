@@ -1,7 +1,7 @@
 import { after, NextResponse } from "next/server";
 import { getCurrentCustomer } from "@/lib/customer-auth";
 import { getWallet, walletOwnerId, InsufficientBalanceError, WalletSetupPendingError } from "@/lib/wallet";
-import { getServicesPayload, pollPendingVtu, purchaseVtu, VtuError } from "@/lib/vtu";
+import { getServicesPayload, pollPendingVtu, purchaseVtu, resolveStalePendingVtu, VtuError } from "@/lib/vtu";
 import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
 export const dynamic = "force-dynamic";
 const H = { "Cache-Control": "private, no-store" };
@@ -11,6 +11,9 @@ export async function GET() {
   // Shared payload builder (also used by the /services server page
   // for first render); pending orders requery inside it, and the
   // page auto-polls this route every 20s while anything is pending.
+  after(() =>
+    resolveStalePendingVtu({ ownerId: walletOwnerId(customer) ?? undefined, limit: 3, minAgeMs: 0, rateMs: 15_000 }).catch(() => []),
+  );
   return NextResponse.json(await getServicesPayload(customer), { headers: H });
 }
 export async function POST(req: Request) {

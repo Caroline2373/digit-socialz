@@ -43,6 +43,14 @@ const securityHeaders = [
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  experimental: {
+    // Smoothness round 2: reuse prefetched/visited pages in the
+    // client router cache so repeat taps (Home<->Shop<->Bag<->
+    // Purchases<->Wallet) render instantly instead of refetching
+    // the whole server page every time. 30s dynamic / 3min static;
+    // checkout/order creation always re-validate server-side.
+    staleTimes: { dynamic: 30, static: 180 },
+  },
   async headers() {
     return [
       {

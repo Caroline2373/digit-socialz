@@ -232,7 +232,7 @@ export async function GET() {
       // skeletons, 150ms fade) + Phase 2 money (demo fail-closed,
       // paid-unfulfilled wallet refund + alerts, order idempotency,
       // crypto order codes, order-page rate limit, fetch timeouts).
-      speedMoneyVersion: 1,
+      speedMoneyVersion: 2,
     },
     { headers: { "Cache-Control": "no-store" } }
   );

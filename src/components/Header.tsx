@@ -625,6 +625,7 @@ export default function Header() {
               <Link
                 key={label}
                 href={gate(href)}
+                prefetch={true}
                 className={cls}
                 aria-current={active ? "page" : undefined}
               >

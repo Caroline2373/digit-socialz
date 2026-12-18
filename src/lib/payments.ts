@@ -475,7 +475,7 @@ export async function checkoutWithWallet(
     );
 
   // 1. Stock re-check, aggregated (duplicate cart lines included).
-  const stock = await stockByVariant();
+  const stock = await stockByVariant({ fresh: true });
   const wanted = new Map<string, number>();
   for (const item of order.items)
     wanted.set(item.variantId, (wanted.get(item.variantId) ?? 0) + item.qty);
