@@ -39,9 +39,9 @@ export default function AdminTelegramPanel() {
   };
 
   return (
-    <section className="card mt-4 min-w-0 max-w-full scroll-mt-28 p-4 sm:p-5" aria-label="Admin Telegram bot">
-      <h2 className="text-lg font-extrabold tracking-tight text-cream">Admin Telegram bot</h2>
-      <p className="mt-2 text-sm leading-relaxed text-muted">
+    <section className="card min-w-0 max-w-full" aria-label="Admin Telegram bot">
+      <h2 className="font-extrabold text-cream">Admin Telegram bot</h2>
+      <p className="admin-help">
         Run the dashboard from Telegram: revenue, sellers, orders, stock, data &amp; airtime,
         support and instant alerts. Owner only — linking needs your admin password and
         authenticator code. Refunds, product delete and price changes stay on this website.
@@ -50,7 +50,7 @@ export default function AdminTelegramPanel() {
         <p className="mt-4 text-sm text-muted">Checking setup…</p>
       ) : (
         <>
-          <ul className="mt-4 space-y-2 text-sm leading-relaxed text-muted">
+          <ul className="mt-3 space-y-1.5 text-[13px] leading-relaxed text-muted">
             <li>{status.configured ? "✓" : "○"} Bot token saved in Cloudflare
               {status.configured ? "" : <> — add <code className="font-mono font-bold text-cream">ADMIN_TELEGRAM_BOT_TOKEN</code> as a Secret, plus <code className="font-mono font-bold text-cream">ADMIN_TELEGRAM_BOT_USERNAME</code> and <code className="font-mono font-bold text-cream">ADMIN_TELEGRAM_WEBHOOK_SECRET</code></>}</li>
             <li>{status.ready ? "✓" : "○"} Database ready
@@ -59,7 +59,7 @@ export default function AdminTelegramPanel() {
               {status.linked ? ` · alerts ${status.alertsEnabled ? "ON" : "OFF"}` : ""}</li>
             <li>Bot: <span className="font-bold text-cream">@{status.username}</span></li>
           </ul>
-          <div className="mt-4 flex flex-wrap gap-2">
+          <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" className="btn-primary px-5 py-2.5" disabled={busy !== "" || !status.configured}
               onClick={() => void act("connect")}>
               {busy === "connect" ? "Connecting…" : "Connect admin bot"}

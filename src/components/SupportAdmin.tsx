@@ -163,27 +163,15 @@ export default function SupportAdmin() {
   }
 
   return (
-    <section className="card mt-4 min-w-0 max-w-full p-4 sm:p-5" aria-label="Customer support">
-      <h2 className="text-lg font-extrabold tracking-tight text-cream">
-        Customer support
-      </h2>
-      <p className="mt-1 text-sm leading-relaxed text-muted">
-        Support agents sign in at the standalone support page with their Support
-        ID. Once an agent links Telegram, signing in on a new device also
-        needs a 6-digit code the bot sends them — no authenticator app.
-        You see every ticket, chat and audit entry here; agents only see
-        tickets assigned to them plus unassigned ones. New tickets are
-        shared fairly: least-busy online agent first,
-        then fewest recent/total assignments, so nobody is starved or
-        overloaded. Offline agents get no new tickets. No reply in 15
-        minutes escalates and reassigns. They see tickets and read-only
-        order/service status only — never
-        delivery details, wallet money or revenue. Every action is logged with
-        their Support ID.
-      </p>
+    <section className="card min-w-0 max-w-full" aria-label="Customer support">
+      <h2 className="font-extrabold text-cream">Customer support</h2>
+      <p className="admin-help">Your support agents, their workload, every customer ticket and chat. Agents only see their own + unassigned tickets — never delivery details, wallet money or revenue.</p>
+      <details className="admin-fold"><summary>How support routing works</summary><div className="admin-fold-body">
+      <p className="text-[13px] leading-relaxed text-muted">Agents sign in at the standalone support page with their Support ID. Once an agent links Telegram, signing in on a new device also needs a 6-digit code the bot sends them — no authenticator app. New tickets are shared fairly: least-busy online agent first, so nobody is starved or overloaded. Offline agents get no new tickets. No reply in 15 minutes escalates and reassigns. Every action is logged with their Support ID.</p>
+      </div></details>
 
-      <div className="mt-4 min-w-0 rounded-lg border border-line bg-raised p-4">
-        <h3 className="font-extrabold text-cream">Telegram support bot</h3>
+      <div className="admin-panel bg-raised">
+        <h3 className="font-extrabold text-cream">Telegram support bot</h3><p className="admin-help">Agents reply to tickets from Telegram. Connect once after adding the token.</p>
         <p className="mt-1 break-words text-sm leading-relaxed text-muted">
           {tgConfigured
             ? `@${tgUsername} token is saved. Tap Connect to register the webhook and publish the / command menu with Telegram — do this once after adding the token, and again only if the token ever changes.`
@@ -264,8 +252,9 @@ export default function SupportAdmin() {
         </div>
       )}
 
+      <h3 className="mt-4 font-extrabold text-cream">Add a support agent</h3><p className="admin-help">They get a Support ID (SUP-001, SUP-002…) and a temporary password shown once.</p>
       <form
-        className="mt-5 grid gap-3 sm:grid-cols-[1fr_1fr_auto]"
+        className="mt-2 grid gap-2 sm:grid-cols-[1fr_1fr_auto]"
         onSubmit={async (e) => {
           e.preventDefault();
           const data = await act({ action: "create", name, email });
@@ -278,7 +267,7 @@ export default function SupportAdmin() {
       >
         <div>
           <label className="mb-1.5 block text-sm font-bold text-cream" htmlFor="sup-admin-name">
-            Support person name
+            Agent full name
           </label>
           <input
             id="sup-admin-name"
@@ -292,7 +281,7 @@ export default function SupportAdmin() {
         </div>
         <div>
           <label className="mb-1.5 block text-sm font-bold text-cream" htmlFor="sup-admin-email">
-            Their email
+            Agent email
           </label>
           <input
             id="sup-admin-email"
@@ -318,11 +307,11 @@ export default function SupportAdmin() {
           No support agents yet. Create the first one above — they get SUP-001.
         </p>
       ) : (
-        <ul className="mt-5 space-y-2">
+        <><h3 className="mt-4 font-extrabold text-cream">Agents ({agents.length})</h3><ul className="mt-2 space-y-2">
           {agents.map((a) => (
             <li
               key={a.id}
-              className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-line bg-raised p-4"
+              className="admin-row flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 bg-raised"
             >
               <span className="font-mono font-extrabold text-cream">{a.id}</span>
               <span className="min-w-0">
@@ -415,24 +404,17 @@ export default function SupportAdmin() {
               </span>
             </li>
           ))}
-        </ul>
+        </ul></>
       )}
 
-      <h3 className="mt-6 font-extrabold text-cream">Workload report</h3>
-      <p className="mt-1 text-sm leading-relaxed text-muted">
-        Fair distribution is automatic for online linked agents. Use this
-        report to spot anyone offline too long, overloaded, or not resolving.
-      </p>
-      <h3 className="mt-6 font-extrabold text-cream">
-        All tickets{" "}
-        <span className="text-sm font-semibold text-muted">
-          ({tickets.filter((t) => t.status !== "resolved").length} open)
-        </span>
-      </h3>
+      <p className="admin-help mt-2">Workload per agent is shown on each agent card above — spot anyone offline too long, overloaded, or not resolving.</p>
+      <details className="admin-fold" open={tickets.some((t) => t.status !== "resolved")}>
+        <summary>All tickets — {tickets.filter((t) => t.status !== "resolved").length} open / {tickets.length} total</summary>
+        <div className="admin-fold-body">
       {tickets.length === 0 ? (
         <p className="mt-2 text-sm text-muted">No support tickets yet.</p>
       ) : (
-        <ul className="mt-3 space-y-2">
+        <ul className="space-y-2">
           {tickets.slice(0, 30).map((t) => (
             <li
               key={t.ref}
@@ -499,8 +481,10 @@ export default function SupportAdmin() {
         </ul>
       )}
 
+      </div></details>
+
       {thread && (
-        <div className="mt-5 min-w-0 rounded-lg border border-line bg-raised p-4">
+        <div className="admin-panel bg-raised">
           <div className="flex flex-wrap items-center gap-3">
             <h3 className="font-extrabold text-cream">Chat · {thread.ref}</h3>
             <button type="button" className="btn-ghost ml-auto min-h-11 px-4 py-2 text-sm" onClick={() => setThread(null)}>
@@ -525,15 +509,12 @@ export default function SupportAdmin() {
         </div>
       )}
 
-      <h3 className="mt-6 font-extrabold text-cream">Support audit log</h3>
-      <p className="mt-1 text-sm leading-relaxed text-muted">
-        Latest actions by every Support ID, admin and customers — sign-ins,
-        replies, assignments, linking and more.
-      </p>
+      <details className="admin-fold"><summary>Support audit log ({audit.length})</summary><div className="admin-fold-body">
+      <p className="admin-help">Latest actions by every Support ID, admin and customers — sign-ins, replies, assignments, linking.</p>
       {audit.length === 0 ? (
         <p className="mt-2 text-sm text-muted">No audit entries yet.</p>
       ) : (
-        <ul className="mt-3 space-y-2">
+        <ul className="mt-2 space-y-2">
           {audit.slice(0, 50).map((e, i) => (
             <li key={`${e.createdAt}-${i}`} className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 rounded-lg border border-line p-3.5 text-sm">
               <span className="font-mono font-bold text-cream">{e.actor}</span>
@@ -545,6 +526,7 @@ export default function SupportAdmin() {
           ))}
         </ul>
       )}
+      </div></details>
     </section>
   );
 }

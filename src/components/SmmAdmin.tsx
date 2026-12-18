@@ -8,6 +8,7 @@ export default function SmmAdmin() {
   const [msgOk, setMsgOk] = useState(true);
   const [busy, setBusy] = useState("");
   const [q, setQ] = useState("");
+  const [page, setPage] = useState(0);
   const [confirmKey, setConfirmKey] = useState("");
   const msgRef = useRef<HTMLParagraphElement>(null);
   const load = () => fetch("/api/admin/smm").then((r) => r.json()).then(setD).catch(() => {});
@@ -31,11 +32,15 @@ export default function SmmAdmin() {
       return null;
     } finally { setBusy(""); }
   }
-  if (!d) return <section className="card p-4"><h2 className="text-base font-extrabold text-cream">Boost / SMM</h2><p className="mt-1 text-sm text-muted">Loading…</p></section>;
+  if (!d) return <section className="card"><h2 className="font-extrabold text-cream">Boost / SMM</h2><p className="admin-help">Loading…</p></section>;
   const s = d.settings ?? {};
   const allServices: any[] = d.services ?? [];
   const services = allServices.filter((x: any) => !q || `${x.platform} ${x.name} ${x.category}`.toLowerCase().includes(q.toLowerCase()));
   const onCount = allServices.filter((x: any) => x.active).length;
+  const PAGE = 20;
+  const pageCount = Math.max(1, Math.ceil(services.length / PAGE));
+  const safePage = Math.min(page, pageCount - 1);
+  const pageServices = services.slice(safePage * PAGE, safePage * PAGE + PAGE);
   const platformRows = [...new Set(allServices.map((x: any) => x.platform))].sort().map((p: string) => ({
     platform: p,
     total: allServices.filter((x: any) => x.platform === p).length,
@@ -66,44 +71,49 @@ export default function SmmAdmin() {
     <p ref={msgRef} role="alert" className={`mt-2 rounded-lg border px-3 py-2 text-[13px] font-semibold ${msgOk ? "border-success/30 bg-success/10 text-success" : "border-error/30 bg-error/10 text-error"}`}>{msg}</p>
   ) : null;
   return (
-    <section className="card p-4 sm:p-5">
+    <section className="card">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <h2 className="text-base font-extrabold text-cream">Boost / SMM</h2>
+        <h2 className="font-extrabold text-cream">Boost / SMM panel</h2>
         <span className={`badge ${d.enabled ? "badge-accent" : ""}`}>{d.enabled ? "🟢 ON" : "🔴 OFF / hidden"}</span>
         <span className="badge">{onCount}/{allServices.length} services on</span>
         {d.balance ? <span className="badge">Balance {d.balance.balance} {d.balance.currency}</span> : null}
       </div>
-      <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
-        Key {d.configured ? "set" : "not set"} · Env {d.envEnabled ? "on" : "off"} · SQL {d.setupPending ? "run supabase/smm.sql" : "ready"}.
-        Keep OFF until a small test order delivers. Sell price always above cost (markup ≥{d.minMarginPercent ?? 10}%, ≥{formatKobo(d.minProfitKobo ?? 5000)} profit/order).
+      <p className="admin-help">Sell followers, likes and views. Customers pay from wallet; the provider delivers to their public link. Keep OFF until a small test order delivers.</p>
+      <p className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-bold text-muted">
+        <span className="badge">Provider key: {d.configured ? "set ✓" : "not set"}</span>
+        <span className="badge">Customer switch (Env): {d.envEnabled ? "on" : "off"}</span>
+        <span className="badge">Database: {d.setupPending ? "run supabase/smm.sql" : "ready ✓"}</span>
       </p>
       {!d.pricingSafe && (
         <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-pending/40 bg-pending/10 px-3 py-2">
-          <p className="min-w-0 flex-1 text-[13px] font-semibold text-cream">Pricing not set yet — provider rates are in ₦, so FX = 1.</p>
-          <button disabled={busy === "fx1"} onClick={async () => { const j = await post({ kind: "settings", settings: { fxNgnPerUnit: 1 } }, "fx1"); if (j) show("✅ FX set to 1 — pricing safe. Now switch services on.", true); }}
-            className="btn-primary min-h-11 px-3 text-[13px]">{busy === "fx1" ? "Setting…" : "Set FX = 1"}</button>
+          <p className="min-w-0 flex-1 text-[13px] font-semibold text-cream">Pricing not set yet. Provider rates are already in ₦, so conversion (FX) = 1. Tap the button — no typing needed.</p>
+          <button disabled={busy === "fx1"} onClick={async () => { const j = await post({ kind: "settings", settings: { fxNgnPerUnit: 1 } }, "fx1"); if (j) show("✅ Conversion set to 1 — pricing safe. Now switch services on.", true); }}
+            className="btn-primary px-3">{busy === "fx1" ? "Setting…" : "Set conversion = 1"}</button>
         </div>
       )}
-      {d.pricingSafe && <p className="mt-1.5 text-[13px] font-semibold text-success">🟢 Pricing safe — FX {s.fxNgnPerUnit}, markup {s.markupPercent}%.</p>}
+      {d.pricingSafe && <p className="mt-2 text-[13px] font-semibold text-success">🟢 Pricing safe — you always sell above cost (conversion {s.fxNgnPerUnit}, markup {s.markupPercent}%, at least {formatKobo(d.minProfitKobo ?? 5000)} profit per order).</p>}
 
+      <div className="admin-panel">
+        <h3 className="font-extrabold text-cream">Pricing &amp; switches</h3>
+        <p className="admin-help">Fields save when you tap outside them. There is no Save button.</p>
       <div className="mt-3 grid grid-cols-2 gap-2">
         <label className="flex min-h-11 items-center gap-2 rounded-lg border border-line px-3 text-[13px] font-semibold text-cream">
           <input type="checkbox" checked={Boolean(s.enabled)} onChange={async (e) => { const j = await post({ kind: "settings", settings: { enabled: e.target.checked } }, "enabled"); if (j) show(e.target.checked ? "Admin enable ON (Env must also be on for customers)." : "Admin enable OFF.", true); }} />
-          Admin enable
+          <span>Admin enable<span className="admin-help block">Your switch. Customers also need the Env switch on.</span></span>
         </label>
         <button disabled={busy === "sync"} onClick={async () => { const j = await post({ kind: "sync" }, "sync"); if (j) show(`Synced ${j.synced} provider services.`, true); }}
-          className="btn-ghost min-h-11 px-3 text-[13px]">{busy === "sync" ? "Syncing…" : "Sync services"}</button>
-        <label className="text-[13px] font-semibold text-cream">Markup % (min {d.minMarginPercent ?? 10})
+          className="btn-ghost px-3"><span>{busy === "sync" ? "Syncing…" : "Sync services"}<span className="admin-help block">Pull latest list + rates from provider</span></span></button>
+        <label className="admin-field-label">Your profit markup %<span className="admin-help block">Added on top of provider cost. 50 = sell at cost + 50%. Minimum {d.minMarginPercent ?? 10}%.</span>
           <input type="number" key={`m-${s.markupPercent}`} defaultValue={s.markupPercent ?? 50} min={d.minMarginPercent ?? 10}
             onBlur={async (e) => { if (Number(e.target.value) !== s.markupPercent) { const j = await post({ kind: "settings", settings: { markupPercent: Number(e.target.value) } }, "markup"); if (j) show("Markup saved.", true); } }}
             className="input mt-1 h-11 min-h-11 px-3" />
         </label>
-        <label className="text-[13px] font-semibold text-cream">FX (₦ per unit)
+        <label className="admin-field-label">Provider rate conversion (FX)<span className="admin-help block">Turns provider rates into ₦. Rates are already in ₦, so keep this at 1.</span>
           <input type="number" key={`fx-${s.fxNgnPerUnit}`} defaultValue={s.fxNgnPerUnit ?? 0} min={0} step="0.01"
-            onBlur={async (e) => { if (Number(e.target.value) !== s.fxNgnPerUnit) { const j = await post({ kind: "settings", settings: { fxNgnPerUnit: Number(e.target.value) } }, "fx"); if (j) show("FX saved.", true); } }}
+            onBlur={async (e) => { if (Number(e.target.value) !== s.fxNgnPerUnit) { const j = await post({ kind: "settings", settings: { fxNgnPerUnit: Number(e.target.value) } }, "fx"); if (j) show("Conversion (FX) saved.", true); } }}
             className="input mt-1 h-11 min-h-11 px-3" />
         </label>
-        <label className="text-[13px] font-semibold text-cream">Fixed fee / order (₦)
+        <label className="admin-field-label">Extra fee per order (₦)<span className="admin-help block">Optional flat amount added to every order. 0 is fine.</span>
           <input type="number" key={`f-${s.markupFixedKobo}`} defaultValue={Math.round((s.markupFixedKobo ?? 0) / 100)} min={0}
             onBlur={async (e) => { const v = Math.round(Number(e.target.value) * 100); if (v !== s.markupFixedKobo) { const j = await post({ kind: "settings", settings: { markupFixedKobo: v } }, "fixed"); if (j) show("Fixed fee saved.", true); } }}
             className="input mt-1 h-11 min-h-11 px-3" />
@@ -118,8 +128,10 @@ export default function SmmAdmin() {
           </label>
         ))}
       </div>
+      <p className="admin-help mt-2">Platforms ticked above are the ones customers can choose when Boost is on.</p>
+      </div>
 
-      <h3 className="mt-4 text-sm font-extrabold text-cream">Services — {onCount} on / {allServices.length} synced</h3>
+      <h3 className="mt-4 font-extrabold text-cream">Services — {onCount} on / {allServices.length} synced</h3>
       <div className="mt-2 rounded-lg border border-line p-3">
         <p className="text-[13px] font-bold text-cream">Bulk switch</p>
         <p className="mt-0.5 text-[13px] text-muted">Switching on does not open Boost to customers — Env + Admin enable stay separate.</p>
@@ -141,24 +153,32 @@ export default function SmmAdmin() {
         </div>
       </div>
 
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search platform or service…"
+      <input value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} placeholder="Search services — e.g. instagram followers" aria-label="Search Boost services"
         className="input mt-2 h-11 min-h-11 px-3" />
-      <div className="mt-2 max-h-[420px] space-y-2 overflow-y-auto pr-0.5">
-        {services.slice(0, 200).map((x: any) => (
+      <p className="admin-help mt-1">Showing {pageServices.length} of {services.length} matching services, {PAGE} per page. Cost → Sell → Profit is per 1,000.</p>
+      <div className="mt-2 space-y-2">
+        {pageServices.map((x: any) => (
           <div key={x.providerServiceId} className="rounded-lg border border-line p-3">
             <p className="text-[13px] font-bold leading-snug text-cream">{x.active ? "🟢" : "⚪"} {x.name}</p>
             <p className="mt-0.5 text-xs capitalize text-muted">{x.platform} · {x.category} · #{x.providerServiceId} · min {x.minQty.toLocaleString()} · max {x.maxQty.toLocaleString()}{x.refill ? " · refill" : ""}{x.cancel ? " · cancel" : ""}</p>
-            <p className="mt-0.5 text-[13px] text-cream">Cost {x.costPer1000Kobo ? formatKobo(x.costPer1000Kobo) : "set FX = 1"} · Sell {x.pricePer1000Kobo ? formatKobo(x.pricePer1000Kobo) : "—"} · <b>Profit {x.profitPer1000Kobo ? formatKobo(x.profitPer1000Kobo) : "—"}</b> /1,000</p>
+            <p className="mt-0.5 text-[13px] text-cream">Cost {x.costPer1000Kobo ? formatKobo(x.costPer1000Kobo) : "set conversion = 1"} · Sell {x.pricePer1000Kobo ? formatKobo(x.pricePer1000Kobo) : "—"} · <b>Profit {x.profitPer1000Kobo ? formatKobo(x.profitPer1000Kobo) : "—"}</b> /1,000</p>
             <button disabled={busy === x.providerServiceId} onClick={async () => { const j = await post({ kind: "service_active", id: x.providerServiceId, active: !x.active }, x.providerServiceId); if (j) show(`${x.name} switched ${x.active ? "off" : "on"}.`, true); }}
               className="btn-ghost mt-2 min-h-10 px-3 text-[13px]">{busy === x.providerServiceId ? "Switching…" : x.active ? "Switch off" : "Switch on"}</button>
           </div>
         ))}
         {services.length === 0 && <p className="text-sm text-muted">No services yet. Add provider key, then Sync.</p>}
-        {services.length > 200 && <p className="text-xs text-muted">Showing first 200 — search to narrow down.</p>}
+        {pageCount > 1 && (
+          <div className="flex items-center justify-between gap-2 pt-1">
+            <button className="btn-ghost px-3" disabled={safePage === 0} onClick={() => setPage(safePage - 1)}>← Previous</button>
+            <span className="text-xs font-bold text-muted">Page {safePage + 1} of {pageCount}</span>
+            <button className="btn-ghost px-3" disabled={safePage >= pageCount - 1} onClick={() => setPage(safePage + 1)}>Next →</button>
+          </div>
+        )}
       </div>
 
-      <h3 className="mt-4 text-sm font-extrabold text-cream">Recent Boost orders</h3>
-      <div className="mt-2 space-y-2">
+      <details className="admin-fold">
+        <summary>Recent Boost orders ({(d.orders ?? []).length})</summary>
+        <div className="admin-fold-body space-y-2">
         {(d.orders ?? []).map((o: any) => (
           <div key={o.reference} className="rounded-lg border border-line p-3">
             <p className="text-[13px] font-bold text-cream">{o.serviceName}</p>
@@ -169,7 +189,8 @@ export default function SmmAdmin() {
           </div>
         ))}
         {(d.orders ?? []).length === 0 && <p className="text-sm text-muted">No Boost orders yet.</p>}
-      </div>
+        </div>
+      </details>
     </section>
   );
 }

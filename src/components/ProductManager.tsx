@@ -209,17 +209,11 @@ export default function ProductManager({
     );
 
   return (
-    <section className="card mt-4 p-4 sm:p-5">
+    <section className="card">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-extrabold tracking-tight text-cream">
-            Products & prices (admin-managed)
-          </h2>
-          <p className="mt-1 text-sm text-muted">
-            Add products, change prices, hide or feature items — changes appear
-            in the shop immediately. New plans start with 0 stock; add accounts
-            with the stock form below.
-          </p>
+          <h2 className="font-extrabold text-cream">Products &amp; prices</h2>
+          <p className="admin-help">What customers see in the shop. Edit prices, hide or feature items — changes show immediately. New plans start with 0 stock; add accounts in Stock below.</p>
         </div>
         <button
           className="btn-primary"
@@ -237,11 +231,11 @@ export default function ProductManager({
         </p>
       )}
 
-      <div className="mt-5 space-y-3">
+      <div className="mt-3 space-y-2">
         {products.slice(0, shown).map((p) => (
           <div
             key={p.slug}
-            className={`rounded-2xl border border-line bg-base/40 p-4 ${p.active ? "" : "opacity-70"}`}
+            className={`admin-row bg-base/40 ${p.active ? "" : "opacity-70"}`}
           >
             <div className="flex flex-wrap items-center gap-3">
               <ProductLogo
@@ -337,14 +331,14 @@ export default function ProductManager({
       {draft && (
         <form
           onSubmit={save}
-          className="mt-6 space-y-4 rounded-2xl border border-line bg-raised p-5"
+          className="admin-panel space-y-3 bg-raised"
         >
-          <h3 className="text-lg font-extrabold tracking-tight text-cream">
+          <h3 className="font-extrabold text-cream">
             {draft.slug ? `Edit ${draft.name}` : "New product"}
           </h3>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-sm font-bold text-cream">
-              Product name *
+              Product name *<span className="admin-help block">Name customers see in the shop.</span>
               <input
                 required
                 className="input mt-1.5"
@@ -354,7 +348,7 @@ export default function ProductManager({
               />
             </label>
             <label className="text-sm font-bold text-cream">
-              Category *
+              Category *<span className="admin-help block">Shop group, e.g. AI Tools.</span>
               <input
                 required
                 className="input mt-1.5"
@@ -376,7 +370,7 @@ export default function ProductManager({
             </p>
           )}
           <label className="block text-sm font-bold text-cream">
-            Tagline
+            Tagline<span className="admin-help block">One short selling line on the product card.</span>
             <input
               className="input mt-1.5"
               placeholder="One-line selling point shown on cards"
@@ -385,7 +379,7 @@ export default function ProductManager({
             />
           </label>
           <label className="block text-sm font-bold text-cream">
-            Description
+            Description<span className="admin-help block">Full details on the product page.</span>
             <textarea
               rows={3}
               className="input mt-1.5"
@@ -394,7 +388,7 @@ export default function ProductManager({
             />
           </label>
           <label className="block text-sm font-bold text-cream">
-            What you get (one per line)
+            What you get (one per line)<span className="admin-help block">Bullet points buyers read before paying.</span>
             <textarea
               rows={4}
               className="input mt-1.5"
@@ -408,9 +402,9 @@ export default function ProductManager({
             logoUrl={draft.logoUrl}
             onChange={(logoUrl) => set({ logoUrl })}
           />
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <label className="text-sm font-bold text-cream">
-              Badge (optional)
+              Badge (optional)<span className="admin-help block">Small label, e.g. Best Seller.</span>
               <input
                 className="input mt-1.5"
                 placeholder="Best Seller"
@@ -419,7 +413,7 @@ export default function ProductManager({
               />
             </label>
             <label className="text-sm font-bold text-cream">
-              Warranty (days)
+              Warranty (days)<span className="admin-help block">How long you guarantee it works.</span>
               <input
                 type="number"
                 min="0"
@@ -429,7 +423,7 @@ export default function ProductManager({
               />
             </label>
             <label className="text-sm font-bold text-cream">
-              Rating (0–5)
+              Rating (0–5)<span className="admin-help block">Stars shown to customers.</span>
               <input
                 type="number"
                 min="0"
@@ -441,7 +435,7 @@ export default function ProductManager({
               />
             </label>
             <label className="text-sm font-bold text-cream">
-              Sales count shown
+              Sales count shown<span className="admin-help block">Number displayed on the card.</span>
               <input
                 type="number"
                 min="0"
@@ -452,7 +446,7 @@ export default function ProductManager({
             </label>
           </div>
           <label className="block text-sm font-bold text-cream">
-            Delivery info
+            Delivery info<span className="admin-help block">How/when the buyer receives it.</span>
             <input
               className="input mt-1.5"
               value={draft.deliveryNote}
@@ -480,7 +474,7 @@ export default function ProductManager({
 
           <div>
             <div className="flex items-center justify-between">
-              <h4 className="font-extrabold text-cream">Plans & prices (₦) *</h4>
+              <h4 className="font-extrabold text-cream">Plans &amp; prices (₦) *</h4>
               <button
                 type="button"
                 className="btn-ghost px-3 py-1.5 text-sm"

@@ -211,8 +211,8 @@ export function TotpSetupPanel() {
   const grouped = secret.replace(/(.{4})/g, "$1 ").trim();
 
   return (
-    <section className="card mt-4 space-y-3 border-accent/40 p-4 sm:p-5">
-      <h2 className="text-lg font-extrabold tracking-tight text-cream">
+    <section className="card space-y-3 border-accent/40">
+      <h2 className="font-extrabold text-cream">
         Turn on two-factor login (recommended)
       </h2>
       <p className="text-sm leading-relaxed text-muted">
@@ -340,7 +340,7 @@ export function AddStockForm({ products }: { products: Product[] }) {
     : 0;
   return (
     <form
-      className="card space-y-3 p-4 sm:p-5"
+      className="card space-y-3"
       onSubmit={async (e) => {
         e.preventDefault();
         if (stockBusy) return;
@@ -370,12 +370,11 @@ export function AddStockForm({ products }: { products: Product[] }) {
         }
       }}
     >
-      <h2 className="text-lg font-extrabold tracking-tight text-cream">
-        Add stock (accounts to auto-deliver)
-      </h2>
+      <h2 className="font-extrabold text-cream">Stock — accounts to auto-deliver</h2>
+      <p className="admin-help">Paste accounts here; each one is sold once and sent automatically to the buyer's email + order page after payment.</p>
       <div>
         <label htmlFor="stock-variant" className="label mb-2 block">
-          Product plan
+          Product plan<span className="admin-help block">Which product + plan these accounts belong to.</span>
         </label>
         <select
           id="stock-variant"
@@ -396,7 +395,7 @@ export function AddStockForm({ products }: { products: Product[] }) {
       </div>
       <div>
         <label htmlFor="stock-secrets" className="label mb-2 block">
-          Accounts to deliver
+          Accounts to deliver<span className="admin-help block">One account per block, separated by a line with only ---</span>
         </label>
         <textarea
           id="stock-secrets"

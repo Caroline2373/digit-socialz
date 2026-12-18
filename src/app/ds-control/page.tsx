@@ -20,6 +20,7 @@ import SupportAdmin from "@/components/SupportAdmin";
 import SellerAdmin from "@/components/SellerAdmin";
 import AdminTelegramPanel from "@/components/AdminTelegramPanel";
 import ProductLogo from "@/components/ProductLogo";
+import AdminNav from "@/components/AdminNav";
 import { LogoLockup } from "@/components/LogoMark";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +30,7 @@ export const metadata = {
   robots: { index: false, follow: false },
 };
 
-const ORDERS_PAGE = 100;
+const ORDERS_PAGE = 25;
 
 export default async function AdminPage({
   searchParams,
@@ -74,7 +75,7 @@ export default async function AdminPage({
   return (
     <div className="admin-shell pb-8">
       {/* Standalone admin header — no customer chrome on this page. */}
-      <header className="sticky top-0 z-40 -mx-4 flex min-w-0 items-center justify-between gap-3 border-b border-line bg-base px-4 py-2.5 sm:-mx-6 sm:px-6">
+      <header className="sticky top-0 z-40 -mx-4 flex min-w-0 items-center justify-between gap-3 border-b border-line bg-base px-4 py-2 sm:-mx-6 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
           <LogoLockup className="h-7 w-auto shrink-0" />
           <span className="shrink-0 rounded-full border border-line px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-muted">
@@ -83,95 +84,59 @@ export default async function AdminPage({
         </div>
         <AdminLogoutButton />
       </header>
-      <h1 className="mt-4 text-xl font-extrabold tracking-tight text-cream sm:text-2xl">
-        Admin dashboard
-      </h1>
-      <p className="card mt-3 p-3 text-[13px] leading-relaxed text-muted sm:p-4">
-        Payments:{" "}
-        {paymentsNotConfigured() ? (
-          <span className="font-bold text-error">
-            NOT CONFIGURED — checkout closed until PAYSTACK_SECRET_KEY is set in
-            Netlify
-          </span>
-        ) : isDemoPayments() ? (
-          <span className="font-bold text-pending">
-            DEMO MODE (set PAYSTACK_SECRET_KEY in Cloudflare for real payments)
-          </span>
-        ) : (
-          <span className="font-bold text-success">LIVE via Paystack</span>
-        )}
-        {" · "}Data store:{" "}
-        {isSupabaseMode() ? (
-          <span className="font-bold text-success">
-            Supabase — product edits, stock and orders are permanent
-          </span>
-        ) : (
-          <span className="font-bold text-pending">
-            in-memory demo — product edits/orders reset on restart until
-            Supabase env vars are set
-          </span>
-        )}
-        {" · "}Delivery:{" "}
-        <span className="font-bold text-success">
-          email + order page only
-        </span>
-        {" · "}Wallet:{" "}
-        {walletTotals.setupPending ? (
-          <span className="font-bold text-pending">
-            SETUP PENDING — run supabase/wallet.sql in Supabase to enable
-            top-ups
-          </span>
-        ) : (
-          <span className="font-bold text-success">
-            {formatKobo(walletTotals.totalBalanceKobo)} held across{" "}
-            {walletTotals.walletCount} customer wallet
-            {walletTotals.walletCount === 1 ? "" : "s"} (money owed to
-            customers, not revenue)
-          </span>
-        )}
-      </p>
+      <h1 className="mt-3 font-extrabold tracking-tight text-cream">Admin dashboard</h1>
+      <p className="admin-help">Everything for running Digit Socialz, in one place. Use the tabs below to jump to a section — the orange tab is where you are.</p>
 
-      <nav aria-label="Admin sections" className="no-scrollbar sticky top-[53px] z-30 -mx-1 mt-3 flex gap-1.5 overflow-x-auto bg-base px-1 py-1.5">
-        {[["Overview","#admin-overview"],["Products","#admin-products"],["Data & airtime","#admin-vtu"],["Boost","#admin-smm"],["Support","#admin-support"],["Sellers","#admin-sellers"],["Stock","#admin-stock"],["Orders","#admin-orders"],["Security","#admin-security"]].map(([label,href]) => (
-          <a key={href} href={href} className="chip min-h-9 shrink-0 px-3 py-1.5 text-[13px]">{label}</a>
-        ))}
-      </nav>
-      <div id="admin-overview" className="mt-3 grid scroll-mt-28 grid-cols-3 gap-2 lg:grid-cols-6">
-        {[
-          ["Total orders", stats.totalOrders],
-          ["Delivered", stats.deliveredOrders],
-          ["Revenue", formatNgn(stats.revenueNgn)],
-          ["Products live", `${stats.activeProducts}/${stats.totalProducts}`],
-          ["Stock available", stats.availableStock],
-          ["Stock sold", stats.soldStock],
-        ].map(([label, value], i) => (
-          <div key={label as string} className="card min-w-0 p-3">
-            <p
-              className={`money truncate text-base font-extrabold sm:text-xl leading-none ${
-                ["text-cream", "text-success", "text-accent", "text-cream", "text-pending", "text-muted"][i]
-              }`}
-            >
-              {value}
-            </p>
-            <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-muted">
-              {label}
-            </p>
+      <dl id="admin-wallet" className="admin-status scroll-mt-32" aria-label="Store status">
+        <div>
+          <dt>Payments</dt>
+          <dd>{paymentsNotConfigured() ? <span className="text-error">Not configured<small>Checkout closed until the Paystack secret key is set in Cloudflare.</small></span>
+            : isDemoPayments() ? <span className="text-pending">Demo / test mode<small>Real cards cannot pay yet. Switch Paystack to live keys at launch.</small></span>
+            : <span className="text-success">Live via Paystack<small>Customers can pay with real cards.</small></span>}</dd>
+        </div>
+        <div>
+          <dt>Data store</dt>
+          <dd>{isSupabaseMode() ? <span className="text-success">Supabase connected<small>Products, stock and orders are permanent.</small></span>
+            : <span className="text-pending">Demo memory<small>Edits reset on restart until Supabase is connected.</small></span>}</dd>
+        </div>
+        <div>
+          <dt>Delivery</dt>
+          <dd><span className="text-success">Email + order page</span><small>Accounts are never sent by WhatsApp.</small></dd>
+        </div>
+        <div>
+          <dt>Customer wallet</dt>
+          <dd>{walletTotals.setupPending ? <span className="text-pending">Setup pending<small>Run supabase/wallet.sql once to enable top-ups.</small></span>
+            : <span className="text-cream">{formatKobo(walletTotals.totalBalanceKobo)}<small>Held for {walletTotals.walletCount} customer{walletTotals.walletCount === 1 ? "" : "s"} — money owed to them, not revenue.</small></span>}</dd>
+        </div>
+      </dl>
+
+      <AdminNav />
+
+      <div id="admin-overview" className="mt-3 grid scroll-mt-32 grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        {([
+          ["Total orders", stats.totalOrders, "All orders ever placed", "text-cream"],
+          ["Delivered", stats.deliveredOrders, "Paid and sent to buyers", "text-success"],
+          ["Revenue", formatNgn(stats.revenueNgn), "From delivered orders", "text-accent"],
+          ["Products live", `${stats.activeProducts}/${stats.totalProducts}`, "Visible in shop / total", "text-cream"],
+          ["Stock available", stats.availableStock, "Accounts ready to sell", "text-pending"],
+          ["Stock sold", stats.soldStock, "Accounts already delivered", "text-muted"],
+        ] as [string, string | number, string, string][]).map(([label, value, help, colour]) => (
+          <div key={label} className="card admin-stat">
+            <b className={`money ${colour}`}>{value}</b>
+            <span>{label}</span>
+            <small>{help}</small>
           </div>
         ))}
       </div>
 
-      <div id="admin-products" className="scroll-mt-28"><ProductManager initialProducts={products} stock={stock} /></div>
-      <div id="admin-vtu" className="scroll-mt-28"><VtuAdmin /></div>
-      <div id="admin-smm" className="mt-4 scroll-mt-28"><SmmAdmin /></div>
-      <div id="admin-support" className="scroll-mt-28"><SupportAdmin /></div>
-      <div id="admin-sellers" className="scroll-mt-28"><SellerAdmin /></div>
-
-      <div id="admin-stock" className="mt-4 scroll-mt-28">
+      <div id="admin-products" className="scroll-mt-32"><ProductManager initialProducts={products} stock={stock} /></div>
+      <div id="admin-stock" className="scroll-mt-32">
         <AddStockForm products={products} />
       </div>
 
-      <section id="admin-orders" className="card mt-4 min-w-0 max-w-full scroll-mt-28 overflow-x-auto p-4 sm:p-5">
-        <h2 className="text-lg font-extrabold tracking-tight text-cream">Recent orders</h2>
+      <section id="admin-orders" className="card min-w-0 max-w-full scroll-mt-32 overflow-x-auto">
+        <h2 className="font-extrabold text-cream">Orders</h2>
+        <p className="admin-help">Most recent first. Status shows whether the buyer got their account. Showing {orders.length} at a time.</p>
         {orders.length === 0 ? (
           <p className="mt-3 text-muted">
             No orders yet. Place a test order from the shop to see the
@@ -277,14 +242,21 @@ export default async function AdminPage({
         ) : null}
       </section>
 
-      {!isTotpConfigured() && <TotpSetupPanel />}
+      <div id="admin-vtu" className="scroll-mt-32"><VtuAdmin /></div>
+      <div id="admin-smm" className="scroll-mt-32"><SmmAdmin /></div>
+      <div id="admin-sellers" className="scroll-mt-32"><SellerAdmin /></div>
 
-      <div id="admin-telegram" className="scroll-mt-28"><AdminTelegramPanel /></div>
+      <div id="admin-support" className="scroll-mt-32"><SupportAdmin /></div>
+      <div id="admin-settings" className="scroll-mt-32">
+        <h2 className="mt-5 font-extrabold text-cream">Settings &amp; security</h2>
+        <p className="admin-help">Two-factor login and your admin Telegram bot.</p>
+        {!isTotpConfigured() && <TotpSetupPanel />}
+        <div id="admin-telegram" className="scroll-mt-32"><AdminTelegramPanel /></div>
+      </div>
 
-      <section id="admin-security" className="card mt-4 min-w-0 max-w-full scroll-mt-28 p-4 sm:p-5">
-        <h2 className="text-lg font-extrabold tracking-tight text-cream">
-          Security audit log
-        </h2>
+      <section id="admin-security" className="card min-w-0 max-w-full scroll-mt-32">
+        <h2 className="font-extrabold text-cream">Audit log</h2>
+        <p className="admin-help">Record of admin logins and dashboard changes, newest first.</p>
         {audit === null ? (
           <p className="mt-3 text-sm leading-relaxed text-muted">
             Not set up yet — run{" "}
@@ -298,7 +270,7 @@ export default async function AdminPage({
             No events recorded yet. Logins and dashboard changes will appear here.
           </p>
         ) : (
-          <ul className="mt-3 space-y-2 text-sm">
+          <details className="admin-fold"><summary>Show audit entries ({audit.length})</summary><div className="admin-fold-body"><ul className="space-y-2 text-sm">
             {audit.map((entry) => (
               <li key={entry.id} className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 rounded-[14px] border border-line bg-raised px-3 py-2">
                 <span className="font-mono text-xs font-bold text-cream">
@@ -314,7 +286,7 @@ export default async function AdminPage({
                 </span>
               </li>
             ))}
-          </ul>
+          </ul></div></details>
         )}
       </section>
     </div>

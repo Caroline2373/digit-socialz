@@ -69,7 +69,7 @@ export default function VtuAdmin() {
     const j = await r.json().catch(() => ({}));
     setMsg(r.ok ? "Saved." : j.error || "Save failed."); if (r.ok) load();
   };
-  if (!d) return <section className="card mt-6 p-5"><h2 className="text-lg font-extrabold text-cream">Data &amp; airtime (VTU)</h2><p className="mt-2 text-sm text-muted">Loading…</p></section>;
+  if (!d) return <section className="card"><h2 className="font-extrabold text-cream">Data &amp; airtime</h2><p className="admin-help">Loading…</p></section>;
   const s = d.settings;
   /* Warning: a plan whose last 2 transactions both refunded /
      failed / stuck pending is probably a bad provider plan type
@@ -81,21 +81,19 @@ export default function VtuAdmin() {
       ["refunded", "failed", "pending_review"].includes(t.status));
   });
   return (
-    <section className="card mt-4 min-w-0 max-w-full p-4 sm:p-5">
-      <h2 className="text-lg font-extrabold tracking-tight text-cream">Data &amp; airtime (VTU)</h2>
-      <p className="mt-2 text-sm leading-relaxed text-muted">
-        Provider: {d.providerConfigured ? <span className="font-bold text-success">ClubKonnect connected</span>
-          : d.demo ? <span className="font-bold text-pending">demo/mock mode</span>
-          : <span className="font-bold text-pending">not connected — add CLUBKONNECT_USER_ID + CLUBKONNECT_API_KEY secrets; purchases stay closed until then</span>}
-        {" · "}Float: <span className="money font-bold text-cream">{d.floatKobo == null ? "—" : formatKobo(d.floatKobo)}</span>
-        {" · "}MTN data: {d.vtyieldConfigured ? <span className="font-bold text-success">Vtyield connected</span>
-          : <span className="font-bold text-pending">Vtyield not connected — add VTYIELD_API_KEY secret</span>}
-        {" · "}Vtyield float: <span className="money font-bold text-cream">{d.vtyieldFloatKobo == null ? "—" : formatKobo(d.vtyieldFloatKobo)}</span>
-        {d.setupPending && <> · <span className="font-bold text-pending">run supabase/vtu.sql once</span></>}
+    <section className="card min-w-0 max-w-full">
+      <h2 className="font-extrabold text-cream">Data &amp; airtime</h2>
+      <p className="admin-help">Customers pay from wallet; providers deliver to their phone number. Keep float topped up in both providers.</p>
+      <p className="mt-2 flex flex-wrap gap-1.5">
+        <span className="badge">{d.providerConfigured ? "ClubKonnect connected ✓" : d.demo ? "Demo/mock mode" : "ClubKonnect not connected — add its secrets in Cloudflare"}</span>
+        <span className="badge">ClubKonnect float: {d.floatKobo == null ? "—" : formatKobo(d.floatKobo)}</span>
+        <span className="badge">{d.vtyieldConfigured ? "MTN via Vtyield ✓" : "Vtyield not connected — add VTYIELD_API_KEY"}</span>
+        <span className="badge">Vtyield float: {d.vtyieldFloatKobo == null ? "—" : formatKobo(d.vtyieldFloatKobo)}</span>
+        {d.setupPending && <span className="badge">Run supabase/vtu.sql once</span>}
       </p>
       {msg && <p className="mt-2 text-sm font-bold text-accent">{msg}</p>}
       {failingPlans.length > 0 && (
-        <div role="alert" className="mt-4 rounded-2xl border border-pending/50 p-4">
+        <div role="alert" className="admin-panel border-pending/50">
           <p className="font-extrabold text-pending">⚠️ Plan type may be unreliable</p>
           <p className="mt-1 text-sm leading-relaxed text-muted">
             {failingPlans.map((p: any) => `${p.providerLabel} ${p.name}`).join(", ")} —
@@ -117,15 +115,15 @@ export default function VtuAdmin() {
         <p className="w-full text-xs text-muted">Electricity and cable are off until tested — tap to re-enable when ready. Exam PINs stay locked off.</p>
       </div>
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
-        <label className="text-sm font-bold text-cream">Airtime markup %
+        <label className="text-sm font-bold text-cream">Airtime markup %<span className="admin-help block">Your profit added to airtime price.</span>
           <input className="input mt-1" type="text" inputMode="decimal" defaultValue={s.airtimeMarkupPercent}
             onBlur={e => post({ kind: "settings", settings: { ...s, airtimeMarkupPercent: Number(e.target.value) || 0 } })} /></label>
-        <label className="text-sm font-bold text-cream">Electricity fee ₦
+        <label className="text-sm font-bold text-cream">Electricity fee ₦<span className="admin-help block">Service fee per electricity payment (currently off).</span>
           <input className="input mt-1" type="text" inputMode="numeric" defaultValue={s.electricityFeeKobo / 100}
             onBlur={e => post({ kind: "settings", settings: { ...s, electricityFeeKobo: (Number(e.target.value) || 0) * 100 } })} /></label>
       </div>
-      <div className="mt-6 rounded-2xl border border-line p-4">
-        <h3 className="font-extrabold text-cream">Real ClubKonnect plan codes</h3>
+      <div className="admin-panel">
+        <h3 className="font-extrabold text-cream">ClubKonnect plan codes (Glo, Airtel, 9mobile, airtime)</h3>
         <p className="mt-1 text-sm leading-relaxed text-muted">
           Data and cable need ClubKonnect&apos;s own codes before they can sell. Fetch them here —
           the best match is pre-selected for every plan. MTN plans prefer CG/Gifting/Direct monthly
@@ -175,7 +173,7 @@ export default function VtuAdmin() {
           </div>
         )}
       </div>
-      <div className="mt-6 rounded-2xl border border-line p-4">
+      <div className="admin-panel">
         <h3 className="font-extrabold text-cream">MTN data via Vtyield</h3>
         <p className="mt-1 text-sm leading-relaxed text-muted">
           ClubKonnect MTN SME failed twice and has no CG type, so MTN data routes through
@@ -220,8 +218,7 @@ export default function VtuAdmin() {
           </div>
         )}
       </div>
-      <h3 className="mt-6 font-extrabold text-cream">Plans &amp; prices</h3>
-      <div className="mt-3 grid min-w-0 gap-3">
+      <details className="admin-fold"><summary>Plans &amp; prices ({d.plans.length}) — cost, sell price, on/off</summary><div className="admin-fold-body"><p className="admin-help">Sell price should stay above cost. Fields save when you tap outside them.</p><div className="mt-2 grid min-w-0 gap-2">
         {d.plans.map((p: any) => (
           <div key={p.id} className="min-w-0 rounded-xl border border-line p-3">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -250,7 +247,7 @@ export default function VtuAdmin() {
             </div>
           </div>))}
       </div>
-      <form className="mt-4 grid gap-2 sm:grid-cols-4" onSubmit={e => { e.preventDefault();
+      <h3 className="mt-4 font-extrabold text-cream">Add a plan manually</h3><p className="admin-help">Only if a plan is missing above. You need the provider code, your cost and your sell price.</p><form className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4" onSubmit={e => { e.preventDefault();
         post({ kind: "plan", plan: { ...draft, costKobo: (Number(draft.costNgn) || 0) * 100, priceKobo: (Number(draft.priceNgn) || 0) * 100 } }); }}>
         <select className="input" value={draft.service} onChange={e => setDraft({ ...draft, service: e.target.value })}>
           <option value="data">Data</option><option value="cable">Cable</option><option value="exam">Exam PIN</option></select>
@@ -261,7 +258,8 @@ export default function VtuAdmin() {
         <input className="input" placeholder="Sell ₦" inputMode="numeric" value={draft.priceNgn} onChange={e => setDraft({ ...draft, priceNgn: e.target.value })} />
         <button className="btn-primary min-h-12">Add plan</button>
       </form>
-      <h3 className="mt-6 font-extrabold text-cream">Recent VTU transactions</h3>
+      </div></details>
+      <details className="admin-fold"><summary>Recent data &amp; airtime transactions ({d.transactions.length})</summary><div className="admin-fold-body">
       {d.transactions.length === 0 ? <p className="mt-2 text-sm text-muted">None yet.</p> : (
         <ul className="mt-2 divide-y divide-line text-sm">{d.transactions.map((t: any) => (
           <li key={t.reference} className="flex flex-wrap gap-x-3 py-2.5">
@@ -275,6 +273,7 @@ export default function VtuAdmin() {
                 {busy === `requery:${t.reference}` ? "Checking provider…" : "Requery provider"}
               </button>)}
           </li>))}</ul>)}
+      </div></details>
     </section>
   );
 }

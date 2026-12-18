@@ -19,19 +19,19 @@ export default function SellerAdmin() {
     const d = await res.json(); setNote(res.ok ? "" : (d.error || "Failed.")); await load();
   }
   return (
-    <section id="seller-stores" className="card grid gap-2 p-4">
-      <h2 className="flex flex-wrap items-center gap-2 text-lg font-black">Seller stores
+    <section id="seller-stores" className="card grid gap-2">
+      <h2 className="flex flex-wrap items-center gap-2 font-extrabold text-cream">Seller stores
         {pendingCount > 0 && <span className="rounded-full bg-amber-500 px-2.5 py-0.5 text-xs font-black text-black">{pendingCount} waiting approval</span>}
       </h2>
-      <p className="text-sm text-muted">New stores stay hidden until you approve them. Check the seller, category, sample products and payout details first.</p>
+      <p className="admin-help">People who applied for their own store. New stores stay hidden until you approve them — check the seller, sample products and payout bank first.</p>
       {note && <p className="text-sm font-semibold text-red-500" role="alert">{note}</p>}
       {stores === null && <p className="text-sm text-muted">Loading…</p>}
       {stores?.map((s) => (
-        <div key={s.id} className="grid gap-2 rounded-lg border border-line p-3 text-sm leading-6">
+        <div key={s.id} className="admin-row grid gap-2 text-sm leading-6">
           <p className="font-bold">{s.name} <span className="font-normal text-muted">({s.slug}.digitsocialz.com.ng)</span>
             {" · "}<span>{LABEL[s.status] ?? s.status}</span></p>
           <p className="text-muted">{s.ownerEmail} · {s.effectivePlan} · {s.productCount} products · {s.viewCount} views{s.customDomain ? ` · ${s.customDomain}` : ""}</p>
-          <div className="grid gap-1 rounded-lg bg-raised p-3">
+          <details className="admin-fold" style={{marginTop:0}}><summary>Application details — seller, samples, payout bank</summary><div className="admin-fold-body grid gap-1">
             <p><strong>Seller:</strong> {s.fullName || "—"} · {s.phone || "—"}</p>
             <p><strong>Category:</strong> {s.category || "—"}</p>
             <p className="whitespace-pre-line"><strong>About:</strong> {s.description || "—"}</p>
@@ -41,7 +41,7 @@ export default function SellerAdmin() {
             {s.applicationSubmittedAt && <p className="text-muted">Applied {new Date(s.applicationSubmittedAt).toLocaleString("en-GB")}</p>}
             {s.status === "rejected" && s.rejectionReason && <p className="text-red-500"><strong>Rejection reason:</strong> {s.rejectionReason}</p>}
             {s.products?.length > 0 && <p><strong>Draft products:</strong> {s.products.map((p: any) => `${p.name} (${ngn(p.priceKobo)})`).join(", ")}</p>}
-          </div>
+          </div></details>
           <div className="flex flex-wrap gap-2">
             <a className="btn-ghost min-h-11 px-3" href={`/store-preview/${s.slug}`} target="_blank" rel="noreferrer">View store</a>
             {(s.status === "pending" || s.status === "rejected") && <>
