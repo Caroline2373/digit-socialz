@@ -196,7 +196,7 @@ export default async function OrderPage({
       )}
 
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
-        <Link href="/account" className="btn-ghost py-3">
+        <Link href="/account/purchases" className="btn-ghost py-3">
           View in My purchases
         </Link>
         <Link href="/shop" className="btn-primary py-3">

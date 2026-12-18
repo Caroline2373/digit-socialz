@@ -112,7 +112,7 @@ export default function RefundPolicyPage() {
       <LegalSection heading="Paid but not delivered?">
         <p>
           First check the inbox and spam folder of your account email, then
-          re-open the order from <Link href="/account">My purchases</Link> or
+          re-open the order from <Link href="/account/purchases">My purchases</Link> or
           the <Link href="/track">Track Order page</Link> with your order ID and
           email. If payment was confirmed and nothing has arrived, message{" "}
           <a

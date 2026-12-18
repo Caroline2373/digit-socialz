@@ -402,7 +402,7 @@ export default function WalletClient({
           href="/account"
           className="inline-flex min-h-11 items-center text-sm font-bold text-muted transition-colors duration-150 hover:text-accent"
         >
-          ← My purchases
+          ← My account
         </Link>
       </div>
 

@@ -73,7 +73,7 @@ export default async function ContactPage() {
         <p>
           Paid already? Your account details are delivered to your account email
           and your order page, and they stay available in{" "}
-          <Link href="/account">My purchases</Link> whenever you sign in. You
+          <Link href="/account/purchases">My purchases</Link> whenever you sign in. You
           can also re-open a delivery without signing in, using your order ID
           and email:
         </p>

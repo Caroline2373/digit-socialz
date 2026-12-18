@@ -61,7 +61,7 @@ export default function TrackPage() {
           Enter your order ID and the email you paid with to view your delivery
           again. Logged-in customers can also find every order in{" "}
           <Link
-            href="/account"
+            href="/account/purchases"
             className="font-extrabold text-accent hover:text-accent"
           >
             My purchases
@@ -122,7 +122,7 @@ export default function TrackPage() {
             <p className="mt-2 font-medium text-cream/85">
               Check the order ID and email match your payment, or find it in{" "}
               <Link
-                href="/account"
+                href="/account/purchases"
                 className="font-bold text-success underline underline-offset-4 hover:text-cream"
               >
                 My purchases

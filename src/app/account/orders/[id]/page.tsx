@@ -84,7 +84,7 @@ export default async function AccountOrderPage({
   return (
     <div className="mx-auto max-w-3xl pt-6 sm:pt-8">
       <Link
-        href="/account"
+        href="/account/purchases"
         className="inline-flex min-h-11 items-center text-sm font-bold text-muted transition-colors duration-150 hover:text-accent"
       >
         ← Back to My purchases

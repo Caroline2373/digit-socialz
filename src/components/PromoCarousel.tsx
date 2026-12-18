@@ -46,7 +46,7 @@ const SLIDES = [
     label: "Your purchases",
     title: "Every login kept where you can re-open it",
     body: "Purchases and delivered accounts stay in your account history, with a copy button beside each delivery.",
-    href: "/account",
+    href: "/account/purchases",
     cta: "My purchases",
     card: "border-line bg-surface text-cream",
     sub: "text-muted",

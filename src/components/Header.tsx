@@ -73,6 +73,28 @@ export default function Header() {
   const drawerCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [query, setQuery] = useState("");
   const [moreOpen, setMoreOpen] = useState(false);
+  /* Hash tracked for guest landing section links (/#categories
+     etc. must not light Home) and the legacy /account#purchases
+     redirect to the standalone Purchases page. */
+  const [hash, setHash] = useState("");
+  /* Tab tapped but navigation not landed yet: light it orange
+     immediately so every tab gives the same instant feedback. */
+  const [pendingTab, setPendingTab] = useState<string | null>(null);
+
+  useEffect(() => {
+    const syncHash = () => {
+      setHash(window.location.hash);
+      /* Legacy Purchases link: it used to be a section of the
+         account dashboard; it is standalone now. */
+      if (pathname === "/account" && window.location.hash === "#purchases")
+        router.replace("/account/purchases");
+    };
+    syncHash();
+    window.addEventListener("hashchange", syncHash);
+    return () => window.removeEventListener("hashchange", syncHash);
+    // router is stable; pathname drives re-checks.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
   const menuBtnRef = useRef<HTMLButtonElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const wasDrawerOpen = useRef(false);
@@ -88,6 +110,7 @@ export default function Header() {
 
   useEffect(() => {
     setQuery("");
+    setPendingTab(null);
     setDrawer(false);
     setDrawerEntered(false);
     setDrawerDragX(0);
@@ -171,15 +194,36 @@ export default function Header() {
   };
 
   const isActive = (rawHref: string) => {
-    const href = rawHref.split("#")[0];
-    if (href === "/") return pathname === "/";
-    /* /account is the account dashboard, NOT Purchases: highlighting
- Purchases there (or on profile/store/support) is wrong. Purchases
- lights only on order detail; account pages light no bottom tab.
- Wallet keeps its own tab via the generic rule below. */
-    if (href === "/account")
-      return pathname.startsWith("/account/orders");
+    const [href, rawHash] = rawHref.split("#");
+    if (href === "/") return pathname === "/" && !rawHash && !hash;
+    /* Everything standalone: Purchases lights orange on its own
+ page (/account/purchases) and on order detail only. The account
+ dashboard, profile, store and support light no bottom tab.
+ Wallet lights only on the wallet page (generic rule below). */
+    if (href === "/account/purchases")
+      return pathname === href || pathname.startsWith("/account/orders");
+    if (href === "/account") return false;
     return pathname === href || pathname.startsWith(`${href}/`);
+  };
+
+  /* Bottom-tab active: pending tap wins until navigation lands,
+     then the real route decides. Pending also expires on a timer
+     so a blocked/same-page tap cannot stick a tab lit. */
+  useEffect(() => {
+    if (!pendingTab) return;
+    const t = setTimeout(() => setPendingTab(null), 1500);
+    return () => clearTimeout(t);
+  }, [pendingTab]);
+
+  const isTabActive = (tab: { href: string; label: string }) =>
+    pendingTab ? pendingTab === tab.label : isActive(tab.href);
+
+  /* Any nav link (tab, drawer, More, desktop): reflect its hash
+     immediately so section links never light the wrong tab. */
+  const noteNavClick = (href: string) => {
+    const linkHash = href.split("#")[1];
+    if (linkHash) setHash(`#${linkHash}`);
+    else if (href.split("#")[0] === "/account") setHash("");
   };
 
   /* Wallet is shown to guests too, like Purchases: hiding it until the
@@ -211,7 +255,7 @@ export default function Header() {
     { label: "My account", links: [
       { href: "/account/profile", label: "My profile", icon: UserIcon },
       { href: "/account/store", label: "Become a seller / My store", icon: BagIcon },
-      { href: "/account#purchases", label: "My purchases", icon: ReceiptIcon },
+      { href: "/account/purchases", label: "My purchases", icon: ReceiptIcon },
       { href: "/account/wallet", label: "My wallet", icon: WalletIcon },
       { href: "/cart", label: "My bag", icon: BagIcon },
     ]},
@@ -228,7 +272,7 @@ export default function Header() {
     { href: "/", label: "Home", icon: HomeIcon },
     { href: "/shop", label: "Shop", icon: GridIcon },
     { href: "/cart", label: "Bag", icon: BagIcon, badge: count },
-    { href: "/account#purchases", label: "Purchases", icon: ReceiptIcon, badge: supportUnread },
+    { href: "/account/purchases", label: "Purchases", icon: ReceiptIcon, badge: supportUnread },
     { href: "/account/wallet", label: "Wallet", icon: WalletIcon },
   ];
 
@@ -288,7 +332,7 @@ export default function Header() {
               : [
                   { href: "/shop", label: "Shop" },
                   { href: "/services", label: "Services" },
-                  { href: "/account#purchases", label: "Purchases" },
+                  { href: "/account/purchases", label: "Purchases" },
                   { href: "/account/wallet", label: "Wallet" },
                   { href: "/track", label: "Track order" },
                 ]
@@ -296,6 +340,7 @@ export default function Header() {
               <Link
                 key={n.href}
                 href={gate(n.href)}
+                onClick={() => noteNavClick(n.href)}
                 aria-current={isActive(n.href) ? "page" : undefined}
                 className={`relative inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition duration-150 ${
                   isActive(n.href)
@@ -506,7 +551,7 @@ export default function Header() {
                 <Link
                   key={href}
                   href={gate(href)}
-                  onClick={closeDrawer}
+                  onClick={() => { noteNavClick(href); closeDrawer(); }}
                   aria-current={isActive(href) ? "page" : undefined}
                   className={`relative flex items-center gap-3 rounded-lg px-3.5 py-3 text-[15px] font-semibold transition duration-150 ${
                     isActive(href)
@@ -628,11 +673,11 @@ export default function Header() {
             { href: "/track", label: "Track an order", icon: PackageIcon },
             { href: "/account/profile", label: "My profile", icon: UserIcon },
             { href: "/account/store", label: "Become a seller / My store", icon: BagIcon },
-            { href: "/account#purchases", label: "Purchases", icon: ReceiptIcon, badge: supportUnread },
+            { href: "/account/purchases", label: "Purchases", icon: ReceiptIcon, badge: supportUnread },
             { href: "/account/wallet", label: "Wallet", icon: WalletIcon },
             { href: "/cart", label: "My bag", icon: BagIcon },
           ].map(({ href, label, icon: Icon }) => (
-            <Link key={href} href={gate(href)} onClick={() => setMoreOpen(false)} aria-current={isActive(href) ? "page" : undefined} className={`flex min-h-12 items-center gap-2.5 rounded-xl border px-4 py-3.5 text-sm font-semibold transition duration-150 active:scale-[.99] ${isActive(href) ? "border-accent/60 bg-accent/10 text-cream" : "border-line bg-surface text-cream"}`}>
+            <Link key={href} href={gate(href)} onClick={() => { noteNavClick(href); setMoreOpen(false); }} aria-current={isActive(href) ? "page" : undefined} className={`flex min-h-12 items-center gap-2.5 rounded-xl border px-4 py-3.5 text-sm font-semibold transition duration-150 active:scale-[.99] ${isActive(href) ? "border-accent/60 bg-accent/10 text-cream" : "border-line bg-surface text-cream"}`}>
               <Icon className="h-5 w-5 text-accent" /> {label}
             </Link>
           ))}
@@ -668,14 +713,14 @@ export default function Header() {
             aria-hidden="true"
             className="pointer-events-none absolute left-0 top-0 flex w-1/5 justify-center transition-[transform,opacity] duration-[260ms] ease-out"
             style={{
-              transform: `translateX(${Math.max(0, tabs.findIndex((t) => !t.external && isActive(t.href))) * 100}%)`,
-              opacity: tabs.some((t) => !t.external && isActive(t.href)) ? 1 : 0,
+              transform: `translateX(${Math.max(0, tabs.findIndex((t) => !t.external && isTabActive(t))) * 100}%)`,
+              opacity: tabs.some((t) => !t.external && isTabActive(t)) ? 1 : 0,
             }}
           >
             <span className="h-[3px] w-9 rounded-full bg-accent" />
           </span>
           {tabs.map(({ href, label, icon: Icon, badge, external }) => {
-            const active = !external && isActive(href);
+            const active = !external && isTabActive({ href, label });
             const cls = `relative flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 py-2.5 text-[10px] font-bold transition-colors duration-150 ${
               active ? "text-accent" : "text-muted"
             }`;
@@ -707,6 +752,7 @@ export default function Header() {
                 key={label}
                 href={gate(href)}
                 prefetch={true}
+                onClick={() => { setPendingTab(label); noteNavClick(href); }}
                 className={cls}
                 aria-current={active ? "page" : undefined}
               >

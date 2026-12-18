@@ -338,7 +338,7 @@ async function HomeContent() {
       { href: "/shop", label: "Shop", icon: GridIcon, external: false },
       { href: "/services", label: "Data", icon: BoltIcon, external: false },
       { href: "/account/wallet", label: "Top up", icon: PlusIcon, external: false },
-      { href: "/account", label: "Purchases", icon: ReceiptIcon, external: false },
+      { href: "/account/purchases", label: "Purchases", icon: ReceiptIcon, external: false },
       { href: "/account/support", label: "Support", icon: HeadsetIcon, external: false },
     ];
 

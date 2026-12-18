@@ -121,7 +121,7 @@ export default function HeaderBootstrap({
   useEffect(() => {
     if (!state.email || warmedRef.current) return;
     warmedRef.current = true;
-    const routes = ["/shop", "/services", "/account", "/account/wallet", "/account/profile", "/cart"];
+    const routes = ["/shop", "/services", "/account", "/account/purchases", "/account/wallet", "/account/profile", "/cart"];
     let i = 0; let timer = 0; let idle = 0;
     const step = () => {
       if (i >= routes.length) return;

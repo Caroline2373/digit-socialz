@@ -110,7 +110,7 @@ export default function Footer() {
             {!guestLanding && (
               <>
             <li>
-              <Link href={shopHref("/account")} className={link}>
+              <Link href={shopHref("/account/purchases")} className={link}>
                 My purchases
               </Link>
             </li>

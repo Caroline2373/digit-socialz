@@ -192,7 +192,7 @@ export default function ProfileClient({
   };
 
   const links = [
-    { href: "/account", label: "My purchases", sub: "Orders and delivered logins", icon: ReceiptIcon },
+    { href: "/account/purchases", label: "My purchases", sub: "Orders and delivered logins", icon: ReceiptIcon },
     { href: "/account/wallet", label: "My wallet", sub: "Balance, top-ups and history", icon: WalletIcon },
     { href: "/account/support", label: "My support", sub: "Tickets and replies", icon: HeadsetIcon },
   ];
