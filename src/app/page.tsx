@@ -184,6 +184,7 @@ async function HomeContent() {
     .slice(0, 4);
   const under5k = [...products]
     .filter((p) => minPrice(p) > 0 && minPrice(p) < 5000)
+    .filter((p) => ![...featured, ...newest].some((x) => x.slug === p.slug))
     .sort((a, b) => minPrice(a) - minPrice(b))
     .slice(0, 4);
   const shelfPreview = featured.length > 0 ? featured : products.slice(0, 4);
@@ -279,7 +280,7 @@ async function HomeContent() {
         className="mx-auto min-w-0 max-w-3xl scroll-mt-32 pt-12 sm:pt-14"
       >
         <h2 className="font-display text-[clamp(1.5rem,6vw,1.75rem)] font-bold leading-tight tracking-tight text-cream">
-          Before you ask us on WhatsApp
+          Before you raise a ticket
         </h2>
         <p className="mt-2 text-[15px] leading-relaxed text-muted">
           The questions buyers actually send us, answered plainly.
@@ -291,7 +292,7 @@ async function HomeContent() {
                 {f.q}
                 <span
                   aria-hidden="true"
-                  className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-line bg-tile text-base font-normal leading-none text-accent"
+                  className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-line bg-tile text-base font-normal leading-none text-accent transition-transform duration-200 group-open:rotate-45"
                 >
                   +
                 </span>
@@ -321,15 +322,10 @@ async function HomeContent() {
   if (!locked) {
     const quickActions = [
       { href: "/shop", label: "Shop", icon: GridIcon, external: false },
+      { href: "/services", label: "Data", icon: BoltIcon, external: false },
       { href: "/account/wallet", label: "Top up", icon: PlusIcon, external: false },
       { href: "/account", label: "Purchases", icon: ReceiptIcon, external: false },
-      { href: "/track", label: "Track", icon: PackageIcon, external: false },
-      {
-        href: whatsappLink("Hello Digit Socialz, I need some help."),
-        label: "Support",
-        icon: HeadsetIcon,
-        external: true,
-      },
+      { href: "/account/support", label: "Support", icon: HeadsetIcon, external: false },
     ];
 
     return (
@@ -383,8 +379,11 @@ async function HomeContent() {
             <Link href="/account/wallet" className={orangeBtn}>
               <PlusIcon className="h-4 w-4" /> Add money
             </Link>
-            <Link href="/shop" className={ghostBtn}>
-              Shop
+            <Link href="/account/wallet#history" className={ghostBtn}>
+              History
+            </Link>
+            <Link href="/services" className={ghostBtn}>
+              Data &amp; airtime
             </Link>
           </div>
         </section>
@@ -497,8 +496,19 @@ async function HomeContent() {
           "Under ₦5,000",
           "Plans that start below five thousand naira.",
           under5k,
-          "/shop",
+          "/shop?sort=price-asc",
         )}
+
+        <section aria-label="Data and airtime" className="mt-12 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="min-w-0 max-w-xl">
+              <p className="section-label">Data &amp; airtime</p>
+              <h2 className="mt-1.5 font-display text-[clamp(1.25rem,5vw,1.5rem)] font-bold tracking-tight text-cream">Top up a phone from your wallet</h2>
+              <p className="mt-1.5 text-[15px] leading-relaxed text-muted">MTN, Airtel, Glo and 9mobile data plans, plus airtime — paid from your balance, refunded automatically if delivery fails.</p>
+            </div>
+            <Link href="/services" className={orangeBtn}>Buy data or airtime <ArrowRightIcon className="h-4 w-4" /></Link>
+          </div>
+        </section>
 
         {/* Trust strip */}
         <section
