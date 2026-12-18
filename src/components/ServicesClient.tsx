@@ -144,7 +144,7 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
       </div>
       <section className="card mt-4 p-5 sm:p-6">
         <p className="text-sm font-semibold text-muted">{TABS.find(t => t.id === service)?.hint}</p>
-        <label className="mt-4 block text-sm font-bold text-cream" htmlFor="vtu-provider">{service === "electricity" ? "Provider" : service === "cable" || service === "exam" ? "Service" : "Network"}</label>
+        <label className="mt-4 block text-sm font-bold text-cream" htmlFor="vtu-provider"><span className="mr-2 inline-grid h-5 w-5 place-items-center rounded-full bg-accent text-[11px] font-extrabold text-on-accent">1</span>{service === "electricity" ? "Provider" : service === "cable" || service === "exam" ? "Service" : "Network"}</label>
         <div className="mt-2 flex flex-wrap gap-2">
           {providers.map((p: any) => (
             <button key={p.id} onClick={() => { setProvider(p.id); setPlanId(""); setVerified(""); }} aria-pressed={provider === p.id}
@@ -153,7 +153,7 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
         </div>
         {(service === "data" || service === "cable" || service === "exam") && (
           <>
-            <p className="mt-5 text-sm font-bold text-cream">Choose a plan</p>
+            <p className="mt-5 text-sm font-bold text-cream"><span className="mr-2 inline-grid h-5 w-5 place-items-center rounded-full bg-accent text-[11px] font-extrabold text-on-accent">2</span>Choose a plan</p>
             <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
               {shownPlans.map((p: any) => (
                 <button key={p.id} onClick={() => setPlanId(p.id)} aria-pressed={plan?.id === p.id}
@@ -168,14 +168,14 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
         )}
         {(service === "airtime" || service === "electricity") && (
           <div className="mt-5">
-            <label className="block text-sm font-bold text-cream" htmlFor="vtu-amount">Amount (₦)</label>
+            <label className="block text-sm font-bold text-cream" htmlFor="vtu-amount"><span className="mr-2 inline-grid h-5 w-5 place-items-center rounded-full bg-accent text-[11px] font-extrabold text-on-accent">2</span>Amount (₦)</label>
             <input id="vtu-amount" className="input mt-2" type="text" inputMode="numeric" autoComplete="off"
               value={amount} onChange={e => setAmount(e.target.value.replace(/[^\d]/g, ""))} placeholder={service === "airtime" ? "e.g. 500" : "e.g. 5000"} />
             {service === "electricity" && <p className="mt-1.5 text-xs text-muted">Includes a {formatKobo(data.settings?.electricityFeeKobo ?? 0)} service fee.</p>}
           </div>
         )}
         <div className="mt-5">
-          <label className="block text-sm font-bold text-cream" htmlFor="vtu-recipient">{recipientLabel}</label>
+          <label className="block text-sm font-bold text-cream" htmlFor="vtu-recipient"><span className="mr-2 inline-grid h-5 w-5 place-items-center rounded-full bg-accent text-[11px] font-extrabold text-on-accent">3</span>{recipientLabel}</label>
           <input id="vtu-recipient" className="input mt-2" type="text" inputMode="numeric" autoComplete="off"
             value={recipient} onChange={e => { setRecipient(e.target.value.replace(/[^\d]/g, "")); setVerified(""); }}
             placeholder={service === "electricity" ? "Meter number" : service === "cable" ? "Smartcard number" : "0803 123 4567"} />
@@ -202,6 +202,11 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
             {result.delivery && <div className="mt-3"><DeliveryBox title="Your delivery" secret={result.delivery} /></div>}
           </div>
         )}
+        {priceKobo > 0 && recipient && (
+          <p role="status" className="mt-5 rounded-[14px] border border-line bg-raised px-4 py-3 text-sm leading-relaxed text-muted">
+            You are buying <b className="font-bold text-cream">{plan?.name ?? TABS.find(t => t.id === service)?.label}</b> for <b className="font-bold text-cream">{recipient}</b> — <b className="money font-bold text-cream">{formatKobo(priceKobo)}</b> from your wallet.
+          </p>
+        )}
         {insufficient ? (
           <Link href={`/account/wallet?return=${encodeURIComponent("/services")}`} className="btn-primary mt-5 w-full">
             Top up wallet — you need {formatKobo(priceKobo - balance)} more
@@ -226,9 +231,9 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
               automatically every few seconds — if it did not go through, your wallet is
               refunded automatically. Please do not buy the same thing again yet.
             </p>)}
-          <ul className="mt-3 divide-y divide-line">
+          <ul className="mt-4 space-y-3">
             {data.transactions.map((t: any) => (
-              <li key={t.reference} className="flex min-w-0 flex-wrap items-baseline gap-x-3 py-3 text-sm">
+              <li key={t.reference} className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1.5 rounded-[14px] border border-line bg-raised p-4 text-sm">
                 <span className="min-w-0 font-bold text-cream">{t.planName}</span>
                 <span className="text-muted">{t.recipient}</span>
                 <span className={`ml-auto rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold capitalize ${t.status === "successful" ? "border-success/30 text-success" : t.status === "refunded" || t.status === "failed" ? "border-error/30 text-error" : "border-pending/30 text-pending"}`}>{t.status.replace(/_/g, " ")}</span>
