@@ -11,7 +11,7 @@ import { allowDemoMode } from "./demo-guard";
  * support code can fire alerts without circular imports. Alerts are
  * fail-open: they never block or fail a transaction.
  */
-export const ADMIN_BOT_VERSION = 1;
+export const ADMIN_BOT_VERSION = 2;
 export const DEFAULT_ADMIN_BOT_USERNAME = "digitsocialzadmin_bot";
 export const adminBotToken = () => cleanEnv(process.env.ADMIN_TELEGRAM_BOT_TOKEN);
 export const adminBotUsername = () =>
@@ -150,22 +150,25 @@ export async function claimAdminTelegramUpdate(updateId: unknown): Promise<boole
 export interface AdminButton { text: string; callback_data?: string; url?: string }
 
 export const ADMIN_REPLY_KEYBOARD = [
-  [{ text: "Dashboard" }, { text: "Sellers" }],
-  [{ text: "Orders" }, { text: "Stock" }],
-  [{ text: "Data & airtime" }, { text: "Support" }],
-  [{ text: "Alerts" }, { text: "Help" }],
+  [{ text: "🏠 Dashboard" }, { text: "🛍️ Products" }],
+  [{ text: "📦 Stock" }, { text: "🧾 Orders" }],
+  [{ text: "🏪 Sellers" }, { text: "📶 Data & airtime" }],
+  [{ text: "🎧 Support" }, { text: "⚙️ Settings" }],
 ] as const;
 
 export const ADMIN_BOT_COMMANDS = [
-  { command: "start", description: "Link or check admin access" },
+  { command: "start", description: "Admin home / link check" },
   { command: "dashboard", description: "Revenue, orders, wallet, float, pending" },
-  { command: "sellers", description: "Pending and recent seller stores" },
-  { command: "orders", description: "Recent orders" },
-  { command: "stock", description: "Low stock plans" },
-  { command: "vtu", description: "Data & airtime float and recent" },
-  { command: "support", description: "Support workload and escalations" },
-  { command: "alerts", description: "Turn instant alerts on or off" },
-  { command: "unlink", description: "Unlink this Telegram (asks to confirm)" },
+  { command: "products", description: "Products, plans, prices, add stock" },
+  { command: "stock", description: "Stock levels, add/remove stock" },
+  { command: "orders", description: "Orders, fulfil, refund to wallet" },
+  { command: "wallet", description: "Wallet owed to customers" },
+  { command: "sellers", description: "Approve and manage seller stores" },
+  { command: "vtu", description: "Data & airtime plans, prices, sync" },
+  { command: "support", description: "Tickets and support agents" },
+  { command: "alerts", description: "Instant alerts on/off" },
+  { command: "settings", description: "Security, audit, unlink" },
+  { command: "cancel", description: "Cancel current step" },
   { command: "help", description: "How to use this bot" },
 ] as const;
 
@@ -223,7 +226,7 @@ export async function registerAdminBotProfile(force = false): Promise<boolean> {
   if (!force && Date.now() - profileAt < 60 * 60_000) return true;
   const results = await Promise.all([
     callAdminApi("setMyCommands", { commands: ADMIN_BOT_COMMANDS.map((c) => ({ ...c })) }),
-    callAdminApi("setMyDescription", { description: "Digit Socialz admin only. Link from the admin dashboard (Security → Admin Telegram bot) with your admin password and authenticator code. Dashboard, sellers, orders, stock, data & airtime, support and instant alerts. Type / for commands." }),
+    callAdminApi("setMyDescription", { description: "Digit Socialz admin only. Link from the admin dashboard (Security → Admin Telegram bot) with your admin password and authenticator code. Full admin dashboard: products, stock, orders, wallet, sellers, data & airtime, support, settings and instant alerts. Type / for commands." }),
     callAdminApi("setMyShortDescription", { short_description: "Digit Socialz admin dashboard in Telegram. Owner only." }),
   ]);
   const ok = results.every(Boolean);

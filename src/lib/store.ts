@@ -1007,6 +1007,27 @@ export async function addStock(variantId: string, secrets: string[]): Promise<nu
   return clean.length;
 }
 
+/** Remove up to count unsold stock items for a plan (admin bot/dashboard). Sold items never touched. */
+export async function removeUnsoldStock(variantId: string, count: number): Promise<number> {
+  const n = Math.max(0, Math.min(10000, Math.floor(count)));
+  if (!n) return 0;
+  if (!isSupabaseMode()) {
+    let removed = 0;
+    demoDb.inventory = demoDb.inventory.filter((i) => {
+      if (removed < n && i.variantId === variantId && i.status === "available") { removed++; return false; }
+      return true;
+    });
+    return removed;
+  }
+  await ensureSeeded();
+  const v = await sbSelect("variants", { select: "id", sku: `eq.${variantId}`, limit: "1" });
+  if (!v[0]) throw new Error("Unknown plan.");
+  const rows = await sbSelect("inventory_items", { select: "id", variant_id: `eq.${v[0].id}`, status: "eq.available", order: "created_at.asc", limit: String(n) });
+  if (!rows.length) return 0;
+  await sbDelete("inventory_items", { id: `in.(${rows.map((r:any)=>r.id).join(",")})`, status: "eq.available" });
+  return rows.length;
+}
+
 export interface AdminStats {
   totalOrders: number; deliveredOrders: number; revenueNgn: number;
   availableStock: number; soldStock: number;
