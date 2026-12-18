@@ -4,7 +4,7 @@ import { sendAdminAlertEmail, sendPlainEmail } from "./notify";
 
 /** Store Builder: seller stores on name.digitsocialz.com.ng.
  * Server-only. Degrades to setup-pending before seller-stores.sql. */
-export const SELLER_STORE_VERSION = 4; // 1 free stores, 2 payments, 3 plans, 4 admin approval
+export const SELLER_STORE_VERSION = 5; // 1 free stores, 2 payments, 3 plans, 4 admin approval, 5 seller entry on account+profile+drawer
 export const FREE_PRODUCT_LIMIT = 10;
 export const PLAN_PRICES_KOBO = { pro: 300_000, premium: 750_000 } as const;
 export const PLATFORM_FEE_PERCENT = 5;

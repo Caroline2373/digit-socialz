@@ -1,5 +1,7 @@
 import { requireCustomer } from "@/lib/customer-auth";
 import ProfileClient from "@/components/ProfileClient";
+import SellerEntryCard from "@/components/SellerEntryCard";
+import { getStoreForOwner } from "@/lib/seller-stores";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
@@ -11,6 +13,7 @@ export const metadata = {
 /** Private profile page — signed-in customers only, own account only. */
 export default async function ProfilePage() {
   const customer = await requireCustomer("/account/profile");
+  const sellerStore = await getStoreForOwner(customer.id).catch(() => null);
   return (
     <div className="mx-auto w-full min-w-0 max-w-3xl pb-16 pt-6 sm:pt-8 md:pb-6">
       <p className="eyebrow">Your account</p>
@@ -19,6 +22,9 @@ export default async function ProfilePage() {
         Your picture, name and password — private to your account, and shown
         across the store once saved.
       </p>
+      <div className="mt-6">
+        <SellerEntryCard store={sellerStore} id="profile-seller-title" />
+      </div>
       <div className="mt-6">
         <ProfileClient
           initialName={customer.name ?? ""}

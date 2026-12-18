@@ -15,6 +15,7 @@ import { listOrdersForCustomer } from "@/lib/store";
 import { getWallet, walletOwnerId } from "@/lib/wallet";
 import { listTicketsForCustomer } from "@/lib/support";
 import { getStoreForOwner } from "@/lib/seller-stores";
+import SellerEntryCard from "@/components/SellerEntryCard";
 import type { Order } from "@/lib/types";
 import {
   ArrowRightIcon,
@@ -203,22 +204,9 @@ export default async function AccountPage() {
         </div>
       </section>
 
-      {/* Become a seller / My store */}
-      <section aria-labelledby="account-seller-title" className="card mt-3 min-w-0 max-w-full p-5 sm:p-6">
-        <h2 id="account-seller-title" className="text-lg font-extrabold tracking-tight text-cream">
-          {sellerStore ? "My store" : "Become a seller"}
-        </h2>
-        <p className="mt-1.5 text-sm leading-relaxed text-muted">
-          {!sellerStore && "Open your own free online store on Digit Socialz — your store link, your products and prices, orders straight to your WhatsApp. Apply from your account; admin reviews every store before it opens."}
-          {sellerStore?.status === "pending" && `${sellerStore.name} (${sellerStore.slug}.digitsocialz.com.ng) is pending admin approval. Your store stays hidden until approved — you can add draft products meanwhile.`}
-          {sellerStore?.status === "active" && `${sellerStore.name} is approved and open at ${sellerStore.slug}.digitsocialz.com.ng. Manage products, orders and plans.`}
-          {sellerStore?.status === "rejected" && `Your application for ${sellerStore.name} needs changes${sellerStore.rejectionReason ? `: ${sellerStore.rejectionReason}` : "."} Fix the details and resubmit.`}
-          {sellerStore?.status === "suspended" && `${sellerStore.name} is suspended. Contact support for help.`}
-        </p>
-        <Link href="/account/store" className="btn-primary mt-4 inline-flex min-h-[52px] w-full items-center justify-center px-5 py-3 sm:w-auto sm:min-w-48">
-          {!sellerStore ? "Become a seller" : sellerStore.status === "rejected" ? "Fix & resubmit application" : sellerStore.status === "pending" ? "View application status" : "Open my store"}
-        </Link>
-      </section>
+      <div className="mt-3">
+        <SellerEntryCard store={sellerStore} id="account-seller-title" />
+      </div>
 
       <div className="mt-8 flex items-end justify-between gap-3">
         <div>

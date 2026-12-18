@@ -208,6 +208,7 @@ export default function Header() {
     ]},
     { label: "My account", links: [
       { href: "/account/profile", label: "My profile", icon: UserIcon },
+      { href: "/account/store", label: "Become a seller", icon: BagIcon },
       { href: "/account", label: "My purchases", icon: ReceiptIcon },
       { href: "/account/wallet", label: "My wallet", icon: WalletIcon },
       { href: "/cart", label: "My bag", icon: BagIcon },
@@ -624,6 +625,7 @@ export default function Header() {
             { href: "/services", label: "Data & airtime", icon: BoltIcon },
             { href: "/track", label: "Track an order", icon: PackageIcon },
             { href: "/account/profile", label: "My profile", icon: UserIcon },
+            { href: "/account/store", label: "Become a seller", icon: BagIcon },
             { href: "/account", label: "Purchases", icon: ReceiptIcon, badge: supportUnread },
             { href: "/account/wallet", label: "Wallet", icon: WalletIcon },
             { href: "/cart", label: "My bag", icon: BagIcon },
