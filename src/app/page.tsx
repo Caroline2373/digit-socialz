@@ -18,6 +18,7 @@ import type { Product } from "@/lib/types";
 import ProductCard from "@/components/ProductCard";
 import HeroSearch from "@/components/HeroSearch";
 import PromoCarousel from "@/components/PromoCarousel";
+import ProductLogo from "@/components/ProductLogo";
 import {
   ArrowRightIcon,
   BoltIcon,
@@ -77,8 +78,22 @@ const FAQS = [
     q: "Is the account mine alone, or shared with other people?",
     a: "It varies by product, and we say so plainly on each product page before you pay — personal activation on your own email, your own profile, or login details provided by us.",
   },
+  {
+    q: "Can I buy data and airtime here too?",
+    a: "Yes. Signed-in customers can buy MTN, Airtel, Glo and 9mobile data bundles and airtime from the Data & airtime page, paid from the wallet. If a delivery fails, the wallet is refunded automatically.",
+  },
+  {
+    q: "How does the wallet work?",
+    a: "Top up once through Paystack, then pay for products, data and airtime from your balance without re-entering card details. It is store credit for Digit Socialz only, and every top-up and payment stays in your wallet history.",
+  },
 ];
 
+const CATEGORY_BLURBS: Record<string, string> = {
+  "AI Tools": "Chat, writing and research assistants for everyday work.",
+  Editing: "Video and photo editing accounts for creators.",
+  Design: "Design tools for graphics, brands and social content.",
+  Streaming: "Music and video plans for your own screen time.",
+};
 const CATEGORY_ICONS: Record<string, typeof SparklesIcon> = {
   "AI Tools": SparklesIcon,
   Editing: BoltIcon,
@@ -280,7 +295,7 @@ async function HomeContent() {
         className="mx-auto min-w-0 max-w-3xl scroll-mt-32 pt-12 sm:pt-14"
       >
         <h2 className="font-display text-[clamp(1.5rem,6vw,1.75rem)] font-bold leading-tight tracking-tight text-cream">
-          Before you raise a ticket
+          Questions, answered plainly
         </h2>
         <p className="mt-2 text-[15px] leading-relaxed text-muted">
           The questions buyers actually send us, answered plainly.
@@ -653,6 +668,30 @@ async function HomeContent() {
             )}
           </div>
 
+          {/* Genuine numbers only, from the live catalogue */}
+          <dl className="mt-7 grid max-w-full grid-cols-3 divide-x divide-line rounded-[20px] border border-line bg-raised px-2 py-4 lg:col-span-2">
+            {[
+              { n: String(products.length), l: "Products on the shelf" },
+              { n: String(categories.length), l: "Categories to browse" },
+              { n: "4", l: "Networks for data & airtime" },
+            ].map((x) => (
+              <div key={x.l} className="flex min-w-0 flex-col px-3 text-center sm:px-5">
+                <dt className="order-2 mt-1 block text-xs leading-snug text-muted">{x.l}</dt>
+                <dd className="order-1 font-display text-2xl font-bold tracking-tight text-cream">{x.n}</dd>
+              </div>
+            ))}
+          </dl>
+          {shelfPreview.length > 0 && (
+            <ul aria-label="Product preview" className="mt-3 flex max-w-full gap-2 overflow-x-auto pb-1 no-scrollbar lg:col-span-2">
+              {shelfPreview.map((p) => (
+                <li key={p.slug} className="flex shrink-0 items-center gap-2.5 rounded-full border border-line bg-raised py-1.5 pl-1.5 pr-4">
+                  <ProductLogo name={p.name} logoUrl={(p as Product & {logoUrl?: string|null}).logoUrl} size="sm" className="!h-8 !w-8" />
+                  <span className="max-w-[10rem] truncate text-sm font-semibold text-cream">{p.name}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+
           {/* What happens after you pay */}
           <aside className="min-w-0 self-start rounded-[24px] border border-line bg-raised p-5 sm:p-6 lg:mt-2">
             <p className="text-[11px] font-bold uppercase tracking-[.18em] text-accent">
@@ -714,6 +753,34 @@ async function HomeContent() {
       {/* RAISED SECTIONS — themed raised panel, surface cards inside */}
       <div className="mt-6 max-w-full rounded-[28px] border border-line bg-raised px-4 py-10 text-cream sm:px-6 sm:py-12">
         <div className="min-w-0 sm:px-2">
+          {/* Category cards — real catalogue categories + counts */}
+          {categories.length > 0 && (
+            <section aria-label="Shop by category" className="pb-12 sm:pb-14">
+              <p className="text-[11px] font-bold uppercase tracking-[.2em] text-accent">Shop by category</p>
+              <h2 className="mt-2 font-display text-[clamp(1.75rem,7vw,2.25rem)] font-bold leading-tight tracking-tight text-cream">Find your kind of tool</h2>
+              <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {categories.map((c) => {
+                  const Icon = CATEGORY_ICONS[c] ?? PackageIcon;
+                  const count = products.filter((p) => p.category === c).length;
+                  return (
+                    <Link key={c} href={shopHref(`/shop?category=${encodeURIComponent(c)}`)} className="group min-w-0 rounded-[24px] border border-line bg-surface p-5 transition-colors duration-150 hover:border-accent/60 active:scale-[.99]">
+                      <span className="grid h-11 w-11 place-items-center rounded-full border border-line bg-tile text-accent"><Icon className="h-5 w-5" /></span>
+                      <span className="mt-4 block font-display text-base font-bold text-cream">{c}</span>
+                      <span className="mt-1 block text-[15px] leading-relaxed text-muted">{CATEGORY_BLURBS[c] ?? "Accounts and plans, delivered automatically after payment."}</span>
+                      <span className="mt-3 inline-flex items-center gap-1.5 text-sm font-bold text-accent">{count} {count === 1 ? "product" : "products"} <ArrowRightIcon className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" /></span>
+                    </Link>
+                  );
+                })}
+                <Link href={shopHref("/services")} className="group min-w-0 rounded-[24px] border border-line bg-surface p-5 transition-colors duration-150 hover:border-accent/60 active:scale-[.99]">
+                  <span className="grid h-11 w-11 place-items-center rounded-full border border-line bg-tile text-accent"><BoltIcon className="h-5 w-5" /></span>
+                  <span className="mt-4 block font-display text-base font-bold text-cream">Data &amp; airtime</span>
+                  <span className="mt-1 block text-[15px] leading-relaxed text-muted">MTN, Airtel, Glo and 9mobile top-ups from your wallet.</span>
+                  <span className="mt-3 inline-flex items-center gap-1.5 text-sm font-bold text-accent">Top up a phone <ArrowRightIcon className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" /></span>
+                </Link>
+              </div>
+            </section>
+          )}
+
           {/* How it works */}
           <section id="how-it-works" className="scroll-mt-32">
             <div className="flex flex-wrap items-end justify-between gap-4">
@@ -725,8 +792,7 @@ async function HomeContent() {
                   From payment to login, without chasing anybody
                 </h2>
                 <p className="mt-2 text-[15px] leading-relaxed text-muted sm:text-base">
-                  There is no seller to wait for and no “send proof of
-                  payment” dance. The shop itself hands over your details.
+                  No “send proof of payment” dance and nobody to chase. The shop itself hands over your details.
                 </p>
               </div>
               <Link href="/signup?next=/shop" className={inverseBtn}>
@@ -734,23 +800,29 @@ async function HomeContent() {
               </Link>
             </div>
 
-            <div className="mt-6 grid gap-3 sm:grid-cols-3">
+            <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {[
                 {
-                  icon: ReceiptIcon,
+                  icon: GridIcon,
                   step: "Step one",
+                  title: "Browse and choose a plan",
+                  body: "Create a free account, open the shelf, compare durations and warranty, and add the plan you want to your bag.",
+                },
+                {
+                  icon: ReceiptIcon,
+                  step: "Step two",
                   title: "You pay in naira",
                   body: "Choose a product and duration, then pay by card or bank transfer through Paystack — or from your wallet balance.",
                 },
                 {
                   icon: BoltIcon,
-                  step: "Step two",
+                  step: "Step three",
                   title: "The shop delivers itself",
                   body: "As soon as payment is confirmed, stock is allocated to you automatically — at any hour, including weekends.",
                 },
                 {
                   icon: MailIcon,
-                  step: "Step three",
+                  step: "Step four",
                   title: "Your details stay saved",
                   body: "The login lands in your email and on your order page, and remains under My purchases whenever you need it again.",
                 },

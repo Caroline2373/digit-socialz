@@ -60,15 +60,13 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           <span className="inline-flex items-center gap-1.5">
             <LockIcon className="h-3.5 w-3.5 text-accent" /> Secure Paystack
           </span>
-          <a
-            href={whatsappLink("Hi Digit Socialz! I need support.")}
-            target="_blank"
-            rel="noreferrer"
+          <Link
+            href="/contact"
             className="inline-flex min-h-11 items-center gap-1.5 transition-colors duration-150 hover:text-cream"
           >
-            <HeadsetIcon className="h-3.5 w-3.5 text-accent" /> Support any
-            time
-          </a>
+            <HeadsetIcon className="h-3.5 w-3.5 text-accent" /> Support ticket
+            any time
+          </Link>
         </p>
       </div>
     </div>

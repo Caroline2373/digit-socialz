@@ -151,6 +151,16 @@ export default function Footer() {
           <p className={head}>Company</p>
           <ul className={list}>
             <li>
+              <Link href="/#how-it-works" className={link}>
+                How it works
+              </Link>
+            </li>
+            <li>
+              <Link href="/#faq" className={link}>
+                Questions &amp; answers
+              </Link>
+            </li>
+            <li>
               <Link href="/about" className={link}>
                 About us
               </Link>
