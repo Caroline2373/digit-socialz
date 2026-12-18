@@ -819,7 +819,7 @@ export default function AuthForm({
               </label>
               {!isSignup && (
                 <Link
-                  href="/forgot-password"
+                  href={`/forgot-password?next=${encodeURIComponent(next)}`}
                   className="inline-flex min-h-11 items-center text-[13px] font-bold text-muted underline decoration-faint underline-offset-4 hover:text-accent"
                 >
                   Forgot password?
@@ -853,7 +853,7 @@ export default function AuthForm({
                 onClick={() => setShowPassword((v) => !v)}
                 aria-label={showPassword ? "Hide password" : "Show password"}
                 aria-pressed={showPassword}
-                className="absolute inset-y-0 right-2 my-auto flex h-9 min-h-9 items-center justify-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[11px] font-extrabold tracking-wider text-muted transition-colors duration-150 hover:border-accent/60 hover:text-accent"
+                className="absolute inset-y-0 right-2 my-auto flex h-11 min-h-11 items-center justify-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[11px] font-extrabold tracking-wider text-muted transition-colors duration-150 hover:border-accent/60 hover:text-accent"
               >
                 {showPassword ? (
                   <EyeOffIcon className="h-4 w-4" />

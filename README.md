@@ -462,6 +462,23 @@ unknown results are held as pending_review for manual resolution
 .env.example). Health reports `clubkonnectConfigured` and
 `vtuReady` booleans only.
 
+## Customer support sign-in, scoping and routing
+
+Agent sign-in is deliberately simple (no authenticator app, no device
+approval queue): first login with the temporary password works as-is so
+the agent can set their own password and link Telegram. Once Telegram is
+linked, signing in on a **new device** needs the password plus a 6-digit
+code the bot sends to their linked Telegram (5 minutes, single use); that
+browser then stays trusted for 30 days (password still required). One
+linked Telegram per agent. Admin sees **all** tickets, full chats
+(including internal notes) and the audit log in `/ds-control`, and can
+deactivate, unlink Telegram, or force-logout any agent. Agents only see
+tickets assigned to them plus unassigned ones, in the desk and in
+Telegram. Telegram webhook retries are deduped by update id. Re-run
+`supabase/support.sql` once after deploying this (adds `session_version`
+for force-logout and the dedupe table; sign-in codes and scoping work
+before the re-run, force-logout needs it).
+
 ## Customer support routing (fair workload)
 
 Agents are created by admin with Support IDs and self-link Telegram from

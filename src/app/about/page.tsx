@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/page-metadata";
 import Link from "next/link";
 import LegalPage, { LegalList, LegalSection } from "@/components/LegalPage";
 import { WHATSAPP_DISPLAY, whatsappLink } from "@/lib/data";
 
-export const metadata: Metadata = {
-  title: "About Digit Socialz",
+export const metadata: Metadata = pageMetadata({
+  title: "About",
   description:
     "Digit Socialz sells premium AI, editing, design and streaming accounts at naira prices, with instant delivery to your email and a replacement warranty.",
-  alternates: { canonical: "/about" },
-};
+  path: "/about",
+});
 
 export default function AboutPage() {
   return (
@@ -55,8 +56,9 @@ export default function AboutPage() {
           ]}
         />
         <p>
-          Delivery is by email and order page only. WhatsApp is our support
-          channel, not a delivery channel, so your credentials never sit in a
+          Delivery is by email and order page only. Support tickets on the site
+          are our main support channel (WhatsApp is a backup), and neither is
+          a delivery channel, so your credentials never sit in a
           chat thread.
         </p>
       </LegalSection>

@@ -5,7 +5,10 @@ import { useSearchParams } from "next/navigation";
 import type { Product } from "@/lib/types";
 import { minPrice, whatsappLink } from "@/lib/data";
 import ProductCard from "./ProductCard";
-import BottomSheet from "./BottomSheet";
+import dynamic from "next/dynamic";
+
+// Lazy sheet: only downloaded when first opened.
+const BottomSheet = dynamic(() => import("./BottomSheet"), { ssr: false });
 import { useToast } from "./Toast";
 import {
   BoltIcon,

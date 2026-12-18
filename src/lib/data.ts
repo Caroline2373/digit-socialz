@@ -196,8 +196,25 @@ export const minPrice = (p: Product) => {
 };
 
 /**
- * Strip placeholder rating/sales from anything sent to the public
- * storefront or public API. The fields stay in the DB/admin for the
- * owner to use later, but invented numbers are never displayed.
+ * Storefront catalogue shape: strip placeholder rating/sales
+ * (never displayed) and the heavy detail fields the shelf/cards/
+ * cart never render (description, features, delivery note, legacy
+ * emoji/gradient, demo stock). The product page reads the full
+ * record server-side, so nothing visible changes — the catalogue
+ * payload just stops carrying text nobody downloads on purpose.
  */
-export const publicProduct = (p: Product): Product => ({ ...p, rating: 0, sales: 0 });
+export const publicProduct = (p: Product): Product => {
+  const {
+    description: _d, features: _f, deliveryNote: _n,
+    emoji: _e, gradient: _g, ...rest
+  } = p;
+  return {
+    ...rest,
+    description: "",
+    features: [],
+    deliveryNote: "",
+    rating: 0,
+    sales: 0,
+    variants: p.variants.map(({ demoStock: _s, ...v }) => v),
+  };
+};

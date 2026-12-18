@@ -56,6 +56,13 @@ export default function TurnstileWidget({
   const onTokenRef = useRef(onToken);
   onTokenRef.current = onToken;
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [themeTick, setThemeTick] = useState(0);
+  // Re-render in the site's theme when the user flips Light/Dark.
+  useEffect(() => {
+    const obs = new MutationObserver(() => setThemeTick((n) => n + 1));
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => obs.disconnect();
+  }, []);
   const [message, setMessage] = useState("");
   const [retryCount, setRetryCount] = useState(0);
 
@@ -68,11 +75,16 @@ export default function TurnstileWidget({
       .then(() => {
         if (cancelled || !containerRef.current || !window.turnstile) return;
         containerRef.current.innerHTML = "";
+        // Compact on narrow phones (320px): the flexible widget
+        // is ~300px+ and squeezes/overflows small forms; compact
+        // fits comfortably. Theme follows the site's data-theme
+        // instead of the OS, so it never sits dark-on-light.
+        const narrow = (containerRef.current.clientWidth || window.innerWidth) < 360;
         widgetId = window.turnstile.render(containerRef.current, {
           sitekey: siteKey,
-          theme: "auto",
+          theme: document.documentElement.dataset.theme === "light" ? "light" : "dark",
           action,
-          size: "flexible",
+          size: narrow ? "compact" : "flexible",
           callback: (token: string) => {
             setMessage("");
             onTokenRef.current(token);
@@ -111,14 +123,14 @@ export default function TurnstileWidget({
       }
       if (containerRef.current) containerRef.current.innerHTML = "";
     };
-  }, [siteKey, action, retryCount]);
+  }, [siteKey, action, retryCount, themeTick]);
 
   return (
     <div>
       <p className="mb-1.5 text-sm font-bold text-cream" id={`turnstile-${action}-label`}>
         Security check
       </p>
-      <div className="relative flex min-h-[65px] w-full min-w-0 max-w-full items-center justify-center overflow-x-auto rounded-lg border border-line bg-tile px-2 py-2">
+      <div className="relative flex min-h-[65px] w-full min-w-0 max-w-full items-center justify-center overflow-hidden rounded-lg border border-line bg-tile px-2 py-2">
         <div
           ref={containerRef}
           className="w-full"
@@ -139,7 +151,7 @@ export default function TurnstileWidget({
           {status === "error" && (
             <button
               type="button"
-              className="font-bold underline"
+              className="inline-flex min-h-11 items-center px-2 font-bold underline"
               onClick={() => setRetryCount((n) => n + 1)}
             >
               Retry

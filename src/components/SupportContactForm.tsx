@@ -34,6 +34,7 @@ export default function SupportContactForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [doneRef, setDoneRef] = useState("");
+  const [donePath, setDonePath] = useState("");
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -61,6 +62,7 @@ export default function SupportContactForm({
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Could not send your ticket.");
       setDoneRef(data.ref);
+      setDonePath(typeof data.ticketPath === "string" ? data.ticketPath : "");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send your ticket.");
       // Turnstile tokens are single-use: reset after any failure.
@@ -78,11 +80,11 @@ export default function SupportContactForm({
           Ticket received — {doneRef}
         </p>
         <p className="mt-2 text-sm leading-relaxed text-muted">
-          We emailed you a private link to follow the conversation and reply.
-          Check your inbox (and spam folder). For urgent help, WhatsApp{" "}
-          {WHATSAPP_DISPLAY} with ticket {doneRef}.
+          Our support team replies on this ticket — follow the conversation and reply any time with the button below. We also emailed you the same private link.
+          Check your inbox (and spam folder) too. WhatsApp{" "}
+          {WHATSAPP_DISPLAY} is there as a backup.
         </p>
-        <Link href={`/account/support/${doneRef}`} className="btn-primary mt-4 inline-flex min-h-[52px] px-6 py-3">
+        <Link href={donePath || `/account/support/${doneRef}`} className="btn-primary mt-4 inline-flex min-h-[52px] px-6 py-3">
           View my ticket
         </Link>
       </div>

@@ -230,7 +230,7 @@ export default function VtuAdmin() {
               <span className={`money text-sm font-extrabold ${p.priceKobo - p.costKobo >= 10000 ? "text-success" : "text-pending"}`}>
                 Profit {formatKobo(p.priceKobo - p.costKobo)}</span>
               <button onClick={() => post({ kind: "plan", plan: { ...p, active: !p.active } })}
-                className={`min-h-10 shrink-0 rounded-full border px-3 text-xs font-extrabold ${p.active ? "border-success/40 text-success" : "border-line text-muted"}`}>{p.active ? "On" : "Off"}</button>
+                className={`min-h-11 shrink-0 rounded-full border px-3 text-xs font-extrabold ${p.active ? "border-success/40 text-success" : "border-line text-muted"}`}>{p.active ? "On" : "Off"}</button>
             </div>
             {failingPlans.some((f: any) => f.id === p.id) && (
               <p className="mt-2 text-sm font-bold text-pending">

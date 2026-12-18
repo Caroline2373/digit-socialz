@@ -1,16 +1,18 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 
-// Premium fintech pairing: Plus Jakarta Sans headings, Inter body/UI.
+// Premium fintech pairing: Plus Jakarta Sans headings, Inter
+// body/UI. Variable fonts (no weight list) = one file per family
+// covering every weight the design uses, instead of four static
+// files each; preload only the body font (headings swap in).
 const display = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  weight: ["500", "600", "700", "800"],
   display: "swap",
   variable: "--font-display",
+  preload: false,
 });
 const body = Inter({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
   display: "swap",
   variable: "--font-body",
 });
@@ -24,7 +26,7 @@ import { SITE_URL } from "@/lib/site";
 
 const TITLE = `${SITE_NAME} — AI, Editing & Streaming Accounts in Naira`;
 const DESCRIPTION =
-  "Digit Socialz sells AI tool, CapCut Pro, design and streaming accounts priced in naira. Pay with Paystack and your login is delivered automatically to your email and order page, with replacement warranty.";
+  "Digit Socialz sells AI tool, CapCut Pro, design and streaming accounts priced in naira, plus data and airtime from your wallet. Pay with Paystack and your login is delivered automatically to your email and order page, with replacement warranty.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -48,6 +50,8 @@ export const metadata: Metadata = {
     "streaming accounts in naira",
     "instant delivery accounts",
     "digital products in naira",
+    "buy data in naira",
+    "buy airtime in naira",
   ],
   alternates: {
     canonical: "/",

@@ -23,10 +23,28 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
   const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [loading, setLoading] = useState(!initialData);
   const [result, setResult] = useState<any>(null);
   const [verified, setVerified] = useState("");
   const idem = useRef("");
-  const load = () => fetchWithTimeout("/api/vtu", { cache: "no-store" }).then(r => r.json()).then(setData).catch(() => setError("Could not load services. Refresh to try again."));
+  const load = async () => {
+    setLoading(true);
+    try {
+      const r = await fetchWithTimeout("/api/vtu", { cache: "no-store" });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j || typeof j !== "object" || !("settings" in j))
+        throw new Error(j?.error || "Could not load services.");
+      setData(j);
+      setLoadError("");
+    } catch (e) {
+      // Keep any data we already have; only a first-load failure
+      // replaces the page with the retry card below.
+      setLoadError(e instanceof Error ? e.message : "Could not load services.");
+    } finally {
+      setLoading(false);
+    }
+  };
   // Server already passed first-render data; only fetch on mount
   // when it could not (payload failure) — no duplicate request.
   useEffect(() => { if (!initialData) load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -91,6 +109,17 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
     } catch { setError("Network problem — check your history below before buying again."); }
     setBusy(false);
   };
+  if (!data && loadError && !loading) return (
+    <div className="mx-auto max-w-3xl pb-16 pt-6 sm:pt-8">
+      <p className="eyebrow">Services</p>
+      <h1 className="mt-1.5 text-[28px] font-extrabold tracking-tight text-cream sm:text-3xl">Data &amp; airtime</h1>
+      <div className="card mt-5 p-5 sm:p-6" role="alert">
+        <p className="text-base font-extrabold text-cream">Services could not load</p>
+        <p className="mt-1.5 text-sm leading-relaxed text-muted">{loadError} Your wallet has not been charged. Check your connection and try again.</p>
+        <button onClick={load} className="btn-primary mt-4 min-h-12 px-6">Retry</button>
+      </div>
+    </div>
+  );
   if (!data) return <div className="skeleton-enter pt-6" role="status" aria-label="Loading services"><div className="skeleton h-9 w-56 rounded-[14px]" /><div className="skeleton mt-5 h-48 rounded-[20px]" /></div>;
   const recipientLabel = service === "electricity" ? "Meter number" : service === "cable" ? "Smartcard / IUC number" : service === "exam" ? "Phone number (for your records)" : "Phone number";
   return (
@@ -101,6 +130,12 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
       {data.demo && <p className="card mt-4 p-4 text-sm font-semibold text-pending">Demo mode — purchases are simulated, no real data or money moves.</p>}
       {!data.purchasesOpen && <p className="card mt-4 p-4 text-sm font-semibold text-pending">Services are opening soon. You can browse plans now; buying switches on once our provider is connected.</p>}
       {data.setupPending && <p className="card mt-4 p-4 text-sm font-semibold text-pending">Services are being set up right now — please check back shortly.</p>}
+      {loadError && (
+        <p role="alert" className="card mt-4 flex flex-wrap items-center gap-3 p-4 text-sm font-semibold text-error">
+          <span className="min-w-0 flex-1">Could not refresh services — showing the last loaded plans. {loadError}</span>
+          <button onClick={load} className="btn-ghost min-h-11 shrink-0 px-4 text-sm">Retry</button>
+        </p>
+      )}
       <div className="mt-5 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Service">
         {TABS.filter(t => data.settings?.[t.id] !== false).map(t => (
           <button key={t.id} role="tab" aria-selected={service === t.id} onClick={() => switchService(t.id)}

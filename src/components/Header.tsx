@@ -23,7 +23,10 @@ import {
 } from "./icons";
 import { LogoLockup } from "./LogoMark";
 import ThemeToggle from "./ThemeToggle";
-import BottomSheet from "./BottomSheet";
+import dynamic from "next/dynamic";
+
+// Lazy sheet: only downloaded when first opened.
+const BottomSheet = dynamic(() => import("./BottomSheet"), { ssr: false });
 import { BellIcon, LogoutIcon, MoreIcon, SlidersIcon } from "./icons";
 import { motionAllowed } from "./motion";
 import { useHeaderState } from "./HeaderBootstrap";
@@ -112,6 +115,24 @@ export default function Header() {
     });
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") closeDrawer();
+      // Focus trap: Tab cycles inside the drawer while it is open.
+      if (e.key === "Tab") {
+        const drawerEl = document.getElementById("site-drawer");
+        if (!drawerEl) return;
+        const focusables = drawerEl.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])'
+        );
+        if (!focusables.length) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => {

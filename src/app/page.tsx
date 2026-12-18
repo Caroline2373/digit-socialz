@@ -67,11 +67,11 @@ const FAQS = [
   },
   {
     q: "What happens if the account stops working early?",
-    a: `Message us on WhatsApp (${WHATSAPP_DISPLAY}) with your order ID. Every plan carries a replacement warranty for the period stated on its product page, and we will swap the account at no extra cost.`,
+    a: `Raise a support ticket from the Contact page (or My support in your account) with your order ID — WhatsApp is there as a backup. Every plan carries a replacement warranty for the period stated on its product page, and we will swap the account at no extra cost.`,
   },
   {
     q: "I have paid, but I cannot find my details. Where should I look?",
-    a: `Start with the inbox and spam folder of the email on your account. The same details are also saved under My purchases and on the Track Order page (order ID plus email). If they are still missing, WhatsApp support on ${WHATSAPP_DISPLAY} will sort it out.`,
+    a: `Start with the inbox and spam folder of the email on your account. The same details are also saved under My purchases and on the Track Order page (order ID plus email). If they are still missing, raise a support ticket and we will sort it out.`,
   },
   {
     q: "Is the account mine alone, or shared with other people?",
@@ -518,8 +518,8 @@ async function HomeContent() {
             },
             {
               icon: HeadsetIcon,
-              title: "Support on WhatsApp",
-              body: `A real person at ${WHATSAPP_DISPLAY}, with replacement warranty on every plan.`,
+              title: "Support tickets, real people",
+              body: "Raise a ticket on the site and a real person replies there and by email — WhatsApp is a backup. Replacement warranty on every plan.",
             },
           ].map(({ icon: Icon, title, body }) => (
             <div key={title} className="flex gap-3.5 py-4 sm:px-4">
@@ -919,6 +919,32 @@ async function HomeContent() {
             </section>
           )}
 
+          {/* Public VTU: data & airtime are open to every account */}
+          <section className="pt-12 sm:pt-14" aria-label="Data and airtime">
+            <div className="min-w-0 rounded-[24px] border border-line bg-surface p-5 sm:p-8">
+              <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[.16em] text-accent">
+                <BoltIcon className="h-3.5 w-3.5" /> Data &amp; airtime
+              </p>
+              <h2 className="mt-2 font-display text-[clamp(1.5rem,6vw,1.875rem)] font-bold leading-snug tracking-tight text-cream">
+                Top up data and airtime from the same wallet
+              </h2>
+              <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-muted">
+                MTN, Airtel, Glo and 9mobile data bundles and airtime, paid
+                from your Digit Socialz wallet and delivered in seconds.
+                If a delivery ever fails, your wallet is refunded
+                automatically.
+              </p>
+              <div className="mt-5 flex flex-wrap gap-2.5">
+                <Link href="/signup?next=/services" className={orangeBtn}>
+                  Buy data &amp; airtime <ArrowRightIcon className="h-4 w-4" />
+                </Link>
+                <Link href="/login?next=/services" className={ghostBtn}>
+                  Log in
+                </Link>
+              </div>
+            </div>
+          </section>
+
           {/* Guarantees — promises we control, not invented praise */}
           <section className="pt-12 sm:pt-14">
             <h2 className="font-display text-[clamp(1.5rem,6vw,1.75rem)] font-bold leading-tight tracking-tight text-cream">
@@ -933,7 +959,7 @@ async function HomeContent() {
                 {
                   icon: ShieldIcon,
                   title: "Replacement warranty",
-                  body: "If access stops working inside the warranty period printed on the product page, we replace the account free. Send your order ID on WhatsApp and we take it from there.",
+                  body: "If access stops working inside the warranty period printed on the product page, we replace the account free. Raise a support ticket with your order ID and we take it from there.",
                 },
                 {
                   icon: BoltIcon,
@@ -947,8 +973,8 @@ async function HomeContent() {
                 },
                 {
                   icon: HeadsetIcon,
-                  title: "A person on WhatsApp",
-                  body: `Support is a real conversation at ${WHATSAPP_DISPLAY}, not a ticket queue. Bring your order ID and we can see exactly what you bought.`,
+                  title: "A person on your ticket",
+                  body: "Support is a real conversation on your ticket, in your account and by email — with WhatsApp as a backup. Bring your order ID and we can see exactly what you bought.",
                 },
               ].map(({ icon: Icon, title, body }) => (
                 <div

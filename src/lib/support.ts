@@ -18,7 +18,15 @@ import { verifyTotpCode } from "./totp";
  * - Agents sign in at the standalone /ds-support page (separate
  *   httpOnly session cookie, independent of customer + admin
  *   sessions). Temp-password agents must set their own password
- *   before anything else works. TOTP is optional per agent.
+ *   before anything else works, and that first login never needs
+ *   a code (it is how they link Telegram). Once Telegram is
+ *   linked, signing in on a NEW device needs password + a
+ *   6-digit code the bot sends to their linked Telegram; a
+ *   trusted-device cookie (30 days, issued after a code login)
+ *   skips the code on that device. No authenticator app is
+ *   required (legacy optional TOTP only applies while Telegram
+ *   is unlinked). Admin can deactivate, unlink Telegram, or
+ *   force-logout (session_version bump) any agent.
  * - Customers open tickets from /contact and follow/reply via a
  *   signed email link (/support/ticket/<ref>?token=...). Internal
  *   notes are never returned to the customer side.
@@ -54,6 +62,7 @@ export interface SupportAgent {
 }
 
 export interface AgentRecord extends SupportAgent {
+  sessionVersion: number;
   passwordHash: string;
   passwordSalt: string;
   totpSecret: string | null;
@@ -103,6 +112,10 @@ export interface SupportMessage {
 
 export class SupportError extends Error {
   status: number;
+  /** Login needs a 6-digit code (Telegram, or legacy TOTP). */
+  needsCode?: boolean;
+  /** A fresh Telegram login code was just sent. */
+  codeSent?: boolean;
   constructor(message: string, status = 400) {
     super(message);
     this.status = status;
@@ -110,7 +123,7 @@ export class SupportError extends Error {
 }
 
 export const SUPPORT_SETUP_MESSAGE =
-  "Support is being set up. Please message us on WhatsApp for now.";
+  "Support tickets are being set up. Please try again shortly, or message us on WhatsApp.";
 const setupError = () => new SupportError(SUPPORT_SETUP_MESSAGE, 503);
 
 const isSetupErr = (e: unknown) =>
@@ -126,6 +139,7 @@ const demo = (g.__supportDb ??= {
   messages: [] as SupportMessage[],
   audit: [] as any[],
   telegramMessages: [] as { chatId: string; messageId: number; ticketRef: string; agentId: string; createdAt: string }[],
+  telegramUpdates: new Set<number>(),
   nextAgent: 1,
 });
 
@@ -159,6 +173,7 @@ const agentRow = (r: any): AgentRecord => ({
   online: r.is_online !== false,
   lastAssignedAt: r.last_assigned_at ?? null,
   availabilityUpdatedAt: r.availability_updated_at ?? null,
+  sessionVersion: Number(r.session_version ?? 0) || 0,
   passwordHash: r.password_hash,
   passwordSalt: r.password_salt,
   totpSecret: r.totp_secret ?? null,
@@ -235,6 +250,30 @@ export async function logSupportAudit(
   } catch {
     /* audit never blocks the action (incl. setup-pending) */
   }
+}
+
+export interface SupportAuditEntry {
+  actor: string; action: string; ticketRef: string;
+  details: string; createdAt: string;
+}
+/** Recent audit entries for the admin Support section (all agents). */
+export async function listSupportAudit(limit = 100): Promise<SupportAuditEntry[]> {
+  const cap = Math.min(500, Math.max(1, limit));
+  if (!isSupabaseConfigured())
+    return demo.audit.slice(0, cap).map((e: any) => ({
+      actor: e.actor, action: e.action, ticketRef: e.ticket_ref ?? "",
+      details: e.details ?? "", createdAt: e.created_at,
+    }));
+  try {
+    const rows = await sbSelect("support_audit", {
+      select: "actor,action,ticket_ref,details,created_at",
+      order: "created_at.desc", limit: String(cap),
+    });
+    return rows.map((r: any) => ({
+      actor: r.actor, action: r.action, ticketRef: r.ticket_ref ?? "",
+      details: r.details ?? "", createdAt: r.created_at,
+    }));
+  } catch { return []; }
 }
 
 /* ---------------- agents ---------------- */
@@ -333,6 +372,7 @@ export async function createAgent(input: {
       telegramLinkCodeExpiresAt: null,
       lastLoginAt: null,
       createdAt: new Date().toISOString(),
+      sessionVersion: 0,
       passwordHash: hash,
       passwordSalt: salt,
       totpSecret: null,
@@ -434,9 +474,39 @@ async function signSession(record: AgentRecord, expiryMs: number) {
   const mac = await hmacHex(
     "SHA-256",
     record.passwordHash,
-    `support-session:${record.id}:${expiryMs}`
+    `support-session:${record.id}:${record.sessionVersion}:${expiryMs}`
   );
   return `${record.id}.${expiryMs}.${mac}`;
+}
+
+/* Trusted device: after a Telegram-code login this cookie lets
+ * the same browser skip the code for 30 days. Keyed by the
+ * password hash + session version, so a password change/reset
+ * or an admin force-logout kills it too. It is NOT a session —
+ * the agent still signs in with their password every time. */
+export const SUPPORT_DEVICE_COOKIE = "ds_support_device";
+export const SUPPORT_DEVICE_MAX_AGE = 60 * 60 * 24 * 30;
+
+export async function supportDeviceCookieValue(record: AgentRecord): Promise<string> {
+  const expiryMs = Date.now() + SUPPORT_DEVICE_MAX_AGE * 1000;
+  const mac = await hmacHex(
+    "SHA-256", record.passwordHash,
+    `support-device:${record.id}:${record.sessionVersion}:${expiryMs}`
+  );
+  return `${record.id}.${expiryMs}.${mac}`;
+}
+
+async function isTrustedDevice(record: AgentRecord, value: string): Promise<boolean> {
+  const parts = (value || "").split(".");
+  if (parts.length !== 3 || parts[0] !== record.id) return false;
+  const expiryMs = Number(parts[1]);
+  if (!Number.isFinite(expiryMs) || expiryMs < Date.now()) return false;
+  if (expiryMs > Date.now() + (SUPPORT_DEVICE_MAX_AGE + 60) * 1000) return false;
+  const mac = await hmacHex(
+    "SHA-256", record.passwordHash,
+    `support-device:${record.id}:${record.sessionVersion}:${expiryMs}`
+  );
+  return timingSafeEqualStr(value, `${record.id}.${expiryMs}.${mac}`);
 }
 
 export async function supportCookieValue(record: AgentRecord): Promise<string> {
@@ -481,10 +551,30 @@ export async function getCurrentAgent(): Promise<AgentRecord | null> {
   return record;
 }
 
+export const TELEGRAM_LOGIN_CODE_TTL_MS = 5 * 60_000;
+const LOGIN_CODE_MAX_ATTEMPTS = 5;
+
+/**
+ * Agent sign-in (simplified, owner decision — no authenticator
+ * enrolment, no device-approval queue):
+ *  - temp password / Telegram not linked yet: password only, so
+ *    the first login can set a password and link Telegram;
+ *  - Telegram linked + trusted-device cookie: password only;
+ *  - Telegram linked + new device: password + 6-digit code the
+ *    bot sends to the linked Telegram (5 min, single use, max
+ *    5 guesses). The code hash rides in the existing
+ *    telegram_link_code columns ("login:<hmac>:<attempts>") so
+ *    no extra SQL is needed for this to work live; a link code
+ *    ("link_...") can never be mistaken for it.
+ * `sendTelegramCode` is injected by the route (telegram.ts
+ * imports this module, so importing it back would cycle).
+ */
 export async function loginAgent(input: {
   identifier: string;
   password: string;
   code?: string;
+  deviceCookie?: string;
+  sendTelegramCode?: (chatId: string, code: string) => Promise<boolean>;
 }): Promise<AgentRecord> {
   const record = await findAgentRecord(input.identifier);
   // Same message for unknown id / wrong password / deactivated.
@@ -501,16 +591,87 @@ export async function loginAgent(input: {
   if (!record.active) return fail("deactivated");
   const hash = await pbkdf2Hex(input.password, record.passwordSalt);
   if (!timingSafeEqualStr(hash, record.passwordHash)) return fail("password");
-  if (record.totpSecret) {
+
+  let method = "password only";
+  const telegramRequired =
+    Boolean(record.telegramChatId) && !record.mustChangePassword;
+  if (telegramRequired && !(await isTrustedDevice(record, input.deviceCookie ?? ""))) {
+    method = "password + telegram code";
+    const supplied = (input.code ?? "").replace(/\D/g, "");
+    const stored = /^login:([a-f0-9]{64}):(\d+)$/.exec(record.telegramLinkCode ?? "");
+    const storedFresh =
+      stored && record.telegramLinkCodeExpiresAt &&
+      new Date(record.telegramLinkCodeExpiresAt).getTime() > Date.now();
+    const codeHash = supplied
+      ? await hmacHex("SHA-256", record.passwordHash, `support-login-code:${record.id}:${supplied}`)
+      : "";
+    if (supplied && storedFresh && Number(stored[2]) < LOGIN_CODE_MAX_ATTEMPTS &&
+        timingSafeEqualStr(codeHash, stored[1])) {
+      // Single use: clear before issuing the session.
+      await patchAgent(record.id,
+        { telegram_link_code: null, telegram_link_code_expires_at: null },
+        { telegramLinkCode: null, telegramLinkCodeExpiresAt: null }).catch(() => {});
+    } else if (supplied && storedFresh && Number(stored[2]) < LOGIN_CODE_MAX_ATTEMPTS) {
+      const attempts = Number(stored[2]) + 1;
+      await patchAgent(record.id,
+        { telegram_link_code: `login:${stored[1]}:${attempts}` },
+        { telegramLinkCode: `login:${stored[1]}:${attempts}` }).catch(() => {});
+      await logSupportAudit(record.id, "agent_login_failed", "", "telegram code");
+      const err = new SupportError(
+        attempts >= LOGIN_CODE_MAX_ATTEMPTS
+          ? "Too many wrong codes. Sign in again to get a fresh code on Telegram."
+          : "That code is not right. Check Telegram and try again.",
+        401
+      );
+      err.needsCode = attempts < LOGIN_CODE_MAX_ATTEMPTS;
+      throw err;
+    } else {
+      // No code yet, or it expired / ran out of guesses: send a fresh one.
+      const bytes = new Uint8Array(4);
+      crypto.getRandomValues(bytes);
+      const code = String(
+        (bytes[0] * 16777216 + bytes[1] * 65536 + bytes[2] * 256 + bytes[3]) % 1_000_000
+      ).padStart(6, "0");
+      const freshHash = await hmacHex(
+        "SHA-256", record.passwordHash, `support-login-code:${record.id}:${code}`);
+      const expiresAt = new Date(Date.now() + TELEGRAM_LOGIN_CODE_TTL_MS).toISOString();
+      await patchAgent(record.id,
+        { telegram_link_code: `login:${freshHash}:0`, telegram_link_code_expires_at: expiresAt },
+        { telegramLinkCode: `login:${freshHash}:0`, telegramLinkCodeExpiresAt: expiresAt });
+      const sent = input.sendTelegramCode
+        ? await input.sendTelegramCode(record.telegramChatId!, code).catch(() => false)
+        : false;
+      await logSupportAudit(record.id, "agent_login_code_sent", "", sent ? "telegram" : "telegram send failed");
+      if (!sent)
+        throw new SupportError(
+          "We could not send your sign-in code to Telegram. Check the bot is not blocked, then try again — or ask admin to unlink your Telegram.",
+          503
+        );
+      const err = new SupportError(
+        supplied
+          ? "That code has expired. We sent a fresh 6-digit code to your Telegram."
+          : "We sent a 6-digit code to your Telegram. Enter it to finish signing in.",
+        401
+      );
+      err.needsCode = true;
+      err.codeSent = true;
+      throw err;
+    }
+  } else if (record.totpSecret && !record.telegramChatId && !record.mustChangePassword) {
+    // Legacy optional authenticator: only while Telegram is
+    // unlinked. Linking Telegram replaces it — never both.
+    method = "password + two-factor";
     const ok = await verifyTotpCode(record.totpSecret, input.code ?? "");
     if (!ok) {
       await logSupportAudit(record.id, "agent_login_failed", "", "two-factor code");
-      throw new SupportError(
+      const err = new SupportError(
         input.code
           ? "That 6-digit code is not valid. Check your authenticator app and try again."
           : "Enter the 6-digit code from your authenticator app.",
         401
       );
+      err.needsCode = true;
+      throw err;
     }
   }
   const now = new Date().toISOString();
@@ -520,13 +681,35 @@ export async function loginAgent(input: {
     /* last-login stamp is best-effort */
   }
   record.lastLoginAt = now;
-  await logSupportAudit(
-    record.id,
-    "agent_login_success",
-    "",
-    record.totpSecret ? "password + two-factor" : "password only"
-  );
+  await logSupportAudit(record.id, "agent_login_success", "", method);
   return record;
+}
+
+/** Admin: force-logout — every session + trusted device dies. */
+export async function forceLogoutAgent(id: string): Promise<SupportAgent> {
+  const record = await findAgentRecord(id);
+  if (!record) throw new SupportError("Support agent not found.", 404);
+  const next = record.sessionVersion + 1;
+  try {
+    const updated = await patchAgent(id,
+      { session_version: next }, { sessionVersion: next });
+    await logSupportAudit("admin", "agent_force_logout", "", record.id);
+    return publicAgent(updated);
+  } catch (e) {
+    if (/session_version/.test(String((e as Error)?.message ?? e)))
+      throw new SupportError(
+        "Force logout needs the updated supabase/support.sql run once in Supabase. Deactivating the agent blocks them right away meanwhile.",
+        503
+      );
+    throw e;
+  }
+}
+
+/** Admin: unlink an agent's Telegram (they can re-link in the desk). */
+export async function adminUnlinkTelegram(id: string): Promise<SupportAgent> {
+  const record = await findAgentRecord(id);
+  if (!record) throw new SupportError("Support agent not found.", 404);
+  return unlinkTelegram(record, "admin");
 }
 
 export async function changeAgentPassword(
@@ -940,15 +1123,33 @@ export async function summarizeTickets(
   );
 }
 
-/** Own tickets for a signed-in customer: account id OR account email. */
+/**
+ * Ticket ownership for a signed-in customer. A ticket pinned to
+ * an account (user_id set) belongs to THAT account only — never
+ * to a different account that shares/reuses the email. Email
+ * matching is only for guest tickets (user_id null), which the
+ * signed email link also covers.
+ */
+export const ticketBelongsToCustomer = (
+  t: SupportTicket, customer: { id: string; email: string }
+): boolean =>
+  t.userId
+    ? t.userId === customer.id
+    : t.customerEmail.toLowerCase() === customer.email.trim().toLowerCase();
+
+/** Agent scoping: own assigned + unassigned. Admin sees all. */
+export const agentCanAccessTicket = (t: SupportTicket, agentId: string): boolean =>
+  !t.assignedAgentId || t.assignedAgentId === agentId;
+
+/** Own tickets for a signed-in customer (see ownership rule above). */
 export async function listTicketsForCustomer(customer: {
   id: string;
   email: string;
 }): Promise<{ tickets: SupportTicketSummary[]; setupPending: boolean }> {
   const email = customer.email.trim().toLowerCase();
   if (!isSupabaseConfigured()) {
-    const mine = demo.tickets.filter(
-      (t: SupportTicket) => t.userId === customer.id || t.customerEmail === email
+    const mine = demo.tickets.filter((t: SupportTicket) =>
+      ticketBelongsToCustomer(t, customer)
     );
     return { tickets: await summarizeTickets(mine), setupPending: false };
   }
@@ -959,8 +1160,10 @@ export async function listTicketsForCustomer(customer: {
         select: "*", user_id: `eq.${customer.id}`,
         order: "last_message_at.desc", limit: "100",
       }).catch(() => []),
+      // Guest tickets only: an email match must never surface a
+      // ticket pinned to a different account.
       sbSelect("support_tickets", {
-        select: "*", customer_email: `ilike.${pattern}`,
+        select: "*", customer_email: `ilike.${pattern}`, user_id: "is.null",
         order: "last_message_at.desc", limit: "100",
       }),
     ]);
@@ -987,8 +1190,8 @@ export async function countUnreadForCustomer(customer: {
 }): Promise<number> {
   const email = customer.email.trim().toLowerCase();
   if (!isSupabaseConfigured()) {
-    const mine = demo.tickets.filter(
-      (t: SupportTicket) => t.userId === customer.id || t.customerEmail === email
+    const mine = demo.tickets.filter((t: SupportTicket) =>
+      ticketBelongsToCustomer(t, customer)
     );
     const summaries = await summarizeTickets(mine);
     return summaries.filter((t) => t.unreadForCustomer).length;
@@ -1002,7 +1205,7 @@ export async function countUnreadForCustomer(customer: {
       }).catch(() => []),
       sbSelect("support_tickets", {
         select: "ref,customer_last_read_at", customer_email: `ilike.${pattern}`,
-        order: "last_message_at.desc", limit: "100",
+        user_id: "is.null", order: "last_message_at.desc", limit: "100",
       }),
     ]);
     const readAt = new Map<string, string | null>();
@@ -1250,7 +1453,7 @@ export async function generateTelegramLinkCode(
   return { code, expiresAt };
 }
 
-export async function unlinkTelegram(record: AgentRecord): Promise<SupportAgent> {
+export async function unlinkTelegram(record: AgentRecord, actor = record.id): Promise<SupportAgent> {
   const updated = await patchAgent(
     record.id,
     {
@@ -1271,7 +1474,7 @@ export async function unlinkTelegram(record: AgentRecord): Promise<SupportAgent>
       telegramLinkCodeExpiresAt: null,
     }
   );
-  await logSupportAudit(record.id, "telegram_unlinked");
+  await logSupportAudit(actor, "telegram_unlinked", "", actor === record.id ? "" : record.id);
   return publicAgent(updated);
 }
 
@@ -1434,6 +1637,39 @@ export async function findTelegramMessage(
   }
 }
 
+/* ---------------- Telegram update dedupe ----------------
+ * Telegram retries a webhook when it does not get a fast 200;
+ * a retried agent reply must never post twice. First sight of
+ * an update_id wins (support_telegram_updates, added by the
+ * updated support.sql); before that table exists an in-memory
+ * set still dedupes within the isolate. Returns false when
+ * this update was already handled.
+ */
+const seenTelegramUpdates: Set<number> = (g.__telegramUpdates ??= new Set());
+export async function claimTelegramUpdate(updateId: unknown): Promise<boolean> {
+  const id = Number(updateId);
+  if (!Number.isFinite(id) || id <= 0) return true; // nothing to dedupe on
+  if (seenTelegramUpdates.has(id)) return false;
+  seenTelegramUpdates.add(id);
+  if (seenTelegramUpdates.size > 5000) {
+    // Bound memory: drop the oldest half (insertion order).
+    let drop = 2500;
+    for (const v of seenTelegramUpdates) { if (!drop--) break; seenTelegramUpdates.delete(v); }
+  }
+  if (!isSupabaseConfigured()) {
+    if (demo.telegramUpdates.has(id)) return false;
+    demo.telegramUpdates.add(id);
+    return true;
+  }
+  try {
+    await sbInsert("support_telegram_updates", [{ update_id: id }], {}, "return=minimal");
+    return true;
+  } catch (e) {
+    if (/duplicate|unique/i.test(String((e as Error)?.message ?? e))) return false;
+    return true; // table not added yet: memory set above still guards
+  }
+}
+
 /* ---------------- customer ticket link token ----------------
  * Signed with a server-only secret already in the environment, so
  * no new env var is needed. The token only opens that one ticket
@@ -1466,6 +1702,6 @@ export async function ticketUrl(
   origin: string,
   ticket: SupportTicket
 ): Promise<string> {
-  const base = (origin || cleanEnv(process.env.NEXT_PUBLIC_SITE_URL)).replace(/\/+$/, "");
+  const base = (origin || cleanEnv(process.env.NEXT_PUBLIC_SITE_URL) || "https://digitsocialz.com.ng").replace(/\/+$/, "");
   return `${base}/support/ticket/${ticket.ref}?token=${await ticketToken(ticket)}`;
 }

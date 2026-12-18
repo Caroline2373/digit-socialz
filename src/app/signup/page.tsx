@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { pageMetadata } from "@/lib/page-metadata";
 import AuthForm from "@/components/AuthForm";
 import {
   getCurrentCustomer,
@@ -8,12 +9,12 @@ import {
 import { turnstileSiteKey } from "@/lib/turnstile";
 
 export const dynamic = "force-dynamic";
-export const metadata = {
+export const metadata = pageMetadata({
   title: "Register Free",
   description:
     "Create a free Digit Socialz account to view premium AI, editing, design and streaming accounts at naira prices, with instant delivery and replacement warranty.",
-  alternates: { canonical: "/signup" },
-};
+  path: "/signup",
+});
 
 export default async function SignupPage({
   searchParams,

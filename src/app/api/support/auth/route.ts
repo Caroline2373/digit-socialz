@@ -10,13 +10,17 @@ import {
   setAgentTotp,
   unlinkTelegram,
   SUPPORT_COOKIE,
+  SUPPORT_DEVICE_COOKIE,
+  SUPPORT_DEVICE_MAX_AGE,
   supportCookieOptions,
   supportCookieValue,
+  supportDeviceCookieValue,
   SupportError,
 } from "@/lib/support";
 import { generateTotpSecret, otpauthUrl, verifyTotpCode } from "@/lib/totp";
 import {
   registerTelegramBotProfile,
+  sendTelegramMessage,
   telegramBotUsername,
   telegramConfigured,
   telegramLinkUrl,
@@ -27,7 +31,9 @@ export const dynamic = "force-dynamic";
 
 /**
  * Support agent auth for /ds-support.
- * POST   {identifier, password, code?}  login (Support ID or email)
+ * POST   {identifier, password, code?}  login (Support ID or email);
+ *        linked agents on a new device get a 6-digit Telegram code
+ *        (needsCode + codeSent), then resubmit with the code
  * PATCH  {action:"change-password", currentPassword, newPassword}
  *        {action:"totp-start"} -> {secret, otpauthUrl} (not saved yet)
  *        {action:"totp-confirm", secret, code} -> saves after verify
@@ -61,11 +67,22 @@ export async function POST(req: Request) {
       blocked,
       "Too many login attempts. Please wait a few minutes and try again."
     );
+  const deviceCookie = req.headers.get("cookie")?.match(
+    new RegExp(`(?:^|;\\s*)${SUPPORT_DEVICE_COOKIE}=([^;]+)`)
+  )?.[1] ?? "";
   try {
     const agent = await loginAgent({
       identifier,
       password: String(body?.password || ""),
       code: String(body?.code || ""),
+      deviceCookie: decodeURIComponent(deviceCookie),
+      sendTelegramCode: async (chatId, code) => {
+        const sent = await sendTelegramMessage({
+          chatId,
+          text: `🟠 Digit Socialz Support\nYour sign-in code is ${code}\nIt expires in 5 minutes. If you did not try to sign in, tell admin now.`,
+        });
+        return sent.ok;
+      },
     });
     const res = NextResponse.json({ ok: true, agent: publicAgent(agent) });
     res.cookies.set(
@@ -73,12 +90,22 @@ export async function POST(req: Request) {
       await supportCookieValue(agent),
       supportCookieOptions(req)
     );
+    // Trusted device: this browser skips the Telegram code for
+    // 30 days (password still required every sign-in).
+    res.cookies.set(
+      SUPPORT_DEVICE_COOKIE,
+      await supportDeviceCookieValue(agent),
+      { ...supportCookieOptions(req), maxAge: SUPPORT_DEVICE_MAX_AGE }
+    );
     return res;
   } catch (e) {
     if (e instanceof SupportError) {
-      const needsCode = /6-digit code/.test(e.message);
       return NextResponse.json(
-        { error: e.message, ...(needsCode ? { needsCode: true } : {}) },
+        {
+          error: e.message,
+          ...(e.needsCode ? { needsCode: true } : {}),
+          ...(e.codeSent ? { codeSent: true } : {}),
+        },
         { status: e.status }
       );
     }
@@ -88,6 +115,10 @@ export async function POST(req: Request) {
 }
 
 export async function PATCH(req: Request) {
+  const blocked = enforceRateLimits([
+    { key: `support-auth-patch:ip:${clientIp(req)}`, rule: { limit: 60, windowMs: 60 * 60_000 } },
+  ]);
+  if (blocked) return rateLimitedResponse(blocked);
   const agent = await getCurrentAgent();
   if (!agent)
     return NextResponse.json({ error: "Sign in first." }, { status: 401 });
@@ -106,6 +137,11 @@ export async function PATCH(req: Request) {
         SUPPORT_COOKIE,
         await supportCookieValue(updated),
         supportCookieOptions(req)
+      );
+      res.cookies.set(
+        SUPPORT_DEVICE_COOKIE,
+        await supportDeviceCookieValue(updated),
+        { ...supportCookieOptions(req), maxAge: SUPPORT_DEVICE_MAX_AGE }
       );
       return res;
     }

@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/page-metadata";
 
 /** Track page is a client component, so its metadata lives here. */
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Track Your Order",
   description:
     "Re-open your Digit Socialz delivery with your order ID and email address. Account details are delivered instantly to your email and order page after payment.",
-  alternates: { canonical: "/track" },
-};
+  path: "/track",
+});
 
 export default function TrackLayout({
   children,

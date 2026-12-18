@@ -31,12 +31,12 @@
   color-scheme: light;
   --c-base: 250 246 240; --c-surface: 255 255 255; --c-raised: 243 237 230;
   --c-line: 231 221 211; --c-line-strong: 211 196 183;
-  --c-text: 28 20 16; --c-muted: 101 86 76; --c-faint: 122 105 94;
+  --c-text: 28 20 16; --c-muted: 101 86 76; --c-faint: 111 93 80;
   --c-accent: 194 65 12; --c-accent-strong: 154 52 18; --c-on-accent: 255 255 255;
   --c-success: 4 120 87; --c-on-success: 255 255 255; --c-error: 185 28 28; --c-pending: 180 83 9;
   --c-tile: 238 231 222; --c-inverse: 28 20 16; --c-on-inverse: 247 242 238; --c-overlay: 28 20 16;
   --bg: #faf6f0; --surface: #ffffff; --raised: #f3ede6; --line: #e7ddd3; --line-strong: #d3c4b7;
-  --text: #1c1410; --muted: #65564c; --faint: #7a695e; --accent: #c2410c; --accent-strong: #9a3412;
+  --text: #1c1410; --muted: #65564c; --faint: #6f5d50; --accent: #c2410c; --accent-strong: #9a3412;
   --on-accent: #ffffff; --success: #047857; --error: #b91c1c; --pending: #b45309;
   --hero-wash: linear-gradient(180deg, rgba(249,115,22,.14), rgba(249,115,22,0) 55%);
   --shadow-card: 0 1px 3px rgba(60,40,20,.08); --shadow-lift: 0 4px 14px rgba(60,40,20,.10); --shadow-pop: 0 8px 28px rgba(60,40,20,.14);

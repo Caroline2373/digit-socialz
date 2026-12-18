@@ -82,7 +82,7 @@ export default function CartPage() {
             <div className="flex items-center gap-1 rounded-[14px] border border-line bg-base p-1">
               <button
                 aria-label={`Decrease quantity of ${found!.product.name}`}
-                className="grid h-9 w-9 place-items-center rounded-[8px] font-bold text-cream hover:bg-raised active:scale-[.98]"
+                className="grid h-11 w-11 place-items-center rounded-[8px] font-bold text-cream hover:bg-raised active:scale-[.98]"
                 onClick={() => setQty(variantId, qty - 1)}
               >
                 −
@@ -95,7 +95,7 @@ export default function CartPage() {
               </span>
               <button
                 aria-label={`Increase quantity of ${found!.product.name}`}
-                className="grid h-9 w-9 place-items-center rounded-[8px] font-bold text-cream hover:bg-raised active:scale-[.98]"
+                className="grid h-11 w-11 place-items-center rounded-[8px] font-bold text-cream hover:bg-raised active:scale-[.98]"
                 onClick={() => setQty(variantId, qty + 1)}
               >
                 +

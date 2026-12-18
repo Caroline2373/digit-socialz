@@ -218,7 +218,15 @@ export async function GET() {
       // (wallet ledger merged in), masked phone/email in free
       // text, spaced short-line Telegram/desk cards, short refs.
       // 9 = close ticket + customer recent transactions.
-      supportVersion: 10,
+      // 11 = Phase 3: Telegram-code sign-in on new devices
+      // (trusted device 30d, no authenticator required), agent
+      // ticket scoping (own + unassigned; admin all + chats +
+      // audit), admin unlink/force-logout, Telegram update
+      // dedupe, ownership tightening, VTU atomic claim.
+      supportVersion: 11,
+      // 1 = Phase 3+4+5 (support/security simplified, UX/SEO/
+      // copy ticket-first + public data/airtime, polish).
+      phase345Version: 1,
       // 1 = Phase 1 speed (immutable asset cache, one header
       // bootstrap, parallel/server data, guest login links,
       // skeletons, 150ms fade) + Phase 2 money (demo fail-closed,

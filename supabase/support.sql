@@ -157,3 +157,25 @@ create index if not exists support_tickets_awaiting_idx
   where awaiting_agent_since is not null and status <> 'resolved';
 create index if not exists support_agents_online_idx
   on public.support_agents (active, is_online, last_assigned_at);
+
+-- ============================================================
+-- Phase 3 (added later; safe to re-run this file).
+-- session_version: admin "Force logout" bumps it, which kills
+-- every agent session + trusted-device cookie at once.
+-- support_telegram_updates: webhook dedupe — a Telegram retry
+-- of the same update_id is ignored instead of double-posting.
+-- (Telegram sign-in codes need no new columns: the code hash
+-- rides in telegram_link_code with a "login:" prefix.)
+-- ============================================================
+alter table public.support_agents
+  add column if not exists session_version integer not null default 0;
+
+create table if not exists public.support_telegram_updates (
+  update_id bigint primary key,
+  created_at timestamptz not null default now()
+);
+create index if not exists support_telegram_updates_created_idx
+  on public.support_telegram_updates (created_at desc);
+alter table public.support_telegram_updates enable row level security;
+revoke all on public.support_telegram_updates from anon, authenticated;
+grant all on public.support_telegram_updates to service_role;

@@ -25,3 +25,8 @@ TURNSTILE_SECRET_KEY=
 # TELEGRAM_BOT_TOKEN=   # only Telegram secret needed; then tap Connect in admin
 # TELEGRAM_BOT_USERNAME=   # optional override (default digitsocialzsupport_bot)
 # TELEGRAM_WEBHOOK_SECRET=   # optional override (derived from token if unset)
+
+# VTYIELD_API_KEY=
+# ADMIN_ALERT_EMAIL=
+# ADMIN_TOTP_SECRET=
+# ADMIN_TOTP_RECOVERY_HASHES=

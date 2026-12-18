@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/page-metadata";
 import Link from "next/link";
 import LegalPage, { LegalList, LegalSection } from "@/components/LegalPage";
 import { WHATSAPP_DISPLAY, whatsappLink } from "@/lib/data";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Refund & Warranty Policy",
   description:
-    "Every Digit Socialz product includes a replacement warranty. See what is covered, how to claim a free replacement on WhatsApp, and when a refund applies.",
-  alternates: { canonical: "/refund-policy" },
-};
+    "Every Digit Socialz product includes a replacement warranty. See what is covered, how to claim a free replacement with a support ticket, and when a refund applies.",
+  path: "/refund-policy",
+});
 
 export default function RefundPolicyPage() {
   return (

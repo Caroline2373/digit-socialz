@@ -3,7 +3,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { formatKobo, formatNgn } from "@/lib/data";
 import BalanceCountUp from "./BalanceCountUp";
-import BottomSheet from "./BottomSheet";
+import dynamic from "next/dynamic";
+
+// Lazy sheet: only downloaded when first opened.
+const BottomSheet = dynamic(() => import("./BottomSheet"), { ssr: false });
 import AsyncButton from "./AsyncButton";
 import { fetchWithTimeout } from "./fetchWithTimeout";
 import { useToast } from "./Toast";

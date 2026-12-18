@@ -47,7 +47,7 @@ export async function POST(req: Request) {
   if (blocked)
     return rateLimitedResponse(
       blocked,
-      "Too many tickets in a short time. Please wait, or message us on WhatsApp."
+      "Too many tickets in a short time. Please wait a few minutes and try again."
     );
 
   if (turnstileConfigured()) {
@@ -111,8 +111,10 @@ export async function POST(req: Request) {
     return NextResponse.json({
       ok: true,
       ref: ticket.ref,
-      // Demo only: no mailbox exists locally, so hand the thread
-      // link straight back for smoke-testing. Never in production.
+      // Signed thread path so the success CTA works for guests
+      // too (the account page would bounce them to sign-in).
+      // The same link is emailed; it opens only this ticket.
+      ticketPath: new URL(url).pathname + new URL(url).search,
       ...(supportDemoMode() ? { ticketUrl: url } : {}),
     });
   } catch (e) {
@@ -120,7 +122,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: e.message }, { status: e.status });
     console.error("[support] ticket create failed:", e instanceof Error ? e.message : e);
     return NextResponse.json(
-      { error: "Could not create your ticket. Please try WhatsApp support." },
+      { error: "Could not create your ticket. Please try again in a moment." },
       { status: 500 }
     );
   }

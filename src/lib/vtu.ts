@@ -44,7 +44,7 @@ export { InsufficientBalanceError };
 export type VtuService = "data" | "airtime" | "electricity" | "cable" | "exam";
 export interface VtuPlan { id:string; service:VtuService; provider:string; providerLabel:string; name:string; providerCode:string; costKobo:number; priceKobo:number; active:boolean; sortOrder:number }
 export interface VtuSettings { data:boolean; airtime:boolean; electricity:boolean; cable:boolean; exam:boolean; airtimeMarkupPercent:number; electricityFeeKobo:number; billsReviewed?:boolean }
-export interface VtuTxn { id:string; reference:string; userId:string; email:string; service:string; provider:string; planId:string|null; planName:string; recipient:string; amountKobo:number; costKobo:number; status:string; providerReference:string|null; delivery:string|null; message:string|null; createdAt:string }
+export interface VtuTxn { id:string; reference:string; userId:string; email:string; service:string; provider:string; planId:string|null; planName:string; recipient:string; amountKobo:number; costKobo:number; status:string; providerReference:string|null; delivery:string|null; message:string|null; createdAt:string; updatedAt?:string }
 /* Electricity/cable/exam OFF by owner decision 2026-12-17 (untested).
    Stored settings from before that decision still say electricity/
    cable true, so until admin explicitly saves settings again
@@ -99,7 +99,7 @@ const g = globalThis as any;
 const demo = (g.__vtuDb ??= { plans: DEFAULT_PLANS.map(p=>({...p})), settings:{...DEFAULT_SETTINGS}, txns:[] as VtuTxn[] });
 const isSetupErr = (e:any)=> /vtu_|relation .* does not exist|could not find/i.test(String(e?.message??e));
 const planRow=(r:any):VtuPlan=>({id:r.id,service:r.service,provider:r.provider,providerLabel:r.provider_label,name:r.name,providerCode:r.provider_code??"",costKobo:Number(r.cost_kobo),priceKobo:Number(r.price_kobo),active:r.active!==false,sortOrder:Number(r.sort_order??0)});
-const txnRow=(r:any):VtuTxn=>({id:String(r.id),reference:r.reference,userId:String(r.user_id),email:r.email,service:r.service,provider:r.provider,planId:r.plan_id??null,planName:r.plan_name,recipient:r.recipient,amountKobo:Number(r.amount_kobo),costKobo:Number(r.cost_kobo??0),status:r.status,providerReference:r.provider_reference??null,delivery:r.delivery??null,message:r.message??null,createdAt:r.created_at});
+const txnRow=(r:any):VtuTxn=>({id:String(r.id),reference:r.reference,userId:String(r.user_id),email:r.email,service:r.service,provider:r.provider,planId:r.plan_id??null,planName:r.plan_name,recipient:r.recipient,amountKobo:Number(r.amount_kobo),costKobo:Number(r.cost_kobo??0),status:r.status,providerReference:r.provider_reference??null,delivery:r.delivery??null,message:r.message??null,createdAt:r.created_at,updatedAt:r.updated_at??r.created_at});
 
 export async function getVtuCatalog():Promise<{plans:VtuPlan[];settings:VtuSettings;setupPending:boolean}>{
  if(!isSupabaseConfigured()) return {plans:demo.plans,settings:demo.settings,setupPending:false};
@@ -120,6 +120,7 @@ async function findTxn(reference:string):Promise<VtuTxn|null>{
  return rows[0]?txnRow(rows[0]):null;
 }
 async function saveTxn(t:VtuTxn):Promise<VtuTxn>{
+ t.updatedAt=new Date().toISOString();
  if(!isSupabaseConfigured()){ const i=demo.txns.findIndex((x:VtuTxn)=>x.reference===t.reference); if(i>=0)demo.txns[i]=t; else demo.txns.unshift(t); return t; }
  const row={reference:t.reference,user_id:t.userId,email:t.email,service:t.service,provider:t.provider,plan_id:t.planId,plan_name:t.planName,recipient:t.recipient,amount_kobo:t.amountKobo,cost_kobo:t.costKobo,status:t.status,provider_reference:t.providerReference,delivery:t.delivery,message:t.message,updated_at:new Date().toISOString()};
  const rows=await sbUpsert("vtu_transactions",[row],"reference"); return txnRow(rows[0]);
@@ -303,18 +304,28 @@ export const VTU_NOT_FOUND_GRACE_MS = 10 * 60_000;
 export interface VtuResolution { transaction:VtuTxn; action:"successful"|"refunded"|"still_pending"|"already_resolved";
   providerStatus:string; providerMessage:string }
 const requeryAttempts:Map<string,number>=(g.__vtuRequeryAttempts??=new Map());
+export const VTU_CLAIM_WINDOW_MS = 90_000;
 async function claimTxn(t:VtuTxn):Promise<VtuTxn|null>{
- /* Atomically move pending_review/stale-pending -> pending so two
-    requeries (admin + customer refresh) cannot both refund. The
-    wallet refund reference is idempotent as a second guard. */
+ /* Atomic compare-and-swap claim: the update only lands if
+    updated_at still equals the value we read, so of two racing
+    requeries (admin + customer refresh + background poll)
+    exactly one wins and the other sees zero rows. The old
+    pending->pending update matched for BOTH racers. A fresh
+    updated_at on a pending row also marks a claim in progress
+    (see resolvePendingVtu), and the wallet refund reference
+    stays idempotent as a second guard. No schema change. */
+ const now=new Date().toISOString();
  if(!isSupabaseConfigured()){
    const cur=demo.txns.find((x:VtuTxn)=>x.reference===t.reference);
    if(!cur||(cur.status!=="pending_review"&&cur.status!=="pending")) return null;
-   cur.status="pending"; return cur;
+   if(cur.status==="pending"&&cur.updatedAt&&Date.now()-new Date(cur.updatedAt).getTime()<VTU_CLAIM_WINDOW_MS
+      &&Date.now()-new Date(cur.createdAt).getTime()>=VTU_REQUERY_AFTER_MS) return null;
+   cur.status="pending"; cur.updatedAt=now; return cur;
  }
- const rows=await sbUpdate("vtu_transactions",
-   {reference:`eq.${t.reference}`,status:`in.(pending_review,pending)`},
-   {status:"pending",updated_at:new Date().toISOString()});
+ const query:any={reference:`eq.${t.reference}`,status:`in.(pending_review,pending)`};
+ if(t.updatedAt) query.updated_at=`eq.${t.updatedAt}`;
+ const rows=await sbUpdate("vtu_transactions",query,
+   {status:"pending",updated_at:now});
  return rows[0]?txnRow(rows[0]):null;
 }
 export async function resolvePendingVtu(reference:string,opts:{ownerId?:string}={}):Promise<VtuResolution>{
@@ -324,6 +335,10 @@ export async function resolvePendingVtu(reference:string,opts:{ownerId?:string}=
    return {transaction:found,action:"already_resolved",providerStatus:"",providerMessage:found.message??""};
  if(found.status==="pending"&&Date.now()-new Date(found.createdAt).getTime()<VTU_REQUERY_AFTER_MS)
    return {transaction:found,action:"still_pending",providerStatus:"",providerMessage:"Purchase still in progress"};
+ /* Fresh updated_at on an old pending row = another requery
+    claimed it moments ago; let that one finish. */
+ if(found.status==="pending"&&found.updatedAt&&Date.now()-new Date(found.updatedAt).getTime()<VTU_CLAIM_WINDOW_MS)
+   return {transaction:found,action:"still_pending",providerStatus:"",providerMessage:"Status check already in progress"};
  const claimed=await claimTxn(found);
  if(!claimed){ const cur=await findTxn(reference)??found;
    return {transaction:cur,action:"already_resolved",providerStatus:"",providerMessage:cur.message??""}; }

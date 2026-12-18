@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { pageMetadata } from "@/lib/page-metadata";
 import AuthForm from "@/components/AuthForm";
 import {
   getCurrentCustomer,
@@ -8,12 +9,12 @@ import {
 } from "@/lib/customer-auth";
 
 export const dynamic = "force-dynamic";
-export const metadata = {
+export const metadata = pageMetadata({
   title: "Log In",
   description:
     "Log in to Digit Socialz to browse premium accounts, see prices and stock, check out securely and re-open your delivered logins in My purchases.",
-  alternates: { canonical: "/login" },
-};
+  path: "/login",
+});
 
 export default async function LoginPage({
   searchParams,

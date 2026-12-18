@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/page-metadata";
 import Link from "next/link";
 import LegalPage, { LegalList, LegalSection } from "@/components/LegalPage";
 import { WHATSAPP_DISPLAY, whatsappLink } from "@/lib/data";
@@ -7,12 +8,12 @@ import SupportContactForm from "@/components/SupportContactForm";
 import { getCurrentCustomer } from "@/lib/customer-auth";
 import { turnstileConfigured, turnstileSiteKey } from "@/lib/turnstile";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Contact & Support",
   description:
-    "Contact Digit Socialz support on WhatsApp (0901 702 0999), track your order, or find answers about instant delivery, Paystack payment and warranty.",
-  alternates: { canonical: "/contact" },
-};
+    "Raise a Digit Socialz support ticket and get replies in your account and by email, track your order, or find answers about instant delivery, Paystack payment and warranty. WhatsApp is a backup.",
+  path: "/contact",
+});
 
 export default async function ContactPage() {
   const customer = await getCurrentCustomer().catch(() => null);
@@ -20,7 +21,7 @@ export default async function ContactPage() {
     <LegalPage
       eyebrow="Company"
       title="Contact & support"
-      intro="Send a support ticket below, or reach Digit Socialz on WhatsApp. Whether you have a question before buying, need a replacement under warranty, or paid and cannot find your delivery, message us with your order ID and we will help."
+      intro="Send a support ticket below — that is the fastest way to reach us, and replies land in your account and your email. Whether you have a question before buying, need a replacement under warranty, or paid and cannot find your delivery, include your order ID and we will help. WhatsApp is a backup."
     >
       <LegalSection heading="Send a support ticket">
         <p>

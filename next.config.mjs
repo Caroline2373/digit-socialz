@@ -50,6 +50,19 @@ const nextConfig = {
         headers: securityHeaders,
       },
       {
+        // Static legal/company pages: no per-user data, so the
+        // edge may cache them briefly and revalidate in the
+        // background. (Contact excluded — it prefills signed-in
+        // customer details.) Browsers still revalidate.
+        source: "/(about|privacy|terms|refund-policy)",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400",
+          },
+        ],
+      },
+      {
         // Hashed build assets never change under the same name, so
         // they can be cached forever; a new deploy gets new hashes.
         // HTML is dynamic and already served

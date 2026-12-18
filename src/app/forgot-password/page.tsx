@@ -6,8 +6,13 @@ import AsyncButton from "@/components/AsyncButton";
 import { useToast } from "@/components/Toast";
 import { ArrowRightIcon, MailIcon } from "@/components/icons";
 import { WHATSAPP_DISPLAY, whatsappLink } from "@/lib/data";
+import { useSearchParams } from "next/navigation";
+import { Suspense } from "react";
 
-export default function ForgotPasswordPage() {
+function ForgotPasswordInner() {
+  const nextParam = useSearchParams().get("next") || "";
+  const next = nextParam.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "";
+  const loginHref = next ? `/login?next=${encodeURIComponent(next)}` : "/login";
   const toast = useToast();
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
@@ -68,7 +73,7 @@ export default function ForgotPasswordPage() {
                 ? "Demo mode has no mailer, so no email was sent. On the live site a reset link would arrive at your account email."
                 : `If an account exists for ${email.trim()}, a password reset link is on its way. Check your spam folder too — the link expires, so use it soon.`}
             </p>
-            <Link href="/login" className="btn-primary mt-6 px-6 py-3">
+            <Link href={loginHref} className="btn-primary mt-6 px-6 py-3">
               Back to log in <ArrowRightIcon className="h-4 w-4" />
             </Link>
             <p className="mt-4 text-sm text-muted">
@@ -130,7 +135,7 @@ export default function ForgotPasswordPage() {
             <p className="text-center text-sm text-muted">
               Remembered it?{" "}
               <Link
-                href="/login"
+                href={loginHref}
                 className="font-bold text-cream underline decoration-accent decoration-2 underline-offset-4 hover:text-accent"
               >
                 Log in
@@ -140,5 +145,13 @@ export default function ForgotPasswordPage() {
         )}
       </div>
     </AuthShell>
+  );
+}
+
+export default function ForgotPasswordPage() {
+  return (
+    <Suspense fallback={null}>
+      <ForgotPasswordInner />
+    </Suspense>
   );
 }

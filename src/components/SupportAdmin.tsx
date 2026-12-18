@@ -5,8 +5,10 @@ import { useCallback, useEffect, useState } from "react";
 /**
  * Admin Support section (/ds-control): create support agents
  * (Support ID + one-time temporary password shown once),
- * deactivate/reactivate, reset password, all-tickets overview,
- * assign/reassign. Setup-pending until supabase/support.sql runs.
+ * deactivate/reactivate, reset password, unlink Telegram,
+ * force logout, ALL tickets + full chats + audit log (agents
+ * only see assigned-to-them + unassigned), assign/reassign.
+ * Setup-pending until supabase/support.sql runs.
  */
 interface Agent {
   id: string;
@@ -29,6 +31,14 @@ interface Workload {
   resolvedTotal: number; resolved7d: number; repliesTotal: number;
   lastAssignedAt: string | null; offlineCount: number;
   offlineMinutesTotal: number; offlineSince: string | null;
+}
+interface AuditEntry {
+  actor: string; action: string; ticketRef: string;
+  details: string; createdAt: string;
+}
+interface ThreadMessage {
+  id: string; senderType: string; senderName: string;
+  agentId: string | null; body: string; internal: boolean; createdAt: string;
 }
 interface Ticket {
   ref: string;
@@ -63,6 +73,8 @@ export default function SupportAdmin() {
   const [agents, setAgents] = useState<Agent[]>([]);
   const [workload, setWorkload] = useState<Workload[]>([]);
   const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [audit, setAudit] = useState<AuditEntry[]>([]);
+  const [thread, setThread] = useState<{ ref: string; messages: ThreadMessage[] } | null>(null);
   const [setupPending, setSetupPending] = useState(false);
   const [loading, setLoading] = useState(true);
   const [name, setName] = useState("");
@@ -83,6 +95,7 @@ export default function SupportAdmin() {
       setAgents(data.agents ?? []);
       setWorkload(data.workload ?? []);
       setTickets(data.tickets ?? []);
+      setAudit(data.audit ?? []);
       setSetupPending(Boolean(data.setupPending));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load support.");
@@ -156,7 +169,11 @@ export default function SupportAdmin() {
       </h2>
       <p className="mt-1 text-sm leading-relaxed text-muted">
         Support agents sign in at the standalone support page with their Support
-        ID. New tickets are shared fairly: least-busy online agent first,
+        ID. Once an agent links Telegram, signing in on a new device also
+        needs a 6-digit code the bot sends them — no authenticator app.
+        You see every ticket, chat and audit entry here; agents only see
+        tickets assigned to them plus unassigned ones. New tickets are
+        shared fairly: least-busy online agent first,
         then fewest recent/total assignments, so nobody is starved or
         overloaded. Offline agents get no new tickets. No reply in 15
         minutes escalates and reassigns. They see tickets and read-only
@@ -349,6 +366,32 @@ export default function SupportAdmin() {
                 >
                   Reset password
                 </button>
+                {a.telegramLinked && (
+                  <button
+                    type="button"
+                    className="btn-ghost min-h-11 px-3 py-2 text-sm"
+                    disabled={busy}
+                    onClick={() =>
+                      void act({ action: "unlink-telegram", agentId: a.id }).then((data) => {
+                        if (data) setNotice(`${a.id} Telegram unlinked — bot access removed. They can re-link in the desk.`);
+                      })
+                    }
+                  >
+                    Unlink Telegram
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn-ghost min-h-11 px-3 py-2 text-sm"
+                  disabled={busy}
+                  onClick={() =>
+                    void act({ action: "force-logout", agentId: a.id }).then((data) => {
+                      if (data) setNotice(`${a.id} signed out everywhere — next sign-in needs password + Telegram code on a new device.`);
+                    })
+                  }
+                >
+                  Force logout
+                </button>
                 <button
                   type="button"
                   className={`btn-ghost min-h-11 px-3 py-2 text-sm ${a.active ? "text-error" : ""}`}
@@ -410,6 +453,23 @@ export default function SupportAdmin() {
                   {t.customerName} · {t.customerEmail} · {fmtDate(t.lastMessageAt)}
                 </span>
               </span>
+              <button
+                type="button"
+                className="btn-ghost min-h-11 px-3 py-2 text-sm"
+                disabled={busy}
+                onClick={async () => {
+                  try {
+                    const res = await fetch(`/api/admin/support?ticket=${encodeURIComponent(t.ref)}`);
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) throw new Error(data.error || "Could not load chat.");
+                    setThread({ ref: t.ref, messages: data.messages ?? [] });
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : "Could not load chat.");
+                  }
+                }}
+              >
+                View chat
+              </button>
               <select
                 className="input min-h-11 w-auto py-2"
                 aria-label={`Assign ${t.ref}`}
@@ -434,6 +494,53 @@ export default function SupportAdmin() {
                     </option>
                   ))}
               </select>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {thread && (
+        <div className="mt-5 min-w-0 rounded-lg border border-line bg-raised p-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <h3 className="font-extrabold text-cream">Chat · {thread.ref}</h3>
+            <button type="button" className="btn-ghost ml-auto min-h-11 px-4 py-2 text-sm" onClick={() => setThread(null)}>
+              Close chat
+            </button>
+          </div>
+          {thread.messages.length === 0 ? (
+            <p className="mt-2 text-sm text-muted">No messages yet.</p>
+          ) : (
+            <ul className="mt-3 space-y-3">
+              {thread.messages.map((m) => (
+                <li key={m.id} className="min-w-0 rounded-lg border border-line bg-surface p-3.5">
+                  <p className="text-xs font-extrabold uppercase tracking-wide text-muted">
+                    {m.internal ? "Internal note · " : ""}{m.senderName || m.senderType}
+                    {m.agentId ? ` (${m.agentId})` : ""} · {fmtDate(m.createdAt)}
+                  </p>
+                  <p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-cream">{m.body}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      <h3 className="mt-6 font-extrabold text-cream">Support audit log</h3>
+      <p className="mt-1 text-sm leading-relaxed text-muted">
+        Latest actions by every Support ID, admin and customers — sign-ins,
+        replies, assignments, linking and more.
+      </p>
+      {audit.length === 0 ? (
+        <p className="mt-2 text-sm text-muted">No audit entries yet.</p>
+      ) : (
+        <ul className="mt-3 space-y-2">
+          {audit.slice(0, 50).map((e, i) => (
+            <li key={`${e.createdAt}-${i}`} className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 rounded-lg border border-line p-3.5 text-sm">
+              <span className="font-mono font-bold text-cream">{e.actor}</span>
+              <span className="font-semibold text-cream">{e.action.replace(/_/g, " ")}</span>
+              {e.ticketRef && <span className="font-mono text-xs text-muted">{e.ticketRef}</span>}
+              {e.details && <span className="min-w-0 break-words text-muted">{e.details}</span>}
+              <span className="ml-auto text-xs text-muted">{fmtDate(e.createdAt)}</span>
             </li>
           ))}
         </ul>

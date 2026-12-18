@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   addMessage,
+  agentCanAccessTicket,
   assignTicket,
   claimTicket,
   escalateTicket,
@@ -50,6 +51,8 @@ export const dynamic = "force-dynamic";
  * product/price/stock editing. Every action is audit-logged with
  * the agent's Support ID.
  *
+ * Scoping: an agent only ever sees tickets assigned to them or
+ * unassigned (list, thread and every action); admin sees all.
  * GET  ?filter=new|open|waiting|resolved|mine|unassigned|all&search=
  * GET  ?ticket=TKT-XXXXXX   thread incl. internal notes + customer panel
  * POST {action, ...} reply | note | status | assign | escalate |
@@ -123,13 +126,18 @@ async function customerPanel(ticket: SupportTicket) {
 export async function GET(req: Request) {
   const { agent, res } = await requireAgent();
   if (!agent) return res;
+  const blocked = enforceRateLimits([
+    { key: `support-desk-get:${agent.id}:${clientIp(req)}`, rule: { limit: 600, windowMs: 60 * 60_000 } },
+  ]);
+  if (blocked) return rateLimitedResponse(blocked);
   const url = new URL(req.url);
   void sweepSupportEscalations(url.origin).catch(() => {});
   try {
     const ticketRef = url.searchParams.get("ticket");
     if (ticketRef) {
       const ticket = await getTicket(ticketRef);
-      if (!ticket) return err("Ticket not found.", 404);
+      if (!ticket || !agentCanAccessTicket(ticket, agent.id))
+        return err("Ticket not found.", 404);
       await markTicketRead(ticket.ref, "agent");
       const [messages, panel, agents] = await Promise.all([
         listMessages(ticket.ref, { includeInternal: true }),
@@ -149,10 +157,11 @@ export async function GET(req: Request) {
     const search = url.searchParams.get("search") || "";
     // One fetch, filtered + counted here so every filter tab shows
     // its count and "Needs reply" (unread/new first) is the default.
-    const [{ tickets: all, setupPending }, agents] = await Promise.all([
+    const [{ tickets: scoped, setupPending }, agents] = await Promise.all([
       listTickets({ search, limit: 200 }),
       listAgents(),
     ]);
+    const all = scoped.filter((t) => agentCanAccessTicket(t, agent.id));
     const counts = {
       attention: all.filter((t) => t.unreadForAgent && t.status !== "resolved").length,
       new: all.filter((t) => t.status === "new").length,
@@ -207,7 +216,8 @@ export async function POST(req: Request) {
     }
 
     const ticket = ref ? await getTicket(ref) : null;
-    if (!ticket) return err("Ticket not found.", 404);
+    if (!ticket || !agentCanAccessTicket(ticket, agent.id))
+      return err("Ticket not found.", 404);
 
     if (action === "reply" || action === "note") {
       const internal = action === "note";

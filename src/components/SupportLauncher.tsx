@@ -2,7 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import BottomSheet from "./BottomSheet";
+import dynamic from "next/dynamic";
+
+// Lazy sheet: only downloaded when first opened.
+const BottomSheet = dynamic(() => import("./BottomSheet"), { ssr: false });
 import { ChatIcon, ChevronRightIcon, HeadsetIcon, ReceiptIcon } from "./icons";
 import { WHATSAPP_DISPLAY, whatsappLink } from "@/lib/data";
 import { useHeaderState } from "./HeaderBootstrap";

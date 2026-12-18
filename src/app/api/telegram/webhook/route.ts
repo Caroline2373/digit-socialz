@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import {
   addMessage,
+  agentCanAccessTicket,
   assignTicket,
   claimTicket,
+  claimTelegramUpdate,
   escalateTicket,
   findAgentByTelegramChat,
   findTelegramMessage,
@@ -238,6 +240,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false }, { status: 401 });
 
   const update = await req.json().catch(() => ({}));
+  // Dedupe: a Telegram retry of the same update must never
+  // double-post an agent reply or re-run an action.
+  if (!(await claimTelegramUpdate(update?.update_id)))
+    return NextResponse.json({ ok: true, duplicate: true });
   const origin = siteOrigin(new URL(req.url).origin);
   void sweepSupportEscalations(origin).catch(() => {});
   // Keep the "/" command menu published (throttled hourly).
@@ -266,6 +272,13 @@ export async function POST(req: Request) {
       const ticket = ref ? await getTicket(ref).catch(() => null) : null;
       if (!ticket) {
         await answerTelegramCallback(String(cb.id), "Ticket not found.");
+        return NextResponse.json({ ok: true });
+      }
+      // Scoping: only own + unassigned tickets (claim included —
+      // claimTicket also refuses another agent's ticket).
+      if (!agentCanAccessTicket(ticket, agent.id)) {
+        await answerTelegramCallback(String(cb.id), `Assigned to ${ticket.assignedAgentId}.`);
+        await reply(chatId, `${ticket.ref} is assigned to ${ticket.assignedAgentId}, so it is theirs to handle.`);
         return NextResponse.json({ ok: true });
       }
       if (action === "reply") {
@@ -463,7 +476,9 @@ export async function POST(req: Request) {
       let ref: string | undefined = historyMatch[1]?.toUpperCase();
       if (!ref) ref = await fallbackTicketRef(chatId, agent.id);
       const ticket = ref ? await getTicket(ref).catch(() => null) : null;
-      if (!ticket) await reply(chatId, "No active ticket. Send /history TKT-XXXXXX or tap History under a ticket.");
+      if (ticket && !agentCanAccessTicket(ticket, agent.id))
+        await reply(chatId, `${ticket.ref} is assigned to ${ticket.assignedAgentId}, so it is theirs to handle.`);
+      else if (!ticket) await reply(chatId, "No active ticket. Send /history TKT-XXXXXX or tap History under a ticket.");
       else {
         await setActiveTicket(chatId, agent.id, ticket.ref);
         await logSupportAudit(agent.id, "lookup", ticket.ref, "recent transactions via telegram command");
@@ -477,7 +492,9 @@ export async function POST(req: Request) {
       const closingMessage = (closeMatch[2] || "").trim();
       if (!ref) ref = await fallbackTicketRef(chatId, agent.id);
       const ticket = ref ? await getTicket(ref).catch(() => null) : null;
-      if (!ticket) await reply(chatId, "No active ticket to close. Send /close TKT-XXXXXX or tap Close under a ticket.");
+      if (ticket && !agentCanAccessTicket(ticket, agent.id))
+        await reply(chatId, `${ticket.ref} is assigned to ${ticket.assignedAgentId}, so it is theirs to handle.`);
+      else if (!ticket) await reply(chatId, "No active ticket to close. Send /close TKT-XXXXXX or tap Close under a ticket.");
       else if (closingMessage && closeMatch[1]) {
         // Explicit /close TKT-XXXX <message>: confirm with buttons,
         // message is re-typed via Add closing message if wanted.
@@ -548,6 +565,8 @@ export async function POST(req: Request) {
       if (!body) {
         const target = await getTicket(ticketRef).catch(() => null);
         if (!target) await reply(chatId, `Ticket ${ticketRef} was not found.`);
+        else if (!agentCanAccessTicket(target, agent.id))
+          await reply(chatId, `${target.ref} is assigned to ${target.assignedAgentId}, so it is theirs to handle.`);
         else await promptReply(chatId, agent, target);
         return NextResponse.json({ ok: true });
       }
@@ -585,6 +604,10 @@ export async function POST(req: Request) {
     const ticket = await getTicket(ticketRef).catch(() => null);
     if (!ticket) {
       await reply(chatId, `Ticket ${ticketRef} was not found.`);
+      return NextResponse.json({ ok: true });
+    }
+    if (!agentCanAccessTicket(ticket, agent.id)) {
+      await reply(chatId, `${ticket.ref} is assigned to ${ticket.assignedAgentId}, so it is theirs to handle. Send /tickets for yours.`);
       return NextResponse.json({ ok: true });
     }
     if (ticket.status === "resolved") {

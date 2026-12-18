@@ -33,6 +33,10 @@ export async function GET(
   req: Request,
   { params }: { params: Promise<{ ref: string }> }
 ) {
+  const blocked = enforceRateLimits([
+    { key: `support-thread-get:ip:${clientIp(req)}`, rule: { limit: 120, windowMs: 60 * 60_000 } },
+  ]);
+  if (blocked) return rateLimitedResponse(blocked);
   const { ref } = await params;
   const token = new URL(req.url).searchParams.get("token");
   try {

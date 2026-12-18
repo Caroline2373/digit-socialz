@@ -233,7 +233,9 @@ function SupportLogin({ onLogin }: { onLogin: (a: Agent) => void }) {
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-muted">
           Use the Support ID and temporary password the admin gave you. You will
-          set your own password on first sign-in.
+          set your own password on first sign-in. After you link Telegram,
+          signing in on a new device also needs a 6-digit code the bot sends
+          you there.
         </p>
         <form onSubmit={submit} className="card mt-5 space-y-4 p-5">
           <div>
@@ -267,7 +269,7 @@ function SupportLogin({ onLogin }: { onLogin: (a: Agent) => void }) {
           {needsCode && (
             <div>
               <label className="mb-1.5 block text-sm font-bold text-cream" htmlFor="sup-code">
-                Authenticator code
+                Telegram code
               </label>
               <input
                 id="sup-code"
@@ -276,8 +278,12 @@ function SupportLogin({ onLogin }: { onLogin: (a: Agent) => void }) {
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
                 inputMode="numeric"
                 autoComplete="one-time-code"
-                placeholder="6-digit code"
+                placeholder="6-digit code from Telegram"
               />
+              <p className="mt-1.5 text-xs leading-relaxed text-muted">
+                Check your Telegram chat with the support bot. No code? Clear
+                this box and tap Sign in again to get a fresh one.
+              </p>
             </div>
           )}
           {error && (
@@ -1105,8 +1111,6 @@ function AgentSettings({
   setError: (s: string) => void;
   setNotice: (s: string) => void;
 }) {
-  const [secret, setSecret] = useState("");
-  const [otpauth, setOtpauth] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [tgConfigured, setTgConfigured] = useState<boolean | null>(null);
@@ -1171,7 +1175,9 @@ function AgentSettings({
         <p className="mt-1 text-sm leading-relaxed text-muted">
           Link your own Telegram and new tickets arrive there. Reply to a
           ticket message in Telegram and your answer goes straight to the
-          customer — no need to open this desk.
+          customer — no need to open this desk. Linking also protects your
+          sign-in: on a new device the bot sends you a 6-digit code to enter
+          after your password (this device then stays trusted for 30 days).
         </p>
         {tgConfigured === false && (
           <p className="mt-2 text-sm text-pending">
@@ -1246,73 +1252,16 @@ function AgentSettings({
           </div>
         ) : null}
       </div>
-      <div className="mt-4 border-t border-line pt-4">
-        <h3 className="text-sm font-extrabold text-cream">
-          Two-factor authentication {agent.totpEnabled ? "(on)" : "(off)"}
-        </h3>
-        {!agent.totpEnabled && !secret && (
-          <button
-            type="button"
-            className="btn-ghost mt-3 min-h-11 px-4 py-2"
-            disabled={busy}
-            onClick={() =>
-              run(async () => {
-                const data = await api("/api/support/auth", {
-                  method: "PATCH",
-                  body: JSON.stringify({ action: "totp-start" }),
-                });
-                setSecret(data.secret);
-                setOtpauth(data.otpauthUrl);
-              })
-            }
-          >
-            Set up authenticator
-          </button>
-        )}
-        {!agent.totpEnabled && secret && (
-          <div className="mt-3 space-y-3 text-sm leading-relaxed text-muted">
-            <p>
-              Add this secret to your authenticator app (time-based), or{" "}
-              <a href={otpauth} className="font-bold text-accent underline">
-                tap here on this phone
-              </a>
-              . Never share it.
-            </p>
-            <p className="break-all rounded-lg border border-line bg-raised p-3 font-mono font-bold text-cream">
-              {secret.replace(/(.{4})/g, "$1 ").trim()}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <input
-                className="input w-40"
-                value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                inputMode="numeric"
-                placeholder="6-digit code"
-                aria-label="Authenticator code"
-              />
-              <button
-                type="button"
-                className="btn-primary min-h-11 px-5 py-2"
-                disabled={busy || code.length !== 6}
-                onClick={() =>
-                  run(async () => {
-                    const data = await api("/api/support/auth", {
-                      method: "PATCH",
-                      body: JSON.stringify({ action: "totp-confirm", secret, code }),
-                    });
-                    setAgent(data.agent);
-                    setSecret("");
-                    setCode("");
-                    setNotice("Two-factor is on. You will need a code at next sign-in.");
-                  })
-                }
-              >
-                Confirm and turn on
-              </button>
-            </div>
-          </div>
-        )}
-        {agent.totpEnabled && (
+      {agent.totpEnabled && (
+        <div className="mt-4 border-t border-line pt-4">
+          <h3 className="text-sm font-extrabold text-cream">
+            Authenticator app (legacy, on)
+          </h3>
+          <p className="mt-1 text-sm leading-relaxed text-muted">
+            You do not need an authenticator app — your linked Telegram
+            sign-in code replaces it. Turn it off here if you no longer
+            want it.
+          </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <input
               className="input w-40"
@@ -1334,15 +1283,15 @@ function AgentSettings({
                   });
                   setAgent(data.agent);
                   setCode("");
-                  setNotice("Two-factor turned off.");
+                  setNotice("Authenticator turned off. Telegram sign-in code still protects new devices.");
                 })
               }
             >
-              Turn off two-factor
+              Turn off authenticator
             </button>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </section>
   );
 }

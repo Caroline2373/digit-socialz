@@ -1,18 +1,18 @@
 import { Suspense } from "react";
+import { pageMetadata } from "@/lib/page-metadata";
 import { listProducts, stockByVariant } from "@/lib/store";
 import { requireCustomer } from "@/lib/customer-auth";
 import ShopClient from "@/components/ShopClient";
 import { publicProduct } from "@/lib/data";
 
 export const dynamic = "force-dynamic"; // admin edits must show immediately
-export const metadata = {
+export const metadata = pageMetadata({
   title: "The Shelf — Accounts in Naira",
   description:
     "Browse premium AI tools, CapCut Pro, design and streaming accounts at naira prices. Members see live prices and stock, pay with Paystack and get instant delivery.",
-  alternates: { canonical: "/shop" },
-  // Sign-in wall: nothing here is crawlable, so keep it out of the index.
-  robots: { index: false, follow: true },
-};
+  path: "/shop",
+  index: false,
+});
 
 export default async function ShopPage() {
   // Start catalogue + stock immediately, in parallel with the

@@ -37,18 +37,24 @@ export default function LegalPage({
             Still have a question?
           </p>
           <p className="mt-1 text-sm leading-relaxed text-muted">
-            Message us on WhatsApp ({WHATSAPP_DISPLAY}) with your order ID and
-            we will help.
+            Raise a support ticket with your order ID and we will reply in
+            your account and by email. WhatsApp ({WHATSAPP_DISPLAY}) is a
+            backup.
           </p>
         </div>
-        <a
-          href={whatsappLink("Hi Digit Socialz! I have a question.")}
-          target="_blank"
-          rel="noreferrer"
-          className="btn-primary shrink-0 px-5 py-3"
-        >
-          <ChatIcon className="h-4 w-4" /> Chat on WhatsApp
-        </a>
+        <div className="flex shrink-0 flex-wrap gap-2.5">
+          <Link href="/contact" className="btn-primary px-5 py-3">
+            Raise a support ticket
+          </Link>
+          <a
+            href={whatsappLink("Hi Digit Socialz! I have a question.")}
+            target="_blank"
+            rel="noreferrer"
+            className="btn-ghost px-5 py-3"
+          >
+            <ChatIcon className="h-4 w-4" /> WhatsApp
+          </a>
+        </div>
       </div>
 
       <nav

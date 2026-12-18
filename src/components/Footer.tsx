@@ -4,7 +4,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SITE_NAME, WHATSAPP_DISPLAY, whatsappLink } from "@/lib/data";
 import { BoltIcon, ShieldIcon } from "./icons";
-import SupportLauncher from "./SupportLauncher";
+import dynamic from "next/dynamic";
+
+// Lazy: the support float + sheet load after first paint,
+// never blocking the page (it is a floating button only).
+const SupportLauncher = dynamic(() => import("./SupportLauncher"), {
+  ssr: false,
+});
 import { useHeaderState } from "./HeaderBootstrap";
 import { LogoLockup } from "./LogoMark";
 
@@ -29,8 +35,9 @@ export default function Footer() {
     (r) => pathname === r || pathname.startsWith(`${r}/`),
   );
   const head = "font-display text-sm font-bold tracking-tight text-cream";
-  const list = "mt-3.5 space-y-2.5 text-sm text-muted";
-  const link = "transition-colors duration-150 hover:text-accent";
+  const list = "mt-2 space-y-0.5 text-sm text-muted";
+  const link =
+    "inline-flex min-h-11 items-center transition-colors duration-150 hover:text-accent";
   const badge =
     "inline-flex items-center gap-1 rounded-full border border-line bg-raised px-2.5 py-1 text-[11px] font-bold text-muted";
 
@@ -42,7 +49,7 @@ export default function Footer() {
             <LogoLockup markClassName="h-9 w-12" textClassName="text-[24px]" />
           </p>
           <p className="mt-3.5 max-w-xs text-sm leading-relaxed text-muted">
-            A shelf for AI, editing, design and streaming accounts. Pay
+            A shelf for AI, editing, design and streaming accounts, plus data and airtime. Pay
             in naira; your login is delivered automatically and kept in your
             account.
           </p>
@@ -84,6 +91,11 @@ export default function Footer() {
             <li>
               <Link href={shopHref("/shop?cat=Streaming")} className={link}>
                 Streaming
+              </Link>
+            </li>
+            <li>
+              <Link href={shopHref("/services")} className={link}>
+                Data &amp; airtime
               </Link>
             </li>
           </ul>
@@ -174,9 +186,9 @@ export default function Footer() {
                 WhatsApp: {WHATSAPP_DISPLAY}
               </a>
             </li>
-            <li>Delivery by email + order page</li>
-            <li>Replacement warranty included</li>
-            <li>Secure payment via Paystack</li>
+            <li className="flex min-h-11 items-center">Delivery by email + order page</li>
+            <li className="flex min-h-11 items-center">Replacement warranty included</li>
+            <li className="flex min-h-11 items-center">Secure payment via Paystack</li>
           </ul>
         </div>
       </div>

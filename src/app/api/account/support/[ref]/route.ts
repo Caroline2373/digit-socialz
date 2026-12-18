@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getCurrentCustomer } from "@/lib/customer-auth";
 import {
-  addMessage, getTicket, listMessages, logSupportAudit, markTicketRead, SupportError,
+  addMessage, getTicket, listMessages, logSupportAudit, markTicketRead,
+  SupportError, ticketBelongsToCustomer,
 } from "@/lib/support";
 import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
 import { notifyTelegramTicket } from "@/lib/telegram";
@@ -9,8 +10,9 @@ import { notifyTelegramTicket } from "@/lib/telegram";
 export const dynamic = "force-dynamic";
 
 /**
- * Signed-in customer's own ticket thread. Ownership = account id
- * on the ticket OR ticket email matching the account email.
+ * Signed-in customer's own ticket thread. Ownership: a ticket
+ * pinned to an account belongs to that account only; email
+ * matching is for guest tickets (user_id null) only.
  * Internal notes are never returned.
  */
 async function ownTicket(ref: string) {
@@ -18,9 +20,7 @@ async function ownTicket(ref: string) {
   if (!customer) return { customer: null, ticket: null };
   const ticket = await getTicket(ref).catch(() => null);
   if (!ticket) return { customer, ticket: null };
-  const owns =
-    ticket.userId === customer.id ||
-    ticket.customerEmail.toLowerCase() === customer.email.toLowerCase();
+  const owns = ticketBelongsToCustomer(ticket, customer);
   return { customer, ticket: owns ? ticket : null };
 }
 
