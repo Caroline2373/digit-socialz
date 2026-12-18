@@ -4,9 +4,12 @@ import {
 } from "@/lib/supabase";
 import { turnstileConfigured } from "@/lib/turnstile";
 import { isTotpConfigured } from "@/lib/totp";
-import { clubkonnectConfigured, vtyieldConfigured } from "@/lib/vtu";
+import { clubkonnectConfigured, vtuMockMode, vtyieldConfigured } from "@/lib/vtu";
 import { supportReady } from "@/lib/support";
-import { telegramConfigured } from "@/lib/telegram";
+import { telegramConfigured, telegramMockMode } from "@/lib/telegram";
+import { allowDemoMode, demoModeBlocked } from "@/lib/demo-guard";
+import { isDemoPayments } from "@/lib/payments";
+import { listProducts } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
@@ -74,24 +77,36 @@ export async function GET() {
   // Wallet probe: proves supabase/wallet.sql ran. A setup error means
   // "migration pending" (walletReady false), anything else is a real
   // Supabase problem already reported via supabaseOk above.
+  // Remaining probes in parallel (was four sequential round trips):
+  // wallet schema, VTU schema, support schema, product counts.
   let walletReady: boolean | null = null;
-  if (supabaseConfigured && supabaseOk) {
-    try {
-      await sbSelect("wallets", { select: "user_id", limit: "1" });
-      walletReady = true;
-    } catch {
-      walletReady = false;
-    }
-  }
-
   let vtuReady: boolean | null = null;
+  let supportReadyValue: boolean | null = null;
+  let productCounts: { total: number; active: number } | null = null;
   if (supabaseConfigured && supabaseOk) {
-    try { await sbSelect("vtu_plans", { select: "id", limit: "1" }); vtuReady = true; }
-    catch { vtuReady = false; }
+    const probe = async (table: string) => {
+      try { await sbSelect(table, { select: "*", limit: "1" }); return true; }
+      catch { return false; }
+    };
+    [walletReady, vtuReady, supportReadyValue, productCounts] =
+      await Promise.all([
+        probe("wallets"),
+        probe("vtu_plans"),
+        supportReady(),
+        listProducts({ includeInactive: true })
+          .then((ps) => ({
+            total: ps.length,
+            active: ps.filter((x) => x.active).length,
+          }))
+          .catch(() => null),
+      ]);
+  } else if (!supabaseConfigured) {
+    // Demo catalogue counts (local/demo only; production without
+    // Supabase fails closed in middleware but health still reports).
+    productCounts = await listProducts({ includeInactive: true })
+      .then((ps) => ({ total: ps.length, active: ps.filter((x) => x.active).length }))
+      .catch(() => null);
   }
-  // Support probe: proves supabase/support.sql ran (agents/tickets).
-  const supportReadyValue =
-    supabaseConfigured && supabaseOk ? await supportReady() : null;
   const emailProvider = cleanEnv(process.env.BREVO_API_KEY)
     ? "brevo"
     : cleanEnv(process.env.RESEND_API_KEY)
@@ -148,6 +163,24 @@ export async function GET() {
       ...(supabaseError ? { supabaseError } : {}),
       paystackConfigured: Boolean(cleanEnv(process.env.PAYSTACK_SECRET_KEY)),
       paystackPublicConfigured: Boolean(cleanEnv(process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY)),
+      // Mode only, never the key: live/test from the secret prefix,
+      // demo when auto-approve would run, not_configured when
+      // production fail-closed blocks payments.
+      paystackMode: (() => {
+        const key = cleanEnv(process.env.PAYSTACK_SECRET_KEY);
+        if (key.startsWith("sk_live_")) return "live";
+        if (key.startsWith("sk_test_")) return "test";
+        if (key) return "configured";
+        return isDemoPayments() ? "demo" : "not_configured";
+      })(),
+      // Demo/mock posture (Phase 2): demoMode = something would
+      // simulate right now; allowDemoMode/demoBlocked explain why.
+      demoMode:
+        !supabaseConfigured || isDemoPayments() || vtuMockMode() || telegramMockMode(),
+      allowDemoMode: allowDemoMode(),
+      demoBlocked: demoModeBlocked(),
+      mock: { vtu: vtuMockMode(), telegram: telegramMockMode() },
+      productCounts,
       emailConfigured: emailProvider !== "none",
       emailProvider,
       emailFromSet: Boolean(cleanEnv(process.env.EMAIL_FROM)),
@@ -186,6 +219,12 @@ export async function GET() {
       // text, spaced short-line Telegram/desk cards, short refs.
       // 9 = close ticket + customer recent transactions.
       supportVersion: 10,
+      // 1 = Phase 1 speed (immutable asset cache, one header
+      // bootstrap, parallel/server data, guest login links,
+      // skeletons, 150ms fade) + Phase 2 money (demo fail-closed,
+      // paid-unfulfilled wallet refund + alerts, order idempotency,
+      // crypto order codes, order-page rate limit, fetch timeouts).
+      speedMoneyVersion: 1,
     },
     { headers: { "Cache-Control": "no-store" } }
   );

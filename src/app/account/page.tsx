@@ -50,7 +50,7 @@ export default async function AccountPage() {
   const ownerId = walletOwnerId(customer);
   // Orders + wallet summary in parallel (was sequential round trips).
   // Each fails independently: wallet trouble never blocks purchases.
-  const [ordersResult, wallet] = await Promise.all([
+  const [ordersResult, wallet, support] = await Promise.all([
     // Account-id orders + legacy guest orders for this email only.
     listOrdersForCustomer({ id: ownerId, email: customer.email })
       .then((orders) => ({ orders, loadError: false }))
@@ -68,9 +68,11 @@ export default async function AccountPage() {
       );
       return null;
     }),
+    // Support tickets in the same parallel batch (was a third,
+    // sequential round trip after orders + wallet).
+    listTicketsForCustomer(customer).catch(() => ({ tickets: [], setupPending: true })),
   ]);
   const { orders, loadError } = ordersResult;
-  const support = await listTicketsForCustomer(customer).catch(() => ({ tickets: [], setupPending: true }));
   const unreadSupport = support.tickets.filter((t) => t.unreadForCustomer).length;
 
   const delivered = orders.filter((o) => o.status === "delivered");

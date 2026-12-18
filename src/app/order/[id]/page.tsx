@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { headers } from "next/headers";
+import { enforceRateLimits } from "@/lib/rate-limit";
 import { deliveriesForOrder, findVariants, getOrder } from "@/lib/store";
 import { WHATSAPP_DISPLAY, formatNgn, whatsappLink } from "@/lib/data";
 import { verifyAndFulfill } from "@/lib/payments";
@@ -28,7 +30,21 @@ export default async function OrderPage({
 }) {
   const { id } = await params;
   const { email, verify } = await searchParams;
-  let order = await getOrder(id);
+  // Rate limit (per-isolate): this page shows delivered credentials
+  // to anyone with order ID + email, so guessing must be slowed
+  // down like /api/track. Generous for real buyers refreshing,
+  // tight per order+IP. Blocked = generic page, no credentials.
+  const h = await headers();
+  const ip =
+    h.get("cf-connecting-ip") ||
+    (h.get("x-forwarded-for") || "").split(",")[0].trim() ||
+    "unknown";
+  const orderKey = id.trim().toUpperCase().slice(0, 64);
+  const blocked = enforceRateLimits([
+    { key: `order-page:ip:${ip}`, rule: { limit: 120, windowMs: 15 * 60_000 } },
+    { key: `order-page:order-ip:${orderKey}:${ip}`, rule: { limit: 30, windowMs: 15 * 60_000 } },
+  ]);
+  let order = blocked ? undefined : await getOrder(id);
   const authorized =
     !!order && !!email && order.email === email.trim().toLowerCase();
 
@@ -105,7 +121,7 @@ export default async function OrderPage({
           )}
         </span>
         <h1 className="mt-5 text-[28px] font-extrabold leading-tight tracking-tight text-cream sm:text-3xl">
-          {delivered ? "Payment successful — delivered" : "Order received"}
+          {delivered ? "Payment successful — delivered" : order.status === "refunded" ? "Refunded to your wallet" : "Order received"}
         </h1>
         <p className="mt-2.5 text-sm text-muted">
           Order{" "}
@@ -167,8 +183,11 @@ export default async function OrderPage({
       {!delivered && (
         <div className="card mt-4 p-6 text-center">
           <p className="text-sm leading-relaxed text-muted">
-            We are waiting for payment confirmation. If you have already paid,
-            refresh in a minute or check the tracking page.
+            {order.status === "refunded"
+              ? "We could not complete delivery for this order, so the full amount was credited back to your Digit Socialz wallet automatically. You can use it right away, or message support on WhatsApp for help."
+              : order.status === "failed"
+                ? "This order did not complete and nothing was delivered. If money left your wallet or bank, message support on WhatsApp with your order ID."
+                : "We are waiting for payment confirmation. If you have already paid, refresh in a minute or check the tracking page."}
           </p>
           <Link href="/track" className="btn-ghost mt-4">
             Track order

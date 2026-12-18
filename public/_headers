@@ -1,0 +1,10 @@
+# Cloudflare Workers static-assets headers.
+# OpenNext serves /_next/static/* straight from the assets binding,
+# bypassing the Next.js headers() config in next.config.mjs — live
+# checks showed "Cache-Control: public, max-age=0, must-revalidate"
+# on hashed chunks, so every visit revalidated every JS/CSS/font.
+# Hashed build assets never change under the same name (a new deploy
+# gets new hashes), so they are safe to cache for a year, immutable.
+# HTML/API responses are NOT matched here and stay private/no-store.
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable

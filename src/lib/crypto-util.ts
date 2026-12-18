@@ -18,6 +18,12 @@ export function randomHex(bytes: number): string {
   return toHex(arr);
 }
 
+/** SHA-256 hex digest (idempotency-reference derivation). */
+export async function sha256Hex(message: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", enc.encode(message));
+  return toHex(digest);
+}
+
 export async function hmacHex(
   algorithm: "SHA-256" | "SHA-512",
   key: string,

@@ -1,3 +1,4 @@
+import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { WHATSAPP_DISPLAY, publicProduct, whatsappLink } from "@/lib/data";
@@ -16,13 +17,16 @@ import {
 
 export const dynamic = "force-dynamic";
 
+// One product fetch per request, shared by generateMetadata + page.
+const loadProduct = cache((slug: string) => getProduct(slug));
+
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const product = await getProduct(slug).catch(() => undefined);
+  const product = await loadProduct(slug).catch(() => undefined);
   if (!product)
     return { title: "Product", robots: { index: false, follow: true } };
   const description = `${product.tagline} Instant delivery to your email and order page after secure Paystack payment, with replacement warranty. Sign in to see prices and buy.`;
@@ -42,14 +46,19 @@ export default async function ProductPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
+  // Product + stock + catalogue start immediately, in parallel with
+  // the sign-in check (was auth -> product -> stock/catalogue).
+  const dataPromise = Promise.all([
+    loadProduct(slug), stockByVariant(), listProducts(),
+  ]);
+  dataPromise.catch(() => {}); // guest redirect must not leak a rejection
   await requireCustomer(`/product/${slug}`); // sign-in wall
-  const found = await getProduct(slug); // inactive products 404
-  if (!found) notFound();
+  const [found, stockMap, all] = await dataPromise;
+  if (!found) notFound(); // inactive products 404
   const product = {
     ...publicProduct(found),
     variants: found.variants.filter((v) => v.active),
   };
-  const [stockMap, all] = await Promise.all([stockByVariant(), listProducts()]);
   const stock = Object.fromEntries(
     product.variants.map((v) => [v.id, stockMap[v.id] ?? 0]),
   );

@@ -1,6 +1,7 @@
 import { randomHex } from "./crypto-util";
+import { allowDemoMode } from "./demo-guard";
 import { cleanEnv, isSupabaseConfigured, sbInsert, sbSelect, sbUpdate, sbUpsert } from "./supabase";
-import { creditWallet, debitWallet, InsufficientBalanceError, walletOwnerId } from "./wallet";
+import { creditWallet, debitWallet, getWallet, InsufficientBalanceError, walletOwnerId } from "./wallet";
 export { InsufficientBalanceError };
 
 /**
@@ -89,7 +90,7 @@ export const clubkonnectConfigured = () => Boolean(cleanEnv(process.env.CLUBKONN
 export const VTYIELD_PREFIX = "vtyield:";
 export const vtyieldConfigured = () => Boolean(cleanEnv(process.env.VTYIELD_API_KEY));
 export const isVtyieldPlan = (plan:VtuPlan|null) => !!plan && plan.service==="data" && plan.provider==="mtn" && plan.providerCode.startsWith(VTYIELD_PREFIX);
-export const vtuMockMode = () => cleanEnv(process.env.CLUBKONNECT_MOCK)==="true" || (!isSupabaseConfigured() && !clubkonnectConfigured());
+export const vtuMockMode = () => allowDemoMode() && (cleanEnv(process.env.CLUBKONNECT_MOCK)==="true" || (!isSupabaseConfigured() && !clubkonnectConfigured()));
 export const vtuPurchasesOpen = () => clubkonnectConfigured() || vtuMockMode();
 export class VtuError extends Error { status:number; constructor(m:string,s=400){super(m);this.status=s;} }
 
@@ -780,4 +781,28 @@ export async function vtyieldApply(selections:any):Promise<CatalogueApplied[]>{
      costKobo:chosen.amountKobo,priceKobo,profitKobo:priceKobo-chosen.amountKobo});
  }
  return applied;
+}
+
+/**
+ * Services page payload (plans/settings/balance/history), shared by
+ * GET /api/vtu and the /services server page so the page renders
+ * with data already in hand instead of mounting, then fetching.
+ * Refreshing also re-checks own pending orders with the provider
+ * (rate-limited per reference); definite failures refund
+ * automatically. Plans are stripped of provider cost/code here —
+ * neither ever reaches the browser.
+ */
+export async function getServicesPayload(customer:{id:string;email:string}){
+ await resolveStalePendingVtu({ ownerId: walletOwnerId(customer) ?? undefined, limit: 3, minAgeMs: 0, rateMs: 15_000 }).catch(() => []);
+ const [{ plans, settings, setupPending }, wallet, history] = await Promise.all([
+  getVtuCatalog(), getWallet(walletOwnerId(customer), customer.email, { limit: 1 }),
+  listVtuTxns(walletOwnerId(customer) ?? undefined, 20),
+ ]);
+ return {
+  plans: plans.filter(p => p.active).map(({ costKobo, providerCode, ...p }) => p),
+  settings, networks: NETWORKS, discos: DISCOS,
+  balanceKobo: wallet.balanceKobo, walletSetupPending: wallet.setupPending,
+  setupPending, purchasesOpen: vtuPurchasesOpen(), demo: vtuMockMode(),
+  transactions: history.txns,
+ };
 }

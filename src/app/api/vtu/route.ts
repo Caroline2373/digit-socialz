@@ -1,30 +1,17 @@
 import { after, NextResponse } from "next/server";
 import { getCurrentCustomer } from "@/lib/customer-auth";
 import { getWallet, walletOwnerId, InsufficientBalanceError, WalletSetupPendingError } from "@/lib/wallet";
-import { DISCOS, getVtuCatalog, listVtuTxns, NETWORKS, pollPendingVtu, purchaseVtu, resolveStalePendingVtu, VtuError, vtuMockMode, vtuPurchasesOpen } from "@/lib/vtu";
+import { getServicesPayload, pollPendingVtu, purchaseVtu, VtuError } from "@/lib/vtu";
 import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
 export const dynamic = "force-dynamic";
 const H = { "Cache-Control": "private, no-store" };
 export async function GET() {
   const customer = await getCurrentCustomer({ allowRefresh: true });
   if (!customer) return NextResponse.json({ error: "Sign in to use services." }, { status: 401, headers: H });
-  /* Refreshing services re-checks own pending orders with the
-     provider right away (rate-limited to one requery per 15s per
-     reference); definite failures refund automatically. The page
-     auto-polls this every 20s while anything is pending, so a
-     delivered order flips to Successful without manual refresh. */
-  await resolveStalePendingVtu({ ownerId: walletOwnerId(customer) ?? undefined, limit: 3, minAgeMs: 0, rateMs: 15_000 }).catch(() => []);
-  const [{ plans, settings, setupPending }, wallet, history] = await Promise.all([
-    getVtuCatalog(), getWallet(walletOwnerId(customer), customer.email, { limit: 1 }),
-    listVtuTxns(walletOwnerId(customer) ?? undefined, 20),
-  ]);
-  return NextResponse.json({
-    plans: plans.filter(p => p.active).map(({ costKobo, providerCode, ...p }) => p),
-    settings, networks: NETWORKS, discos: DISCOS,
-    balanceKobo: wallet.balanceKobo, walletSetupPending: wallet.setupPending,
-    setupPending, purchasesOpen: vtuPurchasesOpen(), demo: vtuMockMode(),
-    transactions: history.txns,
-  }, { headers: H });
+  // Shared payload builder (also used by the /services server page
+  // for first render); pending orders requery inside it, and the
+  // page auto-polls this route every 20s while anything is pending.
+  return NextResponse.json(await getServicesPayload(customer), { headers: H });
 }
 export async function POST(req: Request) {
   const customer = await getCurrentCustomer({ allowRefresh: true });

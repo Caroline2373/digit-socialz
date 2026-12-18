@@ -973,6 +973,63 @@ export async function listTicketsForCustomer(customer: {
   }
 }
 
+/**
+ * Count-only unread badge for the header bootstrap (Phase 1).
+ * Same unread rule as summarizeTickets (latest public message is
+ * from support and newer than the customer's read marker), but it
+ * selects only ref/read-marker/message-meta columns — no ticket
+ * bodies, no message text — so the header never downloads the
+ * customer's whole ticket list just to show a number.
+ */
+export async function countUnreadForCustomer(customer: {
+  id: string;
+  email: string;
+}): Promise<number> {
+  const email = customer.email.trim().toLowerCase();
+  if (!isSupabaseConfigured()) {
+    const mine = demo.tickets.filter(
+      (t: SupportTicket) => t.userId === customer.id || t.customerEmail === email
+    );
+    const summaries = await summarizeTickets(mine);
+    return summaries.filter((t) => t.unreadForCustomer).length;
+  }
+  try {
+    const pattern = email.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+    const [byId, byEmail] = await Promise.all([
+      sbSelect("support_tickets", {
+        select: "ref,customer_last_read_at", user_id: `eq.${customer.id}`,
+        order: "last_message_at.desc", limit: "100",
+      }).catch(() => []),
+      sbSelect("support_tickets", {
+        select: "ref,customer_last_read_at", customer_email: `ilike.${pattern}`,
+        order: "last_message_at.desc", limit: "100",
+      }),
+    ]);
+    const readAt = new Map<string, string | null>();
+    for (const r of [...byId, ...byEmail]) readAt.set(r.ref, r.customer_last_read_at ?? null);
+    if (!readAt.size) return 0;
+    const rows = await sbSelect("support_messages", {
+      select: "ticket_ref,sender_type,created_at",
+      ticket_ref: `in.(${[...readAt.keys()].join(",")})`,
+      internal: "eq.false",
+      order: "created_at.desc",
+      limit: "500",
+    }).catch(() => []);
+    const lastByRef = new Map<string, any>();
+    for (const r of rows) if (!lastByRef.has(r.ticket_ref)) lastByRef.set(r.ticket_ref, r);
+    let count = 0;
+    for (const [ref, marker] of readAt) {
+      const last = lastByRef.get(ref);
+      if (last && last.sender_type !== "customer" &&
+          (!marker || last.created_at > marker)) count++;
+    }
+    return count;
+  } catch (e) {
+    if (isSetupErr(e)) return 0;
+    throw e;
+  }
+}
+
 export async function markTicketRead(
   ref: string,
   who: "customer" | "agent"

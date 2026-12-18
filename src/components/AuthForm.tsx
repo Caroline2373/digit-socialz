@@ -13,6 +13,7 @@ import {
 import { whatsappLink } from "@/lib/data";
 import { LogoLockup } from "./LogoMark";
 import AsyncButton from "./AsyncButton";
+import { fetchWithTimeout } from "./fetchWithTimeout";
 import { useToast } from "./Toast";
 
 /**
@@ -560,7 +561,7 @@ export default function AuthForm({
 
     setBusy(true);
     try {
-      const res = await fetch(`/api/auth/${mode}`, {
+      const res = await fetchWithTimeout(`/api/auth/${mode}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

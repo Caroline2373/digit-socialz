@@ -1,7 +1,8 @@
 import { hmacHex, timingSafeEqualStr } from "./crypto-util";
 import type { Delivery, Order } from "./types";
 import { fulfillOrder, setOrderStatus, stockByVariant } from "./store";
-import { sendDeliveryEmail } from "./notify";
+import { sendAdminAlertEmail, sendDeliveryEmail, sendPlainEmail } from "./notify";
+import { allowDemoMode } from "./demo-guard";
 import {
   creditWallet, debitWallet, formatKobo, getWalletBalanceKobo, getWalletTransactionByReference,
   InsufficientBalanceError, markWalletTransactionFailed,
@@ -27,8 +28,7 @@ import {
  * an automatic refund credit if fulfilment fails after the debit.
  */
 
-export const allowDemoMode = () =>
-  process.env.NODE_ENV !== "production" || process.env.ALLOW_DEMO_MODE === "true";
+export { allowDemoMode };
 export const isDemoPayments = () => !process.env.PAYSTACK_SECRET_KEY && allowDemoMode();
 export const paymentsNotConfigured = () => !process.env.PAYSTACK_SECRET_KEY && !allowDemoMode();
 export const PAYMENTS_NOT_CONFIGURED_MSG =
@@ -83,9 +83,84 @@ export async function initializePayment(order: Order, callbackUrl: string) {
   return { demo: false as const, reference: order.reference, authorizationUrl: json.data.authorization_url as string };
 }
 
+/**
+ * Paid but could not be fulfilled (out of stock at allocation, or
+ * a fulfilment error after Paystack took the money): automatically
+ * credit the full order total back to the customer's wallet and
+ * alert admin + customer (Phase 2). The credit reference is
+ * refund_<order reference>, so verify/webhook races and retries
+ * can never credit twice; verifyAndFulfill also checks for that
+ * credit before fulfilling, so a refunded order can never later
+ * deliver as well (no double value). If the credit itself fails,
+ * this throws so the webhook retries and admin is alerted — the
+ * customer is never silently left paid-and-empty-handed.
+ */
+async function refundPaidUnfulfilled(order: Order, cause: unknown) {
+  const reason = cause instanceof Error ? cause.message : String(cause);
+  console.error(
+    `[payments] PAID BUT UNFULFILLED order ${order.id} (${formatKobo(order.totalNgn * 100)}): ${reason}`
+  );
+  let credited: Awaited<ReturnType<typeof creditWallet>>;
+  try {
+    credited = await creditWallet({
+      ownerId: order.userId ?? null,
+      email: order.email,
+      amountKobo: order.totalNgn * 100,
+      reference: `refund_${order.reference}`,
+      type: "refund",
+      orderCode: order.id,
+      description: `Refund for order ${order.id} (paid, delivery could not be completed)`,
+      metadata: { reason: "paid_unfulfilled" },
+    });
+  } catch (creditError) {
+    await sendAdminAlertEmail(
+      `URGENT: paid order ${order.id} unfulfilled AND auto-refund failed`,
+      [
+        `Order ${order.id} (${formatKobo(order.totalNgn * 100)}) was paid via Paystack but could not be fulfilled: ${reason}`,
+        `The automatic wallet refund also failed: ${creditError instanceof Error ? creditError.message : String(creditError)}`,
+        `Customer: ${order.customerName} <${order.email}> · reference ${order.reference}`,
+        "Please refund manually (wallet credit or Paystack refund) and contact the customer.",
+      ].join("\n")
+    ).catch(() => null);
+    throw new Error(
+      "Payment received but delivery could not be completed. Our team has been alerted and will refund you — please contact support on WhatsApp with your order ID."
+    );
+  }
+  await setOrderStatus(order, "refunded");
+  if (!credited.alreadyApplied) {
+    await Promise.allSettled([
+      sendAdminAlertEmail(
+        `Paid order ${order.id} auto-refunded to wallet`,
+        [
+          `Order ${order.id} (${formatKobo(order.totalNgn * 100)}) was paid via Paystack but could not be fulfilled: ${reason}`,
+          `The full amount was credited back to the customer's wallet automatically (reference refund_${order.reference}).`,
+          `Customer: ${order.customerName} <${order.email}>`,
+          "Check stock for the ordered plan(s) so this does not repeat.",
+        ].join("\n")
+      ),
+      sendPlainEmail({
+        to: order.email,
+        name: order.customerName,
+        subject: `Your Digit Socialz order ${order.id} was refunded to your wallet`,
+        body: [
+          `Hi ${order.customerName},`,
+          "",
+          `We received your payment for order ${order.id}, but we could not complete delivery, so ${formatKobo(order.totalNgn * 100)} has been credited back to your Digit Socialz wallet automatically.`,
+          "You can use it for another purchase or data/airtime right away, or message support on WhatsApp if you would prefer help with a refund to your bank.",
+          "",
+          "Sorry for the inconvenience.",
+        ].join("\n"),
+      }),
+    ]);
+  }
+  return { alreadyDelivered: false, refunded: true as const, deliveries: [] as Delivery[] };
+}
+
 /** Verify with Paystack (or auto-approve in demo), then auto-deliver. */
 export async function verifyAndFulfill(order: Order) {
   if (order.status === "delivered") return { alreadyDelivered: true };
+  if (order.status === "refunded")
+    return { alreadyDelivered: false, refunded: true as const, deliveries: [] as Delivery[] };
   // A wallet order must only ever be fulfilled by checkoutWithWallet
   // after a real debit. Without this guard, demo auto-approve (or a
   // stray Paystack verify call) could deliver a wallet order whose
@@ -118,8 +193,24 @@ export async function verifyAndFulfill(order: Order) {
       throw new Error("Payment not successful");
     }
   }
+  // A previous attempt may have credited the wallet refund but
+  // failed before marking the order refunded. Never fulfil on top
+  // of that credit — finish the refund bookkeeping instead.
+  const priorRefund = await getWalletTransactionByReference(
+    `refund_${order.reference}`
+  ).catch(() => null);
+  if (priorRefund?.status === "successful") {
+    await setOrderStatus(order, "refunded").catch(() => {});
+    return { alreadyDelivered: false, refunded: true as const, deliveries: [] as Delivery[] };
+  }
   await setOrderStatus(order, "paid");
-  const deliveries = await fulfillOrder(order); // atomic stock allocation
+  let deliveries: Delivery[];
+  try {
+    deliveries = await fulfillOrder(order); // atomic stock allocation
+  } catch (e) {
+    // Money taken, nothing delivered: wallet credit + alerts.
+    return refundPaidUnfulfilled(order, e);
+  }
   // Delivery = email + order page only (WhatsApp is support-only).
   await Promise.allSettled([sendDeliveryEmail(order, deliveries)]);
   return { alreadyDelivered: false, deliveries };
@@ -373,6 +464,15 @@ export async function checkoutWithWallet(
 ): Promise<{ deliveries: Delivery[]; balanceKobo: number }> {
   if (order.status === "delivered")
     return { deliveries: [], balanceKobo: 0 };
+  // A failed/refunded wallet order must never be checked out again
+  // under the same reference: the debit is idempotent by reference,
+  // so re-running could fulfil without a fresh debit. The customer
+  // starts a new checkout (new order + reference) instead.
+  if (order.status === "failed" || order.status === "refunded")
+    throw new WalletCheckoutError(
+      "This checkout did not complete. Please start checkout again — nothing extra was charged.",
+      order.status === "refunded"
+    );
 
   // 1. Stock re-check, aggregated (duplicate cart lines included).
   const stock = await stockByVariant();

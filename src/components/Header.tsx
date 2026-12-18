@@ -26,6 +26,8 @@ import ThemeToggle from "./ThemeToggle";
 import BottomSheet from "./BottomSheet";
 import { BellIcon, LogoutIcon, MoreIcon, SlidersIcon } from "./icons";
 import { motionAllowed } from "./motion";
+import { useHeaderState } from "./HeaderBootstrap";
+import { fetchWithTimeout } from "./fetchWithTimeout";
 
 function Logo({ onClick }: { onClick?: () => void }) {
   return (
@@ -50,7 +52,11 @@ export default function Header() {
   const { count } = useCart();
   const pathname = usePathname();
   const router = useRouter();
-  const [email, setEmail] = useState<string | null>(null);
+  // Auth/wallet/support-unread come from the ONE shared bootstrap
+  // fetch (HeaderBootstrap) — no per-component or per-navigation
+  // auth/wallet/support requests from the header any more.
+  const { loaded, email, name, balanceNgn: balance, supportUnread } =
+    useHeaderState();
   const [drawer, setDrawer] = useState(false);
   const [drawerEntered, setDrawerEntered] = useState(false);
   const [drawerDragX, setDrawerDragX] = useState(0);
@@ -58,52 +64,18 @@ export default function Header() {
   const drawerCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [query, setQuery] = useState("");
   const [moreOpen, setMoreOpen] = useState(false);
-  const [name, setName] = useState<string | null>(null);
-  const [balance, setBalance] = useState<number | null>(null);
-  const [supportUnread, setSupportUnread] = useState(0);
   const menuBtnRef = useRef<HTMLButtonElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const wasDrawerOpen = useRef(false);
 
-  /* Re-check on navigation only while signed out: that is how the
- header picks up the session right after the login redirect.
- Once signed in, refetching on every page change is wasted
- network/render work (logout is a full-page reload, so a stale
- signed-in header cannot survive an account switch). */
-  const emailRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (emailRef.current) return;
-    let live = true;
-    fetch("/api/auth/me")
-      .then((r) => r.json())
-      .then((j) => {
-        if (!live) return;
-        emailRef.current = j?.user?.email ?? null;
-        setEmail(emailRef.current);
-        setName(j?.user?.name ?? null);
-        if (emailRef.current) {
-          fetch("/api/wallet?limit=1").then((r) => r.json()).then((w) => {
-            if (live && typeof w?.balanceNgn === "number") setBalance(w.balanceNgn);
-          }).catch(() => {});
-          fetch("/api/account/support").then((r) => r.json()).then((w) => {
-            if (live && typeof w?.unreadCount === "number") setSupportUnread(w.unreadCount);
-          }).catch(() => {});
-        }
-      })
-      .catch(() => {
-        if (live) setEmail(null);
-      });
-    return () => {
-      live = false;
-    };
-  }, [pathname]);
-
-  useEffect(() => {
-    if (emailRef.current)
-      fetch("/api/account/support").then((r) => r.json()).then((w) => {
-        if (typeof w?.unreadCount === "number") setSupportUnread(w.unreadCount);
-      }).catch(() => {});
-  }, [pathname]);
+  /* Guests go straight to login (with next) for members-only
+     Shop/Services instead of loading the page only to bounce off
+     its sign-in redirect. Until bootstrap lands we keep the plain
+     href so signed-in customers never flash a login link. */
+  const gate = (path: string) =>
+    loaded && !email && (path === "/shop" || path === "/services" || path.startsWith("/shop?"))
+      ? `/login?next=${encodeURIComponent(path)}&reason=signin`
+      : path;
 
   useEffect(() => {
     setDrawer(false);
@@ -166,7 +138,7 @@ export default function Header() {
   const submitSearch = (e: React.FormEvent) => {
     e.preventDefault();
     router.push(
-      query.trim() ? `/shop?q=${encodeURIComponent(query.trim())}` : "/shop",
+      gate(query.trim() ? `/shop?q=${encodeURIComponent(query.trim())}` : "/shop"),
     );
   };
 
@@ -181,7 +153,7 @@ export default function Header() {
   };
 
   /* Wallet is shown to guests too, like Purchases: hiding it until the
- /api/auth/me check resolves would pop a nav item in and shift the
+ bootstrap check resolves would pop a nav item in and shift the
  header; the wallet page itself handles the signed-out redirect. */
   const drawerLinks = [
     { href: "/", label: "Home", icon: HomeIcon },
@@ -190,8 +162,7 @@ export default function Header() {
     { href: "/account", label: "My purchases", icon: ReceiptIcon },
     { href: "/account/wallet", label: "My wallet", icon: WalletIcon },
     { href: "/cart", label: "My bag", icon: BagIcon },
-    { href: "/services", label: "Data & airtime", icon: BoltIcon },
-            { href: "/track", label: "Track an order", icon: PackageIcon },
+    { href: "/track", label: "Track an order", icon: PackageIcon },
   ];
 
   /* Bottom tab bar stays at five tabs: at 360px a sixth (Wallet) would
@@ -257,7 +228,7 @@ export default function Header() {
             ].map((n) => (
               <Link
                 key={n.href}
-                href={n.href}
+                href={gate(n.href)}
                 aria-current={isActive(n.href) ? "page" : undefined}
                 className={`relative inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition duration-150 ${
                   isActive(n.href)
@@ -349,7 +320,7 @@ export default function Header() {
               className="h-12 w-full min-w-0 rounded-full border border-line bg-raised pl-11 pr-4 text-base text-cream outline-none transition duration-150 placeholder:text-faint focus:border-accent focus:shadow-ring"
             />
           </form>
-          <Link href="/shop" className="icon-btn !h-12 !w-12 shrink-0 !rounded-full" aria-label="Filter products">
+          <Link href={gate("/shop")} className="icon-btn !h-12 !w-12 shrink-0 !rounded-full" aria-label="Filter products">
             <SlidersIcon className="h-5 w-5" />
           </Link>
         </div>
@@ -443,7 +414,7 @@ export default function Header() {
               {drawerLinks.map(({ href, label, icon: Icon }) => (
                 <Link
                   key={href}
-                  href={href}
+                  href={gate(href)}
                   onClick={closeDrawer}
                   aria-current={isActive(href) ? "page" : undefined}
                   className={`relative flex items-center gap-3 rounded-lg px-3.5 py-3 text-[15px] font-semibold transition duration-150 ${
@@ -536,7 +507,7 @@ export default function Header() {
                 </div>
               )}
               {email && (
-                <button type="button" onClick={async () => { await fetch("/api/auth/logout", { method: "POST" }).catch(() => {}); window.location.href = "/"; }}
+                <button type="button" onClick={async () => { await fetchWithTimeout("/api/auth/logout", { method: "POST" }, 10_000).catch(() => {}); window.location.href = "/"; }}
                   className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-line bg-surface px-4 py-3 text-sm font-semibold text-cream transition duration-150 hover:border-error/60 hover:text-error">
                   <LogoutIcon className="h-4 w-4" /> Log out
                 </button>
@@ -560,7 +531,7 @@ export default function Header() {
             { href: "/account/wallet", label: "Wallet", icon: WalletIcon },
             { href: "/cart", label: "My bag", icon: BagIcon },
           ].map(({ href, label, icon: Icon }) => (
-            <Link key={href} href={href} onClick={() => setMoreOpen(false)} className="flex items-center gap-2.5 rounded-xl border border-line bg-surface px-4 py-3.5 text-sm font-semibold text-cream">
+            <Link key={href} href={gate(href)} onClick={() => setMoreOpen(false)} className="flex items-center gap-2.5 rounded-xl border border-line bg-surface px-4 py-3.5 text-sm font-semibold text-cream">
               <Icon className="h-5 w-5 text-accent" /> {label}
             </Link>
           ))}
@@ -631,7 +602,7 @@ export default function Header() {
             ) : (
               <Link
                 key={label}
-                href={href}
+                href={gate(href)}
                 className={cls}
                 aria-current={active ? "page" : undefined}
               >

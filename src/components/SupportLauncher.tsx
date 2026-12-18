@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import BottomSheet from "./BottomSheet";
 import { ChatIcon, ChevronRightIcon, HeadsetIcon, ReceiptIcon } from "./icons";
 import { WHATSAPP_DISPLAY, whatsappLink } from "@/lib/data";
+import { useHeaderState } from "./HeaderBootstrap";
+import { fetchWithTimeout } from "./fetchWithTimeout";
 
 /**
  * Floating support button + menu. Ticket-first: customers raise a
@@ -19,12 +21,9 @@ export default function SupportLauncher() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
-  const [unread, setUnread] = useState(0);
-  useEffect(() => {
-    fetch("/api/account/support").then((r) => r.json()).then((w) => {
-      if (typeof w?.unreadCount === "number") setUnread(w.unreadCount);
-    }).catch(() => {});
-  }, [open]);
+  // Unread badge comes from the shared header bootstrap — this
+  // launcher no longer fires its own support-list fetch.
+  const { supportUnread: unread } = useHeaderState();
 
   async function track(e: React.FormEvent) {
     e.preventDefault();
@@ -33,7 +32,7 @@ export default function SupportLauncher() {
     setErr("");
     setMsg("");
     try {
-      const res = await fetch("/api/support/tickets/track", {
+      const res = await fetchWithTimeout("/api/support/tickets/track", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ref: ref.trim(), email: email.trim() }),

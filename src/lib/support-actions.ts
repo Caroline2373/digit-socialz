@@ -64,7 +64,7 @@ const cleanText = (value: unknown, max = 160) =>
     .trim()
     .slice(0, max);
 
-/** Short, readable reference: ORD-XXXXXX stays, long ids keep the tail. */
+/** Short, readable reference: ORD-XXXXXXXXXX stays, long ids keep the tail. */
 export const shortReference = (reference: string) => {
   const ref = String(reference || "").trim();
   if (ref.length <= 14) return ref;

@@ -53,7 +53,7 @@ export interface OrderItem {
 }
 
 export interface Order {
-  id: string;                    // e.g. "ORD-8F3K2A"
+  id: string;                    // e.g. "ORD-8F3K2A9QX4" (crypto-random, 10 chars)
   reference: string;             // payment reference (Paystack ref, wallet debit ref, or demo ref)
   /** Supabase Auth uid (or demo account id) that placed the order.
    *  Null/absent on legacy guest orders placed before accounts/wallet. */

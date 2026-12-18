@@ -165,23 +165,23 @@ body {
 
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes skeletonPulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
-@keyframes pageFadeRise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes pageFadeRise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes fadeInSoft { from { opacity: 0; } to { opacity: 1; } }
 @keyframes staggerIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes toastIn { from { opacity: 0; transform: translateY(-16px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes tickPop { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: scale(1); } }
 
-/* Page entrance: 220ms fade + 12px rise, main content only
+/* Page entrance: 150ms fade + 6px rise, main content only
    (wrapper inside <main>; header/bottom nav/float outside it and
    stay fixed + solid). The class is removed on animationend
    (timeout fallback in PageTransition), so the transform never
    lingers to trap fixed descendants. Skipped on /account/wallet
    + auth routes, reduced-motion and low-end. */
-.page-fade { animation: pageFadeRise 220ms ease-out both; }
+.page-fade { animation: pageFadeRise 150ms ease-out both; }
 
 /* Skeleton screens fade in gently; the real content then swaps
    in under the same page-fade, so there is no blank flash. */
-.skeleton-enter { animation: fadeInSoft 180ms ease-out both; }
+.skeleton-enter { animation: fadeInSoft 150ms ease-out both; }
 
 /* List stagger: first 8 items only (inline --stagger-delay,
    30ms steps), one-shot opacity + transform. */

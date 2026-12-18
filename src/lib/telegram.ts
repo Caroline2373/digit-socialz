@@ -14,7 +14,14 @@ import {
   type SupportTicket,
 } from "./support";
 import { sendAdminAlertEmail } from "./notify";
+import { allowDemoMode } from "./demo-guard";
 import { SITE_NAME } from "./data";
+
+/** Mock capture only where demo is allowed (never production
+ *  unless ALLOW_DEMO_MODE=true) — a stray TELEGRAM_MOCK flag on
+ *  the live site must not silently swallow agent notifications. */
+export const telegramMockMode = () =>
+  allowDemoMode() && cleanEnv(process.env.TELEGRAM_MOCK) === "true";
 
 /**
  * Telegram support bot — one bot, many self-linked agents.
@@ -139,7 +146,7 @@ async function callTelegramBotApi(
 ): Promise<boolean> {
   const token = telegramBotToken();
   if (!token) return false;
-  if (cleanEnv(process.env.TELEGRAM_MOCK) === "true") {
+  if (telegramMockMode()) {
     telegramOutbox.push({ [method]: payload });
     console.info(`[telegram mock] ${method}`, JSON.stringify(payload));
     return true;
@@ -251,7 +258,7 @@ export async function connectTelegramWebhook(): Promise<{
     };
   const webhookUrl = `${origin}/api/telegram/webhook`;
   const secretToken = await telegramWebhookSecret();
-  if (cleanEnv(process.env.TELEGRAM_MOCK) === "true") {
+  if (telegramMockMode()) {
     // Demo/local mock: capture the target only, never the secret.
     telegramOutbox.push({ setWebhook: { url: webhookUrl } });
     await registerTelegramBotProfile(true);
@@ -363,11 +370,12 @@ export async function sendTelegramMessage(input: {
             }
           : {}),
   };
-  if (!token || cleanEnv(process.env.TELEGRAM_MOCK) === "true") {
+  if (!token && !allowDemoMode()) return { ok: false };
+  if (!token || telegramMockMode()) {
     // Demo/local mock: capture instead of sending (no real bot).
     const messageId = telegramOutbox.length + 1000;
     telegramOutbox.push({ ...payload, message_id: messageId });
-    if (cleanEnv(process.env.TELEGRAM_MOCK) === "true")
+    if (telegramMockMode())
       console.info("[telegram mock] sendMessage", JSON.stringify(payload));
     return { ok: true, messageId };
   }
@@ -398,7 +406,7 @@ export async function answerTelegramCallback(
   text: string
 ): Promise<void> {
   const token = telegramBotToken();
-  if (!token || cleanEnv(process.env.TELEGRAM_MOCK) === "true") {
+  if (!token || telegramMockMode()) {
     telegramOutbox.push({ answerCallbackQuery: callbackQueryId, text });
     return;
   }

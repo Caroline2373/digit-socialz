@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import Link from "next/link";
+import { Skeleton, SkeletonRegion } from "@/components/Skeleton";
 import {
   SITE_NAME,
   WHATSAPP_DISPLAY,
@@ -93,7 +95,45 @@ const ghostBtn =
 const ghostInverseBtn =
   "inline-flex min-h-12 max-w-full items-center justify-center gap-2 rounded-full border border-on-inverse/30 px-6 text-center text-[15px] font-bold text-on-inverse transition-colors duration-150 hover:border-accent/70 active:scale-[.98]";
 
-export default async function Home() {
+/** Home skeleton (hero/search + shelves) shown while catalogue,
+ *  stock and session load. In-page Suspense rather than a root
+ *  loading.tsx: the root fallback stays null on purpose (it caused
+ *  a full-page skeleton flash/ghosting on every navigation). */
+function HomeSkeleton() {
+  return (
+    <SkeletonRegion label="Loading home" className="pt-5 sm:pt-7">
+      <Skeleton className="h-4 w-36 rounded-full" />
+      <Skeleton className="mt-3 h-11 w-[28rem] max-w-full" />
+      <Skeleton className="mt-3 h-4 w-80 max-w-full" />
+      <Skeleton className="mt-6 h-12 rounded-full" />
+      <div className="mt-6 flex gap-2 overflow-hidden">
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton key={i} className="h-11 w-28 shrink-0 rounded-full" />
+        ))}
+      </div>
+      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="space-y-3 rounded-[20px] border border-line bg-surface p-3">
+            <Skeleton className="aspect-[4/3] w-full sm:aspect-[16/10]" />
+            <Skeleton className="h-4 w-3/4" />
+            <Skeleton className="h-6 w-20" />
+            <Skeleton className="h-11 w-full rounded-full" />
+          </div>
+        ))}
+      </div>
+    </SkeletonRegion>
+  );
+}
+
+export default function Home() {
+  return (
+    <Suspense fallback={<HomeSkeleton />}>
+      <HomeContent />
+    </Suspense>
+  );
+}
+
+async function HomeContent() {
   const [products, stock, customer] = await Promise.all([
     listProducts(),
     stockByVariant(),

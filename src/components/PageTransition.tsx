@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { motionAllowed } from "./motion";
 
 /**
- * Page entrance: 220ms fade + 12px rise of the main content only.
+ * Page entrance: 150ms fade + 6px rise of the main content only.
  * The wrapper renders inside <main> (template.tsx), so the fixed
  * solid header, bottom nav and WhatsApp float are never part of
  * it and never move.
@@ -43,7 +43,7 @@ export default function PageTransition({
     el.classList.add("page-fade");
     const clean = () => el.classList.remove("page-fade");
     el.addEventListener("animationend", clean, { once: true });
-    const timer = window.setTimeout(clean, 340);
+    const timer = window.setTimeout(clean, 240);
     return () => {
       window.clearTimeout(timer);
       el.removeEventListener("animationend", clean);

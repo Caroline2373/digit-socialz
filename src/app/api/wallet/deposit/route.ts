@@ -67,7 +67,7 @@ export async function POST(req: Request) {
   if (paymentsNotConfigured())
     return NextResponse.json({ error: PAYMENTS_NOT_CONFIGURED_MSG }, { status: 503 });
 
-  const reference = `wdep_${Date.now()}_${randomHex(8)}`;
+  const reference = `wdep_${randomHex(16)}`;
   try {
     await createPendingDeposit({
       ownerId, email: customer.email, amountKobo: amountNgn * 100, reference,

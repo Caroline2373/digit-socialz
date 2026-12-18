@@ -5,6 +5,7 @@ import { formatKobo, formatNgn } from "@/lib/data";
 import BalanceCountUp from "./BalanceCountUp";
 import BottomSheet from "./BottomSheet";
 import AsyncButton from "./AsyncButton";
+import { fetchWithTimeout } from "./fetchWithTimeout";
 import { useToast } from "./Toast";
 import { SkeletonRegion } from "./Skeleton";
 import {
@@ -127,7 +128,7 @@ export default function WalletClient({
   const verifyPromiseRef = useRef<Promise<any> | null>(null);
 
   const loadWallet = useCallback(async () => {
-    const res = await fetch("/api/wallet", { cache: "no-store" });
+    const res = await fetchWithTimeout("/api/wallet", { cache: "no-store" });
     const json = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(json.error || "Could not load your wallet.");
     setWallet(json as WalletData);
@@ -141,7 +142,7 @@ export default function WalletClient({
     setLoadingMore(true);
     try {
       const offset = wallet.nextOffset ?? wallet.transactions.length;
-      const res = await fetch(`/api/wallet?offset=${offset}`, {
+      const res = await fetchWithTimeout(`/api/wallet?offset=${offset}`, {
         cache: "no-store",
       });
       const json = (await res.json().catch(() => ({}))) as WalletData & {
@@ -181,7 +182,7 @@ export default function WalletClient({
       try {
         if (initialReference) {
           if (!verifyPromiseRef.current)
-            verifyPromiseRef.current = fetch("/api/wallet/verify", {
+            verifyPromiseRef.current = fetchWithTimeout("/api/wallet/verify", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ reference: initialReference }),
@@ -260,7 +261,7 @@ export default function WalletClient({
     setDepositError("");
     toast.success(`Starting your ${formatNgn(amountNgn)} top-up…`);
     try {
-      const res = await fetch("/api/wallet/deposit", {
+      const res = await fetchWithTimeout("/api/wallet/deposit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ amountNgn, ...(returnTo ? { returnTo } : {}) }),
@@ -276,7 +277,7 @@ export default function WalletClient({
         return;
       }
       // DEMO MODE: verify immediately (server credits the demo wallet).
-      const verifyRes = await fetch("/api/wallet/verify", {
+      const verifyRes = await fetchWithTimeout("/api/wallet/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reference: json.reference }),

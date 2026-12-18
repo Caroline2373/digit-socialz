@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import type { Product } from "@/lib/types";
 import { findVariantIn } from "@/lib/data";
+import { fetchWithTimeout } from "./fetchWithTimeout";
 
 /**
  * Live catalogue for signed-in client pages (bag/checkout): fetches
@@ -12,7 +13,7 @@ export function useCatalog() {
   const [products, setProducts] = useState<Product[] | null>(null);
   useEffect(() => {
     let live = true;
-    fetch("/api/products")
+    fetchWithTimeout("/api/products")
       .then((r) => r.json())
       .then((j) => { if (live) setProducts(j.products ?? []); })
       .catch(() => { if (live) setProducts([]); });

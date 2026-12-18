@@ -140,7 +140,7 @@ export default function SupportContactForm({
             className="input"
             value={orderRef}
             onChange={(e) => setOrderRef(e.target.value)}
-            placeholder="e.g. ORD-XXXXXX"
+            placeholder="e.g. ORD-XXXXXXXXXX"
             maxLength={80}
           />
         </div>

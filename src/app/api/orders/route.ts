@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { createOrder } from "@/lib/store";
+import { createOrder, IdempotencyConflictError } from "@/lib/store";
 import { getCurrentCustomer, normalizeEmail } from "@/lib/customer-auth";
-import { checkoutWithWallet, WalletCheckoutError } from "@/lib/payments";
+import { checkoutWithWallet, PAYMENTS_NOT_CONFIGURED_MSG, paymentsNotConfigured, WalletCheckoutError } from "@/lib/payments";
 import {
   InsufficientBalanceError, walletOwnerId, WalletSetupPendingError,
 } from "@/lib/wallet";
@@ -32,8 +32,16 @@ export async function POST(req: Request) {
         { error: "Sign in to place an order." },
         { status: 401 }
       );
-    const { name, email, whatsapp, items, paymentMethod: rawMethod } =
-      await req.json();
+    const body = await req.json();
+    const { name, email, whatsapp, items, paymentMethod: rawMethod } = body;
+    // Idempotency key (header preferred, body accepted): a retried
+    // or double-submitted checkout returns the same order instead
+    // of creating/charging a second one. See createOrder.
+    const rawKey = req.headers.get("idempotency-key") || body.idempotencyKey;
+    const idempotencyKey =
+      typeof rawKey === "string" && /^[A-Za-z0-9_-]{8,128}$/.test(rawKey)
+        ? rawKey
+        : null;
     let paymentMethod: PaymentMethod;
     if (rawMethod === undefined || rawMethod === "paystack") paymentMethod = "paystack";
     else if (rawMethod === "wallet") paymentMethod = "wallet";
@@ -65,6 +73,14 @@ export async function POST(req: Request) {
         "Too many orders in a short time. Please wait a few minutes and try again, or message support on WhatsApp."
       );
 
+    // Fail closed before creating a pending order we cannot take
+    // payment for (production without Paystack, demo not allowed).
+    if (paymentMethod === "paystack" && paymentsNotConfigured())
+      return NextResponse.json(
+        { error: PAYMENTS_NOT_CONFIGURED_MSG },
+        { status: 503 }
+      );
+
     const ownerId = walletOwnerId(customer);
     if (paymentMethod === "wallet" && !ownerId) {
       return NextResponse.json(
@@ -73,15 +89,33 @@ export async function POST(req: Request) {
       );
     }
 
-    const order = await createOrder({
+    const { order, replayed } = await createOrder({
       customerName: name, email: customer.email, whatsapp, items,
-      userId: ownerId, paymentMethod,
+      userId: ownerId, paymentMethod, idempotencyKey,
     });
+
+    // Idempotent replay of a finished wallet checkout: report the
+    // original outcome, never debit/fulfil a second time. A failed
+    // or refunded replay asks for a fresh checkout (new key).
+    if (replayed && paymentMethod === "wallet" && order.status !== "pending_payment" && order.status !== "paid") {
+      if (order.status === "delivered")
+        return NextResponse.json({
+          id: order.id, reference: order.reference, totalNgn: order.totalNgn,
+          status: order.status, paymentMethod, replayed: true,
+        });
+      return NextResponse.json(
+        {
+          error: "This checkout did not complete and nothing extra was charged. Please try checkout again.",
+          id: order.id, status: order.status, paymentMethod, replayed: true,
+        },
+        { status: 409 }
+      );
+    }
 
     if (paymentMethod === "paystack") {
       return NextResponse.json({
         id: order.id, reference: order.reference, totalNgn: order.totalNgn,
-        status: order.status, paymentMethod,
+        status: order.status, paymentMethod, replayed,
       });
     }
 
@@ -127,6 +161,8 @@ export async function POST(req: Request) {
       throw e;
     }
   } catch (e) {
+    if (e instanceof IdempotencyConflictError)
+      return NextResponse.json({ error: e.message }, { status: 409 });
     return NextResponse.json({ error: e instanceof Error ? e.message : "Failed" }, { status: 400 });
   }
 }

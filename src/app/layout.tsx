@@ -16,6 +16,7 @@ const body = Inter({
 });
 import "./globals.css";
 import SiteChrome from "@/components/SiteChrome";
+import HeaderBootstrap from "@/components/HeaderBootstrap";
 import { CartProvider } from "@/components/CartProvider";
 import { ToastProvider } from "@/components/Toast";
 import { SITE_NAME } from "@/lib/data";
@@ -117,7 +118,9 @@ export default function RootLayout({
         </a>
         <ToastProvider>
           <CartProvider>
-            <SiteChrome>{children}</SiteChrome>
+            <HeaderBootstrap>
+              <SiteChrome>{children}</SiteChrome>
+            </HeaderBootstrap>
           </CartProvider>
         </ToastProvider>
       </body>

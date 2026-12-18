@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { formatKobo } from "@/lib/data";
 import DeliveryBox from "./DeliveryBox";
+import { fetchWithTimeout } from "./fetchWithTimeout";
 
 type Service = "data" | "airtime" | "electricity" | "cable" | "exam";
 const TABS: { id: Service; label: string; hint: string }[] = [
@@ -12,8 +13,8 @@ const TABS: { id: Service; label: string; hint: string }[] = [
   { id: "cable", label: "Cable TV", hint: "DStv, GOtv and StarTimes" },
   { id: "exam", label: "Exam PINs", hint: "WAEC, NECO and NABTEB" },
 ];
-export default function ServicesClient() {
-  const [data, setData] = useState<any>(null);
+export default function ServicesClient({ initialData = null }: { initialData?: any }) {
+  const [data, setData] = useState<any>(initialData);
   const [service, setService] = useState<Service>("data");
   const [provider, setProvider] = useState("mtn");
   const [planId, setPlanId] = useState("");
@@ -25,8 +26,10 @@ export default function ServicesClient() {
   const [result, setResult] = useState<any>(null);
   const [verified, setVerified] = useState("");
   const idem = useRef("");
-  const load = () => fetch("/api/vtu").then(r => r.json()).then(setData).catch(() => setError("Could not load services. Refresh to try again."));
-  useEffect(() => { load(); }, []);
+  const load = () => fetchWithTimeout("/api/vtu", { cache: "no-store" }).then(r => r.json()).then(setData).catch(() => setError("Could not load services. Refresh to try again."));
+  // Server already passed first-render data; only fetch on mount
+  // when it could not (payload failure) — no duplicate request.
+  useEffect(() => { if (!initialData) load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   /* While any purchase is pending, re-check automatically every
      20s (for up to 5 minutes) — each load requeries the provider
      server-side, so Pending Review flips to Successful/Refunded
@@ -69,7 +72,7 @@ export default function ServicesClient() {
   };
   const verify = async () => {
     setError(""); setVerified("");
-    const r = await fetch("/api/vtu/verify", { method: "POST", headers: { "Content-Type": "application/json" },
+    const r = await fetchWithTimeout("/api/vtu/verify", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ service, provider, recipient }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) setError(j.error || "Could not verify that number.");
@@ -80,7 +83,7 @@ export default function ServicesClient() {
     setBusy(true); setError(""); setResult(null);
     if (!idem.current) idem.current = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     try {
-      const r = await fetch("/api/vtu", { method: "POST", headers: { "Content-Type": "application/json" },
+      const r = await fetchWithTimeout("/api/vtu", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ service, provider, planId: plan?.id, recipient, phone, amountNgn: Number(amount), idempotencyKey: idem.current }) });
       const j = await r.json().catch(() => ({}));
       if (j.transaction) { setResult(j.transaction); idem.current = ""; if (typeof j.balanceKobo === "number") setData((d: any) => ({ ...d, balanceKobo: j.balanceKobo })); load(); }

@@ -922,7 +922,7 @@ function Desk(props: {
                     className="input min-w-0 flex-1"
                     value={lookupQ}
                     onChange={(e) => setLookupQ(e.target.value)}
-                    placeholder={thread.ticket.orderRef || "ORD-XXXXXX / vtu_… / email"}
+                    placeholder={thread.ticket.orderRef || "ORD-XXXXXXXXXX / vtu_… / email"}
                     aria-label="Lookup query"
                   />
                   <button type="submit" className="btn-ghost shrink-0 px-4" disabled={busy}>

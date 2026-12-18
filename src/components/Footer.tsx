@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { SITE_NAME, WHATSAPP_DISPLAY, whatsappLink } from "@/lib/data";
 import { BoltIcon, ShieldIcon } from "./icons";
 import SupportLauncher from "./SupportLauncher";
+import { useHeaderState } from "./HeaderBootstrap";
 import { LogoLockup } from "./LogoMark";
 
 /**
@@ -17,6 +18,13 @@ const FLOAT_HIDDEN = ["/account/wallet", "/checkout", "/cart"];
 
 export default function Footer() {
   const pathname = usePathname();
+  const { loaded, email } = useHeaderState();
+  // Guests go straight to login (with next) instead of bouncing
+  // through the members-only shop redirect.
+  const shopHref = (path: string) =>
+    loaded && !email
+      ? `/login?next=${encodeURIComponent(path)}&reason=signin`
+      : path;
   const hideFloat = FLOAT_HIDDEN.some(
     (r) => pathname === r || pathname.startsWith(`${r}/`),
   );
@@ -54,27 +62,27 @@ export default function Footer() {
           <p className={head}>Shop</p>
           <ul className={list}>
             <li>
-              <Link href="/shop" className={link}>
+              <Link href={shopHref("/shop")} className={link}>
                 All products
               </Link>
             </li>
             <li>
-              <Link href="/shop?cat=AI%20Tools" className={link}>
+              <Link href={shopHref("/shop?cat=AI%20Tools")} className={link}>
                 AI Tools
               </Link>
             </li>
             <li>
-              <Link href="/shop?cat=Editing" className={link}>
+              <Link href={shopHref("/shop?cat=Editing")} className={link}>
                 Editing
               </Link>
             </li>
             <li>
-              <Link href="/shop?cat=Design" className={link}>
+              <Link href={shopHref("/shop?cat=Design")} className={link}>
                 Design
               </Link>
             </li>
             <li>
-              <Link href="/shop?cat=Streaming" className={link}>
+              <Link href={shopHref("/shop?cat=Streaming")} className={link}>
                 Streaming
               </Link>
             </li>

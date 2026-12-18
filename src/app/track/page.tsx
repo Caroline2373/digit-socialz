@@ -85,12 +85,12 @@ export default function TrackPage() {
             enterKeyHint="next"
             aria-describedby="tr-id-help"
             className="input mt-1.5 font-mono"
-            placeholder="ORD-XXXXXX"
+            placeholder="ORD-XXXXXXXXXX"
             value={orderId}
             onChange={(e) => setOrderId(e.target.value)}
           />
           <p id="tr-id-help" className="mt-1.5 text-xs text-muted">
-            From your delivery email or order page, e.g. ORD-AB12CD.
+            From your delivery email or order page, e.g. ORD-AB12CD34EF.
           </p>
         </div>
         <div>

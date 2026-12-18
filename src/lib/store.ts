@@ -1,4 +1,5 @@
 import { SEED_PRODUCTS, findVariantIn } from "./data";
+import { randomHex, sha256Hex } from "./crypto-util";
 import {
   isSupabaseConfigured, sbDelete, sbInsert, sbInsertIgnore, sbRpc,
   sbSelect, sbUpdate, sbUpsert, SupabaseError,
@@ -28,8 +29,26 @@ import type { Delivery, InventoryItem, Order, OrderItem, OrderStatus, PaymentMet
 
 export const isSupabaseMode = isSupabaseConfigured;
 
-const rand = (n: number) =>
-  Array.from({ length: n }, () => "ABCDEFGHJKMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 31)]).join("");
+/* Crypto-random codes (Phase 2): order codes are a bearer-ish
+ * identifier on the order/track pages (with email), so they must
+ * not come from Math.random. Rejection sampling keeps every
+ * character uniform over the 31-char unambiguous alphabet. */
+const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const rand = (n: number): string => {
+  let out = "";
+  while (out.length < n) {
+    const bytes = new Uint8Array(n - out.length);
+    crypto.getRandomValues(bytes);
+    for (const b of bytes) {
+      if (b >= 248) continue; // 248 = 8*31, reject to avoid modulo bias
+      out += CODE_ALPHABET[b % 31];
+      if (out.length === n) break;
+    }
+  }
+  return out;
+};
+/** New order code: ORD- + 10 crypto chars (~49 bits; was 6). */
+export const newOrderCode = () => `ORD-${rand(10)}`;
 
 export const slugify = (s: string) =>
   s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "product";
@@ -593,23 +612,77 @@ export function isMissingOrderWalletColumns(e: unknown): boolean {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** Same idempotency key reused for a different order: 409. */
+export class IdempotencyConflictError extends Error {
+  status = 409;
+  constructor() {
+    super("This checkout was already submitted with different items. Refresh your bag and try again.");
+    this.name = "IdempotencyConflictError";
+  }
+}
+
+const sameItems = (
+  a: { variantId: string; qty: number }[],
+  b: { variantId: string; qty: number }[]
+): boolean => {
+  const norm = (xs: { variantId: string; qty: number }[]) => {
+    const m = new Map<string, number>();
+    for (const x of xs)
+      m.set(x.variantId, (m.get(x.variantId) ?? 0) + Math.max(1, Math.min(20, Math.round(x.qty) || 1)));
+    return [...m.entries()].sort().map(([k, v]) => `${k}:${v}`).join("|");
+  };
+  return norm(a) === norm(b);
+};
+
+/**
+ * Create an order, idempotently when `idempotencyKey` is given
+ * (Phase 2): the payment reference is derived deterministically
+ * from (account, key), and orders.reference is already UNIQUE, so
+ * a retried/double-submitted checkout returns the SAME order
+ * instead of creating (and potentially charging) a second one —
+ * no extra column/SQL needed. Same key + different items/method
+ * is a 409 conflict. Without a key, behaviour is unchanged.
+ */
 export async function createOrder(input: {
   customerName: string; email: string; whatsapp: string;
   items: { variantId: string; qty: number }[];
   /** Account id (Supabase Auth uid / demo id) placing the order. */
   userId?: string | null;
   paymentMethod?: PaymentMethod;
-}): Promise<Order> {
+  idempotencyKey?: string | null;
+}): Promise<{ order: Order; replayed: boolean }> {
+  const email = input.email.trim().toLowerCase();
+  const paymentMethod = input.paymentMethod ?? "paystack";
+  const idemReference = input.idempotencyKey
+    ? `ref_idem_${(await sha256Hex(`${input.userId ?? email}:${input.idempotencyKey}`)).slice(0, 40)}`
+    : null;
+  if (idemReference) {
+    const existing = await getOrderByReference(idemReference);
+    if (existing) {
+      if (
+        existing.email !== email ||
+        (existing.paymentMethod ?? "paystack") !== paymentMethod ||
+        !sameItems(existing.items, input.items)
+      )
+        throw new IdempotencyConflictError();
+      return { order: existing, replayed: true };
+    }
+  }
   // Prices/stock always come from the live admin-managed catalog.
   const [catalog, stock] = await Promise.all([
     listProducts({ includeInactive: true }), stockByVariant(),
   ]);
+  // Aggregate duplicate cart lines before the stock check, so two
+  // lines of the same plan cannot each pass against the same units.
+  const wanted = new Map<string, number>();
+  for (const { variantId, qty } of input.items)
+    wanted.set(variantId, (wanted.get(variantId) ?? 0) + Math.max(1, Math.min(20, Math.round(qty) || 1)));
   const items: OrderItem[] = input.items.map(({ variantId, qty }) => {
     const found = findVariantIn(catalog, variantId);
     if (!found || !found.product.active || !found.variant.active)
       throw new Error("One item in your cart is no longer available. Please refresh the shop.");
     const q = Math.max(1, Math.min(20, Math.round(qty) || 1));
-    if ((stock[variantId] ?? 0) < q)
+    if ((stock[variantId] ?? 0) < (wanted.get(variantId) ?? q))
       throw new Error(`Out of stock: ${found.product.name} ${found.variant.label}`);
     return {
       variantId, qty: q,
@@ -621,8 +694,9 @@ export async function createOrder(input: {
     };
   });
   const order: Order = {
-    id: `ORD-${rand(6)}`,
-    reference: `ref_${Date.now()}_${rand(8).toLowerCase()}`,
+    id: newOrderCode(),
+    // 128-bit crypto reference (was Date.now + 8 Math.random chars).
+    reference: idemReference ?? `ref_${randomHex(16)}`,
     userId: input.userId ?? null,
     paymentMethod: input.paymentMethod ?? "paystack",
     customerName: input.customerName.trim(),
@@ -635,7 +709,7 @@ export async function createOrder(input: {
   };
   if (!isSupabaseMode()) {
     demoDb.orders.set(order.id, order);
-    return order;
+    return { order, replayed: false };
   }
 
   const variantRows = await sbSelect("variants", {
@@ -698,11 +772,24 @@ export async function createOrder(input: {
         throw e;
       }
       order.createdAt = row.created_at ?? order.createdAt;
-      return order;
+      return { order, replayed: false };
     } catch (e) {
-      if (e instanceof SupabaseError && e.code === "23505" && attempt < 2) {
-        order.id = `ORD-${rand(6)}`;
-        continue;
+      if (e instanceof SupabaseError && e.code === "23505") {
+        // Idempotency race: a concurrent submit with the same key
+        // won the insert — return its order instead of erroring.
+        if (idemReference) {
+          const existing = await getOrderByReference(idemReference);
+          if (existing) {
+            if (existing.email !== email || !sameItems(existing.items, input.items))
+              throw new IdempotencyConflictError();
+            return { order: existing, replayed: true };
+          }
+        }
+        if (attempt < 2) {
+          order.id = newOrderCode();
+          if (!idemReference) order.reference = `ref_${randomHex(16)}`;
+          continue;
+        }
       }
       throw e;
     }
@@ -810,6 +897,17 @@ export async function fulfillOrder(order: Order): Promise<Delivery[]> {
 
   const existing = demoDb.deliveries.filter((d) => d.orderId === order.id);
   if (existing.length > 0) return existing;
+  // Pre-check the whole order before allocating anything, so a
+  // multi-item order never half-delivers then throws (the Supabase
+  // RPC is transactional; demo must match that semantics).
+  const needed = new Map<string, number>();
+  for (const item of order.items)
+    needed.set(item.variantId, (needed.get(item.variantId) ?? 0) + item.qty);
+  for (const [variantId, qty] of needed)
+    if (demoStockCount(variantId) < qty) {
+      const item = order.items.find((i) => i.variantId === variantId);
+      throw new Error(`Out of stock during fulfillment: ${item?.productName ?? variantId}`);
+    }
   const made: Delivery[] = [];
   for (const item of order.items) {
     for (let n = 0; n < item.qty; n++) {

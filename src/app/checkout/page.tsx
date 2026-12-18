@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { WHATSAPP_DISPLAY, formatNgn, whatsappLink } from "@/lib/data";
@@ -7,6 +7,7 @@ import { useCart } from "@/components/CartProvider";
 import { useCatalog } from "@/components/useCatalog";
 import ProductLogo from "@/components/ProductLogo";
 import AsyncButton from "@/components/AsyncButton";
+import { fetchWithTimeout } from "@/components/fetchWithTimeout";
 import { BagIcon, BoltIcon, LockIcon, ShieldIcon, WalletIcon } from "@/components/icons";
 
 type PaymentMethod = "paystack" | "wallet";
@@ -38,42 +39,28 @@ export default function CheckoutPage() {
     0,
   );
 
-  // Checkout requires sign-in (layout gate); prefill + lock the email
-  // to the account so delivery/history always match.
+  // Checkout requires sign-in (layout gate); prefill + lock the
+  // email to the account so delivery/history always match. One
+  // bootstrap call returns account + wallet balance together (was
+  // separate /api/auth/me and /api/wallet fetches). If the wallet
+  // is still being set up, that option is disabled and Paystack
+  // checkout carries on unaffected.
   useEffect(() => {
     let live = true;
-    fetch("/api/auth/me")
+    fetchWithTimeout("/api/bootstrap", { cache: "no-store" }, 10_000)
       .then((r) => r.json())
       .then((j) => {
-        if (!live || !j?.user?.email) return;
-        setAccountEmail(j.user.email);
-        setForm((f) => ({
-          ...f,
-          email: f.email || j.user.email,
-          name: f.name || j.user.name || "",
-        }));
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, []);
-
-  // Wallet balance for the payment-method choice. If the wallet is
-  // still being set up (or cannot load), that option is disabled and
-  // Paystack checkout carries on unaffected.
-  useEffect(() => {
-    let live = true;
-    fetch("/api/wallet", { cache: "no-store" })
-      .then(async (r) => {
-        const j = await r.json().catch(() => ({}));
         if (!live) return;
-        if (r.ok && !j.setupPending)
-          setWallet({
-            loading: false,
-            setupPending: false,
-            balanceNgn: j.balanceNgn ?? 0,
-          });
+        if (j?.user?.email) {
+          setAccountEmail(j.user.email);
+          setForm((f) => ({
+            ...f,
+            email: f.email || j.user.email,
+            name: f.name || j.user.name || "",
+          }));
+        }
+        if (typeof j?.balanceNgn === "number" && !j.walletSetupPending)
+          setWallet({ loading: false, setupPending: false, balanceNgn: j.balanceNgn });
         else
           setWallet({ loading: false, setupPending: true, balanceNgn: null });
       })
@@ -94,17 +81,34 @@ export default function CheckoutPage() {
   const walletShortBy =
     walletBalance !== null ? Math.max(0, total - walletBalance) : 0;
 
+  // One idempotency key per checkout submission: kept across a
+  // timeout/network retry (server returns the same order, never a
+  // second charge), cleared once the server gives a definitive
+  // answer so the next checkout is a fresh order.
+  const idemKeyRef = useRef("");
   async function pay(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError("");
+    if (!idemKeyRef.current)
+      idemKeyRef.current =
+        typeof crypto !== "undefined" && "randomUUID" in crypto
+          ? crypto.randomUUID()
+          : `ck_${Date.now()}_${Math.random().toString(36).slice(2, 14)}`;
     try {
-      const orderRes = await fetch("/api/orders", {
+      const orderRes = await fetchWithTimeout("/api/orders", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, items: lines, paymentMethod }),
-      });
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": idemKeyRef.current,
+        },
+        body: JSON.stringify({
+          ...form, items: lines, paymentMethod,
+          idempotencyKey: idemKeyRef.current,
+        }),
+      }, 20_000);
       const order = await orderRes.json();
+      idemKeyRef.current = ""; // definitive answer received
       if (!orderRes.ok) {
         // Server is authoritative on balance: refresh what we show.
         if (typeof order.balanceNgn === "number")
@@ -129,13 +133,18 @@ export default function CheckoutPage() {
         return;
       }
 
-      const initRes = await fetch("/api/paystack/initialize", {
+      const initRes = await fetchWithTimeout("/api/paystack/initialize", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ orderId: order.id }),
-      });
+      }, 20_000);
       const init = await initRes.json();
       if (!initRes.ok) throw new Error(init.error || "Could not start payment");
+      if (init.alreadyDelivered) {
+        clear();
+        router.push(`/order/${order.id}?email=${encodeURIComponent(form.email)}`);
+        return;
+      }
 
       if (!init.demo && init.authorizationUrl) {
         window.location.href = init.authorizationUrl; // -> Paystack hosted checkout
@@ -143,11 +152,11 @@ export default function CheckoutPage() {
       }
       // DEMO MODE: simulate a successful payment (verification +
       // automated delivery happen on the server).
-      const verifyRes = await fetch("/api/paystack/verify", {
+      const verifyRes = await fetchWithTimeout("/api/paystack/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reference: init.reference }),
-      });
+      }, 20_000);
       const verify = await verifyRes.json();
       if (!verifyRes.ok)
         throw new Error(verify.error || "Payment verification failed");

@@ -15,11 +15,12 @@ export const metadata = {
 };
 
 export default async function ShopPage() {
+  // Start catalogue + stock immediately, in parallel with the
+  // sign-in check, instead of serialising auth -> products -> stock.
+  const dataPromise = Promise.all([listProducts(), stockByVariant()]);
+  dataPromise.catch(() => {}); // guest redirect must not leak a rejection
   await requireCustomer("/shop"); // sign-in wall: browsing is members-only
-  const [products, stock] = await Promise.all([
-    listProducts(),
-    stockByVariant(),
-  ]);
+  const [products, stock] = await dataPromise;
   const stockBySlug = Object.fromEntries(
     products.map((p) => [
       p.slug,
