@@ -45,6 +45,13 @@ export function middleware(req: NextRequest) {
   // the seller store home, never the main shop). Premium custom
   // domains route the same way. APIs/assets pass through untouched.
   const host = (req.headers.get("host") ?? "").split(":")[0].toLowerCase();
+  // SEO: one canonical host. www permanently redirects to the apex
+  // (path + query preserved) so Google indexes one copy, not two.
+  if (host === "www.digitsocialz.com.ng") {
+    const url = req.nextUrl.clone();
+    url.protocol = "https:"; url.host = "digitsocialz.com.ng"; url.port = "";
+    return NextResponse.redirect(url, 301);
+  }
   if (host && !MAIN_HOSTS.has(host) && !host.endsWith(".workers.dev") && !host.endsWith(".netlify.app")
       && !pathname.startsWith("/api/") && !pathname.startsWith("/storefront")) {
     const sub = host.endsWith(".digitsocialz.com.ng")

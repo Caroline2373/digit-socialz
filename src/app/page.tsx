@@ -212,6 +212,7 @@ async function HomeContent() {
         "@type": "Organization",
         "@id": `${SITE_URL}/#organization`,
         name: SITE_NAME,
+        alternateName: ["digitsocialz", "DigitSocialz"],
         url: SITE_URL,
         logo: `${SITE_URL}/icon.svg`,
         description:
@@ -228,6 +229,7 @@ async function HomeContent() {
         "@type": "WebSite",
         "@id": `${SITE_URL}/#website`,
         name: SITE_NAME,
+        alternateName: "digitsocialz",
         url: SITE_URL,
         inLanguage: "en-GB",
         publisher: { "@id": `${SITE_URL}/#organization` },

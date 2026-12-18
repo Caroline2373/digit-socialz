@@ -84,6 +84,18 @@ export const metadata: Metadata = {
   formatDetection: {
     telephone: false,
   },
+  // Search-engine ownership verification (optional; DNS TXT in
+  // Cloudflare is preferred and needs no code). Set
+  // GOOGLE_SITE_VERIFICATION / BING_SITE_VERIFICATION in host env
+  // to the token only, then redeploy.
+  verification: {
+    ...(process.env.GOOGLE_SITE_VERIFICATION
+      ? { google: process.env.GOOGLE_SITE_VERIFICATION }
+      : {}),
+    ...(process.env.BING_SITE_VERIFICATION
+      ? { other: { "msvalidate.01": process.env.BING_SITE_VERIFICATION } }
+      : {}),
+  },
 };
 
 export const viewport: Viewport = {

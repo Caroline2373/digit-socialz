@@ -248,6 +248,7 @@ export async function GET() {
       // Admin Telegram bot (separate from support bot): booleans only.
       adminTelegramConfigured: adminTelegramConfigured(),
       adminBotVersion: ADMIN_BOT_VERSION,
+      seoVersion: 1,
       ...(await adminTelegramStatus()
         .then((s) => ({ adminTelegramReady: s.ready, adminTelegramErrorCode: s.errorCode }))
         .catch(() => ({ adminTelegramReady: false, adminTelegramErrorCode: "unknown" }))),

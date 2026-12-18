@@ -12,6 +12,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: number;
   }[] = [
     { path: "/", changeFrequency: "daily", priority: 1 },
+    { path: "/sell", changeFrequency: "weekly", priority: 0.9 },
     { path: "/about", changeFrequency: "monthly", priority: 0.8 },
     { path: "/contact", changeFrequency: "monthly", priority: 0.8 },
     { path: "/signup", changeFrequency: "monthly", priority: 0.7 },
@@ -22,8 +23,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: "/terms", changeFrequency: "yearly", priority: 0.4 },
   ];
 
+  const lastModified = new Date();
   return pages.map(({ path, changeFrequency, priority }) => ({
     url: `${SITE_URL}${path}`,
+    lastModified,
     changeFrequency,
     priority,
   }));
