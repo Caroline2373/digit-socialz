@@ -636,35 +636,11 @@ async function HomeContent() {
               </a>
             </div>
 
-            <HeroSearch locked />
-
-            {categories.length > 0 && (
-              <nav
-                aria-label="Browse by category"
-                className="no-scrollbar mt-6 flex max-w-full snap-x gap-2 overflow-x-auto pb-1"
-              >
-                {categories.map((c) => {
-                  const Icon = CATEGORY_ICONS[c] ?? PackageIcon;
-                  return (
-                    <Link
-                      key={c}
-                      href={shopHref(
-                        `/shop?category=${encodeURIComponent(c)}`,
-                      )}
-                      className="inline-flex min-h-11 shrink-0 snap-start items-center gap-2 rounded-full border border-line bg-raised px-4 text-[13px] font-semibold text-cream transition-colors duration-150 hover:border-accent/60 active:scale-[.98]"
-                    >
-                      <Icon className="h-4 w-4 text-accent" /> {c}
-                    </Link>
-                  );
-                })}
-                <Link
-                  href={shopHref("/shop")}
-                  className="inline-flex min-h-11 shrink-0 snap-start items-center gap-2 rounded-full border border-line bg-raised px-4 text-[13px] font-semibold text-cream transition-colors duration-150 hover:border-accent/60 active:scale-[.98]"
-                >
-                  <GridIcon className="h-4 w-4 text-accent" /> All products
-                </Link>
-              </nav>
-            )}
+            <p className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-semibold text-muted">
+              <span className="inline-flex items-center gap-1.5"><BoltIcon className="h-4 w-4 text-accent" /> Instant delivery</span>
+              <span className="inline-flex items-center gap-1.5"><ShieldIcon className="h-4 w-4 text-accent" /> Secure Paystack payment</span>
+              <span className="inline-flex items-center gap-1.5"><HeadsetIcon className="h-4 w-4 text-accent" /> Support tickets, real people</span>
+            </p>
           </div>
 
           {/* Genuine numbers only, from the live catalogue */}
@@ -754,7 +730,7 @@ async function HomeContent() {
         <div className="min-w-0 sm:px-2">
           {/* Category cards — real catalogue categories + counts */}
           {categories.length > 0 && (
-            <section aria-label="Shop by category" className="pb-12 sm:pb-14">
+            <section id="categories" aria-label="Shop by category" className="scroll-mt-24 pb-12 sm:pb-14">
               <p className="text-[11px] font-bold uppercase tracking-[.2em] text-accent">Shop by category</p>
               <h2 className="mt-2 font-display text-[clamp(1.375rem,5.5vw,1.625rem)] font-bold leading-tight tracking-tight text-cream">Find your kind of tool</h2>
               <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

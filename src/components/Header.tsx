@@ -33,7 +33,7 @@ import { useHeaderState } from "./HeaderBootstrap";
 import { fetchWithTimeout } from "./fetchWithTimeout";
 import Avatar from "./Avatar";
 
-function Logo({ onClick }: { onClick?: () => void }) {
+function Logo({ onClick, compact = false }: { onClick?: () => void; compact?: boolean }) {
   return (
     <Link
       href="/"
@@ -47,7 +47,7 @@ function Logo({ onClick }: { onClick?: () => void }) {
           account/bag 44×2 + gap 8 ≈ 309px at 320px (support icon
           returns at ≥400px, where total ≈359px; support stays
           reachable via drawer, quick actions and the chat float). */}
-      <LogoLockup />
+      <LogoLockup className={compact ? "h-6 w-auto sm:h-7" : "h-7 w-auto"} />
     </Link>
   );
 }
@@ -59,8 +59,13 @@ export default function Header() {
   // Auth/wallet/support-unread come from the ONE shared bootstrap
   // fetch (HeaderBootstrap) — no per-component or per-navigation
   // auth/wallet/support requests from the header any more.
-  const { loaded, email, name, avatarUrl, balanceNgn: balance, supportUnread } =
+  const { loaded, email, name, avatarUrl, balanceNgn: balance, supportUnread, authHint } =
     useHeaderState();
+  /* Guest first page = portfolio landing, not the app: no bottom
+     nav, search, bag, avatar or More. authHint (server cookie
+     presence) keeps signed-in SSR in app chrome; once bootstrap
+     lands, a signed-out visitor on "/" is always portfolio. */
+  const guestLanding = pathname === "/" && !email && (loaded || !authHint);
   const [drawer, setDrawer] = useState(false);
   const [drawerEntered, setDrawerEntered] = useState(false);
   const [drawerDragX, setDrawerDragX] = useState(0);
@@ -178,7 +183,24 @@ export default function Header() {
   /* Wallet is shown to guests too, like Purchases: hiding it until the
  bootstrap check resolves would pop a nav item in and shift the
  header; the wallet page itself handles the signed-out redirect. */
-  const drawerGroups = [
+  const drawerGroups = guestLanding
+    ? [
+        { label: "Explore", links: [
+          { href: "/", label: "Home", icon: HomeIcon },
+          { href: "/#categories", label: "Categories", icon: GridIcon },
+          { href: "/#how-it-works", label: "How it works", icon: BoltIcon },
+          { href: "/#faq", label: "Questions & answers", icon: ShieldIcon },
+        ]},
+        { label: "Shop", links: [
+          { href: "/shop", label: "Shop products", icon: GridIcon },
+          { href: "/services", label: "Data & airtime", icon: BoltIcon },
+        ]},
+        { label: "Help", links: [
+          { href: "/track", label: "Track an order", icon: PackageIcon },
+          { href: "/about", label: "About us", icon: UserIcon },
+        ]},
+      ]
+    : [
     { label: "Shop", links: [
       { href: "/", label: "Home", icon: HomeIcon },
       { href: "/shop", label: "Shop products", icon: GridIcon },
@@ -213,11 +235,11 @@ export default function Header() {
  backdrop blur here: blurring content scrolling under sticky
  chrome was a proven Chrome Android ghosting culprit. */}
       <header className="sticky top-0 z-40 w-full max-w-full min-w-0 border-b border-line chrome-surface shadow-card">
-        <div className="mx-auto flex h-[60px] w-full min-w-0 max-w-7xl items-center gap-2 px-3 sm:gap-4 sm:px-6">
+        <div className={`mx-auto flex h-[60px] w-full min-w-0 max-w-7xl items-center sm:gap-4 sm:px-6 ${guestLanding ? "gap-1 px-2" : "gap-2 px-3"}`}>
           <button
             type="button"
             ref={menuBtnRef}
-            className="icon-btn"
+            className={`icon-btn ${guestLanding ? "!w-10 sm:!w-11" : ""}`}
             aria-label="Open menu"
             aria-expanded={drawer}
             aria-controls="site-drawer"
@@ -225,8 +247,9 @@ export default function Header() {
           >
             <MenuIcon className="h-5 w-5" />
           </button>
-          <Logo />
+          <Logo compact={guestLanding} />
 
+          {!guestLanding && (
           <form
             onSubmit={submitSearch}
             className="relative mx-2 hidden min-w-0 flex-1 md:block"
@@ -245,18 +268,28 @@ export default function Header() {
             />
             {query && (<button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-1.5 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full text-muted transition hover:bg-raised hover:text-cream"><XIcon className="h-4 w-4" /></button>)}
           </form>
+          )}
 
           <nav
             className="ml-auto hidden min-w-0 items-center gap-1 lg:flex"
             aria-label="Main"
           >
-            {[
-              { href: "/shop", label: "Shop" },
-              { href: "/services", label: "Services" },
-              { href: "/account", label: "Purchases" },
-              { href: "/account/wallet", label: "Wallet" },
-              { href: "/track", label: "Track order" },
-            ].map((n) => (
+            {(guestLanding
+              ? [
+                  { href: "/shop", label: "Products" },
+                  { href: "/services", label: "Data & airtime" },
+                  { href: "/#how-it-works", label: "How it works" },
+                  { href: "/#faq", label: "FAQ" },
+                  { href: "/contact", label: "Support" },
+                ]
+              : [
+                  { href: "/shop", label: "Shop" },
+                  { href: "/services", label: "Services" },
+                  { href: "/account", label: "Purchases" },
+                  { href: "/account/wallet", label: "Wallet" },
+                  { href: "/track", label: "Track order" },
+                ]
+            ).map((n) => (
               <Link
                 key={n.href}
                 href={gate(n.href)}
@@ -275,7 +308,18 @@ export default function Header() {
             ))}
           </nav>
 
-          <div className="ml-auto flex min-w-0 items-center gap-2 lg:ml-0">
+          <div className={`ml-auto flex min-w-0 items-center lg:ml-0 ${guestLanding ? "gap-1 sm:gap-2" : "gap-2"}`}>
+            {guestLanding ? (
+              <>
+                <Link href="/login" className="inline-flex h-11 shrink-0 items-center rounded-lg px-2 text-sm font-bold text-cream transition duration-150 hover:text-accent sm:px-3">
+                  Log in
+                </Link>
+                <Link href="/signup?next=/shop" className="btn-primary !min-h-11 shrink-0 !px-3.5 !py-2.5 sm:!px-5">
+                  Get started
+                </Link>
+              </>
+            ) : (
+              <>
             <Link
               href="/contact"
               className="icon-btn hidden min-[400px]:grid"
@@ -334,10 +378,13 @@ export default function Header() {
                 </span>
               )}
             </Link>
+              </>
+            )}
           </div>
         </div>
 
-        {/* Mobile search */}
+        {/* Mobile search — app chrome, never on the guest landing */}
+        {!guestLanding && (
         <div className="flex min-w-0 gap-2 px-3 pb-3 md:hidden">
           <form onSubmit={submitSearch} className="relative min-w-0 flex-1" role="search">
             <SearchIcon className="pointer-events-none absolute left-4 top-[15px] h-[18px] w-[18px] text-faint" />
@@ -357,6 +404,7 @@ export default function Header() {
             <SlidersIcon className="h-5 w-5" />
           </Link>
         </div>
+        )}
       </header>
 
       {/* Slide-in drawer */}
@@ -436,6 +484,7 @@ export default function Header() {
               </p>
             </div>
 
+            {!guestLanding && (
             <form onSubmit={(e) => { submitSearch(e); closeDrawer(); }} className="relative mt-5" role="search">
               <SearchIcon className="pointer-events-none absolute left-4 top-[15px] h-[18px] w-[18px] text-faint" />
               <input type="search" autoComplete="off" enterKeyHint="search" value={query} onChange={(e) => setQuery(e.target.value)}
@@ -443,6 +492,7 @@ export default function Header() {
                 className="h-12 w-full min-w-0 rounded-full border border-line bg-surface pl-11 pr-11 text-base text-cream outline-none placeholder:text-faint focus:border-accent focus:shadow-ring" />
             {query && (<button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-1.5 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full text-muted transition hover:bg-raised hover:text-cream"><XIcon className="h-4 w-4" /></button>)}
             </form>
+            )}
             <div className="mt-4"><ThemeToggle /></div>
             <nav className="mt-6" aria-label="Drawer">
               {drawerGroups.map((group) => (
@@ -479,6 +529,7 @@ export default function Header() {
               <div className="mt-5">
                 <p className="nav-group-label">Support</p>
                 <div className="mt-1.5 space-y-1">
+              {!guestLanding && (
               <Link
                 href="/account/support"
                 onClick={closeDrawer}
@@ -491,6 +542,7 @@ export default function Header() {
                 )}
                 <ChevronRightIcon className="h-4 w-4 text-faint" />
               </Link>
+              )}
               <Link
                 href="/contact"
                 onClick={closeDrawer}
@@ -598,7 +650,9 @@ export default function Header() {
         </div>
       </BottomSheet>
 
-      {/* Mobile bottom tab bar */}
+      {/* Mobile bottom tab bar — signed-in app shell only; the
+          guest first page is a portfolio landing without it. */}
+      {!guestLanding && (
       <nav
         aria-label="Mobile"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-line chrome-surface pb-[env(safe-area-inset-bottom)] md:hidden"
@@ -658,6 +712,7 @@ export default function Header() {
           })}
         </div>
       </nav>
+      )}
     </>
   );
 }

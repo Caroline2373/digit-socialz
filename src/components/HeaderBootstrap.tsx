@@ -35,6 +35,11 @@ export interface HeaderState {
   avatarUrl: string | null;
   balanceNgn: number | null;
   supportUnread: number;
+  /** Server cookie hint (ds_user presence only, never trusted for
+   *  auth): lets SSR render guest portfolio chrome with no app
+   *  bottom nav in guest HTML, while signed-in phones keep the
+   *  app shell from first paint. Bootstrap corrects it. */
+  authHint: boolean;
   refresh: () => void;
 }
 
@@ -45,6 +50,7 @@ const HeaderContext = createContext<HeaderState>({
   avatarUrl: null,
   balanceNgn: null,
   supportUnread: 0,
+  authHint: false,
   refresh: () => {},
 });
 
@@ -54,12 +60,14 @@ const REFRESH_AFTER_MS = 60_000;
 
 export default function HeaderBootstrap({
   children,
+  authHint = false,
 }: {
   children: React.ReactNode;
+  authHint?: boolean;
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [state, setState] = useState<Omit<HeaderState, "refresh">>({
+  const [state, setState] = useState<Omit<HeaderState, "refresh" | "authHint">>({
     loaded: false,
     email: null,
     name: null,
@@ -156,7 +164,7 @@ export default function HeaderBootstrap({
   }, [load]);
 
   return (
-    <HeaderContext.Provider value={{ ...state, refresh }}>
+    <HeaderContext.Provider value={{ ...state, authHint, refresh }}>
       {children}
     </HeaderContext.Provider>
   );

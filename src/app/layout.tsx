@@ -17,6 +17,7 @@ const body = Inter({
   variable: "--font-body",
 });
 import "./globals.css";
+import { cookies } from "next/headers";
 import SiteChrome from "@/components/SiteChrome";
 import HeaderBootstrap from "@/components/HeaderBootstrap";
 import { CartProvider } from "@/components/CartProvider";
@@ -95,11 +96,16 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  // UI hint only (ds_user is the non-httpOnly email cookie):
+  // presence means "probably signed in" so SSR keeps app chrome;
+  // absence renders the guest portfolio landing with no bottom
+  // nav/search/bag in the HTML. Never used for authorisation.
+  const authHint = Boolean((await cookies()).get("ds_user")?.value);
   return (
     <html lang="en-GB" data-theme="dark" suppressHydrationWarning className={`${display.variable} ${body.variable}`}>
       <body className="flex min-h-dvh w-full max-w-full flex-col text-cream">
@@ -122,7 +128,7 @@ export default function RootLayout({
         </a>
         <ToastProvider>
           <CartProvider>
-            <HeaderBootstrap>
+            <HeaderBootstrap authHint={authHint}>
               <SiteChrome>{children}</SiteChrome>
             </HeaderBootstrap>
           </CartProvider>

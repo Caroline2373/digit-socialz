@@ -24,7 +24,10 @@ const FLOAT_HIDDEN = ["/account/wallet", "/checkout", "/cart"];
 
 export default function Footer() {
   const pathname = usePathname();
-  const { loaded, email } = useHeaderState();
+  const { loaded, email, authHint } = useHeaderState();
+  // Guest portfolio landing: no bottom-nav clearance, no support
+  // float over the marketing page, no account-app links.
+  const guestLanding = pathname === "/" && !email && (loaded || !authHint);
   // Guests go straight to login (with next) instead of bouncing
   // through the members-only shop redirect.
   const shopHref = (path: string) =>
@@ -102,8 +105,10 @@ export default function Footer() {
         </nav>
 
         <nav aria-label="Your account" className="min-w-0">
-          <p className={head}>Your account</p>
+          <p className={head}>{guestLanding ? "Get started" : "Your account"}</p>
           <ul className={list}>
+            {!guestLanding && (
+              <>
             <li>
               <Link href={shopHref("/account")} className={link}>
                 My purchases
@@ -119,6 +124,8 @@ export default function Footer() {
                 My bag
               </Link>
             </li>
+              </>
+            )}
             <li>
               <Link href="/track" className={link}>
                 Track an order
@@ -216,7 +223,7 @@ export default function Footer() {
       {/* Large logo along the bottom, above the copyright line and
           clear of the fixed mobile tab bar. */}
       <div className="border-t border-line">
-        <div className="mx-auto w-full min-w-0 max-w-7xl px-4 pb-24 pt-8 sm:px-6 md:pb-8">
+        <div className={`mx-auto w-full min-w-0 max-w-7xl px-4 pt-8 sm:px-6 ${guestLanding ? "pb-8" : "pb-24 md:pb-8"}`}>
           <p
             aria-label={SITE_NAME}
             className="flex min-w-0 items-center gap-3 sm:gap-5"
@@ -230,7 +237,7 @@ export default function Footer() {
         </div>
       </div>
 
-      {!hideFloat && <SupportLauncher />}
+      {!hideFloat && !guestLanding && <SupportLauncher />}
     </footer>
   );
 }
