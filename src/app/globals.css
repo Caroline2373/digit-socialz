@@ -25,7 +25,8 @@
   --text: #f7f2ee; --muted: #b8aba3; --faint: #9d8e85; --accent: #f97316; --accent-strong: #ea580c;
   --on-accent: #1a0e04; --success: #34d399; --error: #f87171; --pending: #f5b544;
   --hero-wash: linear-gradient(180deg, rgba(249,115,22,.16), rgba(249,115,22,0) 55%);
-  --page-top: #241207; --page-mid: #120c09; --page-bottom: #0b0908;
+  --wave-image: url('/wave-lines-dark-v1.svg');
+  --page-top: #1a0f08; --page-mid: #120c09; --page-bottom: #0b0908;
   --card-grad: linear-gradient(165deg, #201713 0%, #161211 55%, #130f0d 100%);
   --raised-grad: linear-gradient(165deg, #2a201b 0%, #1e1917 60%, #1a1412 100%);
   --chrome-grad: linear-gradient(180deg, #1d130d 0%, #140f0c 100%);
@@ -48,6 +49,7 @@
   --text: #1c1410; --muted: #65564c; --faint: #6f5d50; --accent: #c2410c; --accent-strong: #9a3412;
   --on-accent: #ffffff; --success: #047857; --error: #b91c1c; --pending: #b45309;
   --hero-wash: linear-gradient(180deg, rgba(249,115,22,.14), rgba(249,115,22,0) 55%);
+  --wave-image: url('/wave-lines-light-v1.svg');
   --page-top: #fdeeda; --page-mid: #faf3e9; --page-bottom: #f7efe4;
   --card-grad: linear-gradient(165deg, #ffffff 0%, #fffaf3 60%, #fdf3e7 100%);
   --raised-grad: linear-gradient(165deg, #f8f0e4 0%, #f3ede6 60%, #efe4d6 100%);
@@ -127,7 +129,7 @@ body {
      no fixed attachment (scroll jank/ghosting on Chrome Android). */
   background-color: var(--bg);
   background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.30'/%3E%3C/svg%3E"),
     radial-gradient(120% 520px at 50% -120px, rgb(var(--c-accent) / .20), rgb(var(--c-accent) / 0) 62%),
     linear-gradient(180deg, var(--page-top) 0%, var(--page-mid) 340px, var(--page-bottom) 760px);
   background-size: 140px 140px, 100% 560px, 100% 900px;
@@ -136,6 +138,22 @@ body {
   color: var(--text);
   font-family: var(--font-body), Inter, ui-sans-system, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
   -webkit-tap-highlight-color: transparent;
+}
+/* Elegant flowing wave-line ribbons (owner reference: black with
+   white/grey wave lines), redrawn as original lightweight SVG.
+   Fixed layer behind content, static, no blur/animation: content
+   scrolls over it like a backdrop. Theme swaps the artwork
+   (white/grey on dark, soft warm grey/orange on light). */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--wave-image);
+  background-size: cover;
+  background-position: center top;
+  background-repeat: no-repeat;
 }
 ::selection { background: var(--accent); color: var(--on-accent); }
 .no-scrollbar { scrollbar-width: none; }
