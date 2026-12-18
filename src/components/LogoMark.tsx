@@ -1,72 +1,56 @@
-"use client";
-
-import { useId } from "react";
-
 /**
- * Digit Socialz swoosh "D" mark: two swept orange/red blades split
- * by a dark slash gap (owner-chosen design, recreated as vector).
- * Gradient reads on dark and light themes; decorative — the
- * "Socialz" wordmark beside it (and the link's aria-label) carries
- * the name. Owner-chosen lockup: swoosh D + bold orange "Socialz"
- * exactly as supplied — do not adjust or edit the mark design.
+ * Digit Socialz logo: the owner's exact supplied artwork
+ * (swoosh D + bold orange "Socialz"), cropped tightly with the
+ * black background removed to transparency. Do not redraw,
+ * recolour or edit the design. The artwork files in /public are
+ * SVG wrappers around the transparent WebP extraction so they can
+ * be versioned and cached; there is no black box on either theme.
+ * Decorative: surrounding link/heading aria-labels carry the full
+ * "Digit Socialz" name.
  */
 export default function LogoMark({
-  className = "h-9 w-12",
+  className = "h-9 w-auto",
 }: {
   className?: string;
 }) {
-  const gid = useId().replace(/[^a-zA-Z0-9]/g, "");
   return (
-    <svg
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src="/logo-mark-exact-v1.svg"
+      alt=""
       aria-hidden="true"
-      viewBox="0 0 64 48"
+      draggable={false}
+      width={363}
+      height={240}
       className={`logo-mark ${className}`}
-      focusable="false"
-    >
-      <defs>
-        <linearGradient id={gid} x1="0" y1="0" x2="64" y2="48" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#FF8A00" />
-          <stop offset="0.55" stopColor="#F97316" />
-          <stop offset="1" stopColor="#E11D12" />
-        </linearGradient>
-      </defs>
-      <path
-        fill={`url(#${gid})`}
-        d="M8 5h24c14 0 25 8 26.5 17C44 15 28 21 17 31c3-10-2-20-9-26Z"
-      />
-      <path
-        fill={`url(#${gid})`}
-        d="M58.5 26C57 37 45 44 32 44H16c5-4-3-6-13.5-.5C20 31 40 24 58.5 26Z"
-      />
-    </svg>
+    />
   );
 }
 
 /**
- * The full logo lockup, exactly as the owner supplied it: swoosh D
- * mark + bold orange "Socialz" beside it. Used everywhere the logo
- * appears (header, drawer, footer, auth, admin). Brand name in
- * copy/titles/metadata stays "Digit Socialz"; only the lockup text
- * is "Socialz". Decorative: surrounding link/heading aria-labels
- * carry the full name.
+ * Full lockup exactly as supplied. Used in the header (including
+ * phones), drawer, footer, auth, admin and support desk.
+ * `className` controls the rendered height; width follows the
+ * artwork's 1104:240 ratio (h-7 ≈ 129px wide, fits a 320px phone
+ * header beside the menu/account/bag buttons).
  */
 export function LogoLockup({
-  markClassName = "h-7 w-[37px]",
-  textClassName = "text-[20px]",
-  className = "",
+  className = "h-7 w-auto",
 }: {
-  markClassName?: string;
-  textClassName?: string;
   className?: string;
 }) {
   return (
-    <span aria-hidden="true" className={`flex min-w-0 items-center gap-1.5 ${className}`}>
-      <LogoMark className={markClassName} />
-      <span
-        className={`logo-wordmark truncate font-display font-extrabold leading-none tracking-tight ${textClassName}`}
-      >
-        Socialz
-      </span>
-    </span>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src="/logo-lockup-exact-small-v1.svg"
+      srcSet="/logo-lockup-exact-small-v1.svg 384w, /logo-lockup-exact-v1.svg 1104w"
+      sizes="(max-width: 640px) 160px, 480px"
+      alt=""
+      aria-hidden="true"
+      draggable={false}
+      width={1104}
+      height={240}
+      className={`logo-mark max-w-full ${className}`}
+    />
   );
 }

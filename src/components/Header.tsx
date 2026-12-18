@@ -41,10 +41,10 @@ function Logo({ onClick }: { onClick?: () => void }) {
       className="flex min-w-0 shrink-0 items-center gap-2"
       aria-label={`${SITE_NAME} home`}
     >
-      {/* Lockup always visible, even below 400px: mark 37px +
-          gap 6px + "Socialz" at 20px (~84px) ≈ 127px total, so
-          padding 24 + menu 44 + gaps 16 + lockup ≈127 +
-          account/bag 44×2 + gap 8 ≈ 307px at 320px (support icon
+      {/* Exact supplied lockup always visible, even below 400px:
+          h-7 at the artwork's 1104:240 ratio ≈ 129px wide, so
+          padding 24 + menu 44 + gaps 16 + lockup ≈129 +
+          account/bag 44×2 + gap 8 ≈ 309px at 320px (support icon
           returns at ≥400px, where total ≈359px; support stays
           reachable via drawer, quick actions and the chat float). */}
       <LogoLockup />

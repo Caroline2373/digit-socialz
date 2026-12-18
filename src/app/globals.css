@@ -185,16 +185,9 @@ body {
   }
 }
 
-/* Brand swoosh "D" mark (inline SVG in LogoMark): two swept
-   orange/red blades. No glow, no animation. */
-.logo-mark { display: block; flex-shrink: 0; }
-/* Lockup wordmark: same orange/red gradient as the swoosh mark. */
-.logo-wordmark {
-  background-image: linear-gradient(100deg, #FF8A00 0%, #F97316 55%, #E11D12 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
+/* Brand logo: exact owner-supplied artwork (transparent image in
+   LogoMark), never redrawn. No glow, no animation, no black box. */
+.logo-mark { display: block; flex-shrink: 0; object-fit: contain; }
 
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes skeletonPulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }

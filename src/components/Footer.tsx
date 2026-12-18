@@ -46,7 +46,7 @@ export default function Footer() {
       <div className="mx-auto grid w-full min-w-0 max-w-7xl gap-10 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-5">
         <div className="min-w-0">
           <p aria-label={SITE_NAME} className="flex min-w-0 items-center">
-            <LogoLockup markClassName="h-9 w-12" textClassName="text-[24px]" />
+            <LogoLockup className="h-9 w-auto" />
           </p>
           <p className="mt-3.5 max-w-xs text-sm leading-relaxed text-muted">
             A shelf for AI, editing, design and streaming accounts, plus data and airtime. Pay
@@ -201,11 +201,7 @@ export default function Footer() {
             aria-label={SITE_NAME}
             className="flex min-w-0 items-center gap-3 sm:gap-5"
           >
-            <LogoLockup
-              markClassName="h-12 w-16 shrink-0 sm:h-20 sm:w-[107px]"
-              textClassName="text-[clamp(2.75rem,12vw,6.25rem)]"
-              className="gap-3 sm:gap-5"
-            />
+            <LogoLockup className="h-14 w-auto shrink-0 sm:h-24" />
           </p>
           <p className="mt-6 text-xs leading-relaxed text-faint">
             © {new Date().getFullYear()} {SITE_NAME}. All product names and

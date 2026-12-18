@@ -8,3 +8,7 @@
 # HTML/API responses are NOT matched here and stay private/no-store.
 /_next/static/*
   Cache-Control: public, max-age=31536000, immutable
+
+# Versioned exact-logo artwork: filename changes if artwork changes.
+/logo-*-exact-*.svg
+  Cache-Control: public, max-age=31536000, immutable

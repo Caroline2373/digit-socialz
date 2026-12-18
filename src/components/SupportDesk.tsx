@@ -172,7 +172,7 @@ function Shell({
     <div className="pb-10">
       <header className="sticky top-0 z-40 -mx-4 flex min-w-0 items-center justify-between gap-3 border-b border-line bg-base px-4 py-3 sm:-mx-6 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
-          <LogoLockup markClassName="h-7 w-[38px] shrink-0" textClassName="text-[20px]" />
+          <LogoLockup className="h-7 w-auto shrink-0" />
           <span className="shrink-0 rounded-full border border-line px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-muted">
             Support
           </span>

@@ -41,7 +41,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
             className="flex min-h-11 items-center gap-2"
             aria-label="Digit Socialz home"
           >
-            <LogoLockup markClassName="h-8 w-[43px]" textClassName="text-[22px]" />
+            <LogoLockup className="h-8 w-auto" />
           </Link>
           <Link
             href="/"
