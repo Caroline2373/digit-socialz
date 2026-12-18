@@ -367,3 +367,20 @@ html[data-low-end] .animate-spin { animation: spin .7s linear infinite !importan
 .bg-surface { background-image: var(--card-grad); }
 .bg-raised { background-image: var(--raised-grad); }
 .bg-tile { background-image: linear-gradient(155deg, rgb(var(--c-accent) / .06), rgb(var(--c-tile) / 1) 60%); }
+
+/* Compact admin shell (standalone /ds-control): tighter cards,
+   headings, buttons and inputs on phones so sections scan fast.
+   Scoped so customer pages keep their roomier sizing. */
+.admin-shell section.card, .admin-shell form.card { padding: 1rem; }
+.admin-shell section.card + section.card { margin-top: 1rem; }
+.admin-shell h2 { font-size: 1rem; line-height: 1.3; }
+.admin-shell h3 { font-size: .875rem; }
+.admin-shell .btn-primary, .admin-shell .btn-ghost,
+.admin-shell .btn-secondary, .admin-shell .btn-white {
+  min-height: 2.75rem; padding-top: .5rem; padding-bottom: .5rem;
+}
+.admin-shell .input { min-height: 2.75rem; }
+.admin-shell textarea.input { min-height: 0; }
+@media (min-width: 640px) {
+  .admin-shell section.card, .admin-shell form.card { padding: 1.25rem; }
+}

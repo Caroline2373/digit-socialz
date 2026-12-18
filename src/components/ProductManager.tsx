@@ -209,7 +209,7 @@ export default function ProductManager({
     );
 
   return (
-    <section className="card mt-6 p-5 sm:p-6">
+    <section className="card mt-4 p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-extrabold tracking-tight text-cream">

@@ -72,9 +72,9 @@ export default async function AdminPage({
   const orders = ordersPage.slice(0, ordersLimit);
 
   return (
-    <div className="pb-10">
+    <div className="admin-shell pb-8">
       {/* Standalone admin header — no customer chrome on this page. */}
-      <header className="sticky top-0 z-40 -mx-4 flex min-w-0 items-center justify-between gap-3 border-b border-line bg-base px-4 py-3 sm:-mx-6 sm:px-6">
+      <header className="sticky top-0 z-40 -mx-4 flex min-w-0 items-center justify-between gap-3 border-b border-line bg-base px-4 py-2.5 sm:-mx-6 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
           <LogoLockup className="h-7 w-auto shrink-0" />
           <span className="shrink-0 rounded-full border border-line px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-muted">
@@ -83,10 +83,10 @@ export default async function AdminPage({
         </div>
         <AdminLogoutButton />
       </header>
-      <h1 className="mt-6 text-[28px] font-extrabold tracking-tight text-cream sm:text-3xl">
+      <h1 className="mt-4 text-xl font-extrabold tracking-tight text-cream sm:text-2xl">
         Admin dashboard
       </h1>
-      <p className="card mt-4 p-4 text-sm leading-relaxed text-muted sm:p-5">
+      <p className="card mt-3 p-3 text-[13px] leading-relaxed text-muted sm:p-4">
         Payments:{" "}
         {paymentsNotConfigured() ? (
           <span className="font-bold text-error">
@@ -131,12 +131,12 @@ export default async function AdminPage({
         )}
       </p>
 
-      <nav aria-label="Admin sections" className="no-scrollbar sticky top-[57px] z-30 -mx-1 mt-5 flex gap-2 overflow-x-auto bg-base px-1 py-2">
+      <nav aria-label="Admin sections" className="no-scrollbar sticky top-[53px] z-30 -mx-1 mt-3 flex gap-1.5 overflow-x-auto bg-base px-1 py-1.5">
         {[["Overview","#admin-overview"],["Products","#admin-products"],["Data & airtime","#admin-vtu"],["Boost","#admin-smm"],["Support","#admin-support"],["Sellers","#admin-sellers"],["Stock","#admin-stock"],["Orders","#admin-orders"],["Security","#admin-security"]].map(([label,href]) => (
-          <a key={href} href={href} className="chip shrink-0">{label}</a>
+          <a key={href} href={href} className="chip min-h-9 shrink-0 px-3 py-1.5 text-[13px]">{label}</a>
         ))}
       </nav>
-      <div id="admin-overview" className="mt-4 grid scroll-mt-32 grid-cols-2 gap-3 lg:grid-cols-6">
+      <div id="admin-overview" className="mt-3 grid scroll-mt-28 grid-cols-3 gap-2 lg:grid-cols-6">
         {[
           ["Total orders", stats.totalOrders],
           ["Delivered", stats.deliveredOrders],
@@ -145,32 +145,32 @@ export default async function AdminPage({
           ["Stock available", stats.availableStock],
           ["Stock sold", stats.soldStock],
         ].map(([label, value], i) => (
-          <div key={label as string} className="card min-w-0 p-4">
+          <div key={label as string} className="card min-w-0 p-3">
             <p
-              className={`money truncate text-xl font-extrabold leading-none ${
+              className={`money truncate text-base font-extrabold sm:text-xl leading-none ${
                 ["text-cream", "text-success", "text-accent", "text-cream", "text-pending", "text-muted"][i]
               }`}
             >
               {value}
             </p>
-            <p className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-muted">
+            <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-muted">
               {label}
             </p>
           </div>
         ))}
       </div>
 
-      <div id="admin-products" className="scroll-mt-32"><ProductManager initialProducts={products} stock={stock} /></div>
-      <div id="admin-vtu" className="scroll-mt-32"><VtuAdmin /></div>
-      <div id="admin-smm" className="mt-6 scroll-mt-32"><SmmAdmin /></div>
-      <div id="admin-support" className="scroll-mt-32"><SupportAdmin /></div>
-      <div id="admin-sellers" className="scroll-mt-32"><SellerAdmin /></div>
+      <div id="admin-products" className="scroll-mt-28"><ProductManager initialProducts={products} stock={stock} /></div>
+      <div id="admin-vtu" className="scroll-mt-28"><VtuAdmin /></div>
+      <div id="admin-smm" className="mt-4 scroll-mt-28"><SmmAdmin /></div>
+      <div id="admin-support" className="scroll-mt-28"><SupportAdmin /></div>
+      <div id="admin-sellers" className="scroll-mt-28"><SellerAdmin /></div>
 
-      <div id="admin-stock" className="mt-6 scroll-mt-32">
+      <div id="admin-stock" className="mt-4 scroll-mt-28">
         <AddStockForm products={products} />
       </div>
 
-      <section id="admin-orders" className="card mt-6 min-w-0 max-w-full scroll-mt-32 overflow-x-auto p-5 sm:p-6">
+      <section id="admin-orders" className="card mt-4 min-w-0 max-w-full scroll-mt-28 overflow-x-auto p-4 sm:p-5">
         <h2 className="text-lg font-extrabold tracking-tight text-cream">Recent orders</h2>
         {orders.length === 0 ? (
           <p className="mt-3 text-muted">
@@ -179,9 +179,9 @@ export default async function AdminPage({
           </p>
         ) : (
           <>
-          <ul className="mt-4 space-y-3 sm:hidden">
+          <ul className="mt-3 space-y-2 sm:hidden">
             {orders.map((o) => (
-              <li key={o.id} className="rounded-[14px] border border-line bg-raised p-4">
+              <li key={o.id} className="rounded-[14px] border border-line bg-raised p-3">
                 <p className="flex flex-wrap items-center justify-between gap-2"><span className="font-mono text-sm font-bold text-cream">{o.id}</span><span className="money font-extrabold text-cream">{formatNgn(o.totalNgn)}</span></p>
                 <p className="mt-1.5 text-sm font-semibold text-cream">{o.items.map((i) => `${i.productName} ${i.variantLabel} ×${i.qty}`).join(", ")}</p>
                 <p className="mt-1 break-words text-[13px] leading-relaxed text-muted">{o.customerName} · {o.email}</p>
@@ -279,9 +279,9 @@ export default async function AdminPage({
 
       {!isTotpConfigured() && <TotpSetupPanel />}
 
-      <div id="admin-telegram" className="scroll-mt-32"><AdminTelegramPanel /></div>
+      <div id="admin-telegram" className="scroll-mt-28"><AdminTelegramPanel /></div>
 
-      <section id="admin-security" className="card mt-6 min-w-0 max-w-full scroll-mt-32 p-5 sm:p-6">
+      <section id="admin-security" className="card mt-4 min-w-0 max-w-full scroll-mt-28 p-4 sm:p-5">
         <h2 className="text-lg font-extrabold tracking-tight text-cream">
           Security audit log
         </h2>
@@ -298,9 +298,9 @@ export default async function AdminPage({
             No events recorded yet. Logins and dashboard changes will appear here.
           </p>
         ) : (
-          <ul className="mt-4 space-y-2.5 text-sm">
+          <ul className="mt-3 space-y-2 text-sm">
             {audit.map((entry) => (
-              <li key={entry.id} className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 rounded-[14px] border border-line bg-raised px-4 py-3">
+              <li key={entry.id} className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 rounded-[14px] border border-line bg-raised px-3 py-2">
                 <span className="font-mono text-xs font-bold text-cream">
                   {entry.action}
                 </span>

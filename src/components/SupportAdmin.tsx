@@ -163,7 +163,7 @@ export default function SupportAdmin() {
   }
 
   return (
-    <section className="card mt-6 min-w-0 max-w-full p-5 sm:p-6" aria-label="Customer support">
+    <section className="card mt-4 min-w-0 max-w-full p-4 sm:p-5" aria-label="Customer support">
       <h2 className="text-lg font-extrabold tracking-tight text-cream">
         Customer support
       </h2>

@@ -211,7 +211,7 @@ export function TotpSetupPanel() {
   const grouped = secret.replace(/(.{4})/g, "$1 ").trim();
 
   return (
-    <section className="card mt-6 space-y-4 border-accent/40 p-5 sm:p-6">
+    <section className="card mt-4 space-y-3 border-accent/40 p-4 sm:p-5">
       <h2 className="text-lg font-extrabold tracking-tight text-cream">
         Turn on two-factor login (recommended)
       </h2>
@@ -340,7 +340,7 @@ export function AddStockForm({ products }: { products: Product[] }) {
     : 0;
   return (
     <form
-      className="card space-y-4 p-5 sm:p-6"
+      className="card space-y-3 p-4 sm:p-5"
       onSubmit={async (e) => {
         e.preventDefault();
         if (stockBusy) return;

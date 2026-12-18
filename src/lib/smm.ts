@@ -27,7 +27,7 @@ export { InsufficientBalanceError };
  * Partial/cancelled -> refund undelivered share once.
  * Never ask for a social password: public link/username only.
  */
-export const SMM_VERSION = 2;
+export const SMM_VERSION = 3;
 /** Hard profit floor: never sell at/below provider cost. */
 export const SMM_MIN_PROFIT_KOBO = 5000; // ₦50 per order
 export const SMM_MIN_MARGIN_PERCENT = 10; // of provider cost
@@ -233,7 +233,7 @@ function mockProvider(params: Record<string, string>): ProviderReply {
       { service: 102, name: "TikTok Views", type: "Default", category: "TikTok Views", rate: "0.20", min: "100", max: "100000", refill: false, cancel: false },
       { service: 103, name: "YouTube Views", type: "Default", category: "YouTube Views", rate: "2.50", min: "100", max: "50000", refill: true, cancel: true },
     ]};
-    case "balance": return { ok: true, data: { balance: "25.00000", currency: "USD" } };
+    case "balance": return { ok: true, data: { balance: "2500.00000", currency: "NGN" } };
     case "add": { const id = String(900000 + mockOrders.size + 1); mockOrders.set(id, { ...params }); return { ok: true, data: { order: Number(id) } }; }
     case "status": return { ok: true, data: { charge: "0.10000", start_count: "100", status: "Completed", remains: "0", currency: "USD" } };
     case "refill": return { ok: true, data: { refill: 501 } };
@@ -297,7 +297,19 @@ export async function adminSaveSmmSettings(patch: Partial<SmmSettings>): Promise
 }
 async function assertSmmPricingSafeToEnable(): Promise<void> {
   const { settings } = await getSmmSettings();
-  if (!smmPricingSafe(settings)) throw new SmmError(smmPricingError(settings));
+  if (smmPricingSafe(settings)) return;
+  // Provider rates/balance are in NGN (Chickletboost), so FX = 1 is
+  // the correct conversion — set it automatically instead of
+  // silently blocking the switch with an off-screen error. Only
+  // when the provider itself reports NGN; never guess a currency.
+  if (settings.fxNgnPerUnit <= 0 && settings.markupPercent >= SMM_MIN_MARGIN_PERCENT) {
+    const bal = await smmProviderBalance().catch(() => null);
+    if (bal && bal.currency.toUpperCase() === "NGN") {
+      await adminSaveSmmSettings({ fxNgnPerUnit: 1 });
+      return;
+    }
+  }
+  throw new SmmError(smmPricingError(settings));
 }
 export async function adminSetSmmServiceActive(id: string, active: boolean): Promise<void> {
   if (active) await assertSmmPricingSafeToEnable();

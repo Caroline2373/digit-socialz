@@ -19,7 +19,7 @@ export default function SellerAdmin() {
     const d = await res.json(); setNote(res.ok ? "" : (d.error || "Failed.")); await load();
   }
   return (
-    <section id="seller-stores" className="card grid gap-3 p-5">
+    <section id="seller-stores" className="card grid gap-2 p-4">
       <h2 className="flex flex-wrap items-center gap-2 text-lg font-black">Seller stores
         {pendingCount > 0 && <span className="rounded-full bg-amber-500 px-2.5 py-0.5 text-xs font-black text-black">{pendingCount} waiting approval</span>}
       </h2>

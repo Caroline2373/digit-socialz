@@ -39,7 +39,7 @@ export default function AdminTelegramPanel() {
   };
 
   return (
-    <section className="card mt-6 min-w-0 max-w-full scroll-mt-32 p-5 sm:p-6" aria-label="Admin Telegram bot">
+    <section className="card mt-4 min-w-0 max-w-full scroll-mt-28 p-4 sm:p-5" aria-label="Admin Telegram bot">
       <h2 className="text-lg font-extrabold tracking-tight text-cream">Admin Telegram bot</h2>
       <p className="mt-2 text-sm leading-relaxed text-muted">
         Run the dashboard from Telegram: revenue, sellers, orders, stock, data &amp; airtime,

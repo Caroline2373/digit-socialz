@@ -81,7 +81,7 @@ export default function VtuAdmin() {
       ["refunded", "failed", "pending_review"].includes(t.status));
   });
   return (
-    <section className="card mt-6 min-w-0 max-w-full p-5 sm:p-6">
+    <section className="card mt-4 min-w-0 max-w-full p-4 sm:p-5">
       <h2 className="text-lg font-extrabold tracking-tight text-cream">Data &amp; airtime (VTU)</h2>
       <p className="mt-2 text-sm leading-relaxed text-muted">
         Provider: {d.providerConfigured ? <span className="font-bold text-success">ClubKonnect connected</span>
