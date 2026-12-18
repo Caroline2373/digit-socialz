@@ -16,6 +16,7 @@ export default function CartPage() {
     (s, l) => s + l.found!.variant.priceNgn * l.qty,
     0,
   );
+  const unavailableCount = loading ? 0 : lines.length - detailed.length;
 
   if (loading && lines.length > 0)
     return (
@@ -55,6 +56,11 @@ export default function CartPage() {
         </span>
       </h1>
 
+      {unavailableCount > 0 && (
+        <p role="status" className="mt-4 rounded-[14px] border border-pending/30 bg-pending/10 px-4 py-3 text-sm font-semibold text-cream">
+          {unavailableCount} item{unavailableCount === 1 ? " is" : "s are"} no longer available and {unavailableCount === 1 ? "was" : "were"} removed from your total.
+        </p>
+      )}
       <div className="card mt-5 divide-y divide-line rounded-[20px] border-line bg-surface shadow-none">
         {detailed.map(({ variantId, qty, found }) => (
           <div
@@ -77,6 +83,7 @@ export default function CartPage() {
               </p>
               <p className="money mt-0.5 font-extrabold text-cream">
                 {formatNgn(found!.variant.priceNgn * qty)}
+                {qty > 1 && <span className="ml-1.5 text-[13px] font-semibold text-muted">({formatNgn(found!.variant.priceNgn)} each)</span>}
               </p>
             </div>
             <div className="flex items-center gap-1 rounded-[14px] border border-line bg-base p-1">

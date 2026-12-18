@@ -156,12 +156,18 @@ export default async function AccountOrderPage({
             ? "Payment has not been confirmed yet. Once it is, your account details will appear here and be emailed to you."
             : order.status === "failed"
               ? "This payment did not go through, so nothing was delivered. You can place a new order anytime."
-              : "Your delivery is being prepared. It will appear here and in your email shortly."}
+              : order.status === "refunded"
+                ? "This order was refunded. The money went back to your wallet or payment method, so there is nothing you need to do."
+                : "Your delivery is being prepared. It will appear here and in your email shortly."}
         </div>
       )}
 
       <p className="mt-8 text-sm text-muted">
-        Need help with this order? WhatsApp support:{" "}
+        Need help with this order?{" "}
+        <Link href={`/contact?order=${encodeURIComponent(order.id)}`} className="font-extrabold text-accent hover:text-accent">
+          Raise a support ticket
+        </Link>
+        {" "}or WhatsApp support:{" "}
         <a
           href={whatsappLink(`Hi! I need help with order ${order.id}.`)}
           target="_blank"

@@ -38,6 +38,7 @@ export default function CheckoutPage() {
     (s, l) => s + l.found!.variant.priceNgn * l.qty,
     0,
   );
+  const unavailableCount = loading ? 0 : lines.length - detailed.length;
 
   // Checkout requires sign-in (layout gate); prefill + lock the
   // email to the account so delivery/history always match. One
@@ -203,6 +204,11 @@ export default function CheckoutPage() {
         payment, and shown on your order page.
       </p>
 
+      {unavailableCount > 0 && (
+        <p role="status" className="mt-4 rounded-[14px] border border-pending/30 bg-pending/10 px-4 py-3 text-sm font-semibold text-cream">
+          {unavailableCount} item{unavailableCount === 1 ? " is" : "s are"} no longer available and {unavailableCount === 1 ? "was" : "were"} removed from your total.
+        </p>
+      )}
       <ol className="mt-5 flex flex-wrap gap-2" aria-label="Checkout steps">
         {["Review order", "Choose payment", "Confirm"].map((step, i) => (
           <li key={step} className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-3.5 text-[13px] font-bold ${i === 1 ? "border-accent/60 bg-accent/10 text-cream" : "border-line bg-surface text-muted"}`}>

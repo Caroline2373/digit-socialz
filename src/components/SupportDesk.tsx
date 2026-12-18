@@ -434,6 +434,7 @@ function Desk(props: {
     panel: any;
   } | null>(null);
   const [reply, setReply] = useState("");
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [lookupQ, setLookupQ] = useState("");
   const [lookupResult, setLookupResult] = useState<any>(null);
@@ -482,7 +483,7 @@ function Desk(props: {
     async (ref: string) => {
       setOpenRef(ref);
       setThread(null);
-      setReply("");
+      setReply(drafts[ref] ?? "");
       setShowClose(false);
       setClosingMessage("");
       setLookupResult(null);
@@ -494,7 +495,7 @@ function Desk(props: {
         setError(err instanceof Error ? err.message : "Could not open ticket.");
       }
     },
-    [setError]
+    [setError, drafts]
   );
 
   async function act(body: Record<string, unknown>, successMsg?: string) {
@@ -529,6 +530,7 @@ function Desk(props: {
     );
     if (data) {
       setReply("");
+      setDrafts((d) => { const next = { ...d }; delete next[thread.ticket.ref]; return next; });
       await openTicket(thread.ticket.ref);
       void loadInbox();
     }
@@ -626,7 +628,7 @@ function Desk(props: {
 
       <div className="mt-5 grid min-w-0 gap-5 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
         <section className={`min-w-0 ${openRef ? "hidden lg:block" : ""}`} aria-label="Tickets">
-          {loading ? (
+          {loading && tickets.length === 0 ? (
             <p className="text-muted">Loading tickets…</p>
           ) : tickets.length === 0 ? (
             <p className="card p-5 text-sm text-muted">
@@ -872,7 +874,7 @@ function Desk(props: {
                   <p className="mb-1.5 text-sm font-bold text-cream">Quick replies — tap to use:</p>
                   <div className="flex flex-wrap gap-1.5">
                     {CANNED.map((c, i) => (
-                      <button key={c} type="button" onClick={() => setReply(c)}
+                      <button key={c} type="button" onClick={() => setReply((r) => (r.trim() ? `${r.trimEnd()} ${c}` : c))}
                         className="min-h-[44px] rounded-full border border-line bg-surface px-3 py-2 text-left text-[12px] font-semibold text-cream transition duration-150 hover:border-accent/60">
                         {["Ask for order ID", "Still processing", "Check email / order page", "Escalated to admin", "Resolved"][i]}
                       </button>
@@ -885,7 +887,7 @@ function Desk(props: {
                     id="sup-reply"
                     className="input min-h-28"
                     value={reply}
-                    onChange={(e) => setReply(e.target.value)}
+                    onChange={(e) => { setReply(e.target.value); if (thread) setDrafts((d) => ({ ...d, [thread.ticket.ref]: e.target.value })); }}
                     placeholder="Write to the customer, or save an internal note only support/admin can see."
                     maxLength={4000}
                   />

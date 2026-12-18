@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import TurnstileWidget from "./TurnstileWidget";
 import { WHATSAPP_DISPLAY, whatsappLink } from "@/lib/data";
@@ -35,6 +35,12 @@ export default function SupportContactForm({
   const [error, setError] = useState("");
   const [doneRef, setDoneRef] = useState("");
   const [donePath, setDonePath] = useState("");
+
+  // Prefill the order reference when arriving from an order page.
+  useEffect(() => {
+    const order = new URLSearchParams(window.location.search).get("order");
+    if (order) setOrderRef(order.slice(0, 80));
+  }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();

@@ -330,13 +330,23 @@ export function AddStockForm({ products }: { products: Product[] }) {
   );
   const [secrets, setSecrets] = useState("");
   const [msg, setMsg] = useState("");
+  const [msgOk, setMsgOk] = useState(true);
+  const [stockBusy, setStockBusy] = useState(false);
   const router = useRouter();
+  const detected = secrets.trim()
+    ? secrets.includes("---")
+      ? secrets.split(/^---+$/m).filter((b) => b.trim()).length
+      : secrets.split("\n").filter((l) => l.trim()).length
+    : 0;
   return (
     <form
       className="card space-y-4 p-5 sm:p-6"
       onSubmit={async (e) => {
         e.preventDefault();
+        if (stockBusy) return;
+        setStockBusy(true);
         setMsg("");
+        try {
         const res = await fetch("/api/admin/stock", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -344,10 +354,20 @@ export function AddStockForm({ products }: { products: Product[] }) {
         });
         const json = await res.json();
         if (res.ok) {
+          setMsgOk(true);
           setMsg(`Added ${json.added} item(s) to stock.`);
           setSecrets("");
           router.refresh();
-        } else setMsg(`${json.error}`);
+        } else {
+          setMsgOk(false);
+          setMsg(`${json.error}`);
+        }
+        } catch {
+          setMsgOk(false);
+          setMsg("Could not add stock. Check your connection and try again.");
+        } finally {
+          setStockBusy(false);
+        }
       }}
     >
       <h2 className="text-lg font-extrabold tracking-tight text-cream">
@@ -395,12 +415,17 @@ export function AddStockForm({ products }: { products: Product[] }) {
         order page automatically after payment. One single-line code per line
         also works.
       </p>
+      {detected > 0 && (
+        <p className="text-sm font-bold text-cream" role="status">
+          {detected} account{detected === 1 ? "" : "s"} detected
+        </p>
+      )}
       {msg && (
-        <p role="status" className="rounded-lg border border-line bg-raised px-4 py-3 text-sm font-semibold text-cream">
+        <p role="status" className={`rounded-lg border px-4 py-3 text-sm font-semibold ${msgOk ? "border-success/30 bg-success/10 text-success" : "border-error/30 bg-error/10 text-error"}`}>
           {msg}
         </p>
       )}
-      <button className="btn-primary">Add to Stock</button>
+      <button className="btn-primary" disabled={stockBusy}>{stockBusy ? "Adding…" : "Add to Stock"}</button>
     </form>
   );
 }
