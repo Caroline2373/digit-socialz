@@ -569,7 +569,7 @@ export default function WalletClient({
       )}
 
       {/* History */}
-      <section className="mt-8" aria-labelledby="wallet-history-title">
+      <section id="history" className="mt-8 scroll-mt-32" aria-labelledby="wallet-history-title">
         <h2
           id="wallet-history-title"
           className="flex items-center gap-2 text-[22px] font-extrabold tracking-tight text-cream"
@@ -591,7 +591,7 @@ export default function WalletClient({
             </p>
           </div>
         ) : (
-          <ul className="mt-4 space-y-2.5">
+          <ul className="mt-4 space-y-3">
             {transactions.map((txn, i) => {
               const credit = txn.amountKobo > 0;
               const row = (

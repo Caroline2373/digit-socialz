@@ -203,6 +203,13 @@ export default function CheckoutPage() {
         payment, and shown on your order page.
       </p>
 
+      <ol className="mt-5 flex flex-wrap gap-2" aria-label="Checkout steps">
+        {["Review order", "Choose payment", "Confirm"].map((step, i) => (
+          <li key={step} className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-3.5 text-[13px] font-bold ${i === 1 ? "border-accent/60 bg-accent/10 text-cream" : "border-line bg-surface text-muted"}`}>
+            <span className="grid h-5 w-5 place-items-center rounded-full bg-accent text-[11px] font-extrabold text-on-accent">{i + 1}</span>{step}
+          </li>
+        ))}
+      </ol>
       <div className="mt-6 grid items-start gap-4 lg:grid-cols-[1fr_360px]">
         <form onSubmit={pay} className="card space-y-5 rounded-[20px] border-line bg-surface p-5 shadow-none sm:p-6">
           <p
@@ -450,17 +457,9 @@ export default function CheckoutPage() {
             <li className="flex gap-2">
               <LockIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />
               <span>
-                WhatsApp support:{" "}
-                <a
-                  className="font-bold text-accent hover:text-accent-strong"
-                  target="_blank"
-                  rel="noreferrer"
-                  href={whatsappLink(
-                    "Hi Digit Socialz! I need help with checkout.",
-                  )}
-                >
-                  {WHATSAPP_DISPLAY}
-                </a>
+                Need help?{" "}
+                <Link className="font-bold text-accent hover:text-accent-strong" href="/contact">Raise a support ticket</Link>
+                {" "}or WhatsApp {WHATSAPP_DISPLAY}
               </span>
             </li>
           </ul>

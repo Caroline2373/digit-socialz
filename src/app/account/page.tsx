@@ -278,7 +278,8 @@ export default async function AccountPage() {
           <SlidersIcon className="h-5 w-5 text-accent" /> Settings
         </h2>
         <div className="card mt-4 p-4 sm:p-5">
-          <p className="text-sm leading-relaxed text-muted">
+          <p className="nav-group-label !px-0">Appearance</p>
+          <p className="mt-1.5 text-sm leading-relaxed text-muted">
             Choose light, dark, or follow your phone. Your choice is
             remembered on this device.
           </p>

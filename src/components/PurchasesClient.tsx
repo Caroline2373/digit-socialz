@@ -69,6 +69,7 @@ export default function PurchasesClient({
   orders: PurchaseSummary[];
 }) {
   const [tab, setTab] = useState<Tab>("all");
+  const [query, setQuery] = useState("");
   const [shown, setShown] = useState(PAGE_SIZE);
   const counts = useMemo(
     () =>
@@ -81,12 +82,16 @@ export default function PurchasesClient({
     [orders],
   );
   const visible = orders.filter((o) =>
-    TABS.find((t) => t.key === tab)!.match(o.status),
+    TABS.find((t) => t.key === tab)!.match(o.status) &&
+    (o.summary + " " + o.id).toLowerCase().includes(query.trim().toLowerCase()),
   );
   const page = visible.slice(0, shown);
 
   return (
     <div>
+      {orders.length > 3 && (
+        <input type="search" value={query} onChange={(e) => { setQuery(e.target.value); setShown(PAGE_SIZE); }} placeholder="Search purchases or order ID…" aria-label="Search purchases" className="input mb-3 rounded-full bg-surface" />
+      )}
       <div
         className="no-scrollbar flex max-w-full snap-x gap-2 overflow-x-auto pb-1"
         role="tablist"

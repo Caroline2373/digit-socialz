@@ -112,7 +112,7 @@ export default function CartPage() {
         ))}
       </div>
 
-      <div className="card mt-3.5 rounded-[20px] border-line bg-surface p-5 shadow-none sm:p-6">
+      <div className="card ux-sticky-bar mt-3.5 rounded-[20px] border-line bg-surface p-5 shadow-pop sm:p-6">
         <div className="flex justify-between text-sm text-muted">
           <span>Subtotal</span>
           <span className="money font-semibold text-cream">
