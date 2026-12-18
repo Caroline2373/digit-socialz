@@ -10,6 +10,7 @@ import {
   isDemoAuth,
 } from "@/lib/customer-auth";
 import { formatNgn } from "@/lib/data";
+import { profileInitial } from "@/lib/profile-initial";
 import { listOrdersForCustomer } from "@/lib/store";
 import { getWallet, walletOwnerId } from "@/lib/wallet";
 import { listTicketsForCustomer } from "@/lib/support";
@@ -77,7 +78,7 @@ export default async function AccountPage() {
 
   const delivered = orders.filter((o) => o.status === "delivered");
   const totalSpent = delivered.reduce((s, o) => s + o.totalNgn, 0);
-  const initial = (customer.name || customer.email).slice(0, 1).toUpperCase();
+  const initial = profileInitial(customer.name, customer.email);
 
   return (
     <div className="mx-auto w-full min-w-0 max-w-3xl pb-16 pt-6 sm:pt-8 md:pb-6">

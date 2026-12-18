@@ -31,6 +31,7 @@ import { BellIcon, LogoutIcon, MoreIcon, SlidersIcon } from "./icons";
 import { motionAllowed } from "./motion";
 import { useHeaderState } from "./HeaderBootstrap";
 import { fetchWithTimeout } from "./fetchWithTimeout";
+import { profileInitial } from "@/lib/profile-initial";
 
 function Logo({ onClick }: { onClick?: () => void }) {
   return (
@@ -281,10 +282,10 @@ export default function Header() {
                 className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-line bg-raised text-sm font-semibold text-cream transition duration-150 hover:border-accent/60 md:inline-flex md:w-auto md:gap-2 md:pl-1.5 md:pr-3.5"
               >
                 <span className="avatar-orb grid h-7 w-7 shrink-0 place-items-center text-[11px]">
-                  {email.slice(0, 1).toUpperCase()}
+                  {profileInitial(name, email)}
                 </span>
                 <span className="hidden max-w-[130px] truncate md:inline">
-                  {email}
+                  {name || email}
                 </span>
               </Link>
             ) : (
@@ -497,14 +498,14 @@ export default function Header() {
                   className="flex items-center gap-3 rounded-xl border border-line bg-surface p-4 transition duration-150 hover:border-accent/60"
                 >
                   <span className="avatar-orb grid h-11 w-11 shrink-0 place-items-center text-base">
-                    {email.slice(0, 1).toUpperCase()}
+                    {profileInitial(name, email)}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold text-cream">
-                      {email}
+                      {name || email}
                     </span>
-                    <span className="block text-xs text-muted">
-                      {name ? `${name} · ` : ""}{balance !== null ? `Wallet ₦${balance.toLocaleString("en-GB")}` : "Purchases, deliveries & wallet"}
+                    <span className="block truncate text-xs text-muted">
+                      {name ? `${email} · ` : ""}{balance !== null ? `Wallet ₦${balance.toLocaleString("en-GB")}` : "Purchases, deliveries & wallet"}
                     </span>
                   </span>
                   <ChevronRightIcon className="h-4 w-4 shrink-0 text-faint" />
