@@ -45,14 +45,22 @@ export function currentPref(): ThemePref {
 }
 
 let fadeTimer: ReturnType<typeof setTimeout> | null = null;
+const THEME_COLOR: Record<Theme, string> = { dark: "#0b0908", light: "#faf6f0" };
 function paint(pref: ThemePref, theme: Theme) {
   const root = document.documentElement;
-  root.classList.add("theme-fade");
+  const calm =
+    root.dataset.lowEnd === "1" ||
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!calm) root.classList.add("theme-fade");
   root.dataset.theme = theme;
   root.dataset.themePref = pref;
+  // Browser chrome follows the chosen theme, not the phone setting.
+  document
+    .querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')
+    .forEach((m) => { m.content = THEME_COLOR[theme]; });
   if (fadeTimer) clearTimeout(fadeTimer);
   // globals.css fades colours over 200ms; drop the class just after.
-  fadeTimer = setTimeout(() => root.classList.remove("theme-fade"), 220);
+  fadeTimer = setTimeout(() => root.classList.remove("theme-fade"), 240);
 }
 
 export function applyThemePref(pref: ThemePref) {
@@ -159,8 +167,9 @@ export default function ThemeToggle({
     );
   }
 
+  const idx = Math.max(0, OPTIONS.findIndex((o) => o.pref === pref));
   return (
-    <div className="min-w-0 rounded-lg border border-line bg-surface p-3">
+    <div className="min-w-0">
       <p className="flex min-w-0 items-baseline justify-between gap-2 px-0.5">
         <span className="truncate text-sm font-semibold text-cream">
           Appearance
@@ -176,8 +185,14 @@ export default function ThemeToggle({
       <div
         role="group"
         aria-label="Appearance"
-        className="mt-2.5 grid min-w-0 grid-cols-3 gap-2"
+        className="relative mt-2 grid min-w-0 grid-cols-3 rounded-full border border-line bg-raised p-1"
       >
+        {/* Sliding thumb: transform only, one clean pill. */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-full bg-accent shadow-card transition-transform duration-200 ease-out"
+          style={{ transform: `translateX(${idx * 100}%)` }}
+        />
         {OPTIONS.map(({ pref: p, label, icon: Icon }) => {
           const selected = pref === p;
           return (
@@ -187,13 +202,13 @@ export default function ThemeToggle({
               aria-pressed={selected}
               aria-label={`${label} appearance`}
               onClick={() => choose(p)}
-              className={`flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-lg border px-1 py-2 text-xs transition duration-150 active:scale-[.98] ${
+              className={`relative z-10 flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-full px-1 text-[13px] transition-colors duration-200 active:scale-[.98] ${
                 selected
-                  ? "border-accent bg-inverse font-bold text-on-inverse"
-                  : "border-line bg-raised font-semibold text-muted hover:border-accent/60 hover:text-cream"
+                  ? "font-bold text-on-accent"
+                  : "font-semibold text-muted hover:text-cream"
               }`}
             >
-              <Icon className="h-5 w-5 shrink-0" />
+              <Icon className="h-[18px] w-[18px] shrink-0" />
               <span className="max-w-full truncate">{label}</span>
             </button>
           );

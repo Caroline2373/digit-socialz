@@ -68,7 +68,7 @@ export default function SupportLauncher() {
         <span className="relative shrink-0">
           <HeadsetIcon className="h-6 w-6" />
           {unread > 0 && (
-            <span className="absolute -right-2 -top-2 grid h-5 min-w-5 place-items-center rounded-full border-2 border-base bg-error px-0.5 text-[10px] font-extrabold text-white">{unread}</span>
+            <span className="absolute -right-2 -top-2 grid h-5 min-w-5 place-items-center rounded-full border-2 border-base bg-error px-0.5 text-[10px] font-extrabold text-on-error">{unread}</span>
           )}
         </span>
         <span className="hidden text-sm font-bold sm:inline">Support</span>

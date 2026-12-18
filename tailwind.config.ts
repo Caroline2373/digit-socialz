@@ -28,6 +28,7 @@ export default {
         success: "rgb(var(--c-success) / <alpha-value>)",
         "on-success": "rgb(var(--c-on-success) / <alpha-value>)",
         error: "rgb(var(--c-error) / <alpha-value>)",
+        "on-error": "rgb(var(--c-on-error) / <alpha-value>)",
         pending: "rgb(var(--c-pending) / <alpha-value>)",
         tile: "rgb(var(--c-tile) / <alpha-value>)",
         inverse: "rgb(var(--c-inverse) / <alpha-value>)",

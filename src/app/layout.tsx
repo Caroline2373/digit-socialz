@@ -111,7 +111,7 @@ export default function RootLayout({
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "try{var p=localStorage.getItem('ds-theme-pref');if(p!=='light'&&p!=='dark'&&p!=='system'){var l=localStorage.getItem('ds-theme');p=(l==='light'||l==='dark')?l:'system';localStorage.setItem('ds-theme-pref',p)}var t=p==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):p;var d=document.documentElement;d.dataset.theme=t;d.dataset.themePref=p;localStorage.setItem('ds-theme',t)}catch(e){}try{if((navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=4)document.documentElement.dataset.lowEnd='1'}catch(e){}",
+              "try{var p=localStorage.getItem('ds-theme-pref');if(p!=='light'&&p!=='dark'&&p!=='system'){var l=localStorage.getItem('ds-theme');p=(l==='light'||l==='dark')?l:'system';localStorage.setItem('ds-theme-pref',p)}var t=p==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):p;var d=document.documentElement;d.dataset.theme=t;d.dataset.themePref=p;localStorage.setItem('ds-theme',t);var c=t==='light'?'#faf6f0':'#0b0908';document.querySelectorAll('meta[name=theme-color]').forEach(function(m){m.content=c})}catch(e){}try{if((navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=4)document.documentElement.dataset.lowEnd='1'}catch(e){}",
           }}
         />
         <a

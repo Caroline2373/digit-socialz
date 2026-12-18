@@ -19,7 +19,7 @@
   --c-line: 42 35 32; --c-line-strong: 61 51 46;
   --c-text: 247 242 238; --c-muted: 184 171 163; --c-faint: 157 142 133;
   --c-accent: 249 115 22; --c-accent-strong: 234 88 12; --c-on-accent: 26 14 4;
-  --c-success: 52 211 153; --c-on-success: 6 37 27; --c-error: 248 113 113; --c-pending: 245 181 68;
+  --c-success: 52 211 153; --c-on-success: 6 37 27; --c-error: 248 113 113; --c-on-error: 42 10 10; --c-pending: 245 181 68;
   --c-tile: 38 31 28; --c-inverse: 38 31 28; --c-on-inverse: 247 242 238; --c-overlay: 0 0 0;
   --bg: #0b0908; --surface: #161211; --raised: #1e1917; --line: #2a2320; --line-strong: #3d332e;
   --text: #f7f2ee; --muted: #b8aba3; --faint: #9d8e85; --accent: #f97316; --accent-strong: #ea580c;
@@ -33,7 +33,7 @@
   --c-line: 231 221 211; --c-line-strong: 211 196 183;
   --c-text: 28 20 16; --c-muted: 101 86 76; --c-faint: 111 93 80;
   --c-accent: 194 65 12; --c-accent-strong: 154 52 18; --c-on-accent: 255 255 255;
-  --c-success: 4 120 87; --c-on-success: 255 255 255; --c-error: 185 28 28; --c-pending: 180 83 9;
+  --c-success: 4 120 87; --c-on-success: 255 255 255; --c-error: 185 28 28; --c-on-error: 255 255 255; --c-pending: 180 83 9;
   --c-tile: 238 231 222; --c-inverse: 28 20 16; --c-on-inverse: 247 242 238; --c-overlay: 28 20 16;
   --bg: #faf6f0; --surface: #ffffff; --raised: #f3ede6; --line: #e7ddd3; --line-strong: #d3c4b7;
   --text: #1c1410; --muted: #65564c; --faint: #6f5d50; --accent: #c2410c; --accent-strong: #9a3412;
@@ -42,7 +42,7 @@
   --shadow-card: 0 1px 3px rgba(60,40,20,.08); --shadow-lift: 0 4px 14px rgba(60,40,20,.10); --shadow-pop: 0 8px 28px rgba(60,40,20,.14);
 }
 /* 200ms colour fade on theme switch (class added briefly by toggle). */
-html.theme-fade body, html.theme-fade body * { transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease !important; }
+html.theme-fade body, html.theme-fade body *, html.theme-fade body *::before, html.theme-fade body *::after { transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease, fill 200ms ease, stroke 200ms ease, outline-color 200ms ease, transform 150ms ease !important; }
 .hero-wash { background-image: var(--hero-wash); }
 /* Fluid layout rails (Android overflow fix): nothing may exceed the
    viewport; overflow-x:clip is a safety net only (clip, unlike hidden,
