@@ -10,7 +10,7 @@ import {
   isDemoAuth,
 } from "@/lib/customer-auth";
 import { formatNgn } from "@/lib/data";
-import { profileInitial } from "@/lib/profile-initial";
+import Avatar from "@/components/Avatar";
 import { listOrdersForCustomer } from "@/lib/store";
 import { getWallet, walletOwnerId } from "@/lib/wallet";
 import { listTicketsForCustomer } from "@/lib/support";
@@ -78,18 +78,12 @@ export default async function AccountPage() {
 
   const delivered = orders.filter((o) => o.status === "delivered");
   const totalSpent = delivered.reduce((s, o) => s + o.totalNgn, 0);
-  const initial = profileInitial(customer.name, customer.email);
 
   return (
     <div className="mx-auto w-full min-w-0 max-w-3xl pb-16 pt-6 sm:pt-8 md:pb-6">
       {/* Compact profile header */}
       <section className="card flex min-w-0 max-w-full items-center gap-3.5 p-4 sm:p-5">
-        <span
-          aria-hidden="true"
-          className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-accent/60 bg-tile text-lg font-extrabold text-accent"
-        >
-          {initial}
-        </span>
+        <Avatar name={customer.name} email={customer.email} avatarUrl={customer.avatarUrl} className="h-12 w-12 text-lg" />
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-lg font-extrabold leading-tight tracking-tight text-cream">
             {customer.name || "My purchases"}
@@ -101,10 +95,18 @@ export default async function AccountPage() {
             </p>
           )}
         </div>
-        <LogoutButton
-          redirectTo="/"
-          className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-line bg-raised px-3.5 py-2 text-[13px] font-bold text-muted transition-colors duration-150 hover:border-accent/60 hover:text-cream disabled:text-faint"
-        />
+        <div className="flex shrink-0 flex-col items-end gap-2 sm:flex-row sm:items-center">
+          <Link
+            href="/account/profile"
+            className="btn-primary inline-flex min-h-11 items-center rounded-full px-4 py-2 text-[13px]"
+          >
+            Edit profile
+          </Link>
+          <LogoutButton
+            redirectTo="/"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-line bg-raised px-3.5 py-2 text-[13px] font-bold text-muted transition-colors duration-150 hover:border-accent/60 hover:text-cream disabled:text-faint"
+          />
+        </div>
       </section>
 
       {/* Stat tiles */}
@@ -155,7 +157,7 @@ export default async function AccountPage() {
 
       {/* Wallet card follows the active theme (surface + line
           border), matching the wallet page balance card. */}
-      <section className="mt-3 min-w-0 max-w-full rounded-2xl border border-line bg-surface p-5 text-cream shadow-card sm:p-6">
+      <section className="hero-card mt-3 min-w-0 max-w-full rounded-2xl p-5 text-cream shadow-pop sm:p-6">
         <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
           <p className="flex min-w-0 items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.18em] text-muted">
             <WalletIcon className="h-4 w-4 text-accent" /> Wallet balance
@@ -167,7 +169,7 @@ export default async function AccountPage() {
             History <ArrowRightIcon className="h-3.5 w-3.5" />
           </Link>
         </div>
-        <p className="money mt-1 min-w-0 max-w-full truncate text-[clamp(1.75rem,9vw,2.25rem)] font-extrabold leading-none tracking-tight text-cream">
+        <p className="money mt-1 min-w-0 max-w-full truncate text-[clamp(1.625rem,8vw,2rem)] font-extrabold leading-none tracking-tight text-cream">
           {!wallet || wallet.setupPending ? (
             "Being set up"
           ) : (
@@ -197,7 +199,7 @@ export default async function AccountPage() {
 
       <div className="mt-8 flex items-end justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-[22px] font-extrabold tracking-tight text-cream">
+          <h2 className="flex items-center gap-2 text-xl font-extrabold tracking-tight text-cream">
             <ReceiptIcon className="h-5 w-5 text-accent" /> My purchases
           </h2>
           <p className="mt-1 text-[13px] leading-relaxed text-muted">
@@ -234,7 +236,7 @@ export default async function AccountPage() {
       {/* Support */}
       <section aria-labelledby="account-support-title" className="mt-10">
         <div className="flex items-end justify-between gap-3">
-          <h2 id="account-support-title" className="flex items-center gap-2 text-[22px] font-extrabold tracking-tight text-cream">
+          <h2 id="account-support-title" className="flex items-center gap-2 text-xl font-extrabold tracking-tight text-cream">
             <HeadsetIcon className="h-5 w-5 text-accent" /> My support
             {unreadSupport > 0 && (
               <span className="grid h-6 min-w-6 place-items-center rounded-full bg-accent px-1.5 text-xs font-extrabold text-on-accent">{unreadSupport}</span>
@@ -273,7 +275,7 @@ export default async function AccountPage() {
       <section aria-labelledby="account-settings-title" className="mt-10">
         <h2
           id="account-settings-title"
-          className="flex items-center gap-2 text-[22px] font-extrabold tracking-tight text-cream"
+          className="flex items-center gap-2 text-xl font-extrabold tracking-tight text-cream"
         >
           <SlidersIcon className="h-5 w-5 text-accent" /> Settings
         </h2>

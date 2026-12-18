@@ -102,7 +102,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en-GB" data-theme="dark" suppressHydrationWarning className={`${display.variable} ${body.variable}`}>
-      <body className="flex min-h-dvh w-full max-w-full flex-col bg-base text-cream">
+      <body className="flex min-h-dvh w-full max-w-full flex-col text-cream">
         {/* Pre-paint theme + low-end detection: reads ds-theme-pref
  (light|dark|system, migrating legacy ds-theme), resolves system via
  matchMedia, sets data-theme + data-theme-pref so there is no flash

@@ -31,7 +31,7 @@ import { BellIcon, LogoutIcon, MoreIcon, SlidersIcon } from "./icons";
 import { motionAllowed } from "./motion";
 import { useHeaderState } from "./HeaderBootstrap";
 import { fetchWithTimeout } from "./fetchWithTimeout";
-import { profileInitial } from "@/lib/profile-initial";
+import Avatar from "./Avatar";
 
 function Logo({ onClick }: { onClick?: () => void }) {
   return (
@@ -59,7 +59,7 @@ export default function Header() {
   // Auth/wallet/support-unread come from the ONE shared bootstrap
   // fetch (HeaderBootstrap) — no per-component or per-navigation
   // auth/wallet/support requests from the header any more.
-  const { loaded, email, name, balanceNgn: balance, supportUnread } =
+  const { loaded, email, name, avatarUrl, balanceNgn: balance, supportUnread } =
     useHeaderState();
   const [drawer, setDrawer] = useState(false);
   const [drawerEntered, setDrawerEntered] = useState(false);
@@ -185,6 +185,7 @@ export default function Header() {
       { href: "/services", label: "Data & airtime", icon: BoltIcon },
     ]},
     { label: "My account", links: [
+      { href: "/account/profile", label: "My profile", icon: UserIcon },
       { href: "/account", label: "My purchases", icon: ReceiptIcon },
       { href: "/account/wallet", label: "My wallet", icon: WalletIcon },
       { href: "/cart", label: "My bag", icon: BagIcon },
@@ -211,7 +212,7 @@ export default function Header() {
       {/* Sticky at every width with a SOLID background. Never add
  backdrop blur here: blurring content scrolling under sticky
  chrome was a proven Chrome Android ghosting culprit. */}
-      <header className="sticky top-0 z-40 w-full max-w-full min-w-0 border-b border-line bg-surface">
+      <header className="sticky top-0 z-40 w-full max-w-full min-w-0 border-b border-line chrome-surface shadow-card">
         <div className="mx-auto flex h-[60px] w-full min-w-0 max-w-7xl items-center gap-2 px-3 sm:gap-4 sm:px-6">
           <button
             type="button"
@@ -284,14 +285,12 @@ export default function Header() {
             </Link>
             {email ? (
               <Link
-                href="/account"
+                href="/account/profile"
                 title={email}
-                aria-label={`Account, ${email}`}
+                aria-label={`My profile, ${email}`}
                 className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-line bg-raised text-sm font-semibold text-cream transition duration-150 hover:border-accent/60 md:inline-flex md:w-auto md:gap-2 md:pl-1.5 md:pr-3.5"
               >
-                <span className="avatar-orb grid h-7 w-7 shrink-0 place-items-center text-[11px]">
-                  {profileInitial(name, email)}
-                </span>
+                <Avatar name={name} email={email} avatarUrl={avatarUrl} className="h-7 w-7 text-[11px]" />
                 <span className="hidden max-w-[130px] truncate md:inline">
                   {name || email}
                 </span>
@@ -377,7 +376,7 @@ export default function Header() {
             }`}
           />
           <aside
-            className="absolute inset-y-0 left-0 flex w-[min(86vw,340px)] max-w-full min-w-0 touch-pan-y flex-col overflow-y-auto border-r border-line bg-raised p-5 shadow-pop"
+            className="absolute inset-y-0 left-0 flex w-[min(86vw,340px)] max-w-full min-w-0 touch-pan-y flex-col overflow-y-auto border-r border-line chrome-surface p-5 shadow-pop"
             style={{
               transform: drawerEntered
                 ? `translateX(${drawerDragX}px)`
@@ -518,13 +517,11 @@ export default function Header() {
             <div className="mt-auto pt-8">
               {email ? (
                 <Link
-                  href="/account"
+                  href="/account/profile"
                   onClick={closeDrawer}
                   className="flex items-center gap-3 rounded-xl border border-line bg-surface p-4 transition duration-150 hover:border-accent/60"
                 >
-                  <span className="avatar-orb grid h-11 w-11 shrink-0 place-items-center text-base">
-                    {profileInitial(name, email)}
-                  </span>
+                  <Avatar name={name} email={email} avatarUrl={avatarUrl} className="h-11 w-11 text-base" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold text-cream">
                       {name || email}
@@ -574,6 +571,7 @@ export default function Header() {
           {[
             { href: "/services", label: "Data & airtime", icon: BoltIcon },
             { href: "/track", label: "Track an order", icon: PackageIcon },
+            { href: "/account/profile", label: "My profile", icon: UserIcon },
             { href: "/account", label: "Purchases", icon: ReceiptIcon, badge: supportUnread },
             { href: "/account/wallet", label: "Wallet", icon: WalletIcon },
             { href: "/cart", label: "My bag", icon: BagIcon },
@@ -603,7 +601,7 @@ export default function Header() {
       {/* Mobile bottom tab bar */}
       <nav
         aria-label="Mobile"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-line chrome-surface pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         <div className="relative grid w-full min-w-0 grid-cols-5">
           {/* Sliding active indicator: transform only, 260ms.

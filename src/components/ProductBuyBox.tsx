@@ -90,7 +90,7 @@ export default function ProductBuyBox({
       <div className="mt-6 flex flex-wrap items-end gap-x-3 gap-y-1">
         <p
           key={variant.id}
-          className="money text-4xl font-extrabold tracking-tight text-cream"
+          className="money text-[32px] font-extrabold tracking-tight text-cream"
         >
           {formatNgn(variant.priceNgn)}
         </p>

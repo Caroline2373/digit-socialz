@@ -144,7 +144,7 @@ export default async function AdminPage({
         ].map(([label, value], i) => (
           <div key={label as string} className="card min-w-0 p-4">
             <p
-              className={`money truncate text-[22px] font-extrabold leading-none ${
+              className={`money truncate text-xl font-extrabold leading-none ${
                 ["text-cream", "text-success", "text-accent", "text-cream", "text-pending", "text-muted"][i]
               }`}
             >

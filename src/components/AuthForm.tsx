@@ -33,7 +33,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
   // form while scrolling. Auth pages render without site chrome (see
   // SiteChrome), so a plain full-height section scrolls naturally.
   return (
-    <div className="hero-wash relative min-h-[100dvh] w-full min-w-0 max-w-full bg-base text-cream">
+    <div className="relative min-h-[100dvh] w-full min-w-0 max-w-full text-cream">
       <div className="relative mx-auto flex min-h-[100dvh] w-full min-w-0 max-w-xl flex-col px-5 py-6 sm:px-8">
         <div className="flex items-center justify-between">
           <Link
@@ -51,7 +51,9 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           </Link>
         </div>
         <div className="flex min-w-0 flex-1 flex-col justify-center py-6">
-          {children}
+          <div className="hero-card min-w-0 rounded-[24px] p-5 shadow-pop sm:p-7">
+            {children}
+          </div>
         </div>
         <p className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 pb-2 text-[11px] font-semibold text-muted">
           <span className="inline-flex items-center gap-1.5">
@@ -625,7 +627,7 @@ export default function AuthForm({
         <p className="text-[11px] font-extrabold uppercase tracking-[.22em] text-accent">
           {isSignup ? "Create account" : "Log in"}
         </p>
-        <h1 className="mt-2.5 font-display text-[34px] font-extrabold leading-[1.08] tracking-tight text-cream sm:text-[40px]">
+        <h1 className="mt-2.5 font-display text-[28px] font-extrabold leading-[1.12] tracking-tight text-cream sm:text-[34px]">
           {isSignup ? (
             <>
               Create your <span className="text-accent">account.</span>

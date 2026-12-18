@@ -54,9 +54,9 @@ function ProductCard({
   return (
     <article
       style={style}
-      className={`group flex min-w-0 max-w-full flex-col overflow-hidden rounded-[20px] border border-line bg-surface p-3 text-cream transition-colors duration-150 hover:border-accent/50 sm:p-3.5 ${className}`}
+      className={`group flex min-w-0 max-w-full flex-col product-card overflow-hidden rounded-[20px] border border-line p-3 text-cream hover:border-accent/50 sm:p-3.5 ${className}`}
     >
-      <div className="relative min-w-0 max-w-full overflow-hidden rounded-[14px] border border-line bg-tile">
+      <div className="relative min-w-0 max-w-full product-tile overflow-hidden rounded-[14px] border border-line">
         <Link
           href={href}
           tabIndex={-1}
@@ -120,7 +120,7 @@ function ProductCard({
             Members&apos; price
           </p>
         ) : price > 0 ? (
-          <p className="money flex min-w-0 max-w-full flex-wrap items-baseline gap-x-1 text-lg font-extrabold leading-none">
+          <p className="money flex min-w-0 max-w-full flex-wrap items-baseline gap-x-1 text-[17px] font-extrabold leading-none">
             <span
               className={`shrink-0 text-[11px] font-semibold uppercase tracking-wide ${muted}`}
             >

@@ -32,6 +32,7 @@ export interface HeaderState {
   loaded: boolean;
   email: string | null;
   name: string | null;
+  avatarUrl: string | null;
   balanceNgn: number | null;
   supportUnread: number;
   refresh: () => void;
@@ -41,6 +42,7 @@ const HeaderContext = createContext<HeaderState>({
   loaded: false,
   email: null,
   name: null,
+  avatarUrl: null,
   balanceNgn: null,
   supportUnread: 0,
   refresh: () => {},
@@ -61,6 +63,7 @@ export default function HeaderBootstrap({
     loaded: false,
     email: null,
     name: null,
+    avatarUrl: null,
     balanceNgn: null,
     supportUnread: 0,
   });
@@ -79,6 +82,7 @@ export default function HeaderBootstrap({
           loaded: true,
           email: emailRef.current,
           name: j?.user?.name ?? null,
+          avatarUrl: j?.user?.avatarUrl ?? null,
           balanceNgn: typeof j?.balanceNgn === "number" ? j.balanceNgn : null,
           supportUnread:
             typeof j?.supportUnread === "number" ? j.supportUnread : 0,
@@ -109,7 +113,7 @@ export default function HeaderBootstrap({
   useEffect(() => {
     if (!state.email || warmedRef.current) return;
     warmedRef.current = true;
-    const routes = ["/shop", "/services", "/account", "/account/wallet", "/cart"];
+    const routes = ["/shop", "/services", "/account", "/account/wallet", "/account/profile", "/cart"];
     let i = 0; let timer = 0; let idle = 0;
     const step = () => {
       if (i >= routes.length) return;

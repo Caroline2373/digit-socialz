@@ -196,7 +196,7 @@ export default function CheckoutPage() {
 
   return (
     <div className="mx-auto max-w-4xl pt-6 sm:pt-8">
-      <h1 className="section-title font-display text-[28px] font-bold tracking-tight text-cream sm:text-4xl">
+      <h1 className="section-title font-display text-[25px] font-bold tracking-tight text-cream sm:text-[32px]">
         Checkout
       </h1>
       <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted sm:text-base">

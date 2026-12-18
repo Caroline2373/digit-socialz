@@ -48,7 +48,7 @@ export default function CartPage() {
 
   return (
     <div className="mx-auto max-w-3xl pt-6 sm:pt-8">
-      <h1 className="section-title font-display text-[28px] font-bold tracking-tight text-cream sm:text-4xl">
+      <h1 className="section-title font-display text-[25px] font-bold tracking-tight text-cream sm:text-[32px]">
         Your bag{" "}
         <span className="text-lg font-bold text-muted">
           ({detailed.reduce((s, l) => s + l.qty, 0)} item

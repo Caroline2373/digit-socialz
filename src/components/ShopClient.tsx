@@ -243,7 +243,7 @@ export default function ShopClient({
           <p className="eyebrow text-[11px] font-bold uppercase tracking-[.2em] text-accent">
             Digit Socialz shop
           </p>
-          <h1 className="mt-1 font-display text-[28px] font-bold tracking-tight text-cream sm:text-4xl">
+          <h1 className="mt-1 font-display text-[25px] font-bold tracking-tight text-cream sm:text-[32px]">
             Browse products
           </h1>
           <p className="mt-1.5 flex items-center gap-1.5 text-[13px] font-medium text-muted">

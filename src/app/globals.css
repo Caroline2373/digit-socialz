@@ -2,15 +2,15 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Digit Socialz — premium fintech design system (Slice A).
-   Warm near-black base, solid surfaces, 1px borders, one orange
-   accent used sparingly (never big orange blocks), small soft
-   shadows. Chrome-Android safety rails, non-negotiable:
-   no backdrop blur/filter, no glow/shimmer, no mix-blend, no
-   view-transition snapshots, page wrapper transform is a 220ms one-shot that is
-   removed on animationend, no large shadows. Motion is short and one-shot
-   (skeleton pulse + button spinner excepted), and fully off for
-   reduced-motion and low-end devices ([data-low-end], layout). */
+/* Digit Socialz design system — lively warm gradient + grain.
+   One unified background system (body gradient + fine grain tile)
+   so header, auth and page body always match — no flat black
+   bands. Cards carry a soft top-light gradient + warm shadow;
+   primary buttons glow orange. Chrome-Android safety rails:
+   gradients/grain are STATIC background layers (never animated,
+   no backdrop blur/filter, no mix-blend, no view-transition
+   snapshots, no fixed-attachment backgrounds), motion is short
+   transform/opacity/colour only, off for reduced-motion/low-end. */
 /* Theme variables: dark default, light via [data-theme="light"].
    Pre-paint script in layout sets data-theme from storage/system. */
 :root, :root[data-theme="dark"] {
@@ -25,7 +25,16 @@
   --text: #f7f2ee; --muted: #b8aba3; --faint: #9d8e85; --accent: #f97316; --accent-strong: #ea580c;
   --on-accent: #1a0e04; --success: #34d399; --error: #f87171; --pending: #f5b544;
   --hero-wash: linear-gradient(180deg, rgba(249,115,22,.16), rgba(249,115,22,0) 55%);
-  --shadow-card: 0 1px 2px rgba(0,0,0,.35); --shadow-lift: 0 2px 8px rgba(0,0,0,.38); --shadow-pop: 0 4px 16px rgba(0,0,0,.42);
+  --page-top: #241207; --page-mid: #120c09; --page-bottom: #0b0908;
+  --card-grad: linear-gradient(165deg, #201713 0%, #161211 55%, #130f0d 100%);
+  --raised-grad: linear-gradient(165deg, #2a201b 0%, #1e1917 60%, #1a1412 100%);
+  --chrome-grad: linear-gradient(180deg, #1d130d 0%, #140f0c 100%);
+  --accent-grad: linear-gradient(135deg, #fb923c 0%, #f97316 55%, #ea580c 100%);
+  --shadow-card: 0 2px 10px rgba(0,0,0,.42), 0 1px 0 rgba(249,115,22,.06) inset;
+  --shadow-lift: 0 6px 20px rgba(0,0,0,.45), 0 0 0 1px rgba(249,115,22,.08);
+  --shadow-pop: 0 10px 32px rgba(0,0,0,.5);
+  --shadow-glow: 0 8px 26px rgba(249,115,22,.38), 0 2px 8px rgba(249,115,22,.28), inset 0 1px 0 rgba(255,255,255,.35);
+  --shadow-glow-hover: 0 12px 34px rgba(249,115,22,.5), 0 3px 10px rgba(249,115,22,.32), inset 0 1px 0 rgba(255,255,255,.4);
 }
 :root[data-theme="light"] {
   color-scheme: light;
@@ -39,7 +48,16 @@
   --text: #1c1410; --muted: #65564c; --faint: #6f5d50; --accent: #c2410c; --accent-strong: #9a3412;
   --on-accent: #ffffff; --success: #047857; --error: #b91c1c; --pending: #b45309;
   --hero-wash: linear-gradient(180deg, rgba(249,115,22,.14), rgba(249,115,22,0) 55%);
-  --shadow-card: 0 1px 3px rgba(60,40,20,.08); --shadow-lift: 0 4px 14px rgba(60,40,20,.10); --shadow-pop: 0 8px 28px rgba(60,40,20,.14);
+  --page-top: #fdeeda; --page-mid: #faf3e9; --page-bottom: #f7efe4;
+  --card-grad: linear-gradient(165deg, #ffffff 0%, #fffaf3 60%, #fdf3e7 100%);
+  --raised-grad: linear-gradient(165deg, #f8f0e4 0%, #f3ede6 60%, #efe4d6 100%);
+  --chrome-grad: linear-gradient(180deg, #fff8ee 0%, #fdf1e0 100%);
+  --accent-grad: linear-gradient(135deg, #ea580c 0%, #c2410c 60%, #9a3412 100%);
+  --shadow-card: 0 2px 10px rgba(120,70,20,.10), 0 1px 0 rgba(255,255,255,.7) inset;
+  --shadow-lift: 0 8px 22px rgba(120,70,20,.14);
+  --shadow-pop: 0 12px 32px rgba(120,70,20,.18);
+  --shadow-glow: 0 8px 24px rgba(194,65,12,.34), 0 2px 8px rgba(194,65,12,.22), inset 0 1px 0 rgba(255,255,255,.35);
+  --shadow-glow-hover: 0 12px 32px rgba(194,65,12,.44), 0 3px 10px rgba(194,65,12,.26), inset 0 1px 0 rgba(255,255,255,.4);
 }
 /* 500ms colour crossfade on theme switch (class added briefly by
    toggle) — deliberately obvious, per owner feedback that 300ms was
@@ -92,8 +110,8 @@ input, select, textarea { max-width: 100%; min-width: 0; }
 :where(.grid, .flex) > * { min-width: 0; }
 :where(p, li, dd, dt, figcaption, blockquote, h1, h2, h3, h4) { overflow-wrap: break-word; }
 /* Fluid heading helpers: scale with viewport, never force overflow. */
-.fluid-title { font-size: clamp(1.5rem, 6vw, 2.25rem); line-height: 1.15; }
-.fluid-heading { font-size: clamp(1.25rem, 5vw, 1.5rem); line-height: 1.2; }
+.fluid-title { font-size: clamp(1.375rem, 5.5vw, 1.875rem); line-height: 1.15; }
+.fluid-heading { font-size: clamp(1.125rem, 4.5vw, 1.375rem); line-height: 1.2; }
 html { scroll-padding-top: 8.5rem; scroll-behavior: smooth; }
 @media (min-width: 768px) { html { scroll-padding-top: 5rem; } }
 section[id], [id]:target { scroll-margin-top: 8.5rem; }
@@ -102,7 +120,19 @@ body {
   font-size: 1rem;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
-  background: var(--bg);
+  /* Unified lively backdrop: warm top glow easing into the base,
+     over a fine static grain tile. Same layers behind header,
+     auth and content (chrome uses --chrome-grad, tuned to blend),
+     so blacks/creams always match. Static only — no animation,
+     no fixed attachment (scroll jank/ghosting on Chrome Android). */
+  background-color: var(--bg);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E"),
+    radial-gradient(120% 520px at 50% -120px, rgb(var(--c-accent) / .20), rgb(var(--c-accent) / 0) 62%),
+    linear-gradient(180deg, var(--page-top) 0%, var(--page-mid) 340px, var(--page-bottom) 760px);
+  background-size: 140px 140px, 100% 560px, 100% 900px;
+  background-repeat: repeat, no-repeat, no-repeat;
+  background-position: 0 0, top center, top center;
   color: var(--text);
   font-family: var(--font-body), Inter, ui-sans-system, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
   -webkit-tap-highlight-color: transparent;
@@ -114,24 +144,38 @@ body {
 @layer components {
   /* Buttons: 14px radius, 48px min height. Primary is solid orange
      with dark text; secondary is outlined raised; ghost is bare. */
-  .btn-primary { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-accent px-5 py-3 text-sm font-bold text-on-accent shadow-card transition duration-150 hover:bg-accent-strong active:scale-[.98] disabled:cursor-not-allowed disabled:bg-raised disabled:text-faint disabled:shadow-none; }
-  .btn-accent { @apply btn-primary; }
-  .btn-secondary { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-line bg-raised px-5 py-3 text-sm font-semibold text-cream transition duration-150 hover:border-accent/60 active:scale-[.98] disabled:cursor-not-allowed disabled:text-faint; }
+  .btn-primary, .btn-accent { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-5 py-3 text-sm font-bold text-on-accent transition duration-200 active:scale-[.98] disabled:cursor-not-allowed disabled:text-faint disabled:shadow-none; background-image: var(--accent-grad); box-shadow: var(--shadow-glow); }
+  .btn-primary:hover:not(:disabled), .btn-accent:hover:not(:disabled) { box-shadow: var(--shadow-glow-hover); transform: translateY(-1px); }
+  .btn-primary:active:not(:disabled), .btn-accent:active:not(:disabled) { box-shadow: var(--shadow-glow); transform: scale(.98); }
+  .btn-primary:disabled, .btn-accent:disabled { background-image: none; background-color: var(--raised); }
+  .btn-secondary { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-line px-5 py-3 text-sm font-semibold text-cream shadow-card transition duration-150 hover:border-accent/60 active:scale-[.98] disabled:cursor-not-allowed disabled:text-faint; background-image: var(--raised-grad); }
   .btn-ghost { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-line bg-transparent px-5 py-3 text-sm font-semibold text-cream transition duration-150 hover:border-accent/60 hover:bg-raised active:scale-[.98] disabled:cursor-not-allowed disabled:text-faint; }
   .btn-white { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-line bg-surface px-5 py-3 text-sm font-bold text-cream shadow-card transition duration-150 active:scale-[.98] disabled:cursor-not-allowed disabled:bg-raised disabled:text-faint; }
   .btn-inverse { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-inverse px-5 py-3 text-sm font-bold text-on-inverse shadow-card transition duration-150 active:scale-[.98]; }
 
   /* Surfaces: card = surface + 1px border + 20px radius. */
-  .card { @apply rounded-xl border border-line bg-surface shadow-card; }
-  .surface { @apply rounded-xl border border-line bg-surface; }
-  .raised { @apply rounded-xl border border-line bg-raised; }
-  .card-raised { @apply rounded-xl border border-line bg-raised shadow-card; }
+  .card { @apply rounded-xl border border-line shadow-card; background-image: var(--card-grad); }
+  .surface { @apply rounded-xl border border-line; background-image: var(--card-grad); }
+  .raised { @apply rounded-xl border border-line; background-image: var(--raised-grad); }
+  .card-raised { @apply rounded-xl border border-line shadow-card; background-image: var(--raised-grad); }
+  /* Header / bottom nav / footer / drawer: gradient tuned to the
+     page backdrop so chrome and body read as one surface. */
+  .chrome-surface { background-image: var(--chrome-grad); }
+  /* Glowing icon tile: shapes never sit dead — warm gradient,
+     accent ring and a soft orange halo. */
+  .icon-tile { @apply grid shrink-0 place-items-center rounded-full border border-accent/40 text-accent; background-image: linear-gradient(150deg, rgb(var(--c-accent) / .22), rgb(var(--c-accent) / .06)); box-shadow: 0 4px 14px rgb(var(--c-accent) / .22), inset 0 1px 0 rgb(255 255 255 / .18); }
+  .glow-accent { box-shadow: var(--shadow-glow); }
+  /* Product shelf card: gradient surface + warm lift on hover
+     (hover-capable devices only; transform/shadow, no blur). */
+  .product-card { background-image: var(--card-grad); box-shadow: var(--shadow-card); transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease; }
+  @media (hover: hover) { .product-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lift), 0 10px 28px rgb(var(--c-accent) / .16); } }
+  .product-tile { background-image: linear-gradient(155deg, rgb(var(--c-accent) / .16), rgb(var(--c-tile) / 1) 58%, rgb(var(--c-surface) / 1)); }
   /* Hero / account banner: restrained raised panel, accent only in
      the eyebrow text. No gradient wash, no glow. */
-  .hero-card { @apply rounded-xl border border-line bg-raised shadow-card; }
+  .hero-card { @apply rounded-xl border border-line shadow-card; background-image: var(--hero-wash), var(--raised-grad); }
 
   /* Inputs: 48px, 16px text, orange focus ring. Solid fill only. */
-  .input { @apply h-12 min-h-12 w-full rounded-lg border border-line bg-raised px-4 py-3 text-base text-cream outline-none transition duration-150 placeholder:text-faint focus:border-accent focus:shadow-ring; }
+  .input { @apply h-12 min-h-12 w-full rounded-lg border border-line px-4 py-3 text-base text-cream outline-none transition duration-150 placeholder:text-faint focus:border-accent focus:shadow-ring; background-image: var(--raised-grad); }
   textarea.input { @apply h-auto; }
   select.input option, select.input optgroup { background: var(--surface); color: var(--text); }
   .label { @apply text-sm font-semibold text-cream; }
@@ -140,7 +184,7 @@ body {
 
   /* Chips / badges / pills: full radius, accent stays small. */
   .chip { @apply inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full border border-line bg-surface px-4 py-2 text-[13px] font-semibold text-muted transition duration-150 hover:border-accent/60 hover:text-cream active:scale-[.98]; }
-  .chip-active { @apply border-accent bg-accent font-bold text-on-accent hover:text-on-accent; }
+  .chip-active { @apply border-accent font-bold text-on-accent hover:text-on-accent; background-image: var(--accent-grad); box-shadow: var(--shadow-glow); }
   .badge { @apply inline-flex items-center gap-1 rounded-full border border-line bg-raised px-2.5 py-1 text-[11px] font-bold text-muted; }
   .badge-accent { @apply border-accent/40 bg-accent/10 text-accent; }
   .badge-pending { @apply border-pending/40 bg-pending/10 text-pending; }
@@ -155,19 +199,19 @@ body {
   .status-cancelled, .status-error, .status-failed { @apply border-error/40 bg-error/10 text-error; }
 
   /* Type helpers. */
-  .section-title { @apply font-display font-bold tracking-tight text-cream; font-size: clamp(1.25rem, 5vw, 1.5rem); line-height: 1.2; }
+  .section-title { @apply font-display font-bold tracking-tight text-cream; font-size: clamp(1.125rem, 4.5vw, 1.375rem); line-height: 1.2; }
   .section-label, .eyebrow { @apply text-[11px] font-bold uppercase tracking-[.16em] text-accent; }
-  .page-title { @apply font-display font-bold tracking-tight text-cream; font-size: clamp(1.5rem, 6vw, 1.875rem); line-height: 1.15; }
+  .page-title { @apply font-display font-bold tracking-tight text-cream; font-size: clamp(1.375rem, 5.5vw, 1.75rem); line-height: 1.15; }
   .muted-text { @apply text-sm leading-relaxed text-muted; }
 
   /* Stat tile (wallet / account / admin figures). */
-  .stat-tile { @apply rounded-xl border border-line bg-surface p-4 shadow-card; }
+  .stat-tile { @apply rounded-xl border border-line p-4 shadow-card; background-image: var(--card-grad); }
   .stat-label { @apply text-[11px] font-bold uppercase tracking-[.14em] text-faint; }
-  .stat-value { @apply mt-1.5 truncate font-display text-xl font-bold tracking-tight text-cream; }
+  .stat-value { @apply mt-1.5 truncate font-display text-lg font-bold tracking-tight text-cream; }
 
   /* Empty state. */
-  .empty-state { @apply rounded-xl border border-line bg-surface px-6 py-12 text-center shadow-card; }
-  .empty-title { @apply font-display text-lg font-bold tracking-tight text-cream; }
+  .empty-state { @apply rounded-xl border border-line px-6 py-12 text-center shadow-card; background-image: var(--card-grad); }
+  .empty-title { @apply font-display text-base font-bold tracking-tight text-cream; }
   .empty-text { @apply mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted; }
 
   /* UX upgrade shared rails: grouped navigation, section rhythm,
@@ -175,10 +219,10 @@ body {
   .nav-group-label { @apply px-3.5 text-[11px] font-bold uppercase tracking-[.16em] text-faint; }
   .ux-section { @apply mt-10 sm:mt-12; }
   .ux-section-head { @apply flex min-w-0 items-end justify-between gap-3; }
-  .ux-sticky-bar { @apply sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 rounded-xl border border-line bg-surface p-3 shadow-pop md:bottom-4; }
+  .ux-sticky-bar { @apply sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 rounded-xl border border-line p-3 shadow-pop md:bottom-4; background-image: var(--card-grad); }
   .ux-tap { @apply transition duration-150 active:scale-[.99]; }
 
-  .icon-btn { @apply relative grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-line bg-raised text-cream transition duration-150 hover:border-accent/60 active:scale-95; }
+  .icon-btn { @apply relative grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-line text-cream shadow-card transition duration-150 hover:border-accent/60 active:scale-95; background-image: var(--raised-grad); }
 
   /* Skeleton: opacity pulse only, on raised. Off under
      reduced-motion / low-end via the rules below. */
@@ -186,11 +230,13 @@ body {
 
   /* Avatar: quiet raised disc, thin orange ring, cream initial. */
   .avatar-orb {
-    border-radius: 999px; color: var(--text); font-weight: 700; line-height: 1;
-    background: var(--raised);
-    border: 1px solid var(--accent);
-    box-shadow: var(--shadow-card);
+    border-radius: 999px; color: var(--accent); font-weight: 800; line-height: 1;
+    background-image: linear-gradient(150deg, rgb(var(--c-accent) / .28), rgb(var(--c-accent) / .08));
+    border: 1px solid rgb(var(--c-accent) / .65);
+    box-shadow: 0 4px 14px rgb(var(--c-accent) / .30), inset 0 1px 0 rgb(255 255 255 / .22);
+    overflow: hidden;
   }
+  .avatar-orb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 }
 
 /* Brand logo: exact owner-supplied artwork (transparent image in
@@ -297,3 +343,19 @@ html[data-low-end] *, html[data-low-end] *::before, html[data-low-end] *::after 
 html[data-low-end] .btn-loading::after,
 html[data-low-end] :where(button, a)[aria-busy="true"]:not(.async-btn)::after,
 html[data-low-end] .animate-spin { animation: spin .7s linear infinite !important; }
+
+/* Inline primary actions written as bg-accent (register, buy,
+   support float, add-money) get the same gradient + glow as
+   .btn-primary, so no action button sits flat. Badges/spans keep
+   the gradient without the shadow. */
+.bg-accent { background-image: var(--accent-grad); }
+:where(a, button).bg-accent { box-shadow: var(--shadow-glow); }
+:where(a, button).bg-accent:hover { box-shadow: var(--shadow-glow-hover); }
+
+/* Every inline surface/raised/tile panel gets the same gradient
+   treatment as .card, so no section sits flat while others glow.
+   Chrome (.chrome-surface) is defined in components layer and
+   these utilities only apply where bg-surface etc. is written. */
+.bg-surface { background-image: var(--card-grad); }
+.bg-raised { background-image: var(--raised-grad); }
+.bg-tile { background-image: linear-gradient(155deg, rgb(var(--c-accent) / .14), rgb(var(--c-tile) / 1) 60%); }

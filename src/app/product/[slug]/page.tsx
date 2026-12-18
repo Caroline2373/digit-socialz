@@ -126,7 +126,7 @@ export default async function ProductPage({
 
         <div>
           <p className="eyebrow text-[11px] font-bold uppercase tracking-[.2em] text-accent">{product.category}</p>
-          <h1 className="mt-1.5 font-display text-[32px] font-bold leading-tight tracking-tight text-cream sm:text-4xl">
+          <h1 className="mt-1.5 font-display text-[27px] font-bold leading-tight tracking-tight text-cream sm:text-[32px]">
             {product.name}
           </h1>
           <p className="mt-2 leading-relaxed text-muted">

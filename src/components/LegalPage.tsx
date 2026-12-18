@@ -19,7 +19,7 @@ export default function LegalPage({
   return (
     <div className="mx-auto max-w-3xl pb-4 pt-8 sm:pt-12">
       <p className="eyebrow">{eyebrow}</p>
-      <h1 className="mt-2 text-[28px] font-extrabold leading-tight tracking-tight text-cream sm:text-4xl">
+      <h1 className="mt-2 text-[25px] font-extrabold leading-tight tracking-tight text-cream sm:text-[32px]">
         {title}
       </h1>
       <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-muted">{intro}</p>

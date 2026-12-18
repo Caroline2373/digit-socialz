@@ -389,7 +389,7 @@ export default function WalletClient({
           <p className="text-[11px] font-extrabold uppercase tracking-[.18em] text-accent">
             Digit Socialz wallet
           </p>
-          <h1 className="mt-1.5 flex items-center gap-2.5 font-display text-[30px] font-extrabold leading-none tracking-tight text-cream sm:text-4xl">
+          <h1 className="mt-1.5 flex items-center gap-2.5 font-display text-[27px] font-extrabold leading-none tracking-tight text-cream sm:text-[32px]">
             <WalletIcon className="h-7 w-7 shrink-0 text-accent" /> My wallet
           </h1>
           <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-muted">
@@ -572,7 +572,7 @@ export default function WalletClient({
       <section id="history" className="mt-8 scroll-mt-32" aria-labelledby="wallet-history-title">
         <h2
           id="wallet-history-title"
-          className="flex items-center gap-2 text-[22px] font-extrabold tracking-tight text-cream"
+          className="flex items-center gap-2 text-xl font-extrabold tracking-tight text-cream"
         >
           <ReceiptIcon className="h-5 w-5 text-accent" /> Wallet history
         </h2>

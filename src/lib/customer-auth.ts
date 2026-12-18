@@ -49,6 +49,8 @@ export interface Customer {
   email: string;
   name?: string;
   phone?: string;
+  /** Profile picture URL (user_metadata.avatar_url), if set. */
+  avatarUrl?: string;
 }
 
 /** Form field an auth error belongs to, for inline display. */
@@ -167,7 +169,7 @@ interface GoTrueResponse {
 
 async function gotrue(
   path: string,
-  opts: { method?: "GET" | "POST"; body?: unknown; accessToken?: string } = {}
+  opts: { method?: "GET" | "POST" | "PUT"; body?: unknown; accessToken?: string } = {}
 ): Promise<GoTrueResponse> {
   const key = serviceKey();
   const isNewStyleKey = key.startsWith("sb_secret_") || key.startsWith("sb_publishable_");
@@ -218,9 +220,14 @@ function customerFromGoTrueUser(
     typeof user?.user_metadata?.phone === "string"
       ? user.user_metadata.phone.trim()
       : "";
+  const metaAvatar =
+    typeof user?.user_metadata?.avatar_url === "string" &&
+    /^(https:\/\/|data:image\/(png|jpeg|webp);base64,)/.test(user.user_metadata.avatar_url)
+      ? user.user_metadata.avatar_url
+      : "";
   const name = metaName || fallbackName?.trim() || undefined;
   const phone = metaPhone || fallbackPhone?.trim() || undefined;
-  return { id, email, ...(name ? { name } : {}), ...(phone ? { phone } : {}) };
+  return { id, email, ...(name ? { name } : {}), ...(phone ? { phone } : {}), ...(metaAvatar ? { avatarUrl: metaAvatar } : {}) };
 }
 
 /** Normalise a local phone number to +234… form ("" when invalid). */
@@ -444,7 +451,7 @@ async function refreshSession(refreshToken: string): Promise<Customer | null> {
  * ============================================================ */
 
 interface DemoAuthDB {
-  users: Map<string, { name?: string; phone?: string; salt: string; hash: string }>;
+  users: Map<string, { name?: string; phone?: string; avatarUrl?: string; salt: string; hash: string }>;
   sessions: Map<string, string>; // token -> email
 }
 
@@ -492,7 +499,7 @@ function demoCurrentCustomer(token: string | undefined): Customer | null {
   if (!email) return null;
   const record = demoAuth.users.get(email);
   if (!record) return null;
-  return { id: demoCustomerId(email), email, ...(record.name ? { name: record.name } : {}), ...(record.phone ? { phone: record.phone } : {}) };
+  return { id: demoCustomerId(email), email, ...(record.name ? { name: record.name } : {}), ...(record.phone ? { phone: record.phone } : {}), ...(record.avatarUrl ? { avatarUrl: record.avatarUrl } : {}) };
 }
 
 /* ============================================================
@@ -588,6 +595,129 @@ export async function requireCustomer(nextPath: string): Promise<Customer> {
   if (await hasRefreshCookie())
     redirect(`/api/auth/refresh?next=${encodeURIComponent(next)}`);
   redirect(`/login?next=${encodeURIComponent(next)}&reason=signin`);
+}
+
+
+/* ============================================================
+ * PROFILE — private account page (/account/profile).
+ * Name/phone/avatar live in Supabase user_metadata (no schema
+ * change); demo mode keeps them in the in-memory user record.
+ * Every function acts ONLY on the signed-in session's account:
+ * the user id/email always come from getCurrentCustomer(), never
+ * from request input.
+ * ============================================================ */
+
+export type ProfileResult =
+  | { ok: true; user: Customer }
+  | { ok: false; error: string; status: number; field?: AuthField };
+
+const validAvatarUrl = (v: unknown): v is string =>
+  typeof v === "string" &&
+  v.length <= 400_000 &&
+  (/^https:\/\/[^\s]+$/.test(v) ||
+    /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v));
+
+async function updateMetadata(
+  data: Record<string, string | null>
+): Promise<ProfileResult> {
+  const customer = await getCurrentCustomer({ allowRefresh: true });
+  if (!customer)
+    return { ok: false, status: 401, error: "Please log in again to update your profile." };
+  if (isDemoAuth()) {
+    const record = demoAuth.users.get(customer.email);
+    if (!record) return { ok: false, status: 401, error: "Please log in again." };
+    if ("full_name" in data) record.name = data.full_name ?? undefined;
+    if ("phone" in data) record.phone = data.phone ?? undefined;
+    if ("avatar_url" in data) record.avatarUrl = data.avatar_url ?? undefined;
+    const updated = demoCurrentCustomer((await cookies()).get(DS_DEMO_COOKIE)?.value);
+    return updated
+      ? { ok: true, user: updated }
+      : { ok: false, status: 500, error: "Could not update your profile." };
+  }
+  const accessToken = (await cookies()).get(DS_ACCESS_COOKIE)?.value;
+  if (!accessToken)
+    return { ok: false, status: 401, error: "Please log in again to update your profile." };
+  try {
+    const r = await gotrue("user", { method: "PUT", accessToken, body: { data } });
+    if (r.status >= 200 && r.status < 300) {
+      validatedTokens.delete(accessToken); // next read must be fresh
+      const updated = customerFromGoTrueUser(r.json, customer.email);
+      return { ok: true, user: updated ?? customer };
+    }
+    console.error(`[customer-auth] profile update failed (${r.status})`);
+    return { ok: false, status: 502, error: "Could not update your profile. Please try again." };
+  } catch {
+    return { ok: false, status: 502, error: "Could not reach the account service. Please try again." };
+  }
+}
+
+/** Edit display name + phone. Email is the account identity: read-only here. */
+export async function updateCustomerProfile(input: {
+  name?: unknown; phone?: unknown;
+}): Promise<ProfileResult> {
+  const name = typeof input.name === "string" ? input.name.trim().slice(0, 80) : "";
+  if (!name)
+    return { ok: false, status: 400, field: "name", error: "Enter your name." };
+  const rawPhone = typeof input.phone === "string" ? input.phone.trim() : "";
+  const phone = rawPhone ? normalizePhone(rawPhone) : "";
+  if (rawPhone && !phone)
+    return { ok: false, status: 400, field: "phone", error: "Enter a valid phone number (e.g. 0803 123 4567), or leave it blank." };
+  return updateMetadata({ full_name: name, phone: phone || null });
+}
+
+/** Set (or, with null, remove) the profile picture URL. */
+export async function setCustomerAvatar(avatarUrl: string | null): Promise<ProfileResult> {
+  if (avatarUrl !== null && !validAvatarUrl(avatarUrl))
+    return { ok: false, status: 400, error: "That picture could not be saved. Try another image." };
+  return updateMetadata({ avatar_url: avatarUrl });
+}
+
+/**
+ * Change password from the profile page. The CURRENT password is
+ * verified first (password grant / demo hash), so a borrowed
+ * unlocked phone cannot silently take over the account.
+ */
+export async function changeCustomerPassword(input: {
+  currentPassword?: unknown; newPassword?: unknown;
+}): Promise<{ ok: true } | { ok: false; error: string; status: number }> {
+  const current = typeof input.currentPassword === "string" ? input.currentPassword : "";
+  const next = typeof input.newPassword === "string" ? input.newPassword : "";
+  if (next.length < 8)
+    return { ok: false, status: 400, error: "New password must be at least 8 characters." };
+  if (next.length > 128)
+    return { ok: false, status: 400, error: "New password is too long (128 characters maximum)." };
+  if (next === current)
+    return { ok: false, status: 400, error: "New password must be different from your current password." };
+  const customer = await getCurrentCustomer({ allowRefresh: true });
+  if (!customer)
+    return { ok: false, status: 401, error: "Please log in again to change your password." };
+  if (isDemoAuth()) {
+    const record = demoAuth.users.get(customer.email);
+    if (!record) return { ok: false, status: 401, error: "Please log in again." };
+    const candidate = await hashPassword(current, record.salt);
+    if (!timingSafeEqualStr(candidate, record.hash))
+      return { ok: false, status: 401, error: "Current password is incorrect." };
+    record.salt = randomHex(16);
+    record.hash = await hashPassword(next, record.salt);
+    return { ok: true };
+  }
+  const grant = await passwordGrant(customer.email, current);
+  if (!grant.ok)
+    return grant.status === 429
+      ? { ok: false, status: 429, error: "Too many attempts. Please wait a few minutes and try again." }
+      : { ok: false, status: 401, error: "Current password is incorrect." };
+  // passwordGrant rotated the session cookies; use the fresh token.
+  const accessToken = (await cookies()).get(DS_ACCESS_COOKIE)?.value;
+  if (!accessToken)
+    return { ok: false, status: 502, error: "Could not change your password. Please try again." };
+  try {
+    const r = await gotrue("user", { method: "PUT", accessToken, body: { password: next } });
+    if (r.status >= 200 && r.status < 300) return { ok: true };
+    console.error(`[customer-auth] password change failed (${r.status})`);
+    return { ok: false, status: 502, error: "Could not change your password. Please try again." };
+  } catch {
+    return { ok: false, status: 502, error: "Could not reach the account service. Please try again." };
+  }
 }
 
 /**
