@@ -5,6 +5,7 @@ import { adminSavePlan, adminSaveSettings, catalogueApply, cataloguePreview, clu
 import { addMessage, adminUnlinkTelegram, agentWorkloads, assignTicket, createAgent, escalateTicket, forceLogoutAgent, getTicket, listAgents, listMessages, listTickets, resetAgentPassword, setAgentActive, setTicketStatus } from "./support";
 import { adminReviewStore, adminSetStoreStatus, applicationMissing, getStoreById, listAllStores, listSellerOrders, listSellerProducts, maskAccountNumber, updateStore, type SellerStore } from "./seller-stores";
 import { listAdminAudit, logAdminAuditEvent } from "./admin-audit";
+import { smmStatus, listSmmServices, listSmmOrders, smmProviderBalance, maskSmmLink } from "./smm";
 import { isTotpConfigured } from "./totp";
 import type { AdminButton } from "./admin-telegram-core";
 export * from "./admin-telegram-core";
@@ -307,4 +308,22 @@ export async function addStockFromBot(slug:string,variantId:string,raw:string):P
   await logAdminAuditEvent("stock_added_telegram",`${added} item(s), variant ${variantId}`).catch(()=>{});
   const view=await adminVariantText(slug,variantId);
   return{text:`✅ Added ${added} stock item(s). Your paste message was deleted; credentials were not echoed or logged.\n\n${view.text}`,buttons:view.buttons};
+}
+
+export async function adminSmmText(page=0):Promise<BotView>{
+  const [st,services,orders,balance]=await Promise.all([
+    settled(smmStatus(),null),settled(listSmmServices(),[]),settled(listSmmOrders(undefined,10),[]),
+    settled(smmProviderBalance(),null)]);
+  const per=6,p=Math.min(page,Math.max(0,Math.ceil(services.length/per)-1)),shown=services.slice(p*per,p*per+per);
+  return {text:[head("Boost / SMM"),"",
+    st?`Status: ${st.enabled?"🟢 ON for customers":"🔴 OFF / hidden"}`:"Status unavailable",
+    st?`Provider key: ${st.configured?"set":"not set"} · Env: ${st.envEnabled?"on":"off"} · SQL: ${st.ready?"ready":"pending"}`:"",
+    balance?`Provider balance: ${balance.balance} ${balance.currency}`:"Provider balance: unavailable",
+    st?`Markup: ${st.settings.markupPercent}% · FX: ${st.settings.fxNgnPerUnit||"not set"}`:"","",
+    `Services: ${services.filter(s=>s.active).length} on / ${services.length} synced`,"",
+    ...shown.flatMap((s,i)=>[`${p*per+i+1}. ${s.active?"🟢":"⚪"} ${s.name}`,`${s.platform} · rate ${s.rate}/1,000 · min ${s.minQty.toLocaleString()}${s.refill?" · refill":""}`,""]),
+    "Recent orders:","",
+    ...(orders.length?orders.slice(0,5).flatMap(o=>[`• ${o.serviceName} ×${o.quantity.toLocaleString()}`,`${maskSmmLink(o.link)} · ${o.status.replace(/_/g," ")} · ${formatKobo(o.amountKobo)}`,""]):["No Boost orders yet.",""]),
+    "Sync, prices and on/off switches are in admin dashboard → Boost. Keep OFF until a test order delivers."].filter(Boolean).join("\n"),
+  buttons:[pageBtns("boost",p,services.length,per),nav()]};
 }

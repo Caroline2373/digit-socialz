@@ -15,6 +15,7 @@ import { turnstileConfigured, turnstileSiteKey } from "@/lib/turnstile";
 import { listAdminAudit } from "@/lib/admin-audit";
 import ProductManager from "@/components/ProductManager";
 import VtuAdmin from "@/components/VtuAdmin";
+import SmmAdmin from "@/components/SmmAdmin";
 import SupportAdmin from "@/components/SupportAdmin";
 import SellerAdmin from "@/components/SellerAdmin";
 import AdminTelegramPanel from "@/components/AdminTelegramPanel";
@@ -131,7 +132,7 @@ export default async function AdminPage({
       </p>
 
       <nav aria-label="Admin sections" className="no-scrollbar sticky top-[57px] z-30 -mx-1 mt-5 flex gap-2 overflow-x-auto bg-base px-1 py-2">
-        {[["Overview","#admin-overview"],["Products","#admin-products"],["Data & airtime","#admin-vtu"],["Support","#admin-support"],["Sellers","#admin-sellers"],["Stock","#admin-stock"],["Orders","#admin-orders"],["Security","#admin-security"]].map(([label,href]) => (
+        {[["Overview","#admin-overview"],["Products","#admin-products"],["Data & airtime","#admin-vtu"],["Boost","#admin-smm"],["Support","#admin-support"],["Sellers","#admin-sellers"],["Stock","#admin-stock"],["Orders","#admin-orders"],["Security","#admin-security"]].map(([label,href]) => (
           <a key={href} href={href} className="chip shrink-0">{label}</a>
         ))}
       </nav>
@@ -161,6 +162,7 @@ export default async function AdminPage({
 
       <div id="admin-products" className="scroll-mt-32"><ProductManager initialProducts={products} stock={stock} /></div>
       <div id="admin-vtu" className="scroll-mt-32"><VtuAdmin /></div>
+      <div id="admin-smm" className="mt-6 scroll-mt-32"><SmmAdmin /></div>
       <div id="admin-support" className="scroll-mt-32"><SupportAdmin /></div>
       <div id="admin-sellers" className="scroll-mt-32"><SellerAdmin /></div>
 

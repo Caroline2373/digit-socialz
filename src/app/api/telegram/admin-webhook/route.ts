@@ -10,7 +10,7 @@ import {
   adminProductEditText, adminProductsText, adminSellerDetailText, adminSellersText,
   adminSettingsText, adminStockText, adminSupportText, adminTicketAssignText,
   adminTicketText, adminVariantText, adminVtuPlanText, adminVtuSettingsText,
-  adminVtuText, adminWalletText, answerAdminCallback, claimAdminTelegramUpdate,
+  adminVtuText, adminWalletText, adminSmmText, answerAdminCallback, claimAdminTelegramUpdate,
   deleteAdminTelegramMessage, executeAdminAction, getAdminTelegramState,
   parseMoney, patchAdminTelegramState, registerAdminBotProfile,
   sendAdminTelegramMessage, adminTelegramConfigured, adminTelegramMockMode,
@@ -179,6 +179,7 @@ async function showView(chatId: string, view: string, alerts: boolean) {
     : name === "sellers" ? await adminSellersText(page)
     : name === "vtu" ? await adminVtuText(page)
     : name === "support" ? await adminSupportText(page)
+    : name === "boost" ? await adminSmmText(page)
     : name === "agents" ? await adminAgentsText()
     : name === "settings" ? await adminSettingsText(alerts)
     : await adminDashboardText();
@@ -231,7 +232,7 @@ export async function POST(req: Request) {
       const ack = (t = "Loading…") => answerAdminCallback(String(cb.id), t);
       try {
         if (head === "view") { await ack(); await showView(chatId, arg || "dashboard", state.alertsEnabled); }
-        else if (["products","stock","orders","sellers","vtu","support"].includes(head)) { await ack(); await showView(chatId, `${head}:${arg}`, state.alertsEnabled); }
+        else if (["products","stock","orders","sellers","vtu","support","boost"].includes(head)) { await ack(); await showView(chatId, `${head}:${arg}`, state.alertsEnabled); }
         else if (head === "product") { await ack(); await show(chatId, await adminProductDetailText(arg)); }
         else if (head === "product-edit") { await ack(); await show(chatId, await adminProductEditText(arg)); }
         else if (head === "variant") { const [slug, vid] = arg.split("|"); await ack(); await show(chatId, await adminVariantText(slug, vid)); }
@@ -421,11 +422,11 @@ export async function POST(req: Request) {
       "🏠 dashboard": "/dashboard", dashboard: "/dashboard", "🛍️ products": "/products", products: "/products",
       "📦 stock": "/stock", stock: "/stock", "🧾 orders": "/orders", orders: "/orders",
       "🏪 sellers": "/sellers", sellers: "/sellers", "📶 data & airtime": "/vtu", "data & airtime": "/vtu",
-      "🎧 support": "/support", support: "/support", "⚙️ settings": "/settings", settings: "/settings",
+      "🎧 support": "/support", support: "/support", "🚀 boost": "/boost", boost: "/boost", "⚙️ settings": "/settings", settings: "/settings",
       alerts: "/alerts", help: "/help", wallet: "/wallet",
     };
     if (keyboard[text.toLowerCase()]) text = keyboard[text.toLowerCase()];
-    const cmd = text.match(/^\/(start|help|dashboard|products|stock|orders|wallet|sellers|vtu|support|alerts|settings|unlink)(?:@\S+)?$/i)?.[1]?.toLowerCase();
+    const cmd = text.match(/^\/(start|help|dashboard|products|stock|orders|wallet|sellers|vtu|support|boost|alerts|settings|unlink)(?:@\S+)?$/i)?.[1]?.toLowerCase();
     if (cmd === "start" || cmd === "help") await reply(chatId, helpText(state.alertsEnabled), undefined, true);
     else if (cmd === "alerts") await show(chatId, await adminSettingsText(state.alertsEnabled));
     else if (cmd === "unlink") {

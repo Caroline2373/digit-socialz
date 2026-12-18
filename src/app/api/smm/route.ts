@@ -1,0 +1,79 @@
+import { NextResponse } from "next/server";
+import { getCurrentCustomer } from "@/lib/customer-auth";
+import { isAdmin } from "@/lib/admin-auth";
+import { getWallet, walletOwnerId, InsufficientBalanceError } from "@/lib/wallet";
+import {
+  smmStatus, listSmmServices, listSmmOrders, purchaseSmm, refreshSmmOrder,
+  refillSmmOrder, cancelSmmOrder, publicSmmService, publicSmmOrder, SmmError,
+} from "@/lib/smm";
+import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
+export const dynamic = "force-dynamic";
+const H = { "Cache-Control": "private, no-store" };
+
+export async function GET() {
+  const st = await smmStatus();
+  const customer = await getCurrentCustomer({ allowRefresh: true }).catch(() => null);
+  const admin = await isAdmin().catch(() => false);
+  // Hidden/off: no prices, no catalogue — just "not open".
+  if (!st.enabled && !admin)
+    return NextResponse.json({ enabled: false, signedIn: Boolean(customer) }, { headers: H });
+  if (!customer && !admin)
+    return NextResponse.json({ enabled: st.enabled, signedIn: false }, { headers: H });
+  const services = (await listSmmServices(true))
+    .filter((s) => st.settings.platforms[s.platform] !== false)
+    .map((s) => publicSmmService(s, st.settings));
+  let orders: ReturnType<typeof publicSmmOrder>[] = [];
+  let balanceKobo: number | null = null;
+  if (customer) {
+    const ownerId = walletOwnerId(customer);
+    if (ownerId) {
+      const mine = await listSmmOrders(ownerId, 30);
+      // Refresh a few in-flight orders on view (status polling).
+      for (const o of mine.filter((x) => ["processing", "pending_review"].includes(x.status)).slice(0, 3))
+        await refreshSmmOrder(o.reference, ownerId).catch(() => o);
+      orders = (await listSmmOrders(ownerId, 30)).map(publicSmmOrder);
+    }
+    const wallet = await getWallet(walletOwnerId(customer), customer.email, { limit: 1 }).catch(() => null);
+    balanceKobo = wallet?.balanceKobo ?? null;
+  }
+  return NextResponse.json(
+    { enabled: st.enabled, adminPreview: admin && !st.enabled, signedIn: Boolean(customer), services, orders, balanceKobo },
+    { headers: H }
+  );
+}
+
+export async function POST(req: Request) {
+  const customer = await getCurrentCustomer({ allowRefresh: true });
+  if (!customer) return NextResponse.json({ error: "Sign in to buy Boost." }, { status: 401, headers: H });
+  const blocked = enforceRateLimits([
+    { key: `smm:ip:${clientIp(req)}`, rule: { limit: 30, windowMs: 15 * 60_000 } },
+    { key: `smm:user:${customer.email}`, rule: { limit: 20, windowMs: 15 * 60_000 } },
+  ]);
+  if (blocked) return rateLimitedResponse(blocked);
+  try {
+    const b = await req.json();
+    const ownerId = walletOwnerId(customer) ?? undefined;
+    if (b.kind === "refresh" || b.kind === "refill" || b.kind === "cancel") {
+      const ref = String(b.reference ?? "");
+      const order = b.kind === "refresh" ? await refreshSmmOrder(ref, ownerId)
+        : b.kind === "refill" ? await refillSmmOrder(ref, ownerId)
+        : await cancelSmmOrder(ref, ownerId);
+      return NextResponse.json({ ok: true, order: publicSmmOrder(order) }, { headers: H });
+    }
+    const order = await purchaseSmm(customer, {
+      serviceId: String(b.serviceId ?? ""), link: String(b.link ?? ""),
+      quantity: Number(b.quantity), idempotencyKey: String(b.idempotencyKey ?? ""),
+    });
+    const wallet = await getWallet(walletOwnerId(customer), customer.email, { limit: 1 }).catch(() => null);
+    return NextResponse.json(
+      { ok: ["processing", "completed"].includes(order.status), order: publicSmmOrder(order), balanceKobo: wallet?.balanceKobo ?? null },
+      { status: order.status === "pending_review" ? 202 : order.status === "refunded" ? 402 : 200, headers: H }
+    );
+  } catch (e) {
+    if (e instanceof InsufficientBalanceError)
+      return NextResponse.json({ error: e.message, code: "INSUFFICIENT", balanceKobo: e.balanceKobo, requiredKobo: e.requiredKobo }, { status: 402, headers: H });
+    if (e instanceof SmmError) return NextResponse.json({ error: e.message }, { status: e.status, headers: H });
+    console.error("[smm] failed:", e instanceof Error ? e.message : e);
+    return NextResponse.json({ error: "Something went wrong. If money left your wallet, contact support with your reference." }, { status: 500, headers: H });
+  }
+}

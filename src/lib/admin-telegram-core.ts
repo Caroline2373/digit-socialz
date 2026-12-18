@@ -153,7 +153,8 @@ export const ADMIN_REPLY_KEYBOARD = [
   [{ text: "🏠 Dashboard" }, { text: "🛍️ Products" }],
   [{ text: "📦 Stock" }, { text: "🧾 Orders" }],
   [{ text: "🏪 Sellers" }, { text: "📶 Data & airtime" }],
-  [{ text: "🎧 Support" }, { text: "⚙️ Settings" }],
+  [{ text: "🎧 Support" }, { text: "🚀 Boost" }],
+  [{ text: "⚙️ Settings" }],
 ] as const;
 
 export const ADMIN_BOT_COMMANDS = [
@@ -166,6 +167,7 @@ export const ADMIN_BOT_COMMANDS = [
   { command: "sellers", description: "Approve and manage seller stores" },
   { command: "vtu", description: "Data & airtime plans, prices, sync" },
   { command: "support", description: "Tickets and support agents" },
+  { command: "boost", description: "Boost / SMM services, orders, balance" },
   { command: "alerts", description: "Instant alerts on/off" },
   { command: "settings", description: "Security, audit, unlink" },
   { command: "cancel", description: "Cancel current step" },

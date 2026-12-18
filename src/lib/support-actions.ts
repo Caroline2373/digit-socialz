@@ -8,6 +8,7 @@ import {
 } from "./support";
 import { listOrdersForCustomer } from "./store";
 import { listVtuTxns, type VtuTxn } from "./vtu";
+import { listSmmOrders, maskSmmLink, type SmmOrder } from "./smm";
 import { listWalletTransactionsForSupport } from "./wallet";
 import { sendPlainEmail } from "./notify";
 import { SITE_NAME, formatNgn, whatsappLink } from "./data";
@@ -134,9 +135,27 @@ export const safeSupportWallet = (t: WalletTransaction) => ({
   // balanceAfterKobo deliberately excluded (reveals balance).
 });
 
+export const safeSupportSmm = (o: SmmOrder) => ({
+  kind: "smm" as const,
+  reference: o.reference,
+  shortReference: shortReference(o.reference),
+  title: cleanText(`Boost — ${o.serviceName}`, 80),
+  platform: o.platform,
+  link: maskSmmLink(o.link),
+  quantity: o.quantity,
+  amount: formatKobo(o.amountKobo),
+  status: o.status,
+  message: cleanText(o.message),
+  email: maskEmail(o.email),
+  paidVia: "Wallet",
+  refundedToWallet: o.refundedKobo > 0,
+  createdAt: o.createdAt,
+  // cost, provider order id/charge excluded.
+});
 export type SupportHistoryItem =
   | ReturnType<typeof safeSupportOrder>
   | ReturnType<typeof safeSupportVtu>
+  | ReturnType<typeof safeSupportSmm>
   | ReturnType<typeof safeSupportWallet>;
 
 export async function customerRecentTransactions(
@@ -149,7 +168,7 @@ export async function customerRecentTransactions(
   // matched to (and merged into) its purchase below, even when
   // deposits push the purchase down the wallet list.
   const fetchLimit = Math.min(25, Math.max(limitPerType, 20));
-  const [ordersRaw, vtuByUser, vtuRecent, walletRaw] = await Promise.all([
+  const [ordersRaw, vtuByUser, vtuRecent, walletRaw, smmRaw] = await Promise.all([
     listOrdersForCustomer(
       { id: ticket.userId, email },
       { limit: fetchLimit }
@@ -163,6 +182,9 @@ export async function customerRecentTransactions(
       email,
       limit: fetchLimit,
     }).catch(() => [] as WalletTransaction[]),
+    (ticket.userId ? listSmmOrders(ticket.userId, 50) : listSmmOrders(undefined, 200))
+      .then((rows) => rows.filter((o) => (ticket.userId && o.userId === ticket.userId) || o.email.trim().toLowerCase() === email))
+      .catch(() => [] as SmmOrder[]),
   ]);
 
   const vtuSeen = new Set<string>();
@@ -187,6 +209,7 @@ export async function customerRecentTransactions(
     })
     .map(safeSupportOrder);
   const vtu = vtuRaw.map(safeSupportVtu);
+  const smm = smmRaw.slice(0, fetchLimit).map(safeSupportSmm);
 
   /**
    * One entry per purchase. A wallet-paid purchase also writes a
@@ -198,11 +221,17 @@ export async function customerRecentTransactions(
    * unmatched wallet line stay as their own entry.
    */
   const vtuByRef = new Map(vtu.map((t) => [t.reference, t]));
+  const smmByRef = new Map(smm.map((t) => [t.reference, t]));
   const orderByRef = new Map(orders.map((o) => [o.reference, o]));
   const orderById = new Map(orders.map((o) => [o.id, o]));
   const wallet = walletRaw
     .filter((t) => {
       const ref = t.reference || "";
+      const smmMatch = ref.match(/^smm-(debit|refund):(.+?)(?::\d+)?$/);
+      if (smmMatch && smmByRef.has(smmMatch[2])) {
+        if (smmMatch[1] === "refund") smmByRef.get(smmMatch[2])!.refundedToWallet = true;
+        return false;
+      }
       const vtuMatch = ref.match(/^vtu-(debit|refund):(.+)$/);
       if (vtuMatch && vtuByRef.has(vtuMatch[2])) {
         if (vtuMatch[1] === "refund")
@@ -223,12 +252,13 @@ export async function customerRecentTransactions(
     })
     .map(safeSupportWallet);
 
-  const recent: SupportHistoryItem[] = [...orders, ...vtu, ...wallet]
+  const recent: SupportHistoryItem[] = [...orders, ...vtu, ...smm, ...wallet]
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, 10);
   return {
     orders,
     vtu,
+    smm,
     wallet,
     recent,
     matchedBy: [
@@ -285,6 +315,15 @@ export function formatTelegramHistory(
         `   ${fmtWhen(item.createdAt)}`,
         `   Ref ${item.shortReference}`,
       ].join("\n");
+    if (item.kind === "smm") {
+      return [
+        `${n} 🚀 ${item.title}`,
+        `   ${item.amount} · ${statusText(item.status)} · ${item.quantity.toLocaleString()}`,
+        `   ${fmtWhen(item.createdAt)} · ${item.link}`,
+        `   Ref ${item.shortReference}`,
+        ...(item.refundedToWallet ? [`   Refunded to wallet`] : []),
+      ].join("\n");
+    }
     if (item.kind === "vtu") {
       // The provider's success line only repeats the status;
       // show a note only when something needs attention.

@@ -1,0 +1,445 @@
+import { randomHex } from "./crypto-util";
+import { allowDemoMode } from "./demo-guard";
+import { cleanEnv, isSupabaseConfigured, sbInsert, sbSelect, sbUpdate, sbUpsert } from "./supabase";
+import { creditWallet, debitWallet, walletOwnerId, InsufficientBalanceError } from "./wallet";
+import { notifyAdminTelegramAlert } from "./admin-telegram-core";
+export { InsufficientBalanceError };
+
+/**
+ * SMM / Boost — provider-ready Perfect Panel API v2.
+ * Chickletboost docs verified 2026-12-18
+ * (chickletboost.com/chickletboost-api-documentation):
+ * POST https://chickletboost.com/api/v2, form params key+action.
+ * actions: services | add(service,link,quantity) -> {order} |
+ * status(order|orders) -> {charge,start_count,status,remains,
+ * currency} | refill(order|orders) | refill_status(refill|refills)
+ * | cancel(orders) | balance -> {balance,currency}.
+ * Service rows: {service,name,type,category,rate,min,max,refill,
+ * cancel}; rate is per 1,000 in provider currency (doc examples
+ * show USD even though funding can be naira) — so selling price
+ * needs admin FX (NGN per provider unit), never guessed.
+ *
+ * Hidden/off until ALL: env SMM_ENABLED=true, admin settings
+ * enabled, SMM_API_KEY set, SQL run, FX > 0, service active.
+ * Money: pending row -> idempotent wallet debit -> provider add.
+ * Definite provider error -> full auto-refund. Timeout/unknown ->
+ * pending_review, NO refund, NO resend (add is not idempotent).
+ * Partial/cancelled -> refund undelivered share once.
+ * Never ask for a social password: public link/username only.
+ */
+export const SMM_VERSION = 1;
+export const SMM_PLATFORMS = [
+  { id: "instagram", label: "Instagram", hosts: ["instagram.com"] },
+  { id: "tiktok", label: "TikTok", hosts: ["tiktok.com"] },
+  { id: "youtube", label: "YouTube", hosts: ["youtube.com", "youtu.be"] },
+  { id: "x", label: "X", hosts: ["x.com", "twitter.com"] },
+  { id: "facebook", label: "Facebook", hosts: ["facebook.com", "fb.com", "fb.watch"] },
+  { id: "telegram", label: "Telegram", hosts: ["t.me", "telegram.me"] },
+] as const;
+export type SmmPlatform = (typeof SMM_PLATFORMS)[number]["id"] | "other";
+export interface SmmSettings {
+  enabled: boolean; markupPercent: number; markupFixedKobo: number;
+  fxNgnPerUnit: number; providerCurrency: string;
+  platforms: Record<string, boolean>;
+}
+export const DEFAULT_SMM_SETTINGS: SmmSettings = {
+  enabled: false, markupPercent: 50, markupFixedKobo: 0, fxNgnPerUnit: 0,
+  providerCurrency: "USD",
+  platforms: { instagram: true, tiktok: true, youtube: true, x: true, facebook: true, telegram: true },
+};
+export interface SmmService {
+  providerServiceId: string; name: string; category: string; platform: string;
+  serviceType: string; rate: number; minQty: number; maxQty: number;
+  refill: boolean; cancel: boolean; active: boolean; syncedAt?: string;
+}
+export interface SmmOrder {
+  id: string; reference: string; userId: string; email: string;
+  providerServiceId: string; serviceName: string; platform: string;
+  link: string; quantity: number; amountKobo: number; costKobo: number;
+  refundedKobo: number; status: string; providerOrderId: string | null;
+  startCount: number | null; remains: number | null;
+  refillId: string | null; refillStatus: string | null;
+  message: string | null; createdAt: string; updatedAt?: string;
+}
+export class SmmError extends Error { status: number; constructor(m: string, s = 400) { super(m); this.status = s; } }
+
+export const smmApiUrl = () => cleanEnv(process.env.SMM_API_URL) || "https://chickletboost.com/api/v2";
+export const smmConfigured = () => Boolean(cleanEnv(process.env.SMM_API_KEY));
+export const smmEnvEnabled = () => cleanEnv(process.env.SMM_ENABLED).toLowerCase() === "true";
+export const smmMockMode = () => allowDemoMode() && cleanEnv(process.env.SMM_MOCK) === "true";
+
+const g = globalThis as any;
+const demo = (g.__smmDb ??= { settings: { ...DEFAULT_SMM_SETTINGS }, services: [] as SmmService[], orders: [] as SmmOrder[] });
+const isSetupErr = (e: any) => /smm_|relation .* does not exist|could not find|PGRST205|42703|42501/i.test(String(e?.message ?? e) + String(e?.code ?? ""));
+
+export function detectPlatform(text: string): string {
+  const t = text.toLowerCase();
+  for (const p of SMM_PLATFORMS) if (t.includes(p.id) || t.includes(p.label.toLowerCase())) return p.id;
+  if (t.includes("twitter")) return "x";
+  return "other";
+}
+export function validateSmmLink(platform: string, raw: string): string {
+  const link = String(raw || "").trim();
+  if (!link || link.length > 500) throw new SmmError("Paste the public link or username.");
+  if (/password|login code|otp/i.test(link)) throw new SmmError("Never enter a password. Public link only.");
+  const p = SMM_PLATFORMS.find((x) => x.id === platform);
+  if (/^@?[A-Za-z0-9._-]{2,60}$/.test(link) && ["instagram", "tiktok", "x", "telegram"].includes(platform)) return link;
+  let url: URL;
+  try { url = new URL(link.startsWith("http") ? link : `https://${link}`); }
+  catch { throw new SmmError("That link does not look valid."); }
+  if (p && !p.hosts.some((h) => url.hostname === h || url.hostname.endsWith(`.${h}`)))
+    throw new SmmError(`That is not an ${p.label} link. Check the platform and link.`);
+  return url.toString();
+}
+/** Cost in kobo for qty at rate-per-1000, converted by admin FX. */
+export const smmCostKobo = (rate: number, qty: number, fx: number) =>
+  fx > 0 ? Math.ceil((rate / 1000) * qty * fx * 100) : 0;
+/** Selling price: cost + markup% + fixed, rounded up to nearest ₦10. */
+export function smmPriceKobo(rate: number, qty: number, s: SmmSettings): number {
+  const cost = smmCostKobo(rate, qty, s.fxNgnPerUnit);
+  if (!cost) return 0;
+  const raw = cost * (1 + Math.max(0, s.markupPercent) / 100) + Math.max(0, s.markupFixedKobo);
+  return Math.max(1000, Math.ceil(raw / 1000) * 1000);
+}
+export const maskSmmLink = (link: string) => {
+  try { const u = new URL(link); const path = u.pathname.replace(/\/$/, ""); return `${u.hostname}${path.length > 18 ? path.slice(0, 18) + "…" : path}`; }
+  catch { return link.length > 24 ? link.slice(0, 24) + "…" : link; }
+};
+
+const svcRow = (r: any): SmmService => ({
+  providerServiceId: String(r.provider_service_id), name: r.name, category: r.category ?? "",
+  platform: r.platform ?? "other", serviceType: r.service_type ?? "Default",
+  rate: Number(r.rate), minQty: Number(r.min_qty), maxQty: Number(r.max_qty),
+  refill: r.refill === true, cancel: r.cancel === true, active: r.active === true,
+  syncedAt: r.synced_at,
+});
+const ordRow = (r: any): SmmOrder => ({
+  id: String(r.id), reference: r.reference, userId: String(r.user_id), email: r.email,
+  providerServiceId: String(r.provider_service_id), serviceName: r.service_name,
+  platform: r.platform ?? "other", link: r.link, quantity: Number(r.quantity),
+  amountKobo: Number(r.amount_kobo), costKobo: Number(r.cost_kobo ?? 0),
+  refundedKobo: Number(r.refunded_kobo ?? 0), status: r.status,
+  providerOrderId: r.provider_order_id ?? null,
+  startCount: r.start_count == null ? null : Number(r.start_count),
+  remains: r.remains == null ? null : Number(r.remains),
+  refillId: r.refill_id ?? null, refillStatus: r.refill_status ?? null,
+  message: r.message ?? null, createdAt: r.created_at, updatedAt: r.updated_at,
+});
+
+export async function getSmmSettings(): Promise<{ settings: SmmSettings; setupPending: boolean }> {
+  if (!isSupabaseConfigured()) return { settings: demo.settings, setupPending: false };
+  try {
+    const rows = await sbSelect("smm_settings", { select: "*", key: "eq.main", limit: "1" });
+    return { settings: { ...DEFAULT_SMM_SETTINGS, ...(rows[0]?.value ?? {}), platforms: { ...DEFAULT_SMM_SETTINGS.platforms, ...(rows[0]?.value?.platforms ?? {}) } }, setupPending: false };
+  } catch (e) { if (isSetupErr(e)) return { settings: { ...DEFAULT_SMM_SETTINGS }, setupPending: true }; throw e; }
+}
+export async function smmStatus() {
+  const { settings, setupPending } = await getSmmSettings().catch(() => ({ settings: { ...DEFAULT_SMM_SETTINGS }, setupPending: true }));
+  const ready = !setupPending;
+  const enabled = Boolean(smmEnvEnabled() && settings.enabled && (smmConfigured() || smmMockMode()) && ready && settings.fxNgnPerUnit > 0);
+  return { version: SMM_VERSION, configured: smmConfigured() || smmMockMode(), ready, enabled, envEnabled: smmEnvEnabled(), settings, setupPending };
+}
+export async function listSmmServices(activeOnly = false): Promise<SmmService[]> {
+  if (!isSupabaseConfigured()) return demo.services.filter((s: SmmService) => !activeOnly || s.active);
+  try {
+    const q: any = { select: "*", order: "platform.asc,name.asc", limit: "2000" };
+    if (activeOnly) q.active = "eq.true";
+    return (await sbSelect("smm_services", q)).map(svcRow);
+  } catch (e) { if (isSetupErr(e)) return []; throw e; }
+}
+export async function listSmmOrders(userId?: string, limit = 50): Promise<SmmOrder[]> {
+  if (!isSupabaseConfigured()) return demo.orders.filter((o: SmmOrder) => !userId || o.userId === userId).slice(0, limit);
+  try {
+    const q: any = { select: "*", order: "created_at.desc", limit: String(limit) };
+    if (userId) q.user_id = `eq.${userId}`;
+    return (await sbSelect("smm_orders", q)).map(ordRow);
+  } catch (e) { if (isSetupErr(e)) return []; throw e; }
+}
+async function findOrder(reference: string): Promise<SmmOrder | null> {
+  if (!isSupabaseConfigured()) return demo.orders.find((o: SmmOrder) => o.reference === reference) ?? null;
+  const rows = await sbSelect("smm_orders", { select: "*", reference: `eq.${reference}`, limit: "1" });
+  return rows[0] ? ordRow(rows[0]) : null;
+}
+async function saveOrder(o: SmmOrder): Promise<SmmOrder> {
+  o.updatedAt = new Date().toISOString();
+  if (!isSupabaseConfigured()) {
+    const i = demo.orders.findIndex((x: SmmOrder) => x.reference === o.reference);
+    if (i >= 0) demo.orders[i] = o; else demo.orders.unshift(o);
+    return o;
+  }
+  const row = {
+    reference: o.reference, user_id: o.userId, email: o.email,
+    provider_service_id: o.providerServiceId, service_name: o.serviceName,
+    platform: o.platform, link: o.link, quantity: o.quantity,
+    amount_kobo: o.amountKobo, cost_kobo: o.costKobo, refunded_kobo: o.refundedKobo,
+    status: o.status, provider_order_id: o.providerOrderId,
+    start_count: o.startCount, remains: o.remains,
+    refill_id: o.refillId, refill_status: o.refillStatus, message: o.message,
+    updated_at: new Date().toISOString(),
+  };
+  const rows = await sbUpsert("smm_orders", [row], "reference");
+  return ordRow(rows[0]);
+}
+
+/* ---- provider (Perfect Panel v2) ---- */
+interface ProviderReply { ok: boolean; unknown?: boolean; data?: any; error?: string }
+async function providerCall(params: Record<string, string>): Promise<ProviderReply> {
+  if (smmMockMode()) return mockProvider(params);
+  if (!smmConfigured()) return { ok: false, error: "SMM provider is not set up yet." };
+  try {
+    const body = new URLSearchParams({ key: cleanEnv(process.env.SMM_API_KEY), ...params });
+    const res = await fetch(smmApiUrl(), {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+      body, signal: AbortSignal.timeout(20000),
+    });
+    const text = await res.text();
+    let data: any = null;
+    try { data = JSON.parse(text); } catch { /* non-JSON */ }
+    if (!res.ok) return { ok: false, unknown: res.status >= 500, error: data?.error || `Provider error (${res.status}).` };
+    if (data && typeof data === "object" && !Array.isArray(data) && data.error)
+      return { ok: false, error: String(data.error) };
+    return { ok: true, data };
+  } catch {
+    return { ok: false, unknown: true, error: "Provider did not respond in time." };
+  }
+}
+const mockOrders = new Map<string, any>();
+function mockProvider(params: Record<string, string>): ProviderReply {
+  switch (params.action) {
+    case "services": return { ok: true, data: [
+      { service: 101, name: "Instagram Likes [Refill]", type: "Default", category: "Instagram Likes", rate: "0.90", min: "50", max: "10000", refill: true, cancel: true },
+      { service: 102, name: "TikTok Views", type: "Default", category: "TikTok Views", rate: "0.20", min: "100", max: "100000", refill: false, cancel: false },
+      { service: 103, name: "YouTube Views", type: "Default", category: "YouTube Views", rate: "2.50", min: "100", max: "50000", refill: true, cancel: true },
+    ]};
+    case "balance": return { ok: true, data: { balance: "25.00000", currency: "USD" } };
+    case "add": { const id = String(900000 + mockOrders.size + 1); mockOrders.set(id, { ...params }); return { ok: true, data: { order: Number(id) } }; }
+    case "status": return { ok: true, data: { charge: "0.10000", start_count: "100", status: "Completed", remains: "0", currency: "USD" } };
+    case "refill": return { ok: true, data: { refill: 501 } };
+    case "refill_status": return { ok: true, data: { status: "Completed" } };
+    case "cancel": return { ok: true, data: [{ order: Number(params.orders), cancel: 1 }] };
+    default: return { ok: false, error: "Unknown action" };
+  }
+}
+export async function smmProviderBalance(): Promise<{ balance: string; currency: string } | null> {
+  const r = await providerCall({ action: "balance" });
+  if (!r.ok || !r.data) return null;
+  return { balance: String(r.data.balance ?? "0"), currency: String(r.data.currency ?? "") };
+}
+
+/* ---- admin ---- */
+export async function adminSyncSmmServices(): Promise<{ synced: number; platforms: Record<string, number> }> {
+  const r = await providerCall({ action: "services" });
+  if (!r.ok || !Array.isArray(r.data)) throw new SmmError(r.error || "Could not fetch provider services.", 502);
+  const existing = new Map((await listSmmServices()).map((s) => [s.providerServiceId, s]));
+  const rows = r.data.slice(0, 5000).map((s: any) => {
+    const id = String(s.service);
+    const platform = detectPlatform(`${s.category ?? ""} ${s.name ?? ""}`);
+    return {
+      provider_service_id: id, name: String(s.name ?? `Service ${id}`).slice(0, 300),
+      category: String(s.category ?? "").slice(0, 200), platform,
+      service_type: String(s.type ?? "Default").slice(0, 80),
+      rate: Number(s.rate) || 0, min_qty: Math.max(1, Number(s.min) || 1),
+      max_qty: Math.max(1, Number(s.max) || 100000),
+      refill: s.refill === true, cancel: s.cancel === true,
+      // Preserve admin on/off choice across syncs; new = off.
+      active: existing.get(id)?.active ?? false,
+      synced_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+    };
+  }).filter((s: any) => s.rate > 0);
+  if (!isSupabaseConfigured()) {
+    demo.services = rows.map((r: any) => svcRow(r));
+  } else {
+    for (let i = 0; i < rows.length; i += 500)
+      await sbUpsert("smm_services", rows.slice(i, i + 500), "provider_service_id");
+  }
+  const platforms: Record<string, number> = {};
+  for (const r of rows) platforms[r.platform] = (platforms[r.platform] ?? 0) + 1;
+  return { synced: rows.length, platforms };
+}
+export async function adminSaveSmmSettings(patch: Partial<SmmSettings>): Promise<SmmSettings> {
+  const { settings, setupPending } = await getSmmSettings();
+  if (setupPending && isSupabaseConfigured()) throw new SmmError("Run supabase/smm.sql first.", 503);
+  const next: SmmSettings = {
+    ...settings, ...patch,
+    markupPercent: Math.min(1000, Math.max(0, Number(patch.markupPercent ?? settings.markupPercent) || 0)),
+    markupFixedKobo: Math.max(0, Math.round(Number(patch.markupFixedKobo ?? settings.markupFixedKobo) || 0)),
+    fxNgnPerUnit: Math.max(0, Number(patch.fxNgnPerUnit ?? settings.fxNgnPerUnit) || 0),
+    platforms: { ...settings.platforms, ...(patch.platforms ?? {}) },
+  };
+  if (!isSupabaseConfigured()) { demo.settings = next; return next; }
+  await sbUpsert("smm_settings", [{ key: "main", value: next, updated_at: new Date().toISOString() }], "key");
+  return next;
+}
+export async function adminSetSmmServiceActive(id: string, active: boolean): Promise<void> {
+  if (!isSupabaseConfigured()) {
+    const s = demo.services.find((x: SmmService) => x.providerServiceId === id);
+    if (s) s.active = active;
+    return;
+  }
+  await sbUpdate("smm_services", { provider_service_id: `eq.${id}` }, { active, updated_at: new Date().toISOString() });
+}
+
+/* ---- purchase / status ---- */
+async function refundShare(order: SmmOrder, targetRefundKobo: number, reason: string): Promise<SmmOrder> {
+  const due = Math.max(0, Math.min(order.amountKobo, targetRefundKobo) - order.refundedKobo);
+  if (due > 0) {
+    await creditWallet({
+      ownerId: order.userId, email: order.email, amountKobo: due,
+      reference: `smm-refund:${order.reference}:${order.refundedKobo + due}`,
+      type: "refund", description: `Boost refund — ${order.serviceName} (${reason})`,
+    });
+    order.refundedKobo += due;
+  }
+  return order;
+}
+export async function purchaseSmm(
+  customer: { id?: string | null; email: string },
+  input: { serviceId: string; link: string; quantity: number; idempotencyKey?: string }
+): Promise<SmmOrder> {
+  const st = await smmStatus();
+  if (!st.enabled) throw new SmmError("Boost is not open yet.", 503);
+  const ownerId = walletOwnerId(customer as any);
+  if (!ownerId) throw new SmmError("Sign in to buy Boost.", 401);
+  const services = await listSmmServices(true);
+  const svc = services.find((s) => s.providerServiceId === String(input.serviceId));
+  if (!svc) throw new SmmError("That service is not available.");
+  if (st.settings.platforms[svc.platform] === false) throw new SmmError("That platform is paused.");
+  const qty = Math.floor(Number(input.quantity));
+  if (!Number.isFinite(qty) || qty < svc.minQty || qty > svc.maxQty)
+    throw new SmmError(`Quantity must be between ${svc.minQty.toLocaleString()} and ${svc.maxQty.toLocaleString()}.`);
+  const link = validateSmmLink(svc.platform, input.link);
+  const amountKobo = smmPriceKobo(svc.rate, qty, st.settings);
+  const costKobo = smmCostKobo(svc.rate, qty, st.settings.fxNgnPerUnit);
+  if (!amountKobo) throw new SmmError("Boost pricing is not set yet.", 503);
+
+  const idem = String(input.idempotencyKey || "").slice(0, 80);
+  if (idem && isSupabaseConfigured()) {
+    const rows = await sbSelect("smm_orders", { select: "*", idempotency_key: `eq.${idem}`, limit: "1" }).catch(() => []);
+    if (rows[0]) {
+      const existing = ordRow(rows[0]);
+      if (existing.userId !== ownerId) throw new SmmError("Duplicate order reference.", 409);
+      return existing;
+    }
+  }
+  const reference = `smm_${Date.now()}-${randomHex(4)}`;
+  let order: SmmOrder = {
+    id: reference, reference, userId: ownerId, email: customer.email,
+    providerServiceId: svc.providerServiceId, serviceName: svc.name, platform: svc.platform,
+    link, quantity: qty, amountKobo, costKobo, refundedKobo: 0, status: "pending",
+    providerOrderId: null, startCount: null, remains: null, refillId: null,
+    refillStatus: null, message: null, createdAt: new Date().toISOString(),
+  };
+  if (isSupabaseConfigured()) {
+    const rows = await sbInsert("smm_orders", [{
+      reference, idempotency_key: idem || null, user_id: ownerId, email: customer.email,
+      provider_service_id: svc.providerServiceId, service_name: svc.name, platform: svc.platform,
+      link, quantity: qty, amount_kobo: amountKobo, cost_kobo: costKobo, status: "pending",
+    }]);
+    order = ordRow(rows[0]);
+  } else {
+    order = await saveOrder(order);
+  }
+  // Debit first (idempotent by reference); insufficient = no provider call.
+  try {
+    await debitWallet({
+      ownerId, email: customer.email, amountKobo, reference: `smm-debit:${reference}`,
+      type: "payment", description: `Boost — ${svc.name} ×${qty.toLocaleString()}`,
+    });
+  } catch (e) {
+    order.status = "failed";
+    order.message = e instanceof InsufficientBalanceError ? "Insufficient wallet balance." : "Wallet debit failed.";
+    await saveOrder(order).catch(() => order);
+    throw e;
+  }
+  const r = await providerCall({ action: "add", service: svc.providerServiceId, link, quantity: String(qty) });
+  if (r.ok && r.data?.order != null) {
+    order.providerOrderId = String(r.data.order);
+    order.status = "processing";
+    order.message = "Order sent. Delivery has started or will start shortly.";
+    return saveOrder(order);
+  }
+  if (r.unknown) {
+    order.status = "pending_review";
+    order.message = "We are confirming this order with the provider. Do not order again yet.";
+    await saveOrder(order);
+    await notifyAdminTelegramAlert({ title: "⚠️ Boost order needs review", lines: [`${svc.name} ×${qty}`, `Ref: ${reference}`, "Provider did not respond — check before refunding."] });
+    return order;
+  }
+  order.status = "refunded";
+  order.message = r.error || "Provider could not accept this order.";
+  await refundShare(order, amountKobo, "provider rejected");
+  await saveOrder(order);
+  await notifyAdminTelegramAlert({ title: "🔴 Boost order failed + refunded", lines: [`${svc.name} ×${qty}`, `Ref: ${reference}`, order.message] });
+  return order;
+}
+
+export async function refreshSmmOrder(reference: string, ownerId?: string): Promise<SmmOrder> {
+  const order = await findOrder(reference);
+  if (!order) throw new SmmError("Boost order not found.", 404);
+  if (ownerId && order.userId !== ownerId) throw new SmmError("Boost order not found.", 404);
+  if (!order.providerOrderId || ["completed", "refunded", "failed"].includes(order.status)) return order;
+  const r = await providerCall({ action: "status", order: order.providerOrderId });
+  if (!r.ok || !r.data) return order; // unknown: keep state, retry later
+  const d = r.data;
+  const status = String(d.status || "").toLowerCase();
+  order.startCount = d.start_count == null ? order.startCount : Number(d.start_count);
+  order.remains = d.remains == null ? order.remains : Number(d.remains);
+  if (status.includes("complete")) {
+    order.status = "completed"; order.remains = 0;
+    order.message = "Completed.";
+  } else if (status.includes("partial")) {
+    order.status = "partial";
+    const remains = Math.max(0, Math.min(order.quantity, order.remains ?? 0));
+    await refundShare(order, Math.round((order.amountKobo * remains) / order.quantity), "partial delivery");
+    order.message = `Partially delivered. Undelivered part refunded to wallet.`;
+    await notifyAdminTelegramAlert({ title: "🟡 Boost partial + refund", lines: [`${order.serviceName}`, `Ref: ${order.reference}`, `Remains: ${remains}`] });
+  } else if (status.includes("cancel")) {
+    const remains = order.remains == null ? order.quantity : Math.max(0, Math.min(order.quantity, order.remains));
+    await refundShare(order, Math.round((order.amountKobo * remains) / order.quantity), "cancelled");
+    order.status = order.refundedKobo >= order.amountKobo ? "refunded" : "cancelled";
+    order.message = "Cancelled by provider. Undelivered part refunded to wallet.";
+  } else if (status.includes("progress") || status.includes("pending") || status.includes("processing")) {
+    order.status = "processing";
+    order.message = "In progress.";
+  }
+  return saveOrder(order);
+}
+export async function refillSmmOrder(reference: string, ownerId?: string): Promise<SmmOrder> {
+  const order = await findOrder(reference);
+  if (!order || (ownerId && order.userId !== ownerId)) throw new SmmError("Boost order not found.", 404);
+  if (!order.providerOrderId) throw new SmmError("This order cannot be refilled yet.");
+  const svc = (await listSmmServices()).find((s) => s.providerServiceId === order.providerServiceId);
+  if (!svc?.refill) throw new SmmError("This service does not include refill.");
+  const r = await providerCall({ action: "refill", order: order.providerOrderId });
+  if (!r.ok) throw new SmmError(r.error || "Refill was rejected by the provider.", 502);
+  const refillId = r.data?.refill ?? (Array.isArray(r.data) ? r.data[0]?.refill : null);
+  order.refillId = refillId == null ? order.refillId : String(refillId);
+  order.refillStatus = "requested";
+  order.message = "Refill requested.";
+  return saveOrder(order);
+}
+export async function cancelSmmOrder(reference: string, ownerId?: string): Promise<SmmOrder> {
+  const order = await findOrder(reference);
+  if (!order || (ownerId && order.userId !== ownerId)) throw new SmmError("Boost order not found.", 404);
+  if (!order.providerOrderId) throw new SmmError("This order cannot be cancelled.");
+  const svc = (await listSmmServices()).find((s) => s.providerServiceId === order.providerServiceId);
+  if (!svc?.cancel) throw new SmmError("This service cannot be cancelled.");
+  const r = await providerCall({ action: "cancel", orders: order.providerOrderId });
+  if (!r.ok) throw new SmmError(r.error || "Cancel was rejected by the provider.", 502);
+  order.message = "Cancel requested. Any undelivered part is refunded after provider confirms.";
+  await saveOrder(order);
+  return refreshSmmOrder(reference, ownerId);
+}
+export const publicSmmService = (s: SmmService, settings: SmmSettings) => ({
+  id: s.providerServiceId, name: s.name, category: s.category, platform: s.platform,
+  minQty: s.minQty, maxQty: s.maxQty, refill: s.refill, cancel: s.cancel,
+  pricePer1000Kobo: smmPriceKobo(s.rate, 1000, settings),
+});
+export const publicSmmOrder = (o: SmmOrder) => ({
+  reference: o.reference, serviceName: o.serviceName, platform: o.platform,
+  link: o.link, quantity: o.quantity, amountKobo: o.amountKobo,
+  refundedKobo: o.refundedKobo, status: o.status, remains: o.remains,
+  startCount: o.startCount, refillStatus: o.refillStatus, message: o.message,
+  createdAt: o.createdAt,
+});

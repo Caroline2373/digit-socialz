@@ -12,6 +12,7 @@ import { isDemoPayments } from "@/lib/payments";
 import { listProducts } from "@/lib/store";
 import { sellerStoresStatus, SELLER_STORE_VERSION } from "@/lib/seller-stores";
 import { ADMIN_BOT_VERSION, adminTelegramConfigured, adminTelegramStatus } from "@/lib/admin-telegram-core";
+import { smmStatus, SMM_VERSION } from "@/lib/smm";
 
 export const dynamic = "force-dynamic";
 
@@ -249,6 +250,9 @@ export async function GET() {
       adminTelegramConfigured: adminTelegramConfigured(),
       adminBotVersion: ADMIN_BOT_VERSION,
       seoVersion: 1,
+      // SMM/Boost: booleans only, hidden/off until proven.
+      smmVersion: SMM_VERSION,
+      ...(await smmStatus().then((s) => ({ smmConfigured: s.configured, smmReady: s.ready, smmEnabled: s.enabled })).catch(() => ({ smmConfigured: false, smmReady: false, smmEnabled: false }))),
       ...(await adminTelegramStatus()
         .then((s) => ({ adminTelegramReady: s.ready, adminTelegramErrorCode: s.errorCode }))
         .catch(() => ({ adminTelegramReady: false, adminTelegramErrorCode: "unknown" }))),
