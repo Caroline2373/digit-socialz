@@ -102,6 +102,9 @@ export default async function AccountPage() {
           >
             Edit profile
           </Link>
+          <Link href="/account/store" className="btn-secondary inline-flex min-h-11 items-center px-4 py-2 text-[13px]">
+            My store
+          </Link>
           <LogoutButton
             redirectTo="/"
             className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-line bg-raised px-3.5 py-2 text-[13px] font-bold text-muted transition-colors duration-150 hover:border-accent/60 hover:text-cream disabled:text-faint"

@@ -1,0 +1,9 @@
+import type { Metadata } from "next";
+import { requireCustomer } from "@/lib/customer-auth";
+import SellerDashboard from "@/components/SellerDashboard";
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "My store", robots: { index: false, follow: false } };
+export default async function Page() {
+  await requireCustomer("/account/store");
+  return <SellerDashboard />;
+}

@@ -37,8 +37,28 @@ function unavailable(req: NextRequest, message: string) {
   );
 }
 
+const MAIN_HOSTS = new Set(["digitsocialz.com.ng","www.digitsocialz.com.ng","digit-socialz.carolinerobert929.workers.dev","digit-socialz.netlify.app","localhost","127.0.0.1"]);
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
+  // Store Builder: name.digitsocialz.com.ng serves ONLY that seller
+  // store (rewrite, URL stays on the subdomain — trimming it lands on
+  // the seller store home, never the main shop). Premium custom
+  // domains route the same way. APIs/assets pass through untouched.
+  const host = (req.headers.get("host") ?? "").split(":")[0].toLowerCase();
+  if (host && !MAIN_HOSTS.has(host) && !host.endsWith(".workers.dev") && !host.endsWith(".netlify.app")
+      && !pathname.startsWith("/api/") && !pathname.startsWith("/storefront")) {
+    const sub = host.endsWith(".digitsocialz.com.ng")
+      ? host.slice(0, -".digitsocialz.com.ng".length) : null;
+    const url = req.nextUrl.clone();
+    if (sub && !sub.includes(".") && sub !== "www") {
+      url.pathname = `/storefront/${sub}${pathname === "/" ? "" : pathname}`;
+      return NextResponse.rewrite(url);
+    }
+    if (!sub) {
+      url.pathname = `/storefront-domain/${encodeURIComponent(host)}${pathname === "/" ? "" : pathname}`;
+      return NextResponse.rewrite(url);
+    }
+  }
   if (pathname === "/admin" || pathname.startsWith("/admin/"))
     return new NextResponse("Not Found", { status: 404 });
 

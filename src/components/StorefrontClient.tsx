@@ -1,0 +1,76 @@
+"use client";
+import { useEffect, useState } from "react";
+import type { SellerProduct, SellerStore } from "@/lib/seller-stores";
+const ngn = (k: number) => "₦" + (k / 100).toLocaleString("en-GB");
+
+export default function StorefrontClient({ store, products, paidRef }: {
+  store: SellerStore; products: SellerProduct[]; paidRef?: string;
+}) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [msg, setMsg] = useState("");
+  const [form, setForm] = useState({ name: "", email: "", phone: "" });
+  useEffect(() => {
+    if (paidRef) fetch("/api/seller/verify", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reference: paidRef }) }).then((r) => r.json())
+      .then((d) => setMsg(d.paid ? "Payment confirmed. Thank you — the seller has been notified." : "Payment is being confirmed."))
+      .catch(() => {});
+  }, [paidRef]);
+
+  async function order(p: SellerProduct, payOnline: boolean) {
+    setBusy(p.id + (payOnline ? "-pay" : "-wa")); setMsg("");
+    try {
+      const res = await fetch("/api/seller/order", { method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slug: store.slug, productId: p.id, quantity: 1, payOnline,
+          customerName: form.name, customerEmail: form.email, customerPhone: form.phone }) });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || "Order failed.");
+      if (d.authorizationUrl) { window.location.href = d.authorizationUrl; return; }
+      if (d.paymentNote) setMsg(d.paymentNote);
+      if (d.whatsappUrl) window.open(d.whatsappUrl, "_blank");
+      else setMsg(`Order ${d.order.ref} received. The seller will contact you.`);
+    } catch (e) { setMsg(e instanceof Error ? e.message : "Order failed."); }
+    finally { setBusy(null); }
+  }
+  return (
+    <div className="mx-auto w-full max-w-5xl px-4 pb-16 pt-8">
+      <header className="text-center">
+        {store.logoUrl ? /* eslint-disable-next-line @next/next/no-img-element */
+          <img src={store.logoUrl} alt="" className="mx-auto h-20 w-20 rounded-2xl object-cover" />
+          : <div className="mx-auto grid h-20 w-20 place-items-center rounded-2xl text-3xl font-black text-white" style={{ background: store.colour }}>{store.name.slice(0, 1).toUpperCase()}</div>}
+        <h1 className="mt-4 text-3xl font-black tracking-tight">{store.name}</h1>
+        {store.tagline && <p className="mt-1 text-muted">{store.tagline}</p>}
+        {store.description && <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-muted">{store.description}</p>}
+      </header>
+      <section className="card mx-auto mt-8 grid max-w-xl gap-3 p-4" aria-label="Your details">
+        <p className="text-sm font-bold">Your details for ordering</p>
+        <input className="input" placeholder="Your name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        <input className="input" placeholder="WhatsApp number" inputMode="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+        <input className="input" placeholder="Email (needed to pay online)" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+      </section>
+      {msg && <p className="mx-auto mt-4 max-w-xl rounded-lg border border-line bg-raised p-3 text-center text-sm" role="status">{msg}</p>}
+      <section className="mt-8 grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 lg:grid-cols-3">
+        {products.map((p) => (
+          <article key={p.id} className="card overflow-hidden">
+            {p.imageUrl ? /* eslint-disable-next-line @next/next/no-img-element */
+              <img src={p.imageUrl} alt="" className="aspect-[4/3] w-full object-cover" loading="lazy" />
+              : <div className="grid aspect-[4/3] w-full place-items-center text-5xl font-black text-white/90" style={{ background: store.colour }}>{p.name.slice(0, 1).toUpperCase()}</div>}
+            <div className="grid gap-2 p-4">
+              <h2 className="font-bold leading-snug">{p.name}</h2>
+              {p.description && <p className="text-sm leading-6 text-muted">{p.description}</p>}
+              <p className="text-lg font-black" style={{ color: store.colour }}>{ngn(p.priceKobo)}</p>
+              <p className="text-xs text-muted">{p.stock === null ? "Available" : p.stock > 0 ? `${p.stock} in stock` : "Sold out"}</p>
+              <button className="btn-primary w-full" disabled={busy !== null || p.stock === 0}
+                onClick={() => order(p, false)}>{busy === p.id + "-wa" ? "Opening…" : "Order on WhatsApp"}</button>
+              <button className="btn-secondary w-full" disabled={busy !== null || p.stock === 0}
+                onClick={() => order(p, true)}>{busy === p.id + "-pay" ? "Starting payment…" : "Pay online"}</button>
+            </div>
+          </article>
+        ))}
+        {products.length === 0 && <p className="empty-state col-span-full">No products yet. Please check back soon.</p>}
+      </section>
+      {store.effectivePlan === "free" && (
+        <footer className="mt-12 text-center text-xs text-faint">Powered by Digit Socialz</footer>)}
+    </div>
+  );
+}

@@ -5,6 +5,7 @@ import {
   verifyWebhookSignature, WalletDepositMismatchError,
 } from "@/lib/payments";
 import { markWalletTransactionFailed } from "@/lib/wallet";
+import { confirmSellerPayment } from "@/lib/seller-stores";
 
 export const dynamic = "force-dynamic";
 
@@ -48,6 +49,8 @@ export async function POST(req: Request) {
       } else if (event.event === "charge.failed") {
         await markWalletTransactionFailed(reference).catch(() => null);
       }
+    } else if (event.event === "charge.success" && reference.startsWith("sord_")) {
+      await confirmSellerPayment(reference); // idempotent
     } else if (event.event === "charge.success") {
       const order = await getOrderByReference(reference);
       // Wallet orders never enter the Paystack flow (verifyAndFulfill

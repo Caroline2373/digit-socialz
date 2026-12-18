@@ -16,6 +16,7 @@ import { listAdminAudit } from "@/lib/admin-audit";
 import ProductManager from "@/components/ProductManager";
 import VtuAdmin from "@/components/VtuAdmin";
 import SupportAdmin from "@/components/SupportAdmin";
+import SellerAdmin from "@/components/SellerAdmin";
 import ProductLogo from "@/components/ProductLogo";
 import { LogoLockup } from "@/components/LogoMark";
 
@@ -160,6 +161,7 @@ export default async function AdminPage({
       <div id="admin-products" className="scroll-mt-32"><ProductManager initialProducts={products} stock={stock} /></div>
       <div id="admin-vtu" className="scroll-mt-32"><VtuAdmin /></div>
       <div id="admin-support" className="scroll-mt-32"><SupportAdmin /></div>
+      <div id="admin-sellers" className="scroll-mt-32"><SellerAdmin /></div>
 
       <div id="admin-stock" className="mt-6 scroll-mt-32">
         <AddStockForm products={products} />
