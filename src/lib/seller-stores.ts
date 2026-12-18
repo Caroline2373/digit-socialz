@@ -1,6 +1,7 @@
 import { isSupabaseConfigured, sbDelete, sbInsert, sbRpc, sbSelect, sbUpdate, SupabaseError } from "./supabase";
 import { cleanEnv } from "./supabase";
 import { sendAdminAlertEmail, sendPlainEmail } from "./notify";
+import { notifyAdminTelegramAlert } from "./admin-telegram-core";
 
 /** Store Builder: seller stores on name.digitsocialz.com.ng.
  * Server-only. Degrades to setup-pending before seller-stores.sql. */
@@ -157,7 +158,10 @@ export function applicationMissing(store: SellerStore): string[] {
   return m;
 }
 async function alertNewApplication(store: SellerStore) {
-  // No bank details in email, ever.
+  void notifyAdminTelegramAlert({ title: `🏪 New seller application: ${store.name}`,
+    lines: [`Store: ${store.slug}.digitsocialz.com.ng`, `Seller: ${store.fullName}`, `Category: ${store.category}`, "Waiting for your approval."],
+    buttons: [[{ text: "Review seller", callback_data: `seller:${store.id}` }, { text: "All sellers", callback_data: "view:sellers" }]] });
+  // No bank details in email or Telegram, ever.
   await sendAdminAlertEmail(`New seller application: ${store.name}`,
     `A seller applied to open a store and is waiting for approval.\n\nStore: ${store.name} (${store.slug}.digitsocialz.com.ng)\nSeller: ${store.fullName} · ${store.ownerEmail} · ${store.phone}\nCategory: ${store.category}\n\nReview it in Admin → Seller stores.`).catch(() => {});
   await sendPlainEmail({ to: store.ownerEmail, subject: "Your Digit Socialz store application is under review",
@@ -314,6 +318,8 @@ export async function createSellerOrder(store: SellerStore, input: any) {
     payment_reference: payOnline ? orderRef : "",
   }]))[0]));
   await bumpStoreCounter(store.id, "order");
+  void notifyAdminTelegramAlert({ title: `🏪 Seller order on ${store.name}`,
+    lines: [`${quantity} × ${product.name}`, `Total: ₦${(totalKobo / 100).toLocaleString("en-GB")} · Platform fee: ₦${(fee / 100).toLocaleString("en-GB")}`, `Status: ${order.status}`] });
   // Notify seller by email (best effort; WhatsApp link is returned too).
   sendPlainEmail({ to: store.ownerEmail, subject: `New order on ${store.name}: ${product.name}`,
     body: `New order ${order.ref}\n${quantity} × ${product.name}\nTotal: ₦${(totalKobo / 100).toLocaleString("en-GB")}\nStatus: ${order.status}\nCustomer: ${order.customerName} ${order.customerPhone}` }).catch(() => {});
@@ -357,6 +363,8 @@ export async function confirmSellerPayment(reference: string): Promise<boolean> 
     return false;
   await guard(() => sbUpdate("seller_orders", { ref: `eq.${reference}` },
     { status: "paid", updated_at: new Date().toISOString() }));
+  void notifyAdminTelegramAlert({ title: "💰 Seller order paid online",
+    lines: [`Order: ${order.ref}`, `Product: ${order.productName}`, `Total: ₦${(order.totalKobo / 100).toLocaleString("en-GB")}`] });
   return true;
 }
 export async function listAllStores() {
@@ -417,6 +425,9 @@ export async function applyPlanPayment(store: SellerStore, plan: "pro" | "premiu
   const base = store.planExpiresAt && new Date(store.planExpiresAt).getTime() > Date.now() && store.effectivePlan === plan
     ? new Date(store.planExpiresAt).getTime() : Date.now();
   const expires = new Date(base + 30 * 24 * 3600 * 1000).toISOString();
-  return updateStore(store, { plan, plan_expires_at: expires, priority_support: plan === "premium" });
+  const updated = await updateStore(store, { plan, plan_expires_at: expires, priority_support: plan === "premium" });
+  void notifyAdminTelegramAlert({ title: `💰 Seller plan paid: ${store.name}`,
+    lines: [`Plan: ${plan}`, `Amount: ₦${(amountKobo / 100).toLocaleString("en-GB")} via ${method}`] });
+  return updated;
 }
 export const planPaymentRef = () => ref("splan");

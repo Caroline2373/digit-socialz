@@ -2,6 +2,7 @@ import { hmacHex, timingSafeEqualStr } from "./crypto-util";
 import type { Delivery, Order } from "./types";
 import { fulfillOrder, setOrderStatus, stockByVariant } from "./store";
 import { sendAdminAlertEmail, sendDeliveryEmail, sendPlainEmail } from "./notify";
+import { notifyAdminTelegramAlert } from "./admin-telegram-core";
 import { allowDemoMode } from "./demo-guard";
 import {
   creditWallet, debitWallet, formatKobo, getWalletBalanceKobo, getWalletTransactionByReference,
@@ -128,6 +129,8 @@ async function refundPaidUnfulfilled(order: Order, cause: unknown) {
   }
   await setOrderStatus(order, "refunded");
   if (!credited.alreadyApplied) {
+    void notifyAdminTelegramAlert({ title: `⚠️ Paid order ${order.id} auto-refunded to wallet`,
+      lines: [`Amount: ${formatKobo(order.totalNgn * 100)}`, `Customer: ${order.customerName}`, "Delivery could not be completed. Check stock on the website."] });
     await Promise.allSettled([
       sendAdminAlertEmail(
         `Paid order ${order.id} auto-refunded to wallet`,
@@ -212,6 +215,10 @@ export async function verifyAndFulfill(order: Order) {
     return refundPaidUnfulfilled(order, e);
   }
   // Delivery = email + order page only (WhatsApp is support-only).
+  void notifyAdminTelegramAlert({ title: `💰 New paid order ${order.id}`,
+    lines: [`Amount: ${formatKobo(order.totalNgn * 100)} via Paystack`, `Customer: ${order.customerName}`,
+      order.items.map((i) => `${i.productName} ${i.variantLabel} ×${i.qty}`).join(", "), "Delivered automatically."],
+    buttons: [[{ text: "Orders", callback_data: "view:orders" }, { text: "Dashboard", callback_data: "view:dashboard" }]] });
   await Promise.allSettled([sendDeliveryEmail(order, deliveries)]);
   return { alreadyDelivered: false, deliveries };
 }
@@ -419,6 +426,9 @@ export async function confirmWalletDeposit(
     reference, type: "deposit", description: "Wallet deposit",
     metadata: { paystack_status: data.status, channel: data.channel ?? null },
   });
+  if (!credited.alreadyApplied)
+    void notifyAdminTelegramAlert({ title: "💰 Wallet deposit received",
+      lines: [`Amount: ${formatKobo(amountKobo)}`, `Customer: ${customerEmail || expectedEmail}`] });
   return {
     status: "successful", reference, amountKobo,
     balanceKobo: credited.balanceKobo, alreadyApplied: credited.alreadyApplied,
@@ -518,6 +528,10 @@ export async function checkoutWithWallet(
   try {
     await setOrderStatus(order, "paid");
     const deliveries = await fulfillOrder(order);
+    void notifyAdminTelegramAlert({ title: `💰 New paid order ${order.id}`,
+      lines: [`Amount: ${formatKobo(totalKobo)} from wallet`, `Customer: ${order.customerName}`,
+        order.items.map((i) => `${i.productName} ${i.variantLabel} ×${i.qty}`).join(", "), "Delivered automatically."],
+      buttons: [[{ text: "Orders", callback_data: "view:orders" }, { text: "Dashboard", callback_data: "view:dashboard" }]] });
     await Promise.allSettled([sendDeliveryEmail(order, deliveries)]);
     return { deliveries, balanceKobo };
   } catch (e) {

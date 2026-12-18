@@ -2,6 +2,7 @@ import { randomHex } from "./crypto-util";
 import { allowDemoMode } from "./demo-guard";
 import { cleanEnv, isSupabaseConfigured, sbInsert, sbSelect, sbUpdate, sbUpsert } from "./supabase";
 import { creditWallet, debitWallet, getWallet, InsufficientBalanceError, walletOwnerId } from "./wallet";
+import { notifyAdminTelegramAlert } from "./admin-telegram-core";
 export { InsufficientBalanceError };
 
 /**
@@ -359,7 +360,11 @@ export async function resolvePendingVtu(reference:string,opts:{ownerId?:string}=
    await creditWallet({ownerId:txn.userId,email:txn.email,amountKobo:txn.amountKobo,
      reference:`vtu-refund:${txn.reference}`,type:"refund",description:`Refund: ${txn.planName}`});
    txn.status="refunded"; txn.message=`Provider: ${providerStatus} — ${why}. Your wallet has been refunded.`;
-   return {transaction:await saveTxn(txn),action:"refunded",providerStatus,providerMessage:why};
+   const saved=await saveTxn(txn);
+   void notifyAdminTelegramAlert({ title: "⚠️ Data/airtime failed and refunded",
+     lines: [`${txn.planName} → ••••${txn.recipient.slice(-4)}`, `Amount refunded: ₦${(txn.amountKobo/100).toLocaleString("en-GB")}`, `Reason: ${why}`],
+     buttons: [[{ text: "Data & airtime", callback_data: "view:vtu" }]] });
+   return {transaction:saved,action:"refunded",providerStatus,providerMessage:why};
  }
  txn.status="pending_review";
  txn.message=result.notFound
@@ -487,9 +492,19 @@ export async function purchaseVtu(customer:{id?:string|null;email:string},input:
  if(!result.ok&&result.unknown) result=await providerRequery(txn);
  if(result.ok){ txn.status="successful"; txn.providerReference=result.reference||null; txn.delivery=result.delivery??null; txn.message=result.message; if(result.chargedKobo)txn.costKobo=result.chargedKobo; return saveTxn(txn); }
  if(result.unknown){ txn.status="pending_review"; if(result.reference)txn.providerReference=result.reference; requeryAttempts.set(reference,Date.now());
-   txn.message=`Provider: ${result.providerStatus??"UNKNOWN"} — ${result.message}. We are confirming this with the provider; your wallet will be refunded automatically if it did not go through — please do not buy again yet.`; return saveTxn(txn); }
+   txn.message=`Provider: ${result.providerStatus??"UNKNOWN"} — ${result.message}. We are confirming this with the provider; your wallet will be refunded automatically if it did not go through — please do not buy again yet.`;
+   const saved=await saveTxn(txn);
+   void notifyAdminTelegramAlert({ title: "🟡 Data/airtime pending review",
+     lines: [`${txn.planName} → ••••${txn.recipient.slice(-4)}`, `Amount: ₦${(txn.amountKobo/100).toLocaleString("en-GB")}`, "Provider outcome unknown. Auto-requery is running; wallet refunds automatically if it failed."],
+     buttons: [[{ text: "Data & airtime", callback_data: "view:vtu" }]] });
+   return saved; }
  await creditWallet({ownerId,email:customer.email,amountKobo,reference:`vtu-refund:${reference}`,type:"refund",description:`Refund: ${planName}`});
- txn.status="refunded"; txn.message=`${result.message}. Your wallet has been refunded.`; return saveTxn(txn);
+ txn.status="refunded"; txn.message=`${result.message}. Your wallet has been refunded.`;
+ const saved=await saveTxn(txn);
+ void notifyAdminTelegramAlert({ title: "⚠️ Data/airtime failed and refunded",
+   lines: [`${txn.planName} → ••••${txn.recipient.slice(-4)}`, `Amount refunded: ₦${(txn.amountKobo/100).toLocaleString("en-GB")}`, `Reason: ${result.message}`],
+   buttons: [[{ text: "Data & airtime", callback_data: "view:vtu" }]] });
+ return saved;
 }
 /* admin */
 export async function adminSavePlan(p:any):Promise<VtuPlan>{

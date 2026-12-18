@@ -17,6 +17,7 @@ import ProductManager from "@/components/ProductManager";
 import VtuAdmin from "@/components/VtuAdmin";
 import SupportAdmin from "@/components/SupportAdmin";
 import SellerAdmin from "@/components/SellerAdmin";
+import AdminTelegramPanel from "@/components/AdminTelegramPanel";
 import ProductLogo from "@/components/ProductLogo";
 import { LogoLockup } from "@/components/LogoMark";
 
@@ -130,7 +131,7 @@ export default async function AdminPage({
       </p>
 
       <nav aria-label="Admin sections" className="no-scrollbar sticky top-[57px] z-30 -mx-1 mt-5 flex gap-2 overflow-x-auto bg-base px-1 py-2">
-        {[["Overview","#admin-overview"],["Products","#admin-products"],["Data & airtime","#admin-vtu"],["Support","#admin-support"],["Stock","#admin-stock"],["Orders","#admin-orders"],["Security","#admin-security"]].map(([label,href]) => (
+        {[["Overview","#admin-overview"],["Products","#admin-products"],["Data & airtime","#admin-vtu"],["Support","#admin-support"],["Sellers","#admin-sellers"],["Stock","#admin-stock"],["Orders","#admin-orders"],["Security","#admin-security"]].map(([label,href]) => (
           <a key={href} href={href} className="chip shrink-0">{label}</a>
         ))}
       </nav>
@@ -275,6 +276,8 @@ export default async function AdminPage({
       </section>
 
       {!isTotpConfigured() && <TotpSetupPanel />}
+
+      <div id="admin-telegram" className="scroll-mt-32"><AdminTelegramPanel /></div>
 
       <section id="admin-security" className="card mt-6 min-w-0 max-w-full scroll-mt-32 p-5 sm:p-6">
         <h2 className="text-lg font-extrabold tracking-tight text-cream">

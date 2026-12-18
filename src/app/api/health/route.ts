@@ -11,6 +11,7 @@ import { allowDemoMode, demoModeBlocked } from "@/lib/demo-guard";
 import { isDemoPayments } from "@/lib/payments";
 import { listProducts } from "@/lib/store";
 import { sellerStoresStatus, SELLER_STORE_VERSION } from "@/lib/seller-stores";
+import { ADMIN_BOT_VERSION, adminTelegramConfigured, adminTelegramStatus } from "@/lib/admin-telegram-core";
 
 export const dynamic = "force-dynamic";
 
@@ -239,6 +240,12 @@ export async function GET() {
       ...(await sellerStoresStatus()
         .then((s) => ({ sellerStoresReady: s.ready, sellerStoresErrorCode: s.errorCode }))
         .catch(() => ({ sellerStoresReady: false, sellerStoresErrorCode: "unknown" }))),
+      // Admin Telegram bot (separate from support bot): booleans only.
+      adminTelegramConfigured: adminTelegramConfigured(),
+      adminBotVersion: ADMIN_BOT_VERSION,
+      ...(await adminTelegramStatus()
+        .then((s) => ({ adminTelegramReady: s.ready, adminTelegramErrorCode: s.errorCode }))
+        .catch(() => ({ adminTelegramReady: false, adminTelegramErrorCode: "unknown" }))),
     },
     { headers: { "Cache-Control": "no-store" } }
   );

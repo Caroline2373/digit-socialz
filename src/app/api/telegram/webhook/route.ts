@@ -27,6 +27,7 @@ import {
   telegramWebhookSecret,
 } from "@/lib/telegram";
 import { sendAdminAlertEmail, sendPlainEmail } from "@/lib/notify";
+import { notifyAdminTelegramAlert } from "@/lib/admin-telegram-core";
 import {
   closeSupportTicket,
   customerRecentTransactions,
@@ -328,6 +329,9 @@ export async function POST(req: Request) {
           internal: true,
         }).catch(() => {});
         await logSupportAudit(agent.id, "ticket_escalate", ticket.ref, "via telegram");
+        void notifyAdminTelegramAlert({ title: `🆘 Support escalated: ${ticket.ref}`,
+          lines: [`Escalated by ${agent.name} (${agent.id}) via Telegram`, `Customer: ${ticket.customerName}`, `Subject: ${ticket.subject}`],
+          buttons: [[{ text: "Support", callback_data: "view:support" }]] });
         void sendAdminAlertEmail(
           `${SITE_NAME} support escalation ${ticket.ref}`,
           [

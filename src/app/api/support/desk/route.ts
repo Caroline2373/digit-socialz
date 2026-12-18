@@ -34,6 +34,7 @@ import {
   safeSupportVtu,
 } from "@/lib/support-actions";
 import { sendAdminAlertEmail, sendDeliveryEmail, sendPlainEmail } from "@/lib/notify";
+import { notifyAdminTelegramAlert } from "@/lib/admin-telegram-core";
 import { SITE_NAME } from "@/lib/data";
 import { sweepSupportEscalations } from "@/lib/telegram";
 import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
@@ -307,6 +308,9 @@ export async function POST(req: Request) {
         internal: true,
       }).catch(() => {});
       await logSupportAudit(agent.id, "ticket_escalate", ticket.ref, note.slice(0, 200));
+      void notifyAdminTelegramAlert({ title: `🆘 Support escalated: ${ticket.ref}`,
+        lines: [`Escalated by ${agent.name} (${agent.id})`, `Customer: ${ticket.customerName}`, `Subject: ${ticket.subject}`],
+        buttons: [[{ text: "Support", callback_data: "view:support" }]] });
       void sendAdminAlertEmail(
         `${SITE_NAME} support escalation ${ticket.ref}`,
         [

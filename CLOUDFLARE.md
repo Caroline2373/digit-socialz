@@ -84,6 +84,9 @@ the rest as plain text. Also add the `NEXT_PUBLIC_*` ones as
 | `TELEGRAM_BOT_TOKEN` | **secret** | Telegram support bot token from @BotFather; the ONLY Telegram value to add — after saving it, tap **Connect Telegram bot** in admin (/ds-control → Support) once and the server registers the webhook. Unset = Telegram off |
 | `TELEGRAM_BOT_USERNAME` | plain var | OPTIONAL override only; defaults to `digitsocialzsupport_bot` in code — do not add unless the bot is renamed |
 | `TELEGRAM_WEBHOOK_SECRET` | **secret** | OPTIONAL override only; derived from the bot token server-side when unset — do not add |
+| `ADMIN_TELEGRAM_BOT_TOKEN` | **secret** | Admin bot token from @BotFather (separate owner-only bot); run `supabase/admin-telegram.sql`, then tap **Connect admin bot** in /ds-control → Admin Telegram bot. Unset = admin bot off |
+| `ADMIN_TELEGRAM_BOT_USERNAME` | plain var | `digitsocialzadmin_bot` |
+| `ADMIN_TELEGRAM_WEBHOOK_SECRET` | **secret** | random secret you invent; server registers it with Telegram on Connect (derived from token if unset) |
 | `VTYIELD_API_KEY` | **secret** | MTN data provider live key (vtyield.com → API Keys); MTN plans sync via admin Fetch Vtyield MTN plans |
 | `CLUBKONNECT_API_KEY` | **secret** | VTU provider API key; purchases stay closed until both set + supabase/vtu.sql run + float funded. Leave ClubKonnect IP whitelist OFF (Workers IPs are dynamic) |
 | `ALLOW_DEMO_MODE` | — | **do not set** in production |

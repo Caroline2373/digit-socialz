@@ -34,6 +34,16 @@ export async function logAdminAudit(
   action: string,
   details = ""
 ): Promise<void> {
+  await logAdminAuditEvent(action, details, await hashIp(req).catch(() => ""));
+}
+
+/** Audit without an HTTP request (admin Telegram bot actions).
+ * Details must never contain secrets/codes/bank details. */
+export async function logAdminAuditEvent(
+  action: string,
+  details = "",
+  ipHash = ""
+): Promise<void> {
   if (!isSupabaseConfigured()) return;
   try {
     await sbInsert(
@@ -41,7 +51,7 @@ export async function logAdminAudit(
       [{
         action: action.slice(0, 80),
         details: details.slice(0, 500),
-        ip_hash: await hashIp(req),
+        ip_hash: ipHash.slice(0, 64),
       }],
       {},
       "return=minimal"
