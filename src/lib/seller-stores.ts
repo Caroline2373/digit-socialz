@@ -35,7 +35,7 @@ export function isSellerSetupError(e: unknown): boolean {
   if (!isSupabaseConfigured()) return true;
   const msg = e instanceof Error ? e.message : String(e);
   return /seller_(stores|products|orders|plan_payments)/.test(msg) &&
-    /(does not exist|not find|schema cache|42P01|PGRST205|404)/i.test(msg);
+    /(does not exist|not find|schema cache|42P01|PGRST205|404|permission denied|42501)/i.test(msg);
 }
 async function guard<T>(fn: () => Promise<T>): Promise<T> {
   if (!isSupabaseConfigured()) throw new SellerSetupPendingError(SELLER_SETUP_MSG);
@@ -48,6 +48,17 @@ export async function sellerStoresReady(): Promise<boolean | null> {
   if (!isSupabaseConfigured()) return null;
   try { await sbSelect("seller_stores", { select: "id", limit: "1" }); return true; }
   catch { return false; }
+}
+/** Health diagnostic: ready flag + sanitised error code only
+ * (e.g. 42501 permission denied = grants missing, PGRST205 =
+ * table not in schema cache). Never returns messages/secrets. */
+export async function sellerStoresStatus(): Promise<{ ready: boolean | null; errorCode: string | null }> {
+  if (!isSupabaseConfigured()) return { ready: null, errorCode: null };
+  try { await sbSelect("seller_stores", { select: "id", limit: "1" }); return { ready: true, errorCode: null }; }
+  catch (e) {
+    const code = e instanceof SupabaseError ? (e.code ?? String(e.status ?? "")) : "";
+    return { ready: false, errorCode: /^[A-Za-z0-9_]{1,12}$/.test(code) ? code : "unknown" };
+  }
 }
 export const validSlug = (s: string) => /^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/.test(s) && !RESERVED_SLUGS.has(s);
 export const normalizeSlug = (v: unknown) => String(v ?? "").trim().toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "").slice(0, 30);

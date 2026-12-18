@@ -10,7 +10,7 @@ import { telegramConfigured, telegramMockMode } from "@/lib/telegram";
 import { allowDemoMode, demoModeBlocked } from "@/lib/demo-guard";
 import { isDemoPayments } from "@/lib/payments";
 import { listProducts } from "@/lib/store";
-import { sellerStoresReady, SELLER_STORE_VERSION } from "@/lib/seller-stores";
+import { sellerStoresStatus, SELLER_STORE_VERSION } from "@/lib/seller-stores";
 
 export const dynamic = "force-dynamic";
 
@@ -236,7 +236,9 @@ export async function GET() {
       speedMoneyVersion: 2,
       // Store Builder: 1 free seller stores, 2 payments, 3 plans.
       sellerStoreVersion: SELLER_STORE_VERSION,
-      sellerStoresReady: await sellerStoresReady().catch(() => false),
+      ...(await sellerStoresStatus()
+        .then((s) => ({ sellerStoresReady: s.ready, sellerStoresErrorCode: s.errorCode }))
+        .catch(() => ({ sellerStoresReady: false, sellerStoresErrorCode: "unknown" }))),
     },
     { headers: { "Cache-Control": "no-store" } }
   );

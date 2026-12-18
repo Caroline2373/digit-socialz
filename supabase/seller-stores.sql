@@ -98,3 +98,16 @@ returns void language sql security definer set search_path = public as $$
    where id = p_store;
 $$;
 revoke all on function public.seller_store_counter(uuid,text) from public, anon, authenticated;
+
+-- Server-role grants (missing in first version: sb_secret_ keys do not
+-- always auto-grant, which showed as permission denied / 42501 and
+-- sellerStoresReady:false even after the tables were created).
+revoke all on public.seller_stores, public.seller_products,
+  public.seller_orders, public.seller_plan_payments from anon, authenticated;
+grant usage on schema public to service_role;
+grant all on public.seller_stores, public.seller_products,
+  public.seller_orders, public.seller_plan_payments to service_role;
+grant execute on function public.seller_store_counter(uuid,text) to service_role;
+
+-- Make PostgREST pick up the new tables immediately.
+notify pgrst, 'reload schema';
