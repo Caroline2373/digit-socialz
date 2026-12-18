@@ -965,35 +965,59 @@ function Desk(props: {
 
 function CustomerPanel({ panel }: { panel: any }) {
   if (!panel) return null;
-  const recent = panel.recent ?? [...(panel.orders ?? []), ...(panel.vtu ?? []), ...(panel.wallet ?? [])]
-    .sort((a: any, b: any) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  // Server already merges each wallet ledger line into its
+  // purchase, so this is one entry per purchase/deposit.
+  const recent = (panel.recent ?? [...(panel.orders ?? []), ...(panel.vtu ?? []), ...(panel.wallet ?? [])]
+    .sort((a: any, b: any) => String(b.createdAt).localeCompare(String(a.createdAt)))).slice(0, 10);
   return (
     <div className="card min-w-0 p-5">
       <h3 className="font-extrabold text-cream">Customer recent transactions</h3>
-      <p className="mt-1 text-sm text-muted">
-        Latest first — orders, data/airtime and wallet, matched by {(panel.matchedBy ?? ["email"]).join(", ")}.
+      <p className="mt-1 text-sm leading-relaxed text-muted">
+        Latest first — one entry per purchase or deposit, matched by {(panel.matchedBy ?? ["email"]).join(", ")}.
         Read-only and masked; no delivery details, PINs or balance.
       </p>
       {!recent.length ? (
-        <p className="mt-3 text-sm text-muted">No recent transactions found for this customer.</p>
+        <p className="mt-4 text-sm text-muted">No recent transactions found for this customer.</p>
       ) : (
-        <ul className="mt-3 space-y-2">
+        <ul className="mt-5 space-y-4">
           {recent.map((item: any) => (
             <li key={`${item.kind}-${item.reference || item.id}-${item.createdAt}`}
-              className="min-w-0 rounded-lg border border-line bg-raised p-3.5 text-sm">
-              <p className="flex flex-wrap gap-x-2 gap-y-1">
-                <span className="font-extrabold text-cream">
-                  {item.kind === "order" ? "Order" : item.kind === "vtu" ? "Data / airtime" : "Wallet"}
+              className="min-w-0 rounded-xl border border-line bg-raised p-5 text-sm leading-relaxed">
+              <p className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+                <span className="min-w-0 break-words text-base font-extrabold text-cream">
+                  {item.title ||
+                    (item.kind === "order"
+                      ? (item.items ?? []).join(", ") || "Order"
+                      : item.kind === "vtu"
+                        ? item.planName || "Data / airtime"
+                        : `Wallet ${item.type ?? ""}`.trim())}
                 </span>
-                <span className="break-all font-mono font-bold text-cream">{item.id || item.reference}</span>
-                <span className="capitalize text-muted">{String(item.status).replace(/_/g, " ")}</span>
-                <span className="font-bold text-cream">{item.amount || item.total}</span>
-                <span className="text-muted">{fmtDate(item.createdAt)}</span>
+                <span className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold capitalize ${statusCls(
+                  item.status === "successful" || item.status === "delivered" ? "resolved"
+                  : item.status === "pending" || item.status === "pending_review" ? "waiting"
+                  : item.status === "failed" || item.status === "refunded" ? "new"
+                  : "open"
+                )}`}>
+                  {String(item.status).replace(/_/g, " ")}
+                </span>
               </p>
-              <p className="mt-1 break-words leading-relaxed text-muted">
-                {item.kind === "order" && `${(item.items ?? []).join(", ")} · ${item.paidVia} · ${item.email}`}
-                {item.kind === "vtu" && `${item.provider} ${item.planName} → ${item.recipient}${item.message ? ` · ${item.message}` : ""}`}
-                {item.kind === "wallet" && `${item.type}${item.description ? ` · ${item.description}` : ""}${item.orderCode ? ` · ${item.orderCode}` : ""}`}
+              <p className="mt-2 font-bold text-cream">
+                {item.amount || item.total}
+                {item.paidVia ? <span className="font-normal text-muted"> · {item.paidVia}</span> : null}
+                {item.refundedToWallet ? <span className="font-normal text-muted"> · refunded to wallet</span> : null}
+              </p>
+              <p className="mt-1.5 text-muted">{fmtDate(item.createdAt)}</p>
+              {item.kind === "vtu" && item.recipient ? (
+                <p className="mt-1 text-muted">To {item.recipient}</p>
+              ) : null}
+              {item.kind === "order" && item.email ? (
+                <p className="mt-1 break-words text-muted">{item.email}</p>
+              ) : null}
+              {item.kind === "vtu" && item.status !== "successful" && item.message ? (
+                <p className="mt-1 break-words text-muted">Note: {item.message}</p>
+              ) : null}
+              <p className="mt-1.5 font-mono text-xs text-muted">
+                Ref {item.shortReference || item.id || item.reference}
               </p>
             </li>
           ))}

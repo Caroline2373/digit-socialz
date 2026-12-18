@@ -181,7 +181,11 @@ export async function GET() {
       // 1 = customer support system (agents SUP-IDs, /ds-support
       // desk, tickets from /contact). supportReady false until
       // supabase/support.sql is run.
-      supportVersion: 9,
+      // 10 = readable support history: one entry per purchase
+      // (wallet ledger merged in), masked phone/email in free
+      // text, spaced short-line Telegram/desk cards, short refs.
+      // 9 = close ticket + customer recent transactions.
+      supportVersion: 10,
     },
     { headers: { "Cache-Control": "no-store" } }
   );

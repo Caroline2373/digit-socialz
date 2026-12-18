@@ -43,45 +43,88 @@ export const maskPhone = (raw: string) => {
   return `${digits.slice(0, 4)}***${digits.slice(-4)}`;
 };
 
+/**
+ * Free text (wallet descriptions, provider messages) can embed a
+ * full phone number or email — e.g. the VTU wallet debit reads
+ * "MTN 1GB CG · 30 days → 07046235417". Mask those everywhere,
+ * not just in the dedicated recipient/email fields.
+ */
 const cleanText = (value: unknown, max = 160) =>
   String(value ?? "")
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, (m) =>
+      maskEmail(m)
+    )
+    .replace(/\+?234[\s-]?\d{3}[\s-]?\d{3}[\s-]?\d{4}\b/g, (m) =>
+      maskPhone(m)
+    )
+    .replace(/\b0\d{10}\b/g, (m) => maskPhone(m))
     .replace(/[A-Za-z0-9_-]{32,}/g, "[hidden]")
     .replace(/(balance[^₦]*|you have\s*)₦[\d,]+(?:\.\d+)?/gi, "$1[hidden]")
+    .replace(/\s+/g, " ")
     .trim()
     .slice(0, max);
 
-export const safeSupportOrder = (o: Order) => ({
-  kind: "order" as const,
-  id: o.id,
-  reference: o.reference,
-  status: o.status,
-  customerName: o.customerName,
-  email: maskEmail(o.email),
-  items: o.items.map((i) => `${i.productName} ${i.variantLabel} ×${i.qty}`),
-  total: formatNgn(o.totalNgn),
-  amount: formatNgn(o.totalNgn),
-  paidVia: o.paymentMethod === "wallet" ? "Wallet" : "Paystack",
-  createdAt: o.createdAt,
-});
+/** Short, readable reference: ORD-XXXXXX stays, long ids keep the tail. */
+export const shortReference = (reference: string) => {
+  const ref = String(reference || "").trim();
+  if (ref.length <= 14) return ref;
+  const tail = ref.split(/[-_:]/).filter(Boolean).pop() || ref;
+  return tail.length >= 6 && tail.length <= 12 ? `…${tail}` : `…${ref.slice(-8)}`;
+};
+
+export const safeSupportOrder = (o: Order) => {
+  const items = o.items.map((i) =>
+    cleanText(`${i.productName} ${i.variantLabel} ×${i.qty}`, 80)
+  );
+  return {
+    kind: "order" as const,
+    id: o.id,
+    reference: o.reference,
+    shortReference: shortReference(o.id || o.reference),
+    title: items.join(", ") || "Order",
+    status: o.status,
+    customerName: o.customerName,
+    email: maskEmail(o.email),
+    items,
+    total: formatNgn(o.totalNgn),
+    amount: formatNgn(o.totalNgn),
+    paidVia: o.paymentMethod === "wallet" ? "Wallet" : "Paystack",
+    refundedToWallet: false,
+    createdAt: o.createdAt,
+  };
+};
 
 export const safeSupportVtu = (t: VtuTxn) => ({
   kind: "vtu" as const,
   reference: t.reference,
+  shortReference: shortReference(t.reference),
+  title: cleanText(t.planName, 80) || "Data / airtime",
   service: t.service,
-  provider: t.provider,
-  planName: t.planName,
+  provider: cleanText(t.provider, 40),
+  planName: cleanText(t.planName, 80),
   recipient: maskPhone(t.recipient) || "***",
   amount: formatKobo(t.amountKobo),
   status: t.status,
   message: cleanText(t.message),
   email: maskEmail(t.email),
+  paidVia: "Wallet",
+  refundedToWallet: false,
   createdAt: t.createdAt,
   // delivery (token/PIN), costKobo and providerReference excluded.
 });
 
+const WALLET_TITLE: Record<string, string> = {
+  deposit: "Wallet deposit",
+  payment: "Wallet payment",
+  refund: "Wallet refund",
+  adjustment: "Wallet adjustment",
+};
+
 export const safeSupportWallet = (t: WalletTransaction) => ({
   kind: "wallet" as const,
   reference: t.reference,
+  shortReference: shortReference(t.reference),
+  title: WALLET_TITLE[t.type] || "Wallet",
   type: t.type,
   amount: `${t.amountKobo < 0 ? "-" : "+"}${formatKobo(Math.abs(t.amountKobo))}`,
   status: t.status,
@@ -102,10 +145,14 @@ export async function customerRecentTransactions(
 ) {
   const email = ticket.customerEmail.trim().toLowerCase();
   const phone = normalizePhone(ticket.customerPhone);
+  // Fetch wider than we display so a wallet ledger line can be
+  // matched to (and merged into) its purchase below, even when
+  // deposits push the purchase down the wallet list.
+  const fetchLimit = Math.min(25, Math.max(limitPerType, 20));
   const [ordersRaw, vtuByUser, vtuRecent, walletRaw] = await Promise.all([
     listOrdersForCustomer(
       { id: ticket.userId, email },
-      { limit: limitPerType }
+      { limit: fetchLimit }
     ).catch(() => [] as Order[]),
     ticket.userId
       ? listVtuTxns(ticket.userId, 50).then((r) => r.txns).catch(() => [] as VtuTxn[])
@@ -114,7 +161,7 @@ export async function customerRecentTransactions(
     listWalletTransactionsForSupport({
       userId: ticket.userId,
       email,
-      limit: limitPerType,
+      limit: fetchLimit,
     }).catch(() => [] as WalletTransaction[]),
   ]);
 
@@ -130,14 +177,55 @@ export async function customerRecentTransactions(
       vtuSeen.has(t.reference) ? false : (vtuSeen.add(t.reference), true)
     )
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .slice(0, limitPerType);
+    .slice(0, fetchLimit);
 
-  const orders = ordersRaw.map(safeSupportOrder);
+  const orderSeen = new Set<string>();
+  const orders = ordersRaw
+    .filter((o) => {
+      const key = o.id || o.reference;
+      return orderSeen.has(key) ? false : (orderSeen.add(key), true);
+    })
+    .map(safeSupportOrder);
   const vtu = vtuRaw.map(safeSupportVtu);
-  const wallet = walletRaw.map(safeSupportWallet);
-  const recent: SupportHistoryItem[] = [...orders, ...vtu, ...wallet].sort(
-    (a, b) => b.createdAt.localeCompare(a.createdAt)
-  );
+
+  /**
+   * One entry per purchase. A wallet-paid purchase also writes a
+   * wallet ledger line (VTU: "vtu-debit:<ref>" / "vtu-refund:<ref>",
+   * order: reference = order reference, refund "refund_<ref>",
+   * orderCode = order id) — showing both made every purchase
+   * appear twice. Merge those into the purchase entry (noting a
+   * wallet refund on it); wallet deposits/adjustments and any
+   * unmatched wallet line stay as their own entry.
+   */
+  const vtuByRef = new Map(vtu.map((t) => [t.reference, t]));
+  const orderByRef = new Map(orders.map((o) => [o.reference, o]));
+  const orderById = new Map(orders.map((o) => [o.id, o]));
+  const wallet = walletRaw
+    .filter((t) => {
+      const ref = t.reference || "";
+      const vtuMatch = ref.match(/^vtu-(debit|refund):(.+)$/);
+      if (vtuMatch && vtuByRef.has(vtuMatch[2])) {
+        if (vtuMatch[1] === "refund")
+          vtuByRef.get(vtuMatch[2])!.refundedToWallet = true;
+        return false;
+      }
+      const order =
+        orderByRef.get(ref) ||
+        (ref.startsWith("refund_")
+          ? orderByRef.get(ref.slice("refund_".length))
+          : undefined) ||
+        (t.orderCode ? orderById.get(t.orderCode) : undefined);
+      if (order && (t.type === "payment" || t.type === "refund")) {
+        if (t.type === "refund") order.refundedToWallet = true;
+        return false;
+      }
+      return true;
+    })
+    .map(safeSupportWallet);
+
+  const recent: SupportHistoryItem[] = [...orders, ...vtu, ...wallet]
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, 10);
   return {
     orders,
     vtu,
@@ -166,38 +254,70 @@ const fmtWhen = (iso: string) =>
     hour12: true,
   }).format(new Date(iso));
 
-const statusText = (status: string) => status.replace(/_/g, " ");
+const statusText = (status: string) => {
+  const text = status.replace(/_/g, " ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
 
-/** Compact Telegram history card — latest first, masked. */
+/**
+ * Telegram history card — latest first, one entry per purchase,
+ * masked, with clear space between entries and short lines so
+ * it is easy on the eyes on a phone.
+ */
 export function formatTelegramHistory(
   ticket: SupportTicket,
   history: Awaited<ReturnType<typeof customerRecentTransactions>>
 ): string {
-  const lines = [
-    `🧾 Recent transactions — ${ticket.customerName}`,
-    `Ticket ${ticket.ref} · matched by ${history.matchedBy.join(", ") || "email"}`,
-    "────────────",
-  ];
-  if (!history.recent.length) {
-    lines.push("No recent orders, data/airtime or wallet transactions found for this customer.");
-    return lines.join("\n");
-  }
-  for (const item of history.recent.slice(0, 12)) {
+  const header = [
+    `🧾 Recent transactions`,
+    `${ticket.customerName} · Ticket ${ticket.ref}`,
+  ].join("\n");
+  if (!history.recent.length)
+    return `${header}\n\nNo recent orders, data/airtime or wallet deposits found for this customer.`;
+
+  const blocks = history.recent.slice(0, 8).map((item, i) => {
+    const n = `${i + 1}.`;
     if (item.kind === "order")
-      lines.push(
-        `🛒 ${fmtWhen(item.createdAt)} · ${item.id}\n${item.items.join(", ")} · ${item.amount} · ${statusText(item.status)} · ${item.paidVia}`
-      );
-    else if (item.kind === "vtu")
-      lines.push(
-        `📱 ${fmtWhen(item.createdAt)} · ${item.reference}\n${item.provider} ${item.planName} → ${item.recipient} · ${item.amount} · ${statusText(item.status)}${item.message ? `\n${item.message}` : ""}`
-      );
-    else
-      lines.push(
-        `👛 ${fmtWhen(item.createdAt)} · ${item.reference}\nWallet ${item.type} · ${item.amount} · ${statusText(item.status)}${item.description ? ` · ${item.description}` : ""}${item.orderCode ? ` · ${item.orderCode}` : ""}`
-      );
-  }
-  lines.push("", "Read-only. No delivery details, PINs or balance shown.");
-  return lines.join("\n").slice(0, 3900);
+      return [
+        `${n} 🛒 ${item.title}`,
+        `   ${item.amount} · ${statusText(item.status)} · ${item.paidVia}`,
+        ...(item.refundedToWallet ? [`   Refunded to wallet`] : []),
+        `   ${fmtWhen(item.createdAt)}`,
+        `   Ref ${item.shortReference}`,
+      ].join("\n");
+    if (item.kind === "vtu") {
+      // The provider's success line only repeats the status;
+      // show a note only when something needs attention.
+      const note =
+        item.status !== "successful" && item.message ? item.message : "";
+      return [
+        `${n} 📱 ${item.title}`,
+        `   ${item.amount} · ${statusText(item.status)}`,
+        ...(item.refundedToWallet && item.status !== "refunded"
+          ? [`   Refunded to wallet`]
+          : []),
+        `   ${fmtWhen(item.createdAt)} · To ${item.recipient}`,
+        `   Ref ${item.shortReference}`,
+        ...(note ? [`   Note: ${note}`] : []),
+      ].join("\n");
+    }
+    return [
+      `${n} 👛 ${item.title}`,
+      `   ${item.amount} · ${statusText(item.status)}`,
+      `   ${fmtWhen(item.createdAt)}`,
+      `   Ref ${item.shortReference}`,
+    ].join("\n");
+  });
+
+  return [
+    header,
+    "",
+    blocks.join("\n\n"),
+    "",
+    "Read-only. No delivery details, PINs or balance shown.",
+  ]
+    .join("\n")
+    .slice(0, 3900);
 }
 
 /**
