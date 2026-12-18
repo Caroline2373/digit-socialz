@@ -41,8 +41,28 @@
   --hero-wash: linear-gradient(180deg, rgba(249,115,22,.14), rgba(249,115,22,0) 55%);
   --shadow-card: 0 1px 3px rgba(60,40,20,.08); --shadow-lift: 0 4px 14px rgba(60,40,20,.10); --shadow-pop: 0 8px 28px rgba(60,40,20,.14);
 }
-/* 200ms colour fade on theme switch (class added briefly by toggle). */
-html.theme-fade body, html.theme-fade body *, html.theme-fade body *::before, html.theme-fade body *::after { transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease, fill 200ms ease, stroke 200ms ease, outline-color 200ms ease, transform 150ms ease !important; }
+/* ~300ms colour crossfade on theme switch (class added briefly by
+   toggle). Colour transitions only — no blur, no view-transition
+   snapshots, nothing that ghosts on Chrome Android. The toggle's own
+   thumb/icon keep their spring transform timing (rules below win on
+   specificity), so the pill still springs while the page crossfades. */
+html.theme-fade body, html.theme-fade body *, html.theme-fade body *::before, html.theme-fade body *::after { transition: background-color 300ms cubic-bezier(.22,1,.36,1), border-color 300ms cubic-bezier(.22,1,.36,1), color 300ms cubic-bezier(.22,1,.36,1), fill 300ms cubic-bezier(.22,1,.36,1), stroke 300ms cubic-bezier(.22,1,.36,1), outline-color 300ms cubic-bezier(.22,1,.36,1), box-shadow 300ms cubic-bezier(.22,1,.36,1) !important; }
+html.theme-fade body .theme-thumb { transition: transform 460ms cubic-bezier(.34,1.45,.64,1), background-color 300ms cubic-bezier(.22,1,.36,1), box-shadow 300ms cubic-bezier(.22,1,.36,1) !important; }
+html.theme-fade body .theme-icon { transition: transform 420ms cubic-bezier(.34,1.45,.64,1), opacity 220ms ease, color 300ms cubic-bezier(.22,1,.36,1) !important; }
+html.theme-fade body .theme-option { transition: transform 180ms cubic-bezier(.34,1.45,.64,1), color 300ms cubic-bezier(.22,1,.36,1) !important; }
+/* Compact appearance button: new icon pops in with a small rotate. */
+@keyframes theme-icon-pop {
+  from { opacity: 0; transform: rotate(-70deg) scale(.55); }
+  60% { opacity: 1; transform: rotate(12deg) scale(1.14); }
+  to { opacity: 1; transform: rotate(0deg) scale(1); }
+}
+.theme-icon-pop { animation: theme-icon-pop 420ms cubic-bezier(.34,1.45,.64,1); }
+/* Appearance status label (e.g. "System · Dark") swaps softly. */
+@keyframes theme-label-in {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.theme-label-in { display: inline-block; animation: theme-label-in 280ms cubic-bezier(.22,1,.36,1); }
 .hero-wash { background-image: var(--hero-wash); }
 /* Fluid layout rails (Android overflow fix): nothing may exceed the
    viewport; overflow-x:clip is a safety net only (clip, unlike hidden,

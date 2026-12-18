@@ -51,7 +51,12 @@ function paint(pref: ThemePref, theme: Theme) {
   const calm =
     root.dataset.lowEnd === "1" ||
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (!calm) root.classList.add("theme-fade");
+  if (!calm) {
+    root.classList.add("theme-fade");
+    // Commit the transition rule before colours change so the
+    // crossfade reliably runs instead of snapping.
+    void root.offsetHeight;
+  }
   root.dataset.theme = theme;
   root.dataset.themePref = pref;
   // Browser chrome follows the chosen theme, not the phone setting.
@@ -59,8 +64,9 @@ function paint(pref: ThemePref, theme: Theme) {
     .querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')
     .forEach((m) => { m.content = THEME_COLOR[theme]; });
   if (fadeTimer) clearTimeout(fadeTimer);
-  // globals.css fades colours over 200ms; drop the class just after.
-  fadeTimer = setTimeout(() => root.classList.remove("theme-fade"), 240);
+  // globals.css crossfades colours over ~300ms; drop the class just
+  // after (thumb spring runs a little longer on its own timing).
+  fadeTimer = setTimeout(() => root.classList.remove("theme-fade"), 340);
 }
 
 export function applyThemePref(pref: ThemePref) {
@@ -79,10 +85,17 @@ export function applyTheme(t: Theme) {
   applyThemePref(t);
 }
 
-const OPTIONS: { pref: ThemePref; label: string; icon: typeof SunIcon }[] = [
-  { pref: "light", label: "Light", icon: SunIcon },
-  { pref: "dark", label: "Dark", icon: MoonIcon },
-  { pref: "system", label: "System", icon: PhoneIcon },
+const OPTIONS: {
+  pref: ThemePref;
+  label: string;
+  icon: typeof SunIcon;
+  /** Icon resting tilt while unselected; it springs upright + larger
+      when chosen (sun swings in, moon settles, phone straightens). */
+  restRotate: number;
+}[] = [
+  { pref: "light", label: "Light", icon: SunIcon, restRotate: -55 },
+  { pref: "dark", label: "Dark", icon: MoonIcon, restRotate: 35 },
+  { pref: "system", label: "System", icon: PhoneIcon, restRotate: -14 },
 ];
 
 export default function ThemeToggle({
@@ -92,6 +105,10 @@ export default function ThemeToggle({
 }) {
   const [pref, setPref] = useState<ThemePref>("system");
   const [theme, setTheme] = useState<Theme>("dark");
+  // Thumb/icon transitions arm only after first paint, so the pill
+  // never slides in from the default position on mount.
+  const [ready, setReady] = useState(false);
+  const [pressing, setPressing] = useState(false);
   const prefRef = useRef<ThemePref>("system");
 
   useEffect(() => {
@@ -102,6 +119,9 @@ export default function ThemeToggle({
     };
     const initial = currentPref();
     sync(initial, currentTheme());
+    const raf = requestAnimationFrame(() =>
+      requestAnimationFrame(() => setReady(true)),
+    );
 
     const onEvent = (e: Event) => {
       const detail = (e as CustomEvent).detail as
@@ -136,6 +156,7 @@ export default function ThemeToggle({
     window.addEventListener("storage", onStorage);
     mq.addEventListener("change", onSystem);
     return () => {
+      cancelAnimationFrame(raf);
       window.removeEventListener(EVENT, onEvent);
       window.removeEventListener("storage", onStorage);
       mq.removeEventListener("change", onSystem);
@@ -157,12 +178,15 @@ export default function ThemeToggle({
     return (
       <button
         type="button"
-        className="icon-btn"
+        className="icon-btn transition-transform duration-200 ease-out active:scale-90"
         aria-label={`Appearance: ${current.label}. Switch to ${next.label}`}
         title={`Appearance: ${current.label}`}
         onClick={() => choose(next.pref)}
       >
-        <Icon className="h-5 w-5" />
+        {/* key remounts the icon so the pop/rotate morph replays. */}
+        <span key={current.pref} className="theme-icon-pop inline-flex">
+          <Icon className="h-5 w-5" />
+        </span>
       </button>
     );
   }
@@ -175,11 +199,13 @@ export default function ThemeToggle({
           Appearance
         </span>
         <span className="shrink-0 truncate text-xs text-muted">
-          {pref === "system"
-            ? `System · ${theme === "light" ? "Light" : "Dark"}`
-            : theme === "light"
-              ? "Light"
-              : "Dark"}
+          <span key={`${pref}-${theme}`} className="theme-label-in">
+            {pref === "system"
+              ? `System · ${theme === "light" ? "Light" : "Dark"}`
+              : theme === "light"
+                ? "Light"
+                : "Dark"}
+          </span>
         </span>
       </p>
       <div
@@ -187,13 +213,20 @@ export default function ThemeToggle({
         aria-label="Appearance"
         className="relative mt-2 grid min-w-0 grid-cols-3 rounded-full border border-line bg-raised p-1"
       >
-        {/* Sliding thumb: transform only, one clean pill. */}
+        {/* Sliding thumb: transform only, one clean pill. Spring
+            easing gives a gentle overshoot settle; pressing squashes
+            it slightly and it springs back on release. */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-full bg-accent shadow-card transition-transform duration-200 ease-out"
-          style={{ transform: `translateX(${idx * 100}%)` }}
+          className="theme-thumb pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-full bg-accent shadow-card"
+          style={{
+            transform: `translateX(${idx * 100}%) scale(${pressing ? 0.93 : 1})`,
+            transition: ready
+              ? "transform 460ms cubic-bezier(.34,1.45,.64,1), background-color 300ms cubic-bezier(.22,1,.36,1), box-shadow 300ms cubic-bezier(.22,1,.36,1)"
+              : "none",
+          }}
         />
-        {OPTIONS.map(({ pref: p, label, icon: Icon }) => {
+        {OPTIONS.map(({ pref: p, label, icon: Icon, restRotate }) => {
           const selected = pref === p;
           return (
             <button
@@ -202,14 +235,48 @@ export default function ThemeToggle({
               aria-pressed={selected}
               aria-label={`${label} appearance`}
               onClick={() => choose(p)}
-              className={`relative z-10 flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-full px-1 text-[13px] transition-colors duration-200 active:scale-[.98] ${
+              onPointerDown={() => setPressing(true)}
+              onPointerUp={() => setPressing(false)}
+              onPointerLeave={() => setPressing(false)}
+              onPointerCancel={() => setPressing(false)}
+              onBlur={() => setPressing(false)}
+              className={`theme-option relative z-10 flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-full px-1 text-[13px] active:scale-[.96] ${
                 selected
                   ? "font-bold text-on-accent"
                   : "font-semibold text-muted hover:text-cream"
               }`}
+              style={{
+                transition: ready
+                  ? "transform 180ms cubic-bezier(.34,1.45,.64,1), color 260ms ease"
+                  : "none",
+              }}
             >
-              <Icon className="h-[18px] w-[18px] shrink-0" />
-              <span className="max-w-full truncate">{label}</span>
+              <span
+                aria-hidden="true"
+                className="theme-icon inline-flex shrink-0"
+                style={{
+                  transform: selected
+                    ? "rotate(0deg) scale(1.14)"
+                    : `rotate(${restRotate}deg) scale(.9)`,
+                  opacity: selected ? 1 : 0.72,
+                  transition: ready
+                    ? "transform 420ms cubic-bezier(.34,1.45,.64,1), opacity 220ms ease"
+                    : "none",
+                }}
+              >
+                <Icon className="h-[18px] w-[18px]" />
+              </span>
+              <span
+                className="max-w-full truncate"
+                style={{
+                  transform: selected ? "scale(1.04)" : "scale(1)",
+                  transition: ready
+                    ? "transform 380ms cubic-bezier(.34,1.45,.64,1)"
+                    : "none",
+                }}
+              >
+                {label}
+              </span>
             </button>
           );
         })}
