@@ -70,10 +70,11 @@ export default function SiteChrome({
 
   return (
     <>
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-accent focus:px-4 focus:py-2.5 focus:text-sm focus:font-bold focus:text-on-accent">Skip to content</a>
       <Header />
       <main
         id="main"
-        className="mx-auto w-full min-w-0 max-w-7xl flex-1 bg-base px-4 pb-24 text-cream sm:px-6 md:pb-12"
+        className="mx-auto w-full min-w-0 max-w-7xl flex-1 bg-base px-4 pb-12 text-cream sm:px-6"
       >
         {children}
       </main>

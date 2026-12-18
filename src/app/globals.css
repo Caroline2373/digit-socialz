@@ -170,6 +170,14 @@ body {
   .empty-title { @apply font-display text-lg font-bold tracking-tight text-cream; }
   .empty-text { @apply mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted; }
 
+  /* UX upgrade shared rails: grouped navigation, section rhythm,
+     sticky mobile purchase/action bars. Solid surfaces only. */
+  .nav-group-label { @apply px-3.5 text-[11px] font-bold uppercase tracking-[.16em] text-faint; }
+  .ux-section { @apply mt-10 sm:mt-12; }
+  .ux-section-head { @apply flex min-w-0 items-end justify-between gap-3; }
+  .ux-sticky-bar { @apply sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 rounded-xl border border-line bg-surface p-3 shadow-pop md:bottom-4; }
+  .ux-tap { @apply transition duration-150 active:scale-[.99]; }
+
   .icon-btn { @apply relative grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-line bg-raised text-cream transition duration-150 hover:border-accent/60 active:scale-95; }
 
   /* Skeleton: opacity pulse only, on raised. Off under

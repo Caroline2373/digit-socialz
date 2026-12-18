@@ -82,6 +82,7 @@ export default function Header() {
       : path;
 
   useEffect(() => {
+    setQuery("");
     setDrawer(false);
     setDrawerEntered(false);
     setDrawerDragX(0);
@@ -177,14 +178,20 @@ export default function Header() {
   /* Wallet is shown to guests too, like Purchases: hiding it until the
  bootstrap check resolves would pop a nav item in and shift the
  header; the wallet page itself handles the signed-out redirect. */
-  const drawerLinks = [
-    { href: "/", label: "Home", icon: HomeIcon },
-    { href: "/shop", label: "Shop products", icon: GridIcon },
-    { href: "/services", label: "Data & airtime", icon: BoltIcon },
-    { href: "/account", label: "My purchases", icon: ReceiptIcon },
-    { href: "/account/wallet", label: "My wallet", icon: WalletIcon },
-    { href: "/cart", label: "My bag", icon: BagIcon },
-    { href: "/track", label: "Track an order", icon: PackageIcon },
+  const drawerGroups = [
+    { label: "Shop", links: [
+      { href: "/", label: "Home", icon: HomeIcon },
+      { href: "/shop", label: "Shop products", icon: GridIcon },
+      { href: "/services", label: "Data & airtime", icon: BoltIcon },
+    ]},
+    { label: "My account", links: [
+      { href: "/account", label: "My purchases", icon: ReceiptIcon },
+      { href: "/account/wallet", label: "My wallet", icon: WalletIcon },
+      { href: "/cart", label: "My bag", icon: BagIcon },
+    ]},
+    { label: "Help", links: [
+      { href: "/track", label: "Track an order", icon: PackageIcon },
+    ]},
   ];
 
   /* Bottom tab bar stays at five tabs: at 360px a sixth (Wallet) would
@@ -233,8 +240,9 @@ export default function Header() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search products"
               aria-label="Search products"
-              className="h-12 w-full min-w-0 rounded-lg border border-line bg-raised pl-11 pr-4 text-base text-cream outline-none transition duration-150 placeholder:text-faint focus:border-accent focus:shadow-ring"
+              className="h-12 w-full min-w-0 rounded-lg border border-line bg-raised pl-11 pr-11 text-base text-cream outline-none transition duration-150 placeholder:text-faint focus:border-accent focus:shadow-ring"
             />
+            {query && (<button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-1.5 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full text-muted transition hover:bg-raised hover:text-cream"><XIcon className="h-4 w-4" /></button>)}
           </form>
 
           <nav
@@ -306,8 +314,11 @@ export default function Header() {
                 </Link>
               </>
             )}
-            <Link href="/account" className="icon-btn hidden md:grid" aria-label="Notifications and purchases">
+            <Link href="/account/support" className="icon-btn hidden md:grid" aria-label={supportUnread > 0 ? `Support replies, ${supportUnread} unread` : "Support replies"}>
               <BellIcon className="h-5 w-5" />
+              {supportUnread > 0 && (
+                <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-bold text-on-accent">{supportUnread}</span>
+              )}
             </Link>
             <button type="button" className="icon-btn hidden sm:grid" aria-label="More options" onClick={() => setMoreOpen(true)}>
               <MoreIcon className="h-5 w-5" />
@@ -339,10 +350,11 @@ export default function Header() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search products"
               aria-label="Search products"
-              className="h-12 w-full min-w-0 rounded-full border border-line bg-raised pl-11 pr-4 text-base text-cream outline-none transition duration-150 placeholder:text-faint focus:border-accent focus:shadow-ring"
+              className="h-12 w-full min-w-0 rounded-full border border-line bg-raised pl-11 pr-11 text-base text-cream outline-none transition duration-150 placeholder:text-faint focus:border-accent focus:shadow-ring"
             />
+            {query && (<button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-1.5 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full text-muted transition hover:bg-raised hover:text-cream"><XIcon className="h-4 w-4" /></button>)}
           </form>
-          <Link href={gate("/shop")} className="icon-btn !h-12 !w-12 shrink-0 !rounded-full" aria-label="Filter products">
+          <Link href={gate("/shop?filters=1")} className="icon-btn !h-12 !w-12 shrink-0 !rounded-full" aria-label="Filter products">
             <SlidersIcon className="h-5 w-5" />
           </Link>
         </div>
@@ -429,11 +441,16 @@ export default function Header() {
               <SearchIcon className="pointer-events-none absolute left-4 top-[15px] h-[18px] w-[18px] text-faint" />
               <input type="search" autoComplete="off" enterKeyHint="search" value={query} onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search products" aria-label="Search products"
-                className="h-12 w-full min-w-0 rounded-full border border-line bg-surface pl-11 pr-4 text-base text-cream outline-none placeholder:text-faint focus:border-accent focus:shadow-ring" />
+                className="h-12 w-full min-w-0 rounded-full border border-line bg-surface pl-11 pr-11 text-base text-cream outline-none placeholder:text-faint focus:border-accent focus:shadow-ring" />
+            {query && (<button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-1.5 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full text-muted transition hover:bg-raised hover:text-cream"><XIcon className="h-4 w-4" /></button>)}
             </form>
             <div className="mt-4"><ThemeToggle /></div>
-            <nav className="mt-6 space-y-1" aria-label="Drawer">
-              {drawerLinks.map(({ href, label, icon: Icon }) => (
+            <nav className="mt-6" aria-label="Drawer">
+              {drawerGroups.map((group) => (
+                <div key={group.label} className="mt-5 first:mt-0">
+                  <p className="nav-group-label">{group.label}</p>
+                  <div className="mt-1.5 space-y-1">
+              {group.links.map(({ href, label, icon: Icon }) => (
                 <Link
                   key={href}
                   href={gate(href)}
@@ -457,6 +474,12 @@ export default function Header() {
                   <ChevronRightIcon className="h-4 w-4 text-faint" />
                 </Link>
               ))}
+                  </div>
+                </div>
+              ))}
+              <div className="mt-5">
+                <p className="nav-group-label">Support</p>
+                <div className="mt-1.5 space-y-1">
               <Link
                 href="/account/support"
                 onClick={closeDrawer}
@@ -488,6 +511,8 @@ export default function Header() {
                 <span className="min-w-0 flex-1 truncate">Chat on WhatsApp</span>
                 <ChevronRightIcon className="h-4 w-4 text-faint" />
               </a>
+                </div>
+              </div>
             </nav>
 
             <div className="mt-auto pt-8">
@@ -553,7 +578,7 @@ export default function Header() {
             { href: "/account/wallet", label: "Wallet", icon: WalletIcon },
             { href: "/cart", label: "My bag", icon: BagIcon },
           ].map(({ href, label, icon: Icon }) => (
-            <Link key={href} href={gate(href)} onClick={() => setMoreOpen(false)} className="flex items-center gap-2.5 rounded-xl border border-line bg-surface px-4 py-3.5 text-sm font-semibold text-cream">
+            <Link key={href} href={gate(href)} onClick={() => setMoreOpen(false)} aria-current={isActive(href) ? "page" : undefined} className={`flex min-h-12 items-center gap-2.5 rounded-xl border px-4 py-3.5 text-sm font-semibold transition duration-150 active:scale-[.99] ${isActive(href) ? "border-accent/60 bg-accent/10 text-cream" : "border-line bg-surface text-cream"}`}>
               <Icon className="h-5 w-5 text-accent" /> {label}
             </Link>
           ))}
@@ -600,7 +625,7 @@ export default function Header() {
             }`;
             const inner = (
               <>
-                <span className="relative">
+                <span className={`relative grid h-8 w-14 place-items-center rounded-full transition-colors duration-150 ${active ? "bg-accent/15" : ""}`}>
                   <Icon className="h-6 w-6" />
                   {badge ? (
                     <span className="absolute -right-2.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-0.5 text-[9px] font-bold text-on-accent">

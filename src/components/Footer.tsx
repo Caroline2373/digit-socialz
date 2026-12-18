@@ -74,22 +74,22 @@ export default function Footer() {
               </Link>
             </li>
             <li>
-              <Link href={shopHref("/shop?cat=AI%20Tools")} className={link}>
+              <Link href={shopHref("/shop?category=AI%20Tools")} className={link}>
                 AI Tools
               </Link>
             </li>
             <li>
-              <Link href={shopHref("/shop?cat=Editing")} className={link}>
+              <Link href={shopHref("/shop?category=Editing")} className={link}>
                 Editing
               </Link>
             </li>
             <li>
-              <Link href={shopHref("/shop?cat=Design")} className={link}>
+              <Link href={shopHref("/shop?category=Design")} className={link}>
                 Design
               </Link>
             </li>
             <li>
-              <Link href={shopHref("/shop?cat=Streaming")} className={link}>
+              <Link href={shopHref("/shop?category=Streaming")} className={link}>
                 Streaming
               </Link>
             </li>
@@ -105,12 +105,12 @@ export default function Footer() {
           <p className={head}>Your account</p>
           <ul className={list}>
             <li>
-              <Link href="/account" className={link}>
+              <Link href={shopHref("/account")} className={link}>
                 My purchases
               </Link>
             </li>
             <li>
-              <Link href="/account/wallet" className={link}>
+              <Link href={shopHref("/account/wallet")} className={link}>
                 My wallet
               </Link>
             </li>
@@ -124,16 +124,26 @@ export default function Footer() {
                 Track an order
               </Link>
             </li>
-            <li>
-              <Link href="/login" className={link}>
-                Log in
-              </Link>
-            </li>
-            <li>
-              <Link href="/signup" className={link}>
-                Register free
-              </Link>
-            </li>
+            {email ? (
+              <li>
+                <Link href="/account/support" className={link}>
+                  My support
+                </Link>
+              </li>
+            ) : (
+              <>
+                <li>
+                  <Link href="/login" className={link}>
+                    Log in
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/signup" className={link}>
+                    Register free
+                  </Link>
+                </li>
+              </>
+            )}
           </ul>
         </nav>
 
