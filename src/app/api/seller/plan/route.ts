@@ -17,6 +17,7 @@ export async function POST(req: Request) {
   try {
     const store = await getStoreForOwner(customer.id);
     if (!store) throw new Error("Create your store first.");
+    if (store.status !== "active") throw new Error("Plans open after admin approves your store.");
     const amountKobo = PLAN_PRICES_KOBO[plan];
     const ref = planPaymentRef();
     if (body.method === "paystack") {

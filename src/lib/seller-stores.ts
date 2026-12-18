@@ -1,21 +1,26 @@
 import { isSupabaseConfigured, sbDelete, sbInsert, sbRpc, sbSelect, sbUpdate, SupabaseError } from "./supabase";
 import { cleanEnv } from "./supabase";
-import { sendPlainEmail } from "./notify";
+import { sendAdminAlertEmail, sendPlainEmail } from "./notify";
 
 /** Store Builder: seller stores on name.digitsocialz.com.ng.
  * Server-only. Degrades to setup-pending before seller-stores.sql. */
-export const SELLER_STORE_VERSION = 3; // 1 free stores, 2 payments, 3 plans
+export const SELLER_STORE_VERSION = 4; // 1 free stores, 2 payments, 3 plans, 4 admin approval
 export const FREE_PRODUCT_LIMIT = 10;
 export const PLAN_PRICES_KOBO = { pro: 300_000, premium: 750_000 } as const;
 export const PLATFORM_FEE_PERCENT = 5;
 export const RESERVED_SLUGS = new Set(["www","admin","support","api","shop","store","stores","seller","sellers","account","login","signup","checkout","cart","wallet","services","ds-control","ds-support","mail","ftp","blog","help","about","contact","terms","privacy","digit","digitsocialz","paystack","webhook","static","assets","cdn","app","dashboard","control","official","system","root","null","undefined"]);
 
 export type SellerPlan = "free" | "pro" | "premium";
+/** active = approved and open. New/legacy stores start pending. */
+export type SellerStatus = "pending" | "active" | "rejected" | "suspended";
 export interface SellerStore {
   id: string; ownerUserId: string; ownerEmail: string; slug: string; name: string;
   tagline: string; description: string; whatsapp: string; logoUrl: string; colour: string;
   plan: SellerPlan; effectivePlan: SellerPlan; planExpiresAt: string | null;
-  status: "active" | "suspended"; customDomain: string; prioritySupport: boolean;
+  status: SellerStatus; customDomain: string; prioritySupport: boolean;
+  fullName: string; phone: string; category: string; sampleInfo: string;
+  bankName: string; bankAccountName: string; bankAccountNumber: string;
+  applicationSubmittedAt: string | null; reviewedAt: string | null; rejectionReason: string;
   paystackSubaccount: string; viewCount: number; orderClickCount: number; createdAt: string;
 }
 export interface SellerProduct {
@@ -34,8 +39,8 @@ export const SELLER_SETUP_MSG = "Store Builder is being set up. Please try again
 export function isSellerSetupError(e: unknown): boolean {
   if (!isSupabaseConfigured()) return true;
   const msg = e instanceof Error ? e.message : String(e);
-  return /seller_(stores|products|orders|plan_payments)/.test(msg) &&
-    /(does not exist|not find|schema cache|42P01|PGRST205|404|permission denied|42501)/i.test(msg);
+  return (/(seller_(stores|products|orders|plan_payments)|full_name|sample_info|bank_account|application_submitted_at|reviewed_at|rejection_reason)/.test(msg) &&
+    /(does not exist|not find|schema cache|42P01|42703|PGRST20[45]|404|permission denied|42501|column)/i.test(msg));
 }
 async function guard<T>(fn: () => Promise<T>): Promise<T> {
   if (!isSupabaseConfigured()) throw new SellerSetupPendingError(SELLER_SETUP_MSG);
@@ -46,7 +51,7 @@ async function guard<T>(fn: () => Promise<T>): Promise<T> {
 }
 export async function sellerStoresReady(): Promise<boolean | null> {
   if (!isSupabaseConfigured()) return null;
-  try { await sbSelect("seller_stores", { select: "id", limit: "1" }); return true; }
+  try { await sbSelect("seller_stores", { select: "id,application_submitted_at,bank_account_number", limit: "1" }); return true; }
   catch { return false; }
 }
 /** Health diagnostic: ready flag + sanitised error code only
@@ -54,7 +59,7 @@ export async function sellerStoresReady(): Promise<boolean | null> {
  * table not in schema cache). Never returns messages/secrets. */
 export async function sellerStoresStatus(): Promise<{ ready: boolean | null; errorCode: string | null }> {
   if (!isSupabaseConfigured()) return { ready: null, errorCode: null };
-  try { await sbSelect("seller_stores", { select: "id", limit: "1" }); return { ready: true, errorCode: null }; }
+  try { await sbSelect("seller_stores", { select: "id,application_submitted_at,bank_account_number", limit: "1" }); return { ready: true, errorCode: null }; }
   catch (e) {
     const code = e instanceof SupabaseError ? (e.code ?? String(e.status ?? "")) : "";
     return { ready: false, errorCode: /^[A-Za-z0-9_]{1,12}$/.test(code) ? code : "unknown" };
@@ -74,7 +79,15 @@ const mapStore = (r: any): SellerStore => ({
   tagline: r.tagline ?? "", description: r.description ?? "", whatsapp: r.whatsapp ?? "",
   logoUrl: r.logo_url ?? "", colour: /^#[0-9a-f]{6}$/i.test(r.colour ?? "") ? r.colour : "#f97316",
   plan: r.plan, effectivePlan: effective(r.plan, r.plan_expires_at), planExpiresAt: r.plan_expires_at,
-  status: r.status, customDomain: r.custom_domain ?? "", prioritySupport: Boolean(r.priority_support),
+  // Legacy stores created before approval (active, never reviewed,
+  // no application) are treated as pending even before SQL re-run.
+  status: (r.status === "active" && !r.reviewed_at && !r.application_submitted_at ? "pending" : r.status) as SellerStatus,
+  customDomain: r.custom_domain ?? "", prioritySupport: Boolean(r.priority_support),
+  fullName: r.full_name ?? "", phone: r.phone ?? "", category: r.category ?? "",
+  sampleInfo: r.sample_info ?? "", bankName: r.bank_name ?? "",
+  bankAccountName: r.bank_account_name ?? "", bankAccountNumber: r.bank_account_number ?? "",
+  applicationSubmittedAt: r.application_submitted_at ?? null, reviewedAt: r.reviewed_at ?? null,
+  rejectionReason: r.rejection_reason ?? "",
   paystackSubaccount: r.paystack_subaccount ?? "", viewCount: Number(r.view_count ?? 0),
   orderClickCount: Number(r.order_click_count ?? 0), createdAt: r.created_at,
 });
@@ -90,6 +103,66 @@ const mapOrder = (r: any): SellerOrder => ({
   customerEmail: r.customer_email ?? "", customerPhone: r.customer_phone ?? "",
   status: r.status, paymentReference: r.payment_reference ?? "", createdAt: r.created_at,
 });
+
+
+export const SELLER_CATEGORIES = ["Fashion & clothing","Food & drinks","Beauty & skincare","Phones & gadgets",
+  "Digital products","Home & living","Services","Health & fitness","Kids & baby","Other"];
+export const maskAccountNumber = (n: string) => n ? `••••${n.slice(-4)}` : "";
+/** Strip private fields before a store reaches the public storefront. */
+export function publicSellerStore(store: SellerStore) {
+  const { ownerUserId, ownerEmail, fullName, phone, bankName, bankAccountName,
+    bankAccountNumber, paystackSubaccount, rejectionReason, ...pub } = store;
+  return pub;
+}
+/** Owner view: own bank account number masked, never sent in full. */
+export function ownerSellerStore(store: SellerStore) {
+  return { ...store, bankAccountNumber: "", bankAccountNumberMasked: maskAccountNumber(store.bankAccountNumber) };
+}
+export interface SellerApplicationInput {
+  fullName?: unknown; phone?: unknown; category?: unknown; description?: unknown;
+  sampleInfo?: unknown; bankName?: unknown; bankAccountName?: unknown; bankAccountNumber?: unknown;
+}
+/** Validate required application info. Bank details are private:
+ * stored server-side only, shown in full to admin only, never logged. */
+export function validateApplication(input: SellerApplicationInput, existing?: SellerStore) {
+  const fullName = String(input.fullName ?? existing?.fullName ?? "").trim().replace(/\s+/g, " ").slice(0, 80);
+  if (fullName.length < 5 || !fullName.includes(" ")) throw new Error("Enter your full name (first and last name).");
+  const phone = normalizeWhatsapp(input.phone ?? existing?.phone ?? "");
+  if (!/^\d{10,15}$/.test(phone)) throw new Error("Enter a valid phone / WhatsApp number.");
+  const category = String(input.category ?? existing?.category ?? "").trim().slice(0, 60);
+  if (!category) throw new Error("Choose what you sell (category).");
+  const description = String(input.description ?? existing?.description ?? "").trim().slice(0, 1000);
+  if (description.length < 20) throw new Error("Describe your store in at least 20 characters.");
+  const sampleInfo = String(input.sampleInfo ?? existing?.sampleInfo ?? "").trim().slice(0, 1000);
+  if (sampleInfo.length < 10) throw new Error("Add sample products with prices, for example: Ankara dress — ₦15,000.");
+  const bankName = String(input.bankName ?? existing?.bankName ?? "").trim().slice(0, 60);
+  if (bankName.length < 2) throw new Error("Enter your bank name for payouts.");
+  const bankAccountName = String(input.bankAccountName ?? existing?.bankAccountName ?? "").trim().slice(0, 80);
+  if (bankAccountName.length < 3) throw new Error("Enter the bank account name.");
+  const rawAcct = String(input.bankAccountNumber ?? "").replace(/\D/g, "");
+  const bankAccountNumber = rawAcct || existing?.bankAccountNumber || "";
+  if (!/^\d{10,11}$/.test(bankAccountNumber)) throw new Error("Enter a valid 10-digit bank account number.");
+  return { full_name: fullName, phone, category, description, sample_info: sampleInfo,
+    bank_name: bankName, bank_account_name: bankAccountName, bank_account_number: bankAccountNumber };
+}
+export function applicationMissing(store: SellerStore): string[] {
+  const m: string[] = [];
+  if (!store.fullName) m.push("full name");
+  if (!store.phone) m.push("phone");
+  if (!store.category) m.push("category");
+  if (store.description.trim().length < 20) m.push("description");
+  if (!store.sampleInfo) m.push("sample products");
+  if (!store.bankName || !store.bankAccountName || !store.bankAccountNumber) m.push("bank details");
+  if (!store.applicationSubmittedAt) m.push("submitted application");
+  return m;
+}
+async function alertNewApplication(store: SellerStore) {
+  // No bank details in email, ever.
+  await sendAdminAlertEmail(`New seller application: ${store.name}`,
+    `A seller applied to open a store and is waiting for approval.\n\nStore: ${store.name} (${store.slug}.digitsocialz.com.ng)\nSeller: ${store.fullName} · ${store.ownerEmail} · ${store.phone}\nCategory: ${store.category}\n\nReview it in Admin → Seller stores.`).catch(() => {});
+  await sendPlainEmail({ to: store.ownerEmail, subject: "Your Digit Socialz store application is under review",
+    body: `Hello ${store.fullName || store.name},\n\nWe received your application for ${store.name} (${store.slug}.digitsocialz.com.ng). Your store stays hidden until admin approves it. You can add draft products meanwhile from My store. We will email you once a decision is made.` }).catch(() => {});
+}
 
 export async function getStoreBySlug(slug: string): Promise<SellerStore | null> {
   return guard(async () => {
@@ -110,16 +183,22 @@ export async function getStoreForOwner(userId: string): Promise<SellerStore | nu
     return rows[0] ? mapStore(rows[0]) : null;
   });
 }
-export async function createStore(input: { userId: string; email: string; slug: string; name: string; whatsapp: string }) {
+export async function createStore(input: { userId: string; email: string; slug: string; name: string; whatsapp: string } & SellerApplicationInput) {
   const slug = normalizeSlug(input.slug);
   if (!validSlug(slug)) throw new Error("Choose a store name with 3–30 letters, numbers or hyphens. Reserved names are not allowed.");
+  const name = input.name.trim().slice(0, 80);
+  if (name.length < 2) throw new Error("Enter your business / store name.");
+  const whatsapp = normalizeWhatsapp(input.whatsapp);
+  if (!/^\d{10,15}$/.test(whatsapp)) throw new Error("Enter a valid WhatsApp number for orders.");
+  const application = validateApplication(input);
   if (await getStoreForOwner(input.userId)) throw new Error("You already have a store.");
   if (await getStoreBySlug(slug)) throw new Error("That store name is taken. Try another.");
-  return guard(async () => {
+  const store = await guard(async () => {
     try {
       const rows = await sbInsert("seller_stores", [{
-        owner_user_id: input.userId, owner_email: input.email, slug,
-        name: input.name.trim().slice(0, 80), whatsapp: normalizeWhatsapp(input.whatsapp),
+        owner_user_id: input.userId, owner_email: input.email, slug, name, whatsapp,
+        ...application, status: "pending", rejection_reason: "",
+        application_submitted_at: new Date().toISOString(),
         terms_accepted_at: new Date().toISOString(),
       }]);
       return mapStore(rows[0]);
@@ -129,6 +208,38 @@ export async function createStore(input: { userId: string; email: string; slug: 
       throw e;
     }
   });
+  await alertNewApplication(store);
+  return store;
+}
+/** Edit application and (re)submit for approval. Approved sellers may
+ * update contact/bank details without going back to pending. */
+export async function submitApplication(store: SellerStore, input: SellerApplicationInput & { slug?: unknown; name?: unknown; whatsapp?: unknown }) {
+  const application = validateApplication(input, store);
+  const patch: Record<string, unknown> = { ...application };
+  if (typeof input.name === "string" && input.name.trim()) patch.name = input.name.trim().slice(0, 80);
+  if (input.whatsapp !== undefined) {
+    const whatsapp = normalizeWhatsapp(input.whatsapp);
+    if (!/^\d{10,15}$/.test(whatsapp)) throw new Error("Enter a valid WhatsApp number for orders.");
+    patch.whatsapp = whatsapp;
+  }
+  if (input.slug !== undefined && normalizeSlug(input.slug) !== store.slug) {
+    if (store.status === "active" || store.status === "suspended")
+      throw new Error("Your store link cannot change after approval. Contact support if you must change it.");
+    const slug = normalizeSlug(input.slug);
+    if (!validSlug(slug)) throw new Error("Choose a store name with 3–30 letters, numbers or hyphens. Reserved names are not allowed.");
+    const taken = await getStoreBySlug(slug);
+    if (taken && taken.id !== store.id) throw new Error("That store name is taken. Try another.");
+    patch.slug = slug;
+  }
+  const resubmitting = store.status !== "active" && store.status !== "suspended";
+  if (resubmitting) {
+    patch.status = "pending"; patch.rejection_reason = "";
+    patch.application_submitted_at = new Date().toISOString();
+    patch.terms_accepted_at = new Date().toISOString();
+  }
+  const updated = await updateStore(store, patch);
+  if (resubmitting) await alertNewApplication(updated);
+  return updated;
 }
 export async function updateStore(store: SellerStore, patch: Record<string, unknown>) {
   return guard(async () => {
@@ -248,20 +359,55 @@ export async function confirmSellerPayment(reference: string): Promise<boolean> 
     { status: "paid", updated_at: new Date().toISOString() }));
   return true;
 }
-export async function listAllStores(): Promise<(SellerStore & { productCount: number })[]> {
+export async function listAllStores() {
   return guard(async () => {
     const rows = await sbSelect("seller_stores", { order: "created_at.desc", limit: "200" });
     const out = [];
     for (const r of rows) {
-      const s = mapStore(r);
-      const ps = await sbSelect("seller_products", { store_id: `eq.${s.id}`, select: "id" }).catch(() => []);
-      out.push({ ...s, productCount: ps.length });
+      const store = mapStore(r);
+      const products = await listSellerProducts(store.id).catch(() => []);
+      out.push({ ...store, productCount: products.length,
+        products: products.slice(0, 10).map((p) => ({ id: p.id, name: p.name,
+          priceKobo: p.priceKobo, imageUrl: p.imageUrl, active: p.active })) });
     }
-    return out;
+    const rank = (st: SellerStatus) => st === "pending" ? 0 : st === "rejected" ? 1 : st === "active" ? 2 : 3;
+    return out.sort((a, b) => rank(a.status) - rank(b.status));
   });
 }
+export async function getStoreById(id: string): Promise<SellerStore | null> {
+  return guard(async () => {
+    const rows = await sbSelect("seller_stores", { id: `eq.${id}`, limit: "1" });
+    return rows[0] ? mapStore(rows[0]) : null;
+  });
+}
+export async function adminReviewStore(id: string, decision: "approve" | "reject", reason = "") {
+  const store = await getStoreById(id);
+  if (!store) throw new Error("Store not found.");
+  if (decision === "approve") {
+    const missing = applicationMissing(store);
+    if (missing.length) throw new Error(`Cannot approve yet — missing: ${missing.join(", ")}. Ask the seller to complete their application.`);
+    const updated = await updateStore(store, { status: "active", rejection_reason: "",
+      reviewed_at: new Date().toISOString() });
+    await sendPlainEmail({ to: store.ownerEmail, subject: `Your store ${store.name} is approved and open`,
+      body: `Hello ${store.fullName || store.name},\n\nGood news — ${store.name} is approved. Your store is now open at ${store.slug}.digitsocialz.com.ng. Add your products and share your link to start selling.` }).catch(() => {});
+    return updated;
+  }
+  const cleanReason = reason.trim().slice(0, 500);
+  if (cleanReason.length < 3) throw new Error("Give a short reason so the seller knows what to fix.");
+  const updated = await updateStore(store, { status: "rejected", rejection_reason: cleanReason,
+    reviewed_at: new Date().toISOString() });
+  await sendPlainEmail({ to: store.ownerEmail, subject: `Your store application needs changes: ${store.name}`,
+    body: `Hello ${store.fullName || store.name},\n\nYour application for ${store.name} was not approved yet.\n\nReason: ${cleanReason}\n\nOpen My store, fix the details and resubmit. Your store stays hidden until it is approved.` }).catch(() => {});
+  return updated;
+}
 export async function adminSetStoreStatus(id: string, status: "active" | "suspended") {
-  return guard(() => sbUpdate("seller_stores", { id: `eq.${id}` }, { status, updated_at: new Date().toISOString() }));
+  const store = await getStoreById(id);
+  if (!store) throw new Error("Store not found.");
+  if (status === "suspended" && store.status !== "active")
+    throw new Error("Only an approved, open store can be suspended.");
+  if (status === "active" && store.status !== "suspended")
+    throw new Error("Use Approve for pending applications. Only a suspended store can be reactivated.");
+  return updateStore(store, { status });
 }
 export async function applyPlanPayment(store: SellerStore, plan: "pro" | "premium", method: "wallet" | "paystack", paymentRef: string) {
   const amountKobo = PLAN_PRICES_KOBO[plan];

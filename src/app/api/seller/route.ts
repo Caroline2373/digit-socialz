@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { getCurrentCustomer } from "@/lib/customer-auth";
 import {
   createStore, deleteSellerProduct, getStoreForOwner, listSellerOrders,
-  listSellerProducts, normalizeWhatsapp, SellerSetupPendingError, updateStore,
-  upsertSellerProduct,
+  listSellerProducts, normalizeWhatsapp, ownerSellerStore, SellerSetupPendingError,
+  submitApplication, updateStore, upsertSellerProduct,
 } from "@/lib/seller-stores";
 import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
 
@@ -17,28 +17,44 @@ export async function GET() {
   if (!customer) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   try {
     const store = await getStoreForOwner(customer.id);
-    if (!store) return NextResponse.json({ store: null });
+    const prefill = { name: customer.name ?? "", email: customer.email, phone: customer.phone ?? "" };
+    if (!store) return NextResponse.json({ store: null, prefill });
     const [products, orders] = await Promise.all([
       listSellerProducts(store.id), listSellerOrders(store.id)]);
-    return NextResponse.json({ store, products, orders });
+    // Owner never receives their full bank account number back.
+    return NextResponse.json({ store: ownerSellerStore(store), products, orders, prefill });
   } catch (e) { return err(e); }
 }
 
 export async function POST(req: Request) {
-  const limited = enforceRateLimits([{ key: `seller:${clientIp(req)}`, rule: { limit: 30, windowMs: 15 * 60_000 } }]);
-  if (limited) return rateLimitedResponse(limited);
   const customer = await getCurrentCustomer({ allowRefresh: true });
   if (!customer) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   const body = await req.json().catch(() => ({}));
+  const isApplication = body.action === "create" || body.action === "application";
+  const limited = enforceRateLimits([
+    { key: `seller:${clientIp(req)}`, rule: { limit: 30, windowMs: 15 * 60_000 } },
+    ...(isApplication ? [{ key: `seller-apply:${customer.id}`, rule: { limit: 5, windowMs: 60 * 60_000 } }] : []),
+  ]);
+  if (limited) return rateLimitedResponse(limited);
   try {
     if (body.action === "create") {
       if (body.terms !== true) throw new Error("Please accept the seller terms first.");
       const store = await createStore({ userId: customer.id, email: customer.email,
-        slug: body.slug, name: String(body.name ?? customer.name ?? ""), whatsapp: body.whatsapp ?? customer.phone ?? "" });
-      return NextResponse.json({ store });
+        slug: body.slug, name: String(body.name ?? ""), whatsapp: body.whatsapp ?? customer.phone ?? "",
+        fullName: body.fullName ?? customer.name ?? "", phone: body.phone ?? customer.phone ?? "",
+        category: body.category, description: body.description, sampleInfo: body.sampleInfo,
+        bankName: body.bankName, bankAccountName: body.bankAccountName,
+        bankAccountNumber: body.bankAccountNumber });
+      return NextResponse.json({ store: ownerSellerStore(store) });
     }
     const store = await getStoreForOwner(customer.id);
     if (!store) throw new Error("Create your store first.");
+    if (body.action === "application") {
+      if (store.status !== "active" && store.status !== "suspended" && body.terms !== true)
+        throw new Error("Please accept the seller terms first.");
+      const updated = await submitApplication(store, body);
+      return NextResponse.json({ store: ownerSellerStore(updated) });
+    }
     if (store.status === "suspended") throw new Error("Your store is suspended. Contact support.");
     if (body.action === "update") {
       const colour = /^#[0-9a-f]{6}$/i.test(body.colour ?? "") ? body.colour : store.colour;
@@ -54,15 +70,16 @@ export async function POST(req: Request) {
       const updated = await updateStore(store, {
         name: String(body.name ?? store.name).slice(0, 80),
         tagline: String(body.tagline ?? "").slice(0, 140),
-        description: String(body.description ?? "").slice(0, 1000),
+        // Description is part of the reviewed application.
         whatsapp: normalizeWhatsapp(body.whatsapp ?? store.whatsapp),
         colour, logo_url: logoUrl, custom_domain: customDomain,
       });
-      return NextResponse.json({ store: updated });
+      return NextResponse.json({ store: ownerSellerStore(updated) });
     }
     if (body.action === "product") return NextResponse.json({ product: await upsertSellerProduct(store, body.product ?? {}) });
     if (body.action === "deleteProduct") { await deleteSellerProduct(store, String(body.id)); return NextResponse.json({ ok: true }); }
     if (body.action === "orderStatus") {
+      if (store.status !== "active") throw new Error("Orders open after your store is approved.");
       const { sbUpdate } = await import("@/lib/supabase");
       if (!["fulfilled", "cancelled", "manual_pending"].includes(body.status)) throw new Error("Invalid status.");
       await sbUpdate("seller_orders", { id: `eq.${body.id}`, store_id: `eq.${store.id}` },

@@ -18,7 +18,7 @@ create table if not exists public.seller_stores (
   colour text not null default '#f97316',
   plan text not null default 'free' check (plan in ('free','pro','premium')),
   plan_expires_at timestamptz,
-  status text not null default 'active' check (status in ('active','suspended')),
+  status text not null default 'pending' check (status in ('pending','active','rejected','suspended')),
   custom_domain text not null default '',
   priority_support boolean not null default false,
   paystack_subaccount text not null default '',
@@ -32,6 +32,28 @@ create unique index if not exists seller_stores_slug_idx on public.seller_stores
 create unique index if not exists seller_stores_owner_idx on public.seller_stores (owner_user_id);
 create unique index if not exists seller_stores_domain_idx
   on public.seller_stores (lower(custom_domain)) where custom_domain <> '';
+
+-- Admin approval + required application info (sellerStoreVersion 4).
+-- Idempotent: safe to re-run. Existing stores created before approval
+-- existed are moved to pending (never deleted) until admin approves;
+-- approved stores carry reviewed_at, so re-running never un-approves.
+alter table public.seller_stores add column if not exists full_name text not null default '';
+alter table public.seller_stores add column if not exists phone text not null default '';
+alter table public.seller_stores add column if not exists category text not null default '';
+alter table public.seller_stores add column if not exists sample_info text not null default '';
+alter table public.seller_stores add column if not exists bank_name text not null default '';
+alter table public.seller_stores add column if not exists bank_account_name text not null default '';
+alter table public.seller_stores add column if not exists bank_account_number text not null default '';
+alter table public.seller_stores add column if not exists application_submitted_at timestamptz;
+alter table public.seller_stores add column if not exists reviewed_at timestamptz;
+alter table public.seller_stores add column if not exists rejection_reason text not null default '';
+alter table public.seller_stores drop constraint if exists seller_stores_status_check;
+alter table public.seller_stores add constraint seller_stores_status_check
+  check (status in ('pending','active','rejected','suspended'));
+update public.seller_stores set status = 'pending'
+  where status = 'active' and application_submitted_at is null and reviewed_at is null;
+create index if not exists seller_stores_status_idx
+  on public.seller_stores (status, created_at desc);
 
 create table if not exists public.seller_products (
   id uuid primary key default gen_random_uuid(),

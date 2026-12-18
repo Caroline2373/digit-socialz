@@ -1,19 +1,72 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 const ngn = (k: number) => "₦" + (k / 100).toLocaleString("en-GB");
+const CATEGORIES = ["Fashion & clothing","Food & drinks","Beauty & skincare","Phones & gadgets",
+  "Digital products","Home & living","Services","Health & fitness","Kids & baby","Other"];
+const STATUS_COPY: Record<string, { label: string; note: string; cls: string }> = {
+  pending: { label: "Pending approval", cls: "bg-amber-500/10 text-amber-600",
+    note: "Your application is under review. Your store link shows “Opening soon” and products stay hidden until admin approves. You can add draft products meanwhile." },
+  active: { label: "Approved — store open", cls: "bg-emerald-500/10 text-emerald-600",
+    note: "Your store is open. Share your link to start selling." },
+  rejected: { label: "Not approved yet", cls: "bg-red-500/10 text-red-500",
+    note: "Fix the details below and resubmit. Your store stays hidden until it is approved." },
+  suspended: { label: "Suspended", cls: "bg-red-500/10 text-red-500",
+    note: "Your store is suspended. Contact support." },
+};
+
+function ApplicationFields({ form, set, email, slugLocked }: any) {
+  const f = (k: string) => ({ value: form[k] ?? "", onChange: (e: any) => set({ ...form, [k]: e.target.value }) });
+  return (<>
+    <label className="text-sm font-bold">Your full name<input className="input mt-1" {...f("fullName")} placeholder="e.g. Ama Serwaa Mensah" autoComplete="name" /></label>
+    <label className="text-sm font-bold">Email<input className="input mt-1" value={email ?? ""} readOnly aria-readonly="true" /></label>
+    <label className="text-sm font-bold">Phone / WhatsApp number<input className="input mt-1" inputMode="tel" {...f("phone")} placeholder="0803 000 0000" autoComplete="tel" /></label>
+    <label className="text-sm font-bold">Business / store name<input className="input mt-1" {...f("name")} placeholder="e.g. Ama Fashion" /></label>
+    <label className="text-sm font-bold">Store link name
+      <input className="input mt-1" value={form.slug ?? ""} readOnly={slugLocked} aria-readonly={slugLocked}
+        onChange={(e) => set({ ...form, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })} placeholder="amafashion" />
+      <span className="mt-1 block text-xs font-normal text-muted">{form.slug || "yourname"}.digitsocialz.com.ng{slugLocked ? " · link cannot change after approval" : ""}</span></label>
+    <label className="text-sm font-bold">What do you sell?
+      <select className="input mt-1" {...f("category")}>
+        <option value="">Choose a category</option>
+        {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+      </select></label>
+    <label className="text-sm font-bold">About your store<textarea className="input mt-1" rows={3} {...f("description")} placeholder="What you sell, who it is for, how delivery works (at least 20 characters)" /></label>
+    <label className="text-sm font-bold">Sample products with prices<textarea className="input mt-1" rows={3} {...f("sampleInfo")} placeholder={"e.g. Ankara dress — ₦15,000\nPlain tee — ₦6,500"} /></label>
+    <label className="text-sm font-bold">WhatsApp number for orders<input className="input mt-1" inputMode="tel" {...f("whatsapp")} placeholder="0803 000 0000" /></label>
+    <fieldset className="grid gap-3 rounded-lg border border-line p-3">
+      <legend className="px-1 text-sm font-black">Payout bank details (private)</legend>
+      <p className="text-xs leading-5 text-muted">Only admin can see these. They never appear on your store.</p>
+      <label className="text-sm font-bold">Bank name<input className="input mt-1" {...f("bankName")} placeholder="e.g. GTBank" /></label>
+      <label className="text-sm font-bold">Account name<input className="input mt-1" {...f("bankAccountName")} placeholder="Name on the account" /></label>
+      <label className="text-sm font-bold">Account number
+        <input className="input mt-1" inputMode="numeric" {...f("bankAccountNumber")}
+          placeholder={form.bankAccountNumberMasked ? `Saved: ${form.bankAccountNumberMasked} — type to change` : "10-digit account number"} /></label>
+    </fieldset>
+  </>);
+}
+function Terms({ checked, set }: any) {
+  return (<label className="flex items-start gap-3 text-sm leading-6 text-muted">
+    <input type="checkbox" className="mt-1 h-5 w-5 shrink-0" checked={checked} onChange={(e) => set(e.target.checked)} />
+    <span>I accept the seller terms: only genuine products I have the right to sell, no fake documents, accounts or fraud tools. My store opens only after admin approval, and Digit Socialz can suspend stores that break the rules.</span>
+  </label>);
+}
 
 export default function SellerDashboard() {
   const [data, setData] = useState<any>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [create, setCreate] = useState({ slug: "", name: "", whatsapp: "", terms: false });
+  const [create, setCreate] = useState<any>({ slug: "", name: "", whatsapp: "", terms: false });
+  const [appForm, setAppForm] = useState<any>({});
+  const [appTerms, setAppTerms] = useState(false);
   const [storeForm, setStoreForm] = useState<any>({});
   const [product, setProduct] = useState<any>({ name: "", description: "", priceNgn: "", stock: "", imageUrl: "" });
 
   const load = useCallback(async () => {
     const res = await fetch("/api/seller"); const d = await res.json();
     if (!res.ok) { setError(d.error || "Could not load."); setData({}); return; }
-    setData(d); if (d.store) setStoreForm(d.store);
+    setData(d);
+    if (d.store) { setStoreForm(d.store); setAppForm({ ...d.store, bankAccountNumber: "" }); }
+    else if (d.prefill) setCreate((c: any) => ({ ...c, fullName: d.prefill.name, phone: d.prefill.phone, whatsapp: d.prefill.phone }));
   }, []);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
@@ -36,7 +89,7 @@ export default function SellerDashboard() {
     finally { setBusy(false); }
   }
   if (!data) return <p className="py-16 text-center text-muted">Loading your store…</p>;
-  if (error && !data.store) return (
+  if (error && !data.store && !data.prefill) return (
     <div className="mx-auto max-w-xl py-16 text-center">
       <h1 className="text-2xl font-black">Store Builder</h1>
       <p className="mt-3 text-muted">{error}</p>
@@ -44,23 +97,19 @@ export default function SellerDashboard() {
     </div>);
   if (!data.store) return (
     <div className="mx-auto max-w-xl py-10">
-      <h1 className="text-3xl font-black tracking-tight">Create your free store</h1>
-      <p className="mt-2 text-muted">Your own store link, your products, orders straight to your WhatsApp. Free stores list up to 10 products.</p>
+      <h1 className="text-3xl font-black tracking-tight">Apply to open your free store</h1>
+      <p className="mt-2 leading-6 text-muted">Your own store link, your products, orders straight to your WhatsApp. Admin reviews every application before the store opens — free stores list up to 10 products.</p>
       <div className="card mt-6 grid gap-3 p-5">
-        <label className="text-sm font-bold">Store name<input className="input mt-1" value={create.name} onChange={(e) => setCreate({ ...create, name: e.target.value })} placeholder="e.g. Ama Fashion" /></label>
-        <label className="text-sm font-bold">Store link name<input className="input mt-1" value={create.slug} onChange={(e) => setCreate({ ...create, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })} placeholder="amafashion" />
-          <span className="mt-1 block text-xs font-normal text-muted">{create.slug || "yourname"}.digitsocialz.com.ng</span></label>
-        <label className="text-sm font-bold">WhatsApp number<input className="input mt-1" inputMode="tel" value={create.whatsapp} onChange={(e) => setCreate({ ...create, whatsapp: e.target.value })} placeholder="0803 000 0000" /></label>
-        <label className="flex items-start gap-3 text-sm leading-6 text-muted">
-          <input type="checkbox" className="mt-1 h-5 w-5 shrink-0" checked={create.terms} onChange={(e) => setCreate({ ...create, terms: e.target.checked })} />
-          <span>I accept the seller terms: only genuine products I have the right to sell, no fake documents, accounts or fraud tools. Digit Socialz can suspend stores that break the rules.</span>
-        </label>
+        <ApplicationFields form={create} set={setCreate} email={data.prefill?.email} />
+        <Terms checked={create.terms} set={(v: boolean) => setCreate({ ...create, terms: v })} />
         {error && <p className="text-sm font-semibold text-red-500" role="alert">{error}</p>}
-        <button className="btn-primary w-full" disabled={busy} onClick={() => act({ action: "create", ...create })}>{busy ? "Creating…" : "Create my free store"}</button>
+        <button className="btn-primary w-full" disabled={busy} onClick={() => act({ action: "create", ...create })}>{busy ? "Submitting…" : "Submit application"}</button>
       </div>
     </div>);
 
   const store = data.store;
+  const status = STATUS_COPY[store.status] ?? STATUS_COPY.pending;
+  const approved = store.status === "active";
   return (
     <div className="mx-auto max-w-4xl py-8">
       <h1 className="text-3xl font-black tracking-tight">{store.name}</h1>
@@ -70,7 +119,12 @@ export default function SellerDashboard() {
         {" · "}Plan: <strong className="text-cream">{store.effectivePlan}</strong>
         {store.planExpiresAt && store.effectivePlan !== "free" ? ` until ${new Date(store.planExpiresAt).toLocaleDateString("en-GB")}` : ""}
       </p>
-      {store.status === "suspended" && <p className="mt-3 rounded-lg bg-red-500/10 p-3 text-sm font-bold text-red-500">Your store is suspended. Contact support.</p>}
+      <div className={`mt-4 rounded-lg p-4 text-sm leading-6 ${status.cls}`} role="status">
+        <p className="font-black">{status.label}</p>
+        <p>{status.note}</p>
+        {store.status === "rejected" && store.rejectionReason &&
+          <p className="mt-1"><strong>Reason:</strong> {store.rejectionReason}</p>}
+      </div>
       {error && <p className="mt-3 text-sm font-semibold text-red-500" role="alert">{error}</p>}
 
       <section className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -80,11 +134,18 @@ export default function SellerDashboard() {
       </section>
 
       <section className="card mt-6 grid gap-3 p-5">
+        <h2 className="text-lg font-black">{approved ? "Application & payout details" : "Your application"}</h2>
+        <ApplicationFields form={appForm} set={setAppForm} email={store.ownerEmail}
+          slugLocked={approved || store.status === "suspended"} />
+        {!approved && store.status !== "suspended" && <Terms checked={appTerms} set={setAppTerms} />}
+        <button className="btn-primary" disabled={busy}
+          onClick={() => act({ action: "application", ...appForm, terms: appTerms })}>
+          {approved ? "Save details" : store.status === "rejected" ? "Resubmit for approval" : "Update application"}</button>
+      </section>
+
+      <section className="card mt-6 grid gap-3 p-5">
         <h2 className="text-lg font-black">Store settings</h2>
-        <input className="input" aria-label="Store name" value={storeForm.name ?? ""} onChange={(e) => setStoreForm({ ...storeForm, name: e.target.value })} placeholder="Store name" />
         <input className="input" aria-label="Tagline" value={storeForm.tagline ?? ""} onChange={(e) => setStoreForm({ ...storeForm, tagline: e.target.value })} placeholder="Tagline" />
-        <textarea className="input" aria-label="Description" value={storeForm.description ?? ""} onChange={(e) => setStoreForm({ ...storeForm, description: e.target.value })} placeholder="About your store" rows={3} />
-        <input className="input" aria-label="WhatsApp" value={storeForm.whatsapp ?? ""} onChange={(e) => setStoreForm({ ...storeForm, whatsapp: e.target.value })} placeholder="WhatsApp number" />
         <input className="input" aria-label="Logo image link" value={storeForm.logoUrl ?? ""} onChange={(e) => setStoreForm({ ...storeForm, logoUrl: e.target.value })} placeholder="Logo image link (https, optional)" />
         <label className="flex items-center gap-3 text-sm font-bold">Store colour
           <input type="color" className="h-11 w-16" value={storeForm.colour ?? "#f97316"} onChange={(e) => setStoreForm({ ...storeForm, colour: e.target.value })} /></label>
@@ -96,7 +157,7 @@ export default function SellerDashboard() {
       </section>
 
       <section className="card mt-6 grid gap-3 p-5">
-        <h2 className="text-lg font-black">{product.id ? "Edit product" : "Add product"}</h2>
+        <h2 className="text-lg font-black">{product.id ? "Edit product" : "Add product"}{!approved ? " (draft — hidden until approval)" : ""}</h2>
         <input className="input" aria-label="Product name" value={product.name} onChange={(e) => setProduct({ ...product, name: e.target.value })} placeholder="Product name" />
         <textarea className="input" aria-label="Product description" value={product.description} onChange={(e) => setProduct({ ...product, description: e.target.value })} placeholder="Description" rows={2} />
         <div className="grid grid-cols-2 gap-3">
@@ -135,18 +196,18 @@ export default function SellerDashboard() {
               <button className="btn-ghost min-h-11 px-3" disabled={busy} onClick={() => act({ action: "orderStatus", id: o.id, status: "cancelled" })}>Cancel</button>
             </div>
           </div>))}
-        {data.orders.length === 0 && <p className="text-sm text-muted">No orders yet. Share your store link to start selling.</p>}
+        {data.orders.length === 0 && <p className="text-sm text-muted">{approved ? "No orders yet. Share your store link to start selling." : "Orders open after your store is approved."}</p>}
       </section>
 
       <section className="card mt-6 grid gap-3 p-5">
         <h2 className="text-lg font-black">Plans</h2>
-        <p className="text-sm leading-6 text-muted">Free: 10 products, “Powered by Digit Socialz” footer. Pro ₦3,000/month: unlimited products, no footer, analytics. Premium ₦7,500/month: everything in Pro, your own domain, priority support. If a plan expires your store drops to Free — nothing is deleted.</p>
+        <p className="text-sm leading-6 text-muted">Free: 10 products, “Powered by Digit Socialz” footer. Pro ₦3,000/month: unlimited products, no footer, analytics. Premium ₦7,500/month: everything in Pro, your own domain, priority support. If a plan expires your store drops to Free — nothing is deleted.{!approved ? " Plans open after admin approves your store." : ""}</p>
         <div className="grid gap-2 sm:grid-cols-2">
           {(["pro", "premium"] as const).map((plan) => (
             <div key={plan} className="grid gap-2 rounded-lg border border-line p-3">
               <p className="font-black capitalize">{plan} — {plan === "pro" ? "₦3,000" : "₦7,500"}/month</p>
-              <button className="btn-primary w-full" disabled={busy} onClick={() => act({ plan, method: "wallet" }, "/api/seller/plan")}>Pay from wallet</button>
-              <button className="btn-secondary w-full" disabled={busy} onClick={() => act({ plan, method: "paystack" }, "/api/seller/plan")}>Pay by card/transfer</button>
+              <button className="btn-primary w-full" disabled={busy || !approved} onClick={() => act({ plan, method: "wallet" }, "/api/seller/plan")}>Pay from wallet</button>
+              <button className="btn-secondary w-full" disabled={busy || !approved} onClick={() => act({ plan, method: "paystack" }, "/api/seller/plan")}>Pay by card/transfer</button>
             </div>))}
         </div>
       </section>
