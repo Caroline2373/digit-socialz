@@ -179,7 +179,7 @@ export default function CheckoutPage() {
   if (detailed.length === 0)
     return (
       <div className="mx-auto max-w-md py-20 text-center">
-        <span className="mx-auto grid h-16 w-16 place-items-center rounded-[20px] border border-line bg-surface text-accent">
+        <span className="mx-auto grid h-16 w-16 place-items-center rounded-full border border-accent/25 bg-accent/10 text-accent">
           <BagIcon className="h-7 w-7" />
         </span>
         <h1 className="mt-5 font-display text-2xl font-bold tracking-tight text-cream">
@@ -188,7 +188,7 @@ export default function CheckoutPage() {
         <p className="mt-2 text-sm text-muted">
           Your bag is empty. Pick a product and plan to get started.
         </p>
-        <Link href="/shop" className="btn-primary mt-6 rounded-[14px] px-6 py-3 shadow-none bg-accent hover:bg-accent-strong active:scale-[.98]">
+        <Link href="/shop" className="btn-primary mt-6 rounded-[14px] px-6 py-3 bg-accent hover:bg-accent-strong active:scale-[.98]">
           Browse products
         </Link>
       </div>
@@ -406,7 +406,7 @@ export default function CheckoutPage() {
             busy={busy}
             busyLabel="Processing…"
             disabled={walletInsufficient}
-            className="btn-primary money w-full rounded-[14px] py-3.5 text-[15px] shadow-none bg-accent hover:bg-accent-strong active:scale-[.98] disabled:bg-raised"
+            className="btn-primary money w-full rounded-[14px] py-3.5 text-[15px] bg-accent hover:bg-accent-strong active:scale-[.98] disabled:bg-raised"
           >
             {paymentMethod === "wallet" ? (
               <WalletIcon className="h-4 w-4" />

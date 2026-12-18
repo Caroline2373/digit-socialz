@@ -26,7 +26,7 @@ export default function ErrorPage({
     <div className="mx-auto max-w-md py-24 text-center">
       <span
         aria-hidden
-        className="mx-auto grid h-16 w-16 place-items-center rounded-lg bg-accent text-2xl font-black text-on-accent"
+        className="mx-auto grid h-16 w-16 place-items-center rounded-full border border-accent/25 bg-accent/10 text-2xl font-black text-accent"
       >
         !
       </span>

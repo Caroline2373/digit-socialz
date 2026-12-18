@@ -51,7 +51,7 @@ export default function TrackPage() {
   return (
     <div className="mx-auto max-w-2xl py-10 sm:py-14">
       <div className="text-center">
-        <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl border border-accent/30 bg-accent/10 text-accent">
+        <span className="mx-auto grid h-14 w-14 place-items-center rounded-full border border-accent/25 bg-accent/10 text-accent">
           <PackageIcon className="h-7 w-7" />
         </span>
         <h1 className="mt-5 text-3xl font-extrabold tracking-tight text-cream">

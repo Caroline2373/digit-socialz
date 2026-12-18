@@ -124,7 +124,7 @@ export default function PurchasesClient({
 
       {visible.length === 0 ? (
         <div className="card mt-4 px-6 py-14 text-center">
-          <span className="mx-auto grid h-14 w-14 place-items-center rounded-full border border-accent/30 bg-tile text-accent">
+          <span className="mx-auto grid h-14 w-14 place-items-center rounded-full border border-accent/25 bg-accent/10 text-accent">
             <ReceiptIcon className="h-6 w-6" />
           </span>
           <p className="mt-4 font-display text-lg font-extrabold tracking-tight text-cream">
@@ -140,7 +140,7 @@ export default function PurchasesClient({
           {orders.length === 0 ? (
             <Link
               href="/shop"
-              className="btn-primary mt-6 min-h-[52px] rounded-full px-7 py-3.5"
+              className="btn-primary mt-6 min-h-[52px] px-7 py-3.5"
             >
               Browse the shop <ArrowRightIcon className="h-4 w-4" />
             </Link>
@@ -151,7 +151,7 @@ export default function PurchasesClient({
                 setTab("all");
                 setShown(PAGE_SIZE);
               }}
-              className="btn-ghost mt-6 min-h-[52px] rounded-full px-7 py-3.5"
+              className="btn-ghost mt-6 min-h-[52px] px-7 py-3.5"
             >
               View all purchases
             </button>

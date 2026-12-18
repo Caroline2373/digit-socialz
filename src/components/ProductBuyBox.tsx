@@ -119,7 +119,7 @@ export default function ProductBuyBox({
       <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
         <button
           disabled={!available}
-          className="btn-primary rounded-[14px] py-3.5 text-[15px] shadow-none bg-accent hover:bg-accent-strong active:scale-[.98] disabled:bg-raised"
+          className="btn-primary rounded-[14px] py-3.5 text-[15px] bg-accent hover:bg-accent-strong active:scale-[.98] disabled:bg-raised"
           onClick={() => {
             add(variant.id);
             router.push("/checkout");

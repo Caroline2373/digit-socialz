@@ -380,7 +380,7 @@ export default function ShopClient({
 
       {products.length === 0 ? (
         <div className="mt-4 rounded-[20px] border border-line bg-surface px-6 py-14 text-center">
-          <span className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-line bg-tile text-accent">
+          <span className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-accent/25 bg-accent/10 text-accent">
             <PackageIcon className="h-5 w-5" />
           </span>
           <p className="mt-4 font-display font-bold text-cream">
@@ -403,7 +403,7 @@ export default function ShopClient({
         </div>
       ) : results.length === 0 ? (
         <div className="mt-4 rounded-[20px] border border-line bg-surface px-6 py-14 text-center">
-          <span className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-line bg-tile text-accent">
+          <span className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-accent/25 bg-accent/10 text-accent">
             {savedOnly && savedCount === 0 ? (
               <HeartIcon className="h-5 w-5" />
             ) : (

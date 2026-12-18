@@ -322,7 +322,7 @@ export default function WalletClient({
   if (loadError && !wallet) {
     return (
       <div className="card p-6 text-center sm:p-8">
-        <span className="mx-auto grid h-12 w-12 place-items-center rounded-lg border border-accent/30 bg-accent/10 text-accent">
+        <span className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-accent/25 bg-accent/10 text-accent">
           <WalletIcon className="h-6 w-6" />
         </span>
         <h1 className="mt-4 text-xl font-extrabold tracking-tight text-cream">
@@ -437,7 +437,7 @@ export default function WalletClient({
 
       {setupPending ? (
         <section className="card mt-6 p-6 text-center sm:p-8">
-          <span className="mx-auto grid h-14 w-14 place-items-center rounded-lg border border-accent/30 bg-accent/10 text-accent">
+          <span className="mx-auto grid h-14 w-14 place-items-center rounded-full border border-accent/25 bg-accent/10 text-accent">
             <WalletIcon className="h-7 w-7" />
           </span>
           <h2 className="mt-4 text-xl font-extrabold tracking-tight text-cream">
@@ -543,7 +543,7 @@ export default function WalletClient({
                   setDepositError("");
                   setTopUpOpen(true);
                 }}
-                className="btn-primary min-h-[52px] min-w-0 flex-1 basis-40 rounded-full px-6 py-3.5 text-[15px] text-on-accent sm:flex-none sm:min-w-48"
+                className="btn-primary min-h-[52px] min-w-0 flex-1 basis-40 px-6 py-3.5 text-[15px] text-on-accent sm:flex-none sm:min-w-48"
               >
                 <PlusIcon className="h-5 w-5" /> Add money
               </button>
@@ -578,7 +578,7 @@ export default function WalletClient({
         </h2>
         {transactions.length === 0 ? (
           <div className="card mt-4 px-6 py-12 text-center">
-            <span className="mx-auto grid h-12 w-12 place-items-center rounded-lg border border-accent/30 bg-accent/10 text-accent">
+            <span className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-accent/25 bg-accent/10 text-accent">
               <WalletIcon className="h-6 w-6" />
             </span>
             <p className="mt-4 font-extrabold text-cream">
@@ -771,7 +771,7 @@ export default function WalletClient({
             busy={busy}
             busyLabel="Processing…"
             disabled={!amountValid}
-            className="btn-primary mt-5 min-h-[52px] w-full rounded-full py-3.5 text-[15px]"
+            className="btn-primary mt-5 min-h-[52px] w-full py-3.5 text-[15px]"
           >
             <LockIcon className="h-4 w-4" />
             {amountValid

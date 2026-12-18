@@ -33,8 +33,13 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
   // form while scrolling. Auth pages render without site chrome (see
   // SiteChrome), so a plain full-height section scrolls naturally.
   return (
-    <div className="relative min-h-[100dvh] w-full min-w-0 max-w-full text-cream">
-      <div className="relative mx-auto flex min-h-[100dvh] w-full min-w-0 max-w-xl flex-col px-5 py-6 sm:px-8">
+    <div className="relative min-h-[100dvh] w-full min-w-0 max-w-full overflow-hidden text-cream">
+      {/* Sleek auth accent: one subtle orange radial glow + faint
+          concentric rings, top-right only. Static, no blur. */}
+      <div aria-hidden="true" className="pointer-events-none absolute -right-44 -top-44 h-[26rem] w-[26rem] rounded-full" style={{ backgroundImage: "radial-gradient(circle, rgb(var(--c-accent) / .20) 0%, rgb(var(--c-accent) / .06) 42%, transparent 68%)" }} />
+      <div aria-hidden="true" className="pointer-events-none absolute -right-32 -top-32 h-80 w-80 rounded-full border border-cream/5" />
+      <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-full border border-cream/5" />
+      <div className="relative mx-auto flex min-h-[100dvh] w-full min-w-0 max-w-xl flex-col px-4 py-6 sm:px-8">
         <div className="flex items-center justify-between">
           <Link
             href="/"
@@ -51,9 +56,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           </Link>
         </div>
         <div className="flex min-w-0 flex-1 flex-col justify-center py-6">
-          <div className="hero-card min-w-0 rounded-[24px] p-5 shadow-pop sm:p-7">
-            {children}
-          </div>
+          <div className="min-w-0">{children}</div>
         </div>
         <p className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 pb-2 text-[11px] font-semibold text-muted">
           <span className="inline-flex items-center gap-1.5">
@@ -97,7 +100,7 @@ export function AuthStepIndicator({
         {label ? <span className="text-cream"> · {label}</span> : null}
       </p>
       <div
-        className="mx-auto mt-2.5 flex w-40 gap-1.5"
+        className="mt-2.5 flex w-full gap-1.5"
         role="progressbar"
         aria-valuemin={1}
         aria-valuemax={total}
@@ -108,7 +111,7 @@ export function AuthStepIndicator({
           <span
             key={i}
             aria-hidden="true"
-            className={`h-1 flex-1 rounded-full transition-colors duration-200 ${
+            className={`h-[3px] flex-1 rounded-full transition-colors duration-200 ${
               i < step ? "bg-accent" : "bg-line"
             }`}
           />
@@ -122,7 +125,7 @@ type Field = "name" | "email" | "phone" | "password" | "turnstile";
 type FieldErrors = Partial<Record<Field, string>>;
 
 const inputCls = (hasError: boolean) =>
-  `h-[52px] w-full rounded-lg border bg-tile px-4 text-base text-cream placeholder-faint outline-none transition-colors duration-150 focus:border-accent focus:shadow-ring ${
+  `h-[52px] w-full rounded-lg border bg-base px-4 text-base text-cream placeholder-faint outline-none transition-colors duration-150 focus:border-accent focus:shadow-ring ${
     hasError ? "border-error/60 focus:border-error" : "border-line-strong"
   }`;
 const labelCls = "mb-2 block text-[13px] font-bold text-cream";
@@ -252,7 +255,7 @@ function TurnstileWidget({
         containerRef.current.innerHTML = "";
         widgetId = window.turnstile.render(containerRef.current, {
           sitekey: siteKey,
-          theme: "dark",
+          theme: document.documentElement.dataset.theme === "light" ? "light" : "dark",
           action: "signup",
           // Flexible fills the card width (min 300px — the card's
           // mobile full-bleed layout guarantees ≥300px of content
@@ -310,7 +313,7 @@ function TurnstileWidget({
         Security check
       </p>
       {/* Reserve the widget height up front so the form does not jump. */}
-      <div className="relative flex min-h-[65px] w-full min-w-0 max-w-full items-center justify-center overflow-x-auto rounded-lg border border-line bg-tile px-2 py-2">
+      <div className="relative flex min-h-[65px] w-full min-w-0 max-w-full items-center justify-center overflow-x-auto rounded-lg border border-line bg-base px-2 py-2">
         <div
           ref={containerRef}
           className="w-full"
@@ -623,11 +626,11 @@ export default function AuthForm({
  (-mx-5 cancels the shell padding) so the content column
  stays ≥320px at a 360px viewport — wide enough for the
  Turnstile widget's 300px minimum without clipping. */}
-      <div className="-mx-5 border-y border-line bg-surface px-5 py-7 shadow-card sm:mx-0 sm:rounded-2xl sm:border sm:p-8">
+      <div className="-mx-4 border-y border-line bg-surface px-4 py-7 shadow-pop sm:mx-0 sm:rounded-[20px] sm:border sm:p-8">
         <p className="text-[11px] font-extrabold uppercase tracking-[.22em] text-accent">
           {isSignup ? "Create account" : "Log in"}
         </p>
-        <h1 className="mt-2.5 font-display text-[28px] font-extrabold leading-[1.12] tracking-tight text-cream sm:text-[34px]">
+        <h1 className="mt-2.5 font-display text-[26px] font-extrabold leading-[1.12] tracking-tight text-cream sm:text-[30px]">
           {isSignup ? (
             <>
               Create your <span className="text-accent">account.</span>
@@ -644,29 +647,25 @@ export default function AuthForm({
             : "Pick up where you left off: browse the shop, check out securely and re-open your delivered logins."}
         </p>
 
-        <AuthStepIndicator
-          step={isSignup ? step : 1}
-          total={isSignup ? 2 : 1}
-          label={
-            isSignup
-              ? step === 1
-                ? "Your details"
-                : "Password & security"
-              : "Log in"
-          }
-        />
+        {isSignup && (
+          <AuthStepIndicator
+            step={step}
+            total={2}
+            label={step === 1 ? "Your details" : "Password & security"}
+          />
+        )}
 
         {notice && (
           <p
             role="status"
-            className="mt-5 flex items-start gap-2 rounded-2xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm font-semibold text-cream"
+            className="mt-5 flex items-start gap-2 rounded-[14px] border border-accent/30 bg-accent/10 px-4 py-3 text-sm font-semibold text-cream"
           >
             <LockIcon className="mt-0.5 h-4 w-4 shrink-0 text-accent" />{" "}
             {notice}
           </p>
         )}
         {demo && (
-          <p className="mt-5 rounded-2xl border border-line bg-tile px-4 py-3 text-sm text-muted">
+          <p className="mt-5 rounded-[14px] border border-line bg-raised px-4 py-3 text-sm text-muted">
             Demo mode: accounts are stored in memory only and reset when the
             server restarts.
           </p>
@@ -674,7 +673,7 @@ export default function AuthForm({
         {verificationUnavailable && (
           <p
             role="alert"
-            className="mt-5 rounded-2xl border border-error/30 bg-error/10 px-4 py-3 text-sm font-semibold leading-relaxed text-error"
+            className="mt-5 rounded-[14px] border border-error/30 bg-error/10 px-4 py-3 text-sm font-semibold leading-relaxed text-error"
           >
             Account sign-up is temporarily unavailable. Please try again later
             or message support on WhatsApp.
@@ -767,7 +766,7 @@ export default function AuthForm({
                 Phone / WhatsApp number
               </label>
               <div
-                className={`flex overflow-hidden rounded-lg border bg-tile transition-colors duration-150 focus-within:shadow-ring ${
+                className={`flex overflow-hidden rounded-lg border bg-base transition-colors duration-150 focus-within:shadow-ring ${
                   fieldErrors.phone
                     ? "border-error/60 focus-within:border-error"
                     : "border-line-strong focus-within:border-accent"
@@ -930,7 +929,7 @@ export default function AuthForm({
             <div ref={summaryRef}>
               <p
                 role="alert"
-                className="rounded-2xl border border-error/30 bg-error/10 px-4 py-3 text-sm font-semibold leading-relaxed text-error"
+                className="rounded-[14px] border border-error/30 bg-error/10 px-4 py-3 text-sm font-semibold leading-relaxed text-error"
               >
                 {summary}
                 {isSignup && formError?.status === 409 && (

@@ -2,11 +2,11 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Digit Socialz design system — lively warm gradient + grain.
+/* Digit Socialz design system — pure-black wave backdrop, restrained glow.
    One unified background system (body gradient + fine grain tile)
    so header, auth and page body always match — no flat black
    bands. Cards carry a soft top-light gradient + warm shadow;
-   primary buttons glow orange. Chrome-Android safety rails:
+   only primary CTA buttons glow, softly. Chrome-Android safety rails:
    gradients/grain are STATIC background layers (never animated,
    no backdrop blur/filter, no mix-blend, no view-transition
    snapshots, no fixed-attachment backgrounds), motion is short
@@ -15,27 +15,27 @@
    Pre-paint script in layout sets data-theme from storage/system. */
 :root, :root[data-theme="dark"] {
   color-scheme: dark;
-  --c-base: 11 9 8; --c-surface: 22 18 17; --c-raised: 30 25 23;
-  --c-line: 42 35 32; --c-line-strong: 61 51 46;
+  --c-base: 5 5 5; --c-surface: 18 18 18; --c-raised: 26 26 26;
+  --c-line: 38 38 38; --c-line-strong: 58 58 58;
   --c-text: 247 242 238; --c-muted: 184 171 163; --c-faint: 157 142 133;
   --c-accent: 249 115 22; --c-accent-strong: 234 88 12; --c-on-accent: 26 14 4;
   --c-success: 52 211 153; --c-on-success: 6 37 27; --c-error: 248 113 113; --c-on-error: 42 10 10; --c-pending: 245 181 68;
-  --c-tile: 38 31 28; --c-inverse: 38 31 28; --c-on-inverse: 247 242 238; --c-overlay: 0 0 0;
-  --bg: #0b0908; --surface: #161211; --raised: #1e1917; --line: #2a2320; --line-strong: #3d332e;
+  --c-tile: 32 32 32; --c-inverse: 32 32 32; --c-on-inverse: 247 242 238; --c-overlay: 0 0 0;
+  --bg: #050505; --surface: #121212; --raised: #1a1a1a; --line: #262626; --line-strong: #3a3a3a;
   --text: #f7f2ee; --muted: #b8aba3; --faint: #9d8e85; --accent: #f97316; --accent-strong: #ea580c;
   --on-accent: #1a0e04; --success: #34d399; --error: #f87171; --pending: #f5b544;
-  --hero-wash: linear-gradient(180deg, rgba(249,115,22,.16), rgba(249,115,22,0) 55%);
-  --wave-image: url('/wave-lines-dark-v1.svg');
-  --page-top: #1a0f08; --page-mid: #120c09; --page-bottom: #0b0908;
-  --card-grad: linear-gradient(165deg, #201713 0%, #161211 55%, #130f0d 100%);
-  --raised-grad: linear-gradient(165deg, #2a201b 0%, #1e1917 60%, #1a1412 100%);
-  --chrome-grad: linear-gradient(180deg, #1d130d 0%, #140f0c 100%);
+  --hero-wash: linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,0) 55%);
+  --wave-image: url('/wave-lines-dark-v2.svg');
+  --page-top: #050505; --page-mid: #050505; --page-bottom: #050505;
+  --card-grad: linear-gradient(165deg, #171717 0%, #121212 55%, #0e0e0e 100%);
+  --raised-grad: linear-gradient(165deg, #202020 0%, #1a1a1a 60%, #161616 100%);
+  --chrome-grad: linear-gradient(180deg, #0c0c0c 0%, #070707 100%);
   --accent-grad: linear-gradient(135deg, #fb923c 0%, #f97316 55%, #ea580c 100%);
-  --shadow-card: 0 2px 10px rgba(0,0,0,.42), 0 1px 0 rgba(249,115,22,.06) inset;
-  --shadow-lift: 0 6px 20px rgba(0,0,0,.45), 0 0 0 1px rgba(249,115,22,.08);
+  --shadow-card: 0 2px 10px rgba(0,0,0,.42), 0 1px 0 rgba(255,255,255,.04) inset;
+  --shadow-lift: 0 6px 20px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.05);
   --shadow-pop: 0 10px 32px rgba(0,0,0,.5);
-  --shadow-glow: 0 8px 26px rgba(249,115,22,.38), 0 2px 8px rgba(249,115,22,.28), inset 0 1px 0 rgba(255,255,255,.35);
-  --shadow-glow-hover: 0 12px 34px rgba(249,115,22,.5), 0 3px 10px rgba(249,115,22,.32), inset 0 1px 0 rgba(255,255,255,.4);
+  --shadow-glow: 0 6px 18px rgba(249,115,22,.24), 0 2px 6px rgba(249,115,22,.16), inset 0 1px 0 rgba(255,255,255,.30);
+  --shadow-glow-hover: 0 8px 24px rgba(249,115,22,.32), 0 3px 8px rgba(249,115,22,.20), inset 0 1px 0 rgba(255,255,255,.35);
 }
 :root[data-theme="light"] {
   color-scheme: light;
@@ -48,9 +48,9 @@
   --bg: #faf6f0; --surface: #ffffff; --raised: #f3ede6; --line: #e7ddd3; --line-strong: #d3c4b7;
   --text: #1c1410; --muted: #65564c; --faint: #6f5d50; --accent: #c2410c; --accent-strong: #9a3412;
   --on-accent: #ffffff; --success: #047857; --error: #b91c1c; --pending: #b45309;
-  --hero-wash: linear-gradient(180deg, rgba(249,115,22,.14), rgba(249,115,22,0) 55%);
-  --wave-image: url('/wave-lines-light-v1.svg');
-  --page-top: #fdeeda; --page-mid: #faf3e9; --page-bottom: #f7efe4;
+  --hero-wash: linear-gradient(180deg, rgba(194,65,12,.06), rgba(194,65,12,0) 55%);
+  --wave-image: url('/wave-lines-light-v2.svg');
+  --page-top: #faf7f2; --page-mid: #faf7f2; --page-bottom: #faf7f2;
   --card-grad: linear-gradient(165deg, #ffffff 0%, #fffaf3 60%, #fdf3e7 100%);
   --raised-grad: linear-gradient(165deg, #f8f0e4 0%, #f3ede6 60%, #efe4d6 100%);
   --chrome-grad: linear-gradient(180deg, #fff8ee 0%, #fdf1e0 100%);
@@ -58,8 +58,8 @@
   --shadow-card: 0 2px 10px rgba(120,70,20,.10), 0 1px 0 rgba(255,255,255,.7) inset;
   --shadow-lift: 0 8px 22px rgba(120,70,20,.14);
   --shadow-pop: 0 12px 32px rgba(120,70,20,.18);
-  --shadow-glow: 0 8px 24px rgba(194,65,12,.34), 0 2px 8px rgba(194,65,12,.22), inset 0 1px 0 rgba(255,255,255,.35);
-  --shadow-glow-hover: 0 12px 32px rgba(194,65,12,.44), 0 3px 10px rgba(194,65,12,.26), inset 0 1px 0 rgba(255,255,255,.4);
+  --shadow-glow: 0 6px 18px rgba(194,65,12,.22), 0 2px 6px rgba(194,65,12,.14), inset 0 1px 0 rgba(255,255,255,.30);
+  --shadow-glow-hover: 0 8px 24px rgba(194,65,12,.30), 0 3px 8px rgba(194,65,12,.18), inset 0 1px 0 rgba(255,255,255,.35);
 }
 /* 500ms colour crossfade on theme switch (class added briefly by
    toggle) — deliberately obvious, per owner feedback that 300ms was
@@ -128,13 +128,6 @@ body {
      so blacks/creams always match. Static only — no animation,
      no fixed attachment (scroll jank/ghosting on Chrome Android). */
   background-color: var(--bg);
-  background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.30'/%3E%3C/svg%3E"),
-    radial-gradient(120% 520px at 50% -120px, rgb(var(--c-accent) / .20), rgb(var(--c-accent) / 0) 62%),
-    linear-gradient(180deg, var(--page-top) 0%, var(--page-mid) 340px, var(--page-bottom) 760px);
-  background-size: 140px 140px, 100% 560px, 100% 900px;
-  background-repeat: repeat, no-repeat, no-repeat;
-  background-position: 0 0, top center, top center;
   color: var(--text);
   font-family: var(--font-body), Inter, ui-sans-system, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
   -webkit-tap-highlight-color: transparent;
@@ -168,8 +161,8 @@ body::before {
   .btn-primary:disabled, .btn-accent:disabled { background-image: none; background-color: var(--raised); }
   .btn-secondary { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-line px-5 py-3 text-sm font-semibold text-cream shadow-card transition duration-150 hover:border-accent/60 active:scale-[.98] disabled:cursor-not-allowed disabled:text-faint; background-image: var(--raised-grad); }
   .btn-ghost { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-line bg-transparent px-5 py-3 text-sm font-semibold text-cream transition duration-150 hover:border-accent/60 hover:bg-raised active:scale-[.98] disabled:cursor-not-allowed disabled:text-faint; }
-  .btn-white { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-line bg-surface px-5 py-3 text-sm font-bold text-cream shadow-card transition duration-150 active:scale-[.98] disabled:cursor-not-allowed disabled:bg-raised disabled:text-faint; }
-  .btn-inverse { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-inverse px-5 py-3 text-sm font-bold text-on-inverse shadow-card transition duration-150 active:scale-[.98]; }
+  .btn-white { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-5 py-3 text-sm font-bold text-cream shadow-card transition duration-150 active:scale-[.98] disabled:cursor-not-allowed disabled:bg-raised disabled:text-faint; }
+  .btn-inverse { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-inverse px-5 py-3 text-sm font-bold text-on-inverse shadow-card transition duration-150 active:scale-[.98]; }
 
   /* Surfaces: card = surface + 1px border + 20px radius. */
   .card { @apply rounded-xl border border-line shadow-card; background-image: var(--card-grad); }
@@ -181,13 +174,13 @@ body::before {
   .chrome-surface { background-image: var(--chrome-grad); }
   /* Glowing icon tile: shapes never sit dead — warm gradient,
      accent ring and a soft orange halo. */
-  .icon-tile { @apply grid shrink-0 place-items-center rounded-full border border-accent/40 text-accent; background-image: linear-gradient(150deg, rgb(var(--c-accent) / .22), rgb(var(--c-accent) / .06)); box-shadow: 0 4px 14px rgb(var(--c-accent) / .22), inset 0 1px 0 rgb(255 255 255 / .18); }
+  .icon-tile { @apply grid shrink-0 place-items-center rounded-full border border-accent/25 text-accent; background-image: linear-gradient(150deg, rgb(var(--c-accent) / .14), rgb(var(--c-accent) / .04)); }
   .glow-accent { box-shadow: var(--shadow-glow); }
   /* Product shelf card: gradient surface + warm lift on hover
      (hover-capable devices only; transform/shadow, no blur). */
   .product-card { background-image: var(--card-grad); box-shadow: var(--shadow-card); transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease; }
-  @media (hover: hover) { .product-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lift), 0 10px 28px rgb(var(--c-accent) / .16); } }
-  .product-tile { background-image: linear-gradient(155deg, rgb(var(--c-accent) / .16), rgb(var(--c-tile) / 1) 58%, rgb(var(--c-surface) / 1)); }
+  @media (hover: hover) { .product-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lift); } }
+  .product-tile { background-image: linear-gradient(155deg, rgb(var(--c-accent) / .08), rgb(var(--c-tile) / 1) 58%, rgb(var(--c-surface) / 1)); }
   /* Hero / account banner: restrained raised panel, accent only in
      the eyebrow text. No gradient wash, no glow. */
   .hero-card { @apply rounded-xl border border-line shadow-card; background-image: var(--hero-wash), var(--raised-grad); }
@@ -202,7 +195,7 @@ body::before {
 
   /* Chips / badges / pills: full radius, accent stays small. */
   .chip { @apply inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full border border-line bg-surface px-4 py-2 text-[13px] font-semibold text-muted transition duration-150 hover:border-accent/60 hover:text-cream active:scale-[.98]; }
-  .chip-active { @apply border-accent font-bold text-on-accent hover:text-on-accent; background-image: var(--accent-grad); box-shadow: var(--shadow-glow); }
+  .chip-active { @apply border-accent font-bold text-on-accent hover:text-on-accent; background-image: var(--accent-grad); }
   .badge { @apply inline-flex items-center gap-1 rounded-full border border-line bg-raised px-2.5 py-1 text-[11px] font-bold text-muted; }
   .badge-accent { @apply border-accent/40 bg-accent/10 text-accent; }
   .badge-pending { @apply border-pending/40 bg-pending/10 text-pending; }
@@ -249,9 +242,8 @@ body::before {
   /* Avatar: quiet raised disc, thin orange ring, cream initial. */
   .avatar-orb {
     border-radius: 999px; color: var(--accent); font-weight: 800; line-height: 1;
-    background-image: linear-gradient(150deg, rgb(var(--c-accent) / .28), rgb(var(--c-accent) / .08));
-    border: 1px solid rgb(var(--c-accent) / .65);
-    box-shadow: 0 4px 14px rgb(var(--c-accent) / .30), inset 0 1px 0 rgb(255 255 255 / .22);
+    background-image: linear-gradient(150deg, rgb(var(--c-accent) / .18), rgb(var(--c-accent) / .05));
+    border: 1px solid rgb(var(--c-accent) / .45);
     overflow: hidden;
   }
   .avatar-orb img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -367,8 +359,6 @@ html[data-low-end] .animate-spin { animation: spin .7s linear infinite !importan
    .btn-primary, so no action button sits flat. Badges/spans keep
    the gradient without the shadow. */
 .bg-accent { background-image: var(--accent-grad); }
-:where(a, button).bg-accent { box-shadow: var(--shadow-glow); }
-:where(a, button).bg-accent:hover { box-shadow: var(--shadow-glow-hover); }
 
 /* Every inline surface/raised/tile panel gets the same gradient
    treatment as .card, so no section sits flat while others glow.
@@ -376,4 +366,4 @@ html[data-low-end] .animate-spin { animation: spin .7s linear infinite !importan
    these utilities only apply where bg-surface etc. is written. */
 .bg-surface { background-image: var(--card-grad); }
 .bg-raised { background-image: var(--raised-grad); }
-.bg-tile { background-image: linear-gradient(155deg, rgb(var(--c-accent) / .14), rgb(var(--c-tile) / 1) 60%); }
+.bg-tile { background-image: linear-gradient(155deg, rgb(var(--c-accent) / .06), rgb(var(--c-tile) / 1) 60%); }

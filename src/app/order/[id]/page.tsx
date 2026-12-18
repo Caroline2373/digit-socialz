@@ -65,7 +65,7 @@ export default async function OrderPage({
   if (!order || !authorized)
     return (
       <div className="mx-auto max-w-md py-20 text-center">
-        <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl border border-accent/30 bg-accent/10 text-accent">
+        <span className="mx-auto grid h-16 w-16 place-items-center rounded-full border border-accent/25 bg-accent/10 text-accent">
           <PackageIcon className="h-7 w-7" />
         </span>
         <h1 className="mt-5 text-2xl font-extrabold tracking-tight text-cream">

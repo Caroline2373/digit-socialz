@@ -29,7 +29,7 @@ const THEME_CSS = `
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --ge-bg: #0b0908;
+    --ge-bg: #050505;
     --ge-surface: #161211;
     --ge-line: #2a2320;
     --ge-text: #f7f2ee;

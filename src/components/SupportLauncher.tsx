@@ -63,7 +63,7 @@ export default function SupportLauncher() {
         onClick={() => setOpen(true)}
         aria-label={unread > 0 ? `Open support menu, ${unread} unread replies` : "Open support menu"}
         aria-haspopup="dialog"
-        className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-40 flex h-[52px] min-w-[52px] items-center justify-center gap-2 rounded-full bg-accent px-3.5 text-on-accent shadow-card transition duration-150 hover:bg-accent-strong active:scale-95 md:bottom-6 md:right-6"
+        className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-40 flex h-[52px] min-w-[52px] items-center justify-center gap-2 rounded-full bg-accent px-3.5 text-on-accent shadow-pop transition duration-150 hover:bg-accent-strong active:scale-95 md:bottom-6 md:right-6"
       >
         <span className="relative shrink-0">
           <HeadsetIcon className="h-6 w-6" />

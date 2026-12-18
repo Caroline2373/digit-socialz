@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { AuthShell, AuthStepIndicator } from "@/components/AuthForm";
+import { AuthShell } from "@/components/AuthForm";
 import AsyncButton from "@/components/AsyncButton";
 import { useToast } from "@/components/Toast";
 import { ArrowRightIcon, MailIcon } from "@/components/icons";
@@ -47,22 +47,21 @@ function ForgotPasswordInner() {
 
   return (
     <AuthShell>
-      <div className="-mx-5 border-y border-line bg-surface px-5 py-7 sm:mx-0 sm:rounded-2xl sm:border sm:p-8">
+      <div className="-mx-4 border-y border-line bg-surface px-4 py-7 shadow-pop sm:mx-0 sm:rounded-[20px] sm:border sm:p-8">
         <p className="text-[11px] font-black uppercase tracking-[.22em] text-accent">
           Forgot password
         </p>
-        <h1 className="mt-2.5 text-[28px] font-extrabold leading-[1.12] tracking-tight text-cream sm:text-[32px]">
+        <h1 className="mt-2.5 text-[26px] font-extrabold leading-[1.12] tracking-tight text-cream sm:text-[30px]">
           Reset your <span className="text-accent">password.</span>
         </h1>
         <p className="mt-3 text-[15px] leading-relaxed text-muted">
           Enter your account email and we will send you a secure link to set a
           new password.
         </p>
-        <AuthStepIndicator step={1} total={1} label="Forgot password" />
 
         {sent ? (
-          <div className="mt-8 rounded-2xl border border-line bg-surface p-6 text-center">
-            <span className="mx-auto grid h-14 w-14 place-items-center rounded-lg border border-success/30 bg-success/10 text-success">
+          <div className="mt-8 rounded-[14px] border border-line bg-raised p-6 text-center">
+            <span className="mx-auto grid h-14 w-14 place-items-center rounded-full border border-success/30 bg-success/10 text-success">
               <MailIcon className="h-6 w-6" />
             </span>
             <p className="mt-4 text-lg font-extrabold text-cream">
@@ -118,7 +117,7 @@ function ForgotPasswordInner() {
             {error && (
               <p
                 role="alert"
-                className="rounded-2xl border border-error/30 bg-error/10 px-4 py-3 text-sm font-semibold text-error"
+                className="rounded-[14px] border border-error/30 bg-error/10 px-4 py-3 text-sm font-semibold text-error"
               >
                 {error}
               </p>
@@ -127,7 +126,7 @@ function ForgotPasswordInner() {
               type="submit"
               busy={busy}
               busyLabel="Sending…"
-              className="btn-primary w-full py-4 text-base"
+              className="btn-primary w-full rounded-full py-4 text-base"
             >
               Send reset link
               <ArrowRightIcon className="h-4 w-4" />

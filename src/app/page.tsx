@@ -101,14 +101,13 @@ const CATEGORY_ICONS: Record<string, typeof SparklesIcon> = {
   Streaming: EyeIcon,
 };
 
-const orangeBtn =
-  "inline-flex min-h-12 max-w-full items-center justify-center gap-2 rounded-full bg-accent px-6 text-center text-[15px] font-bold text-on-accent transition-colors duration-150 hover:bg-accent-strong active:scale-[.98]";
+const orangeBtn = "btn-primary max-w-full px-6 text-center text-[15px]";
 const inverseBtn =
   "btn-inverse max-w-full px-6 text-center text-[15px] transition-opacity duration-150 hover:opacity-90";
 const ghostBtn =
-  "inline-flex min-h-12 max-w-full items-center justify-center gap-2 rounded-full border border-line bg-raised px-6 text-center text-[15px] font-bold text-cream transition-colors duration-150 hover:border-accent/60 active:scale-[.98]";
+  "inline-flex min-h-12 max-w-full items-center justify-center gap-2 rounded-lg border border-line bg-raised px-6 text-center text-[15px] font-bold text-cream transition-colors duration-150 hover:border-accent/60 active:scale-[.98]";
 const ghostInverseBtn =
-  "inline-flex min-h-12 max-w-full items-center justify-center gap-2 rounded-full border border-on-inverse/30 px-6 text-center text-[15px] font-bold text-on-inverse transition-colors duration-150 hover:border-accent/70 active:scale-[.98]";
+  "inline-flex min-h-12 max-w-full items-center justify-center gap-2 rounded-lg border border-on-inverse/30 px-6 text-center text-[15px] font-bold text-on-inverse transition-colors duration-150 hover:border-accent/70 active:scale-[.98]";
 
 /** Home skeleton (hero/search + shelves) shown while catalogue,
  *  stock and session load. In-page Suspense rather than a root
@@ -300,7 +299,7 @@ async function HomeContent() {
         <p className="mt-2 text-[15px] leading-relaxed text-muted">
           The questions buyers actually send us, answered plainly.
         </p>
-        <div className="mt-5 divide-y divide-line rounded-[24px] border border-line bg-surface px-5">
+        <div className="mt-5 divide-y divide-line rounded-[20px] border border-line bg-surface px-5">
           {FAQS.map((f) => (
             <details key={f.q} className="group">
               <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-4 py-3.5 text-[15px] font-bold text-cream">
@@ -364,7 +363,7 @@ async function HomeContent() {
         {/* Wallet card — real balance on a themed surface card */}
         <section
           aria-label="Wallet"
-          className="hero-card mt-6 min-w-0 rounded-[24px] p-5 text-cream shadow-pop sm:p-6"
+          className="hero-card mt-6 min-w-0 rounded-[20px] p-5 text-cream shadow-pop sm:p-6"
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <p className="flex min-w-0 items-center gap-2 text-[11px] font-bold uppercase tracking-[.18em] text-muted">
@@ -471,8 +470,8 @@ async function HomeContent() {
         <PromoCarousel locked={false} />
 
         {products.length === 0 && (
-          <div className="mt-10 rounded-[24px] border border-line bg-surface px-6 py-14 text-center">
-            <span className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-line bg-tile text-accent">
+          <div className="mt-10 rounded-[20px] border border-line bg-surface px-6 py-14 text-center">
+            <span className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-accent/25 bg-accent/10 text-accent">
               <PackageIcon className="h-5 w-5" />
             </span>
             <p className="mt-4 font-display font-bold text-cream">
@@ -514,7 +513,7 @@ async function HomeContent() {
           "/shop?sort=price-asc",
         )}
 
-        <section aria-label="Data and airtime" className="mt-12 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
+        <section aria-label="Data and airtime" className="mt-12 rounded-[20px] border border-line bg-surface p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="min-w-0 max-w-xl">
               <p className="section-label">Data &amp; airtime</p>
@@ -528,7 +527,7 @@ async function HomeContent() {
         {/* Trust strip */}
         <section
           aria-label="Why Digit Socialz"
-          className="mt-12 grid gap-0 divide-y divide-line rounded-[24px] border border-line bg-surface px-5 py-2 sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:px-2"
+          className="mt-12 grid gap-0 divide-y divide-line rounded-[20px] border border-line bg-surface px-5 py-2 sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:px-2"
         >
           {[
             {
@@ -567,7 +566,7 @@ async function HomeContent() {
 
         {/* Closing panel */}
         <section className="pt-12 sm:pt-14">
-          <div className="min-w-0 rounded-[24px] border border-line bg-raised px-5 py-8 sm:px-8">
+          <div className="min-w-0 rounded-[20px] border border-line bg-raised px-5 py-8 sm:px-8">
             <div className="flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-center">
               <div className="min-w-0 max-w-xl">
                 <h2 className="font-display text-[clamp(1.375rem,5.5vw,1.625rem)] font-bold leading-snug tracking-tight text-cream">
@@ -608,7 +607,7 @@ async function HomeContent() {
       {jsonLdScript}
 
       {/* HERO — themed surface panel with hero-wash in both themes */}
-      <section className="hero-card mt-4 max-w-full rounded-[28px] px-5 py-8 text-cream shadow-pop sm:mt-6 sm:px-8 sm:py-12">
+      <section className="hero-card mt-4 max-w-full rounded-[20px] px-5 py-8 text-cream shadow-pop sm:mt-6 sm:px-8 sm:py-12">
         <div className="grid min-w-0 gap-10 lg:grid-cols-[1.12fr_.88fr] lg:gap-12">
           <div className="min-w-0">
             <p className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-full border border-accent/40 bg-accent/10 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[.18em] text-accent">
@@ -693,7 +692,7 @@ async function HomeContent() {
           )}
 
           {/* What happens after you pay */}
-          <aside className="min-w-0 self-start rounded-[24px] border border-line bg-raised p-5 sm:p-6 lg:mt-2">
+          <aside className="min-w-0 self-start rounded-[20px] border border-line bg-raised p-5 sm:p-6 lg:mt-2">
             <p className="text-[11px] font-bold uppercase tracking-[.18em] text-accent">
               After you pay
             </p>
@@ -751,7 +750,7 @@ async function HomeContent() {
       </section>
 
       {/* RAISED SECTIONS — themed raised panel, surface cards inside */}
-      <div className="mt-6 max-w-full rounded-[28px] border border-line bg-raised px-4 py-10 text-cream sm:px-6 sm:py-12">
+      <div className="mt-6 max-w-full rounded-[20px] border border-line bg-raised px-4 py-10 text-cream sm:px-6 sm:py-12">
         <div className="min-w-0 sm:px-2">
           {/* Category cards — real catalogue categories + counts */}
           {categories.length > 0 && (
@@ -763,7 +762,7 @@ async function HomeContent() {
                   const Icon = CATEGORY_ICONS[c] ?? PackageIcon;
                   const count = products.filter((p) => p.category === c).length;
                   return (
-                    <Link key={c} href={shopHref(`/shop?category=${encodeURIComponent(c)}`)} className="group min-w-0 rounded-[24px] border border-line bg-surface p-5 transition-colors duration-150 hover:border-accent/60 active:scale-[.99]">
+                    <Link key={c} href={shopHref(`/shop?category=${encodeURIComponent(c)}`)} className="group min-w-0 rounded-[20px] border border-line bg-surface p-5 transition-colors duration-150 hover:border-accent/60 active:scale-[.99]">
                       <span className="icon-tile h-11 w-11"><Icon className="h-5 w-5" /></span>
                       <span className="mt-4 block font-display text-base font-bold text-cream">{c}</span>
                       <span className="mt-1 block text-[15px] leading-relaxed text-muted">{CATEGORY_BLURBS[c] ?? "Accounts and plans, delivered automatically after payment."}</span>
@@ -771,7 +770,7 @@ async function HomeContent() {
                     </Link>
                   );
                 })}
-                <Link href={shopHref("/services")} className="group min-w-0 rounded-[24px] border border-line bg-surface p-5 transition-colors duration-150 hover:border-accent/60 active:scale-[.99]">
+                <Link href={shopHref("/services")} className="group min-w-0 rounded-[20px] border border-line bg-surface p-5 transition-colors duration-150 hover:border-accent/60 active:scale-[.99]">
                   <span className="icon-tile h-11 w-11"><BoltIcon className="h-5 w-5" /></span>
                   <span className="mt-4 block font-display text-base font-bold text-cream">Data &amp; airtime</span>
                   <span className="mt-1 block text-[15px] leading-relaxed text-muted">MTN, Airtel, Glo and 9mobile top-ups from your wallet.</span>
@@ -829,7 +828,7 @@ async function HomeContent() {
               ].map(({ icon: Icon, step, title, body }) => (
                 <div
                   key={title}
-                  className="min-w-0 rounded-[24px] border border-line bg-surface p-5"
+                  className="min-w-0 rounded-[20px] border border-line bg-surface p-5"
                 >
                   <span className="icon-tile h-11 w-11">
                     <Icon className="h-5 w-5" />
@@ -850,7 +849,7 @@ async function HomeContent() {
 
           {/* Inverse contrast card + illustrative orders */}
           <section className="mt-3 grid gap-3 lg:grid-cols-2">
-            <div className="flex min-w-0 flex-col rounded-[24px] border border-line bg-inverse p-6 text-on-inverse sm:p-7">
+            <div className="flex min-w-0 flex-col rounded-[20px] border border-line bg-inverse p-6 text-on-inverse sm:p-7">
               <span className="grid h-11 w-11 place-items-center rounded-full border border-on-inverse/20 text-on-inverse">
                 <WalletIcon className="h-5 w-5" />
               </span>
@@ -878,7 +877,7 @@ async function HomeContent() {
               </div>
             </div>
 
-            <div className="min-w-0 rounded-[24px] border border-line bg-surface p-6 sm:p-7">
+            <div className="min-w-0 rounded-[20px] border border-line bg-surface p-6 sm:p-7">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h3 className="font-display text-[clamp(1.25rem,5vw,1.375rem)] font-bold tracking-tight text-cream">
@@ -942,8 +941,8 @@ async function HomeContent() {
 
           {/* Locked shelf preview — names and logos only */}
           {products.length === 0 ? (
-            <div className="mt-10 rounded-[24px] border border-line bg-surface px-6 py-14 text-center">
-              <span className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-line bg-tile text-accent">
+            <div className="mt-10 rounded-[20px] border border-line bg-surface px-6 py-14 text-center">
+              <span className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-accent/25 bg-accent/10 text-accent">
                 <PackageIcon className="h-5 w-5" />
               </span>
               <p className="mt-4 font-display font-bold text-cream">
@@ -974,7 +973,7 @@ async function HomeContent() {
           )}
 
           {products.length > 0 && (
-            <section className="mt-6 flex min-w-0 flex-col items-start gap-4 rounded-[24px] border border-line bg-surface p-5 sm:flex-row sm:items-center sm:p-6">
+            <section className="mt-6 flex min-w-0 flex-col items-start gap-4 rounded-[20px] border border-line bg-surface p-5 sm:flex-row sm:items-center sm:p-6">
               <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-accent/40 bg-tile text-accent">
                 <LockIcon className="h-5 w-5" />
               </span>
@@ -1003,7 +1002,7 @@ async function HomeContent() {
 
           {/* Public VTU: data & airtime are open to every account */}
           <section className="pt-12 sm:pt-14" aria-label="Data and airtime">
-            <div className="min-w-0 rounded-[24px] border border-line bg-surface p-5 sm:p-8">
+            <div className="min-w-0 rounded-[20px] border border-line bg-surface p-5 sm:p-8">
               <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[.16em] text-accent">
                 <BoltIcon className="h-3.5 w-3.5" /> Data &amp; airtime
               </p>
@@ -1061,7 +1060,7 @@ async function HomeContent() {
               ].map(({ icon: Icon, title, body }) => (
                 <div
                   key={title}
-                  className="flex min-w-0 gap-3.5 rounded-[24px] border border-line bg-surface p-5"
+                  className="flex min-w-0 gap-3.5 rounded-[20px] border border-line bg-surface p-5"
                 >
                   <span className="icon-tile h-11 w-11">
                     <Icon className="h-5 w-5" />
@@ -1082,7 +1081,7 @@ async function HomeContent() {
           {faqSection()}
 
           {/* Closing */}
-          <section className="mt-12 flex min-w-0 flex-col items-start justify-between gap-6 rounded-[24px] border border-line bg-surface p-6 sm:p-8 lg:flex-row lg:items-center">
+          <section className="mt-12 flex min-w-0 flex-col items-start justify-between gap-6 rounded-[20px] border border-line bg-surface p-6 sm:p-8 lg:flex-row lg:items-center">
             <div className="min-w-0 max-w-xl">
               <h2 className="font-display text-[clamp(1.375rem,5.5vw,1.625rem)] font-bold leading-snug tracking-tight text-cream">
                 Still paying dollar prices for tools you use every day?

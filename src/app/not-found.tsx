@@ -4,7 +4,7 @@ import { PackageIcon } from "@/components/icons";
 export default function NotFound() {
   return (
     <div className="mx-auto max-w-md py-24 text-center">
-      <span className="mx-auto grid h-16 w-16 place-items-center rounded-lg bg-accent text-on-accent">
+      <span className="mx-auto grid h-16 w-16 place-items-center rounded-full border border-accent/25 bg-accent/10 text-accent">
         <PackageIcon className="h-7 w-7" />
       </span>
       <p className="eyebrow mt-6">404</p>

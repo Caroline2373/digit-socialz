@@ -45,7 +45,7 @@ export function currentPref(): ThemePref {
 }
 
 let fadeTimer: ReturnType<typeof setTimeout> | null = null;
-const THEME_COLOR: Record<Theme, string> = { dark: "#0b0908", light: "#faf6f0" };
+const THEME_COLOR: Record<Theme, string> = { dark: "#050505", light: "#faf6f0" };
 function paint(pref: ThemePref, theme: Theme) {
   const root = document.documentElement;
   const calm =

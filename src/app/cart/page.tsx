@@ -30,7 +30,7 @@ export default function CartPage() {
   if (detailed.length === 0)
     return (
       <div className="mx-auto max-w-md py-20 text-center">
-        <span className="mx-auto grid h-16 w-16 place-items-center rounded-[20px] border border-line bg-surface text-accent">
+        <span className="mx-auto grid h-16 w-16 place-items-center rounded-full border border-accent/25 bg-accent/10 text-accent">
           <BagIcon className="h-7 w-7" />
         </span>
         <h1 className="mt-5 font-display text-2xl font-bold tracking-tight text-cream">
@@ -40,7 +40,7 @@ export default function CartPage() {
           Browse the catalogue and pick a plan — delivery is instant after
           payment.
         </p>
-        <Link href="/shop" className="btn-primary mt-6 rounded-[14px] px-6 py-3 shadow-none bg-accent hover:bg-accent-strong active:scale-[.98]">
+        <Link href="/shop" className="btn-primary mt-6 rounded-[14px] px-6 py-3 bg-accent hover:bg-accent-strong active:scale-[.98]">
           Browse products <ArrowRightIcon className="h-4 w-4" />
         </Link>
       </div>
@@ -89,7 +89,7 @@ export default function CartPage() {
             <div className="flex items-center gap-1 rounded-[14px] border border-line bg-base p-1">
               <button
                 aria-label={`Decrease quantity of ${found!.product.name}`}
-                className="grid h-11 w-11 place-items-center rounded-[8px] font-bold text-cream hover:bg-raised active:scale-[.98]"
+                className="grid h-11 w-11 place-items-center rounded-sm font-bold text-cream hover:bg-raised active:scale-[.98]"
                 onClick={() => setQty(variantId, qty - 1)}
               >
                 −
@@ -102,7 +102,7 @@ export default function CartPage() {
               </span>
               <button
                 aria-label={`Increase quantity of ${found!.product.name}`}
-                className="grid h-11 w-11 place-items-center rounded-[8px] font-bold text-cream hover:bg-raised active:scale-[.98]"
+                className="grid h-11 w-11 place-items-center rounded-sm font-bold text-cream hover:bg-raised active:scale-[.98]"
                 onClick={() => setQty(variantId, qty + 1)}
               >
                 +
@@ -138,7 +138,7 @@ export default function CartPage() {
         </div>
         <Link
           href="/checkout"
-          className="btn-primary mt-5 w-full rounded-[14px] py-3.5 text-[15px] shadow-none bg-accent hover:bg-accent-strong active:scale-[.98]"
+          className="btn-primary mt-5 w-full rounded-[14px] py-3.5 text-[15px] bg-accent hover:bg-accent-strong active:scale-[.98]"
         >
           Proceed to checkout <ArrowRightIcon className="h-4 w-4" />
         </Link>

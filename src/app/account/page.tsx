@@ -98,7 +98,7 @@ export default async function AccountPage() {
         <div className="flex shrink-0 flex-col items-end gap-2 sm:flex-row sm:items-center">
           <Link
             href="/account/profile"
-            className="btn-primary inline-flex min-h-11 items-center rounded-full px-4 py-2 text-[13px]"
+            className="btn-primary inline-flex min-h-11 items-center px-4 py-2 text-[13px]"
           >
             Edit profile
           </Link>
@@ -184,7 +184,7 @@ export default async function AccountPage() {
         <div className="mt-5 flex min-w-0 flex-wrap gap-2.5">
           <Link
             href="/account/wallet#top-up"
-            className="btn-primary min-h-[52px] min-w-0 flex-1 basis-36 rounded-full px-5 py-3 text-on-accent sm:flex-none sm:min-w-40"
+            className="btn-primary min-h-[52px] min-w-0 flex-1 basis-36 px-5 py-3 text-on-accent sm:flex-none sm:min-w-40"
           >
             <PlusIcon className="h-5 w-5" /> Add money
           </Link>

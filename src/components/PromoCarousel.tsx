@@ -121,7 +121,7 @@ export default function PromoCarousel({ locked }: { locked: boolean }) {
               key={title}
               aria-roledescription="slide"
               aria-label={`${i + 1} of ${SLIDES.length}: ${label}`}
-              className={`flex w-[88%] min-w-0 max-w-full shrink-0 snap-start flex-col rounded-[24px] border p-5 sm:w-[72%] sm:p-6 lg:w-[56%] ${card}`}
+              className={`flex w-[88%] min-w-0 max-w-full shrink-0 snap-start flex-col rounded-[20px] border p-5 sm:w-[72%] sm:p-6 lg:w-[56%] ${card}`}
             >
               <div className="flex items-center gap-3">
                 <span
