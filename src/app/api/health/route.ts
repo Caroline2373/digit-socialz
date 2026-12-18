@@ -225,7 +225,12 @@ export async function GET() {
       // ticket scoping (own + unassigned; admin all + chats +
       // audit), admin unlink/force-logout, Telegram update
       // dedupe, ownership tightening, VTU atomic claim.
-      supportVersion: 11,
+      // 12 = Support Telegram bot restructured like Admin bot v2:
+      // dashboard/needs/mine/unassigned/lookup/settings keyboard,
+      // spaced cards, pagination/search, ticket detail thread,
+      // internal notes, quick replies, masked lookup, resend/
+      // requery with confirm, private-chat guard.
+      supportVersion: 12,
       // 1 = Phase 3+4+5 (support/security simplified, UX/SEO/
       // copy ticket-first + public data/airtime, polish).
       phase345Version: 1,

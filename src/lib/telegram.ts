@@ -114,16 +114,21 @@ export const telegramOutbox: any[] = (g.__telegramOutbox ??= []);
  * (escalate stays button-only so it cannot fire by accident).
  */
 export const TELEGRAM_BOT_COMMANDS = [
-  { command: "start", description: "Link or check your support account" },
+  { command: "start", description: "Support home / link check" },
+  { command: "dashboard", description: "My work: needs reply, tickets, status" },
+  { command: "tickets", description: "My open assigned tickets" },
+  { command: "needs", description: "Tickets needing an agent reply" },
+  { command: "unassigned", description: "Unassigned tickets to claim" },
+  { command: "reply", description: "Pick a ticket and reply" },
+  { command: "lookup", description: "Order / data / airtime lookup (read-only)" },
+  { command: "history", description: "Customer recent orders, data/airtime and wallet" },
+  { command: "claim", description: "Claim a ticket: /claim TKT-XXXXXX" },
+  { command: "close", description: "Close your active ticket (asks to confirm)" },
+  { command: "resolve", description: "Resolve a ticket: /resolve TKT-XXXXXX" },
+  { command: "reopen", description: "Reopen a ticket: /reopen TKT-XXXXXX" },
   { command: "online", description: "Go online and receive new tickets" },
   { command: "offline", description: "Go offline and pause new tickets" },
   { command: "status", description: "Check your availability and Support ID" },
-  { command: "tickets", description: "See your open assigned tickets" },
-  { command: "reply", description: "Pick a ticket and reply" },
-  { command: "claim", description: "Claim a ticket: /claim TKT-XXXXXX" },
-  { command: "resolve", description: "Close a resolved ticket: /resolve TKT-XXXXXX" },
-  { command: "close", description: "Close your active ticket (asks to confirm)" },
-  { command: "history", description: "Customer recent orders, data/airtime and wallet" },
   { command: "desk", description: "Open the support desk" },
   { command: "help", description: "Show how to use this bot" },
 ] as const;
@@ -137,8 +142,10 @@ export const TELEGRAM_BOT_SHORT_DESCRIPTION =
  * Tapping a button sends its label as a message; the webhook
  * maps those labels to /tickets, /online, /offline and /help. */
 export const TELEGRAM_REPLY_KEYBOARD = [
-  [{ text: "My tickets" }, { text: "Help" }],
-  [{ text: "Online" }, { text: "Offline" }],
+  [{ text: "🏠 Dashboard" }, { text: "🎫 My tickets" }],
+  [{ text: "🔔 Needs reply" }, { text: "📥 Unassigned" }],
+  [{ text: "🔎 Lookup" }, { text: "⚙️ Settings" }],
+  [{ text: "🟢 Online" }, { text: "🔴 Offline" }],
 ] as const;
 
 async function callTelegramBotApi(
@@ -366,7 +373,7 @@ export async function sendTelegramMessage(input: {
                 ),
                 resize_keyboard: true,
                 is_persistent: true,
-                input_field_placeholder: "Type your reply…",
+                input_field_placeholder: "Tap a button or type your reply…",
               },
             }
           : {}),
@@ -428,17 +435,18 @@ export async function answerTelegramCallback(
 export function ticketButtons(ticket: SupportTicket, origin: string): TelegramButton[][] {
   return [
     [
-      { text: "Reply", callback_data: `reply:${ticket.ref}` },
-      { text: "History", callback_data: `history:${ticket.ref}` },
+      { text: "🎫 Open ticket", callback_data: `open:${ticket.ref}` },
+      { text: "💬 Reply", callback_data: `reply:${ticket.ref}` },
     ],
     [
-      { text: "Claim", callback_data: `claim:${ticket.ref}` },
-      { text: "Close", callback_data: `close:${ticket.ref}` },
+      { text: "🧾 History", callback_data: `history:${ticket.ref}` },
+      { text: "🙋 Claim", callback_data: `claim:${ticket.ref}` },
     ],
     [
-      { text: "Escalate", callback_data: `escalate:${ticket.ref}` },
-      { text: "Desk", url: `${origin}/ds-support` },
+      { text: "🆘 Escalate", callback_data: `escalate:${ticket.ref}` },
+      { text: "✅ Close", callback_data: `close:${ticket.ref}` },
     ],
+    [{ text: "🌐 Support desk", url: `${origin}/ds-support` }],
   ];
 }
 
@@ -451,15 +459,16 @@ async function sendTicketToAgents(input:{
     `🟠 ${SITE_NAME} Support`,
     input.heading,
     "────────────",
-    `Ticket: ${input.ticket.ref}`,
-    `Customer: ${input.ticket.customerName}`,
+    "",
+    `🎫 Ticket: ${input.ticket.ref}`,
+    `👤 Customer: ${input.ticket.customerName}`,
     `Subject: ${input.ticket.subject}`,
     ...(input.ticket.orderRef?[`Order/service: ${input.ticket.orderRef}`]:[]),
     `Assigned: ${input.ticket.assignedAgentId ?? "Unassigned"} · ${time}`,
     "",
     `“${input.preview.trim().slice(0,600)}”`,
     "",
-    input.note || "Tap Reply and type — or just type here.",
+    input.note || "Tap Open ticket for the full thread, Reply to answer — or just type here.",
   ].join("\n");
   for(const agent of input.targets){
     if(!agent.telegramChatId) continue;
