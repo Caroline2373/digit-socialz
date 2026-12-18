@@ -3,8 +3,9 @@ import { isAdmin } from "@/lib/admin-auth";
 import { logAdminAudit } from "@/lib/admin-audit";
 import {
   smmStatus, listSmmServices, listSmmOrders, adminSyncSmmServices,
-  adminSaveSmmSettings, adminSetSmmServiceActive, smmProviderBalance,
-  refreshSmmOrder, smmPriceKobo, smmCostKobo, SmmError,
+  adminSaveSmmSettings, adminSetSmmServiceActive, adminBulkSetSmmServicesActive,
+  smmProviderBalance, refreshSmmOrder, smmPriceKobo, smmCostKobo, smmProfitKobo,
+  SMM_MIN_PROFIT_KOBO, SMM_MIN_MARGIN_PERCENT, SmmError,
 } from "@/lib/smm";
 export const dynamic = "force-dynamic";
 const H = { "Cache-Control": "private, no-store" };
@@ -20,11 +21,14 @@ export async function GET() {
   return NextResponse.json({
     enabled: st.enabled, envEnabled: st.envEnabled, configured: st.configured,
     ready: st.ready, setupPending: st.setupPending, settings: st.settings,
+    pricingSafe: st.pricingSafe, minProfitKobo: SMM_MIN_PROFIT_KOBO,
+    minMarginPercent: SMM_MIN_MARGIN_PERCENT,
     balance,
     services: services.map((s) => ({
       ...s,
       costPer1000Kobo: smmCostKobo(s.rate, 1000, st.settings.fxNgnPerUnit),
       pricePer1000Kobo: smmPriceKobo(s.rate, 1000, st.settings),
+      profitPer1000Kobo: smmProfitKobo(s.rate, 1000, st.settings),
     })),
     orders,
   }, { headers: H });
@@ -48,6 +52,12 @@ export async function POST(req: Request) {
       await adminSetSmmServiceActive(String(b.id ?? ""), b.active === true);
       await logAdminAudit(req, "smm_service_active", `${b.id} -> ${b.active === true}`);
       return NextResponse.json({ ok: true }, { headers: H });
+    }
+    if (b.kind === "bulk_service_active") {
+      const r = await adminBulkSetSmmServicesActive(b.active === true, b.platform ? String(b.platform) : undefined);
+      await logAdminAudit(req, "smm_bulk_service_active",
+        `${r.platform ?? "all"} -> ${b.active === true} (${r.changed} changed, ${r.on}/${r.total} on)`);
+      return NextResponse.json({ ok: true, ...r }, { headers: H });
     }
     if (b.kind === "refresh") {
       const order = await refreshSmmOrder(String(b.reference ?? ""));

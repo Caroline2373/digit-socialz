@@ -27,7 +27,10 @@ export { InsufficientBalanceError };
  * Partial/cancelled -> refund undelivered share once.
  * Never ask for a social password: public link/username only.
  */
-export const SMM_VERSION = 1;
+export const SMM_VERSION = 2;
+/** Hard profit floor: never sell at/below provider cost. */
+export const SMM_MIN_PROFIT_KOBO = 5000; // ₦50 per order
+export const SMM_MIN_MARGIN_PERCENT = 10; // of provider cost
 export const SMM_PLATFORMS = [
   { id: "instagram", label: "Instagram", hosts: ["instagram.com"] },
   { id: "tiktok", label: "TikTok", hosts: ["tiktok.com"] },
@@ -94,13 +97,31 @@ export function validateSmmLink(platform: string, raw: string): string {
 /** Cost in kobo for qty at rate-per-1000, converted by admin FX. */
 export const smmCostKobo = (rate: number, qty: number, fx: number) =>
   fx > 0 ? Math.ceil((rate / 1000) * qty * fx * 100) : 0;
-/** Selling price: cost + markup% + fixed, rounded up to nearest ₦10. */
+/** Pricing is safe only with a real FX and a real margin. */
+export const smmPricingSafe = (s: SmmSettings) =>
+  s.fxNgnPerUnit > 0 && s.markupPercent >= SMM_MIN_MARGIN_PERCENT;
+export const smmPricingError = (s: SmmSettings) =>
+  s.fxNgnPerUnit <= 0
+    ? "Set FX first — provider balance/rates are in NGN, so set FX = 1. Boost stays off until pricing is safe."
+    : `Markup must be at least ${SMM_MIN_MARGIN_PERCENT}% so we never sell at or below cost.`;
+/**
+ * Selling price: cost + markup% + fixed, rounded UP to nearest ₦10,
+ * with a hard floor of cost + max(₦50, 10% of cost) profit per order.
+ * Sell is therefore always > provider cost, even if markup/fixed
+ * are later lowered. Returns 0 when FX is unset (cannot price).
+ */
 export function smmPriceKobo(rate: number, qty: number, s: SmmSettings): number {
   const cost = smmCostKobo(rate, qty, s.fxNgnPerUnit);
   if (!cost) return 0;
-  const raw = cost * (1 + Math.max(0, s.markupPercent) / 100) + Math.max(0, s.markupFixedKobo);
+  const withMarkup = cost * (1 + Math.max(0, s.markupPercent) / 100) + Math.max(0, s.markupFixedKobo);
+  const profitFloor = cost + Math.max(SMM_MIN_PROFIT_KOBO, Math.ceil((cost * SMM_MIN_MARGIN_PERCENT) / 100));
+  const raw = Math.max(withMarkup, profitFloor);
   return Math.max(1000, Math.ceil(raw / 1000) * 1000);
 }
+export const smmProfitKobo = (rate: number, qty: number, s: SmmSettings) => {
+  const price = smmPriceKobo(rate, qty, s);
+  return price ? price - smmCostKobo(rate, qty, s.fxNgnPerUnit) : 0;
+};
 export const maskSmmLink = (link: string) => {
   try { const u = new URL(link); const path = u.pathname.replace(/\/$/, ""); return `${u.hostname}${path.length > 18 ? path.slice(0, 18) + "…" : path}`; }
   catch { return link.length > 24 ? link.slice(0, 24) + "…" : link; }
@@ -136,8 +157,8 @@ export async function getSmmSettings(): Promise<{ settings: SmmSettings; setupPe
 export async function smmStatus() {
   const { settings, setupPending } = await getSmmSettings().catch(() => ({ settings: { ...DEFAULT_SMM_SETTINGS }, setupPending: true }));
   const ready = !setupPending;
-  const enabled = Boolean(smmEnvEnabled() && settings.enabled && (smmConfigured() || smmMockMode()) && ready && settings.fxNgnPerUnit > 0);
-  return { version: SMM_VERSION, configured: smmConfigured() || smmMockMode(), ready, enabled, envEnabled: smmEnvEnabled(), settings, setupPending };
+  const enabled = Boolean(smmEnvEnabled() && settings.enabled && (smmConfigured() || smmMockMode()) && ready && smmPricingSafe(settings));
+  return { version: SMM_VERSION, configured: smmConfigured() || smmMockMode(), ready, enabled, envEnabled: smmEnvEnabled(), settings, setupPending, pricingSafe: smmPricingSafe(settings) };
 }
 export async function listSmmServices(activeOnly = false): Promise<SmmService[]> {
   if (!isSupabaseConfigured()) return demo.services.filter((s: SmmService) => !activeOnly || s.active);
@@ -267,17 +288,66 @@ export async function adminSaveSmmSettings(patch: Partial<SmmSettings>): Promise
     fxNgnPerUnit: Math.max(0, Number(patch.fxNgnPerUnit ?? settings.fxNgnPerUnit) || 0),
     platforms: { ...settings.platforms, ...(patch.platforms ?? {}) },
   };
+  if (patch.markupPercent != null && next.markupPercent < SMM_MIN_MARGIN_PERCENT)
+    throw new SmmError(`Markup must be at least ${SMM_MIN_MARGIN_PERCENT}% — we do not sell at or below provider cost.`);
+  if (next.enabled && !smmPricingSafe(next)) throw new SmmError(smmPricingError(next));
   if (!isSupabaseConfigured()) { demo.settings = next; return next; }
   await sbUpsert("smm_settings", [{ key: "main", value: next, updated_at: new Date().toISOString() }], "key");
   return next;
 }
+async function assertSmmPricingSafeToEnable(): Promise<void> {
+  const { settings } = await getSmmSettings();
+  if (!smmPricingSafe(settings)) throw new SmmError(smmPricingError(settings));
+}
 export async function adminSetSmmServiceActive(id: string, active: boolean): Promise<void> {
+  if (active) await assertSmmPricingSafeToEnable();
   if (!isSupabaseConfigured()) {
     const s = demo.services.find((x: SmmService) => x.providerServiceId === id);
     if (s) s.active = active;
     return;
   }
   await sbUpdate("smm_services", { provider_service_id: `eq.${id}` }, { active, updated_at: new Date().toISOString() });
+}
+/**
+ * Bulk switch services on/off — all, or one platform.
+ * Switching ON is blocked until pricing is safe (FX set, markup
+ * >= minimum margin); switching OFF is always allowed.
+ * Does not change global env/admin enable: Boost stays hidden
+ * until those are separately turned on.
+ */
+export async function adminBulkSetSmmServicesActive(
+  active: boolean, platform?: string
+): Promise<{ changed: number; total: number; on: number; platform: string | null }> {
+  const plat = platform ? String(platform).toLowerCase() : null;
+  const known = [...SMM_PLATFORMS.map((p) => p.id as string), "other"];
+  if (plat && !known.includes(plat)) throw new SmmError("Unknown platform.");
+  if (active) await assertSmmPricingSafeToEnable();
+  const all = await listSmmServices();
+  const scoped = plat ? all.filter((s) => s.platform === plat) : all;
+  const targets = scoped.filter((s) => s.active !== active);
+  if (!isSupabaseConfigured()) {
+    for (const t of targets) {
+      const s = demo.services.find((x: SmmService) => x.providerServiceId === t.providerServiceId);
+      if (s) s.active = active;
+    }
+  } else {
+    for (let i = 0; i < targets.length; i += 100) {
+      const ids = targets.slice(i, i + 100).map((t) => t.providerServiceId);
+      await sbUpdate(
+        "smm_services",
+        { provider_service_id: `in.(${ids.join(",")})` },
+        { active, updated_at: new Date().toISOString() }
+      );
+    }
+  }
+  const after = await listSmmServices();
+  const scopedAfter = plat ? after.filter((s) => s.platform === plat) : after;
+  return {
+    changed: targets.length,
+    total: scopedAfter.length,
+    on: scopedAfter.filter((s) => s.active).length,
+    platform: plat,
+  };
 }
 
 /* ---- purchase / status ---- */
@@ -311,7 +381,8 @@ export async function purchaseSmm(
   const link = validateSmmLink(svc.platform, input.link);
   const amountKobo = smmPriceKobo(svc.rate, qty, st.settings);
   const costKobo = smmCostKobo(svc.rate, qty, st.settings.fxNgnPerUnit);
-  if (!amountKobo) throw new SmmError("Boost pricing is not set yet.", 503);
+  if (!amountKobo || !smmPricingSafe(st.settings) || amountKobo <= costKobo)
+    throw new SmmError("Boost pricing is not safe yet. Please try again later.", 503);
 
   const idem = String(input.idempotencyKey || "").slice(0, 80);
   if (idem && isSupabaseConfigured()) {
