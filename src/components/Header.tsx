@@ -170,13 +170,15 @@ export default function Header() {
     );
   };
 
-  const isActive = (href: string) => {
+  const isActive = (rawHref: string) => {
+    const href = rawHref.split("#")[0];
     if (href === "/") return pathname === "/";
-    /* /account/wallet lives under /account: without this, Purchases and
- Wallet would both light up on the wallet page. Purchases keeps
- covering order detail (/account/orders/…). */
+    /* /account is the account dashboard, NOT Purchases: highlighting
+ Purchases there (or on profile/store/support) is wrong. Purchases
+ lights only on order detail; account pages light no bottom tab.
+ Wallet keeps its own tab via the generic rule below. */
     if (href === "/account")
-      return pathname === "/account" || pathname.startsWith("/account/orders");
+      return pathname.startsWith("/account/orders");
     return pathname === href || pathname.startsWith(`${href}/`);
   };
 
@@ -208,8 +210,8 @@ export default function Header() {
     ]},
     { label: "My account", links: [
       { href: "/account/profile", label: "My profile", icon: UserIcon },
-      { href: "/account/store", label: "Become a seller", icon: BagIcon },
-      { href: "/account", label: "My purchases", icon: ReceiptIcon },
+      { href: "/account/store", label: "Become a seller / My store", icon: BagIcon },
+      { href: "/account#purchases", label: "My purchases", icon: ReceiptIcon },
       { href: "/account/wallet", label: "My wallet", icon: WalletIcon },
       { href: "/cart", label: "My bag", icon: BagIcon },
     ]},
@@ -226,7 +228,7 @@ export default function Header() {
     { href: "/", label: "Home", icon: HomeIcon },
     { href: "/shop", label: "Shop", icon: GridIcon },
     { href: "/cart", label: "Bag", icon: BagIcon, badge: count },
-    { href: "/account", label: "Purchases", icon: ReceiptIcon, badge: supportUnread },
+    { href: "/account#purchases", label: "Purchases", icon: ReceiptIcon, badge: supportUnread },
     { href: "/account/wallet", label: "Wallet", icon: WalletIcon },
   ];
 
@@ -286,7 +288,7 @@ export default function Header() {
               : [
                   { href: "/shop", label: "Shop" },
                   { href: "/services", label: "Services" },
-                  { href: "/account", label: "Purchases" },
+                  { href: "/account#purchases", label: "Purchases" },
                   { href: "/account/wallet", label: "Wallet" },
                   { href: "/track", label: "Track order" },
                 ]
@@ -625,8 +627,8 @@ export default function Header() {
             { href: "/services", label: "Data & airtime", icon: BoltIcon },
             { href: "/track", label: "Track an order", icon: PackageIcon },
             { href: "/account/profile", label: "My profile", icon: UserIcon },
-            { href: "/account/store", label: "Become a seller", icon: BagIcon },
-            { href: "/account", label: "Purchases", icon: ReceiptIcon, badge: supportUnread },
+            { href: "/account/store", label: "Become a seller / My store", icon: BagIcon },
+            { href: "/account#purchases", label: "Purchases", icon: ReceiptIcon, badge: supportUnread },
             { href: "/account/wallet", label: "Wallet", icon: WalletIcon },
             { href: "/cart", label: "My bag", icon: BagIcon },
           ].map(({ href, label, icon: Icon }) => (

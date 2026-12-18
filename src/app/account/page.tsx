@@ -84,37 +84,43 @@ export default async function AccountPage() {
   const totalSpent = delivered.reduce((s, o) => s + o.totalNgn, 0);
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-3xl pb-16 pt-6 sm:pt-8 md:pb-6">
-      {/* Compact profile header */}
-      <section className="card flex min-w-0 max-w-full items-center gap-3.5 p-4 sm:p-5">
-        <Avatar name={customer.name} email={customer.email} avatarUrl={customer.avatarUrl} className="h-12 w-12 text-lg" />
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-lg font-extrabold leading-tight tracking-tight text-cream">
-            {customer.name || "My purchases"}
-          </h1>
-          <p className="truncate text-[13px] text-muted">{customer.email}</p>
-          {isDemoAuth() && (
-            <p className="mt-0.5 text-xs text-muted">
-              Demo mode: accounts are stored in memory only.
-            </p>
-          )}
+    <div className="mx-auto w-full min-w-0 max-w-3xl pb-32 pt-6 sm:pt-8 md:pb-10">
+      {/* Profile header: avatar + name/email full width, actions in
+          their own row below — never crammed into a right column. */}
+      <section className="card min-w-0 max-w-full p-4 sm:p-5">
+        <div className="flex min-w-0 items-center gap-3.5">
+          <Avatar name={customer.name} email={customer.email} avatarUrl={customer.avatarUrl} className="h-14 w-14 shrink-0 text-xl" />
+          <div className="min-w-0 flex-1">
+            <h1 className="break-words text-lg font-extrabold leading-tight tracking-tight text-cream">
+              {customer.name || "My account"}
+            </h1>
+            <p className="mt-0.5 break-all text-[13px] leading-snug text-muted">{customer.email}</p>
+            {isDemoAuth() && (
+              <p className="mt-0.5 text-xs text-muted">
+                Demo mode: accounts are stored in memory only.
+              </p>
+            )}
+          </div>
         </div>
-        <div className="flex shrink-0 flex-col items-end gap-2 sm:flex-row sm:items-center">
+        <div className="mt-4 grid grid-cols-2 gap-2.5">
           <Link
             href="/account/profile"
-            className="btn-primary inline-flex min-h-11 items-center px-4 py-2 text-[13px]"
+            className="btn-primary inline-flex min-h-[52px] items-center justify-center px-4 py-3 text-sm"
           >
             Edit profile
           </Link>
-          <Link href="/account/store" className="btn-secondary inline-flex min-h-11 items-center px-4 py-2 text-[13px]">
-            {sellerStore ? "My store" : "Become a seller"}
-          </Link>
           <LogoutButton
             redirectTo="/"
-            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-line bg-raised px-3.5 py-2 text-[13px] font-bold text-muted transition-colors duration-150 hover:border-accent/60 hover:text-cream disabled:text-faint"
+            className="inline-flex min-h-[52px] items-center justify-center gap-1.5 rounded-full border border-line bg-raised px-4 py-3 text-sm font-bold text-muted transition-colors duration-150 hover:border-accent/60 hover:text-cream disabled:text-faint"
           />
         </div>
       </section>
+
+      {/* Become a seller / My store — its own prominent card, right
+          under the header so it cannot be missed. */}
+      <div className="mt-3">
+        <SellerEntryCard store={sellerStore} id="account-seller-title" />
+      </div>
 
       {/* Stat tiles */}
       <section
@@ -204,11 +210,7 @@ export default async function AccountPage() {
         </div>
       </section>
 
-      <div className="mt-3">
-        <SellerEntryCard store={sellerStore} id="account-seller-title" />
-      </div>
-
-      <div className="mt-8 flex items-end justify-between gap-3">
+      <div id="purchases" className="mt-8 flex scroll-mt-24 items-end justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 text-xl font-extrabold tracking-tight text-cream">
             <ReceiptIcon className="h-5 w-5 text-accent" /> My purchases

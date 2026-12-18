@@ -15,7 +15,7 @@ export default async function ProfilePage() {
   const customer = await requireCustomer("/account/profile");
   const sellerStore = await getStoreForOwner(customer.id).catch(() => null);
   return (
-    <div className="mx-auto w-full min-w-0 max-w-3xl pb-16 pt-6 sm:pt-8 md:pb-6">
+    <div className="mx-auto w-full min-w-0 max-w-3xl pb-32 pt-6 sm:pt-8 md:pb-10">
       <p className="eyebrow">Your account</p>
       <h1 className="page-title mt-1.5">My profile</h1>
       <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-muted">
