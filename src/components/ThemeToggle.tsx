@@ -64,9 +64,9 @@ function paint(pref: ThemePref, theme: Theme) {
     .querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')
     .forEach((m) => { m.content = THEME_COLOR[theme]; });
   if (fadeTimer) clearTimeout(fadeTimer);
-  // globals.css crossfades colours over ~300ms; drop the class just
+  // globals.css crossfades colours over 500ms; drop the class just
   // after (thumb spring runs a little longer on its own timing).
-  fadeTimer = setTimeout(() => root.classList.remove("theme-fade"), 340);
+  fadeTimer = setTimeout(() => root.classList.remove("theme-fade"), 540);
 }
 
 export function applyThemePref(pref: ThemePref) {
@@ -93,9 +93,9 @@ const OPTIONS: {
       when chosen (sun swings in, moon settles, phone straightens). */
   restRotate: number;
 }[] = [
-  { pref: "light", label: "Light", icon: SunIcon, restRotate: -55 },
-  { pref: "dark", label: "Dark", icon: MoonIcon, restRotate: 35 },
-  { pref: "system", label: "System", icon: PhoneIcon, restRotate: -14 },
+  { pref: "light", label: "Light", icon: SunIcon, restRotate: -130 },
+  { pref: "dark", label: "Dark", icon: MoonIcon, restRotate: 95 },
+  { pref: "system", label: "System", icon: PhoneIcon, restRotate: -38 },
 ];
 
 export default function ThemeToggle({
@@ -109,6 +109,8 @@ export default function ThemeToggle({
   // never slides in from the default position on mount.
   const [ready, setReady] = useState(false);
   const [pressing, setPressing] = useState(false);
+  // Incremented on each switch to replay the expanding-ring burst.
+  const [burst, setBurst] = useState(0);
   const prefRef = useRef<ThemePref>("system");
 
   useEffect(() => {
@@ -164,6 +166,7 @@ export default function ThemeToggle({
   }, []);
 
   const choose = (p: ThemePref) => {
+    if (p !== prefRef.current) setBurst((b) => b + 1);
     prefRef.current = p;
     setPref(p);
     setTheme(resolveTheme(p));
@@ -178,11 +181,18 @@ export default function ThemeToggle({
     return (
       <button
         type="button"
-        className="icon-btn transition-transform duration-200 ease-out active:scale-90"
+        className="icon-btn relative transition-transform duration-200 ease-out active:scale-90"
         aria-label={`Appearance: ${current.label}. Switch to ${next.label}`}
         title={`Appearance: ${current.label}`}
         onClick={() => choose(next.pref)}
       >
+        {burst > 0 && (
+          <span
+            key={burst}
+            aria-hidden="true"
+            className="theme-burst pointer-events-none absolute inset-0 rounded-lg border-2 border-accent"
+          />
+        )}
         {/* key remounts the icon so the pop/rotate morph replays. */}
         <span key={current.pref} className="theme-icon-pop inline-flex">
           <Icon className="h-5 w-5" />
@@ -220,12 +230,19 @@ export default function ThemeToggle({
           aria-hidden="true"
           className="theme-thumb pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-full bg-accent shadow-card"
           style={{
-            transform: `translateX(${idx * 100}%) scale(${pressing ? 0.93 : 1})`,
+            transform: `translateX(${idx * 100}%) scale(${pressing ? 0.88 : 1})`,
             transition: ready
-              ? "transform 460ms cubic-bezier(.34,1.45,.64,1), background-color 300ms cubic-bezier(.22,1,.36,1), box-shadow 300ms cubic-bezier(.22,1,.36,1)"
+              ? "transform 720ms cubic-bezier(.34,1.85,.5,1), background-color 500ms cubic-bezier(.22,1,.36,1), box-shadow 500ms cubic-bezier(.22,1,.36,1)"
               : "none",
           }}
         />
+        {burst > 0 && (
+          <span
+            key={burst}
+            aria-hidden="true"
+            className="theme-burst pointer-events-none absolute inset-0 rounded-full border-2 border-accent"
+          />
+        )}
         {OPTIONS.map(({ pref: p, label, icon: Icon, restRotate }) => {
           const selected = pref === p;
           return (
@@ -247,7 +264,7 @@ export default function ThemeToggle({
               }`}
               style={{
                 transition: ready
-                  ? "transform 180ms cubic-bezier(.34,1.45,.64,1), color 260ms ease"
+                  ? "transform 260ms cubic-bezier(.34,1.85,.5,1), color 400ms ease"
                   : "none",
               }}
             >
@@ -256,11 +273,11 @@ export default function ThemeToggle({
                 className="theme-icon inline-flex shrink-0"
                 style={{
                   transform: selected
-                    ? "rotate(0deg) scale(1.14)"
-                    : `rotate(${restRotate}deg) scale(.9)`,
-                  opacity: selected ? 1 : 0.72,
+                    ? "rotate(0deg) scale(1.38)"
+                    : `rotate(${restRotate}deg) scale(.72)`,
+                  opacity: selected ? 1 : 0.5,
                   transition: ready
-                    ? "transform 420ms cubic-bezier(.34,1.45,.64,1), opacity 220ms ease"
+                    ? "transform 650ms cubic-bezier(.34,1.85,.5,1), opacity 300ms ease"
                     : "none",
                 }}
               >
@@ -269,9 +286,9 @@ export default function ThemeToggle({
               <span
                 className="max-w-full truncate"
                 style={{
-                  transform: selected ? "scale(1.04)" : "scale(1)",
+                  transform: selected ? "scale(1.13)" : "scale(.94)",
                   transition: ready
-                    ? "transform 380ms cubic-bezier(.34,1.45,.64,1)"
+                    ? "transform 580ms cubic-bezier(.34,1.85,.5,1)"
                     : "none",
                 }}
               >
