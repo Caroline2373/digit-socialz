@@ -109,6 +109,11 @@ export default function BoostClient() {
   const [placed, setPlaced] = useState<any>(null);
   const [pinOpen, setPinOpen] = useState(false);
   const [orderAction, setOrderAction] = useState<{ reference: string; kind: string } | null>(null);
+  const [historyQuery, setHistoryQuery] = useState("");
+  const [historyStatus, setHistoryStatus] = useState("all");
+  const [historyPlatform, setHistoryPlatform] = useState("all");
+  const [historyVisible, setHistoryVisible] = useState(5);
+  const [expandedOrders, setExpandedOrders] = useState<Record<string, boolean>>({});
   const acting = useRef<Set<string>>(new Set());
   const [linkTouched, setLinkTouched] = useState(false);
   const idem = useRef("");
@@ -148,6 +153,32 @@ export default function BoostClient() {
   const qtyValid = Boolean(svc && quantity >= svc.minQty && quantity <= svc.maxQty);
   const priceKobo = quote && quote.key === quoteKey ? quote.priceKobo : 0;
   const balance = d?.balanceKobo ?? 0;
+  const allOrders: any[] = d?.orders ?? [];
+  const isActiveOrder = (o: any) => ["processing", "pending", "pending_review", "cancelling"].includes(effectiveSmmStatus(o));
+  const historyPlatforms = PLATFORMS.filter((pl) => allOrders.some((o) => o.platform === pl.id));
+  const historyStatuses = [
+    { id: "all", label: "All" },
+    { id: "active", label: "Active" },
+    { id: "completed", label: "Completed" },
+    { id: "partial", label: "Partial" },
+    { id: "refunded", label: "Refunded" },
+  ];
+  const filteredOrders = allOrders.filter((o) => {
+    const st = effectiveSmmStatus(o);
+    if (historyStatus === "active" && !isActiveOrder(o)) return false;
+    if (historyStatus === "completed" && st !== "completed") return false;
+    if (historyStatus === "partial" && st !== "partial") return false;
+    if (historyStatus === "refunded" && !["cancelled", "refunded", "failed"].includes(st)) return false;
+    if (historyPlatform !== "all" && o.platform !== historyPlatform) return false;
+    const q = historyQuery.trim().toLowerCase();
+    if (!q) return true;
+    const when = o.createdAt ? new Date(o.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
+    return [o.serviceName, o.link, o.reference, o.platform, st.replace(/_/g, " "), String(o.quantity), when]
+      .join(" ").toLowerCase().includes(q);
+  });
+  const visibleOrders = filteredOrders.slice(0, historyVisible);
+  const historyFiltered = Boolean(historyQuery.trim()) || historyStatus !== "all" || historyPlatform !== "all";
+  const clearHistoryFilters = () => { setHistoryQuery(""); setHistoryStatus("all"); setHistoryPlatform("all"); setHistoryVisible(5); };
 
   useEffect(() => {
     setQuoteErr("");
@@ -243,6 +274,8 @@ export default function BoostClient() {
       }
       idem.current = "";
       setPlaced(j.order);
+      clearHistoryFilters();
+      setExpandedOrders((prev) => ({ ...prev, [j.order.reference]: true }));
       // Clear the form so the buying summary + Pay button for the
       // paid order disappear; the banner + order card take over.
       setLink(""); setQty(""); setQuote(null); setQuoteErr("");
@@ -272,7 +305,15 @@ export default function BoostClient() {
   return (
     <div>
       {d.adminPreview && <p className="card mt-4 p-4 text-sm font-semibold text-pending">Admin preview — Boost is still OFF for customers. Buying stays blocked until it is enabled and tested.</p>}
-      <p className="mt-2 text-sm text-muted">Wallet balance: <span className="money font-bold text-cream">{formatKobo(balance)}</span></p>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-muted">Wallet balance: <span className="money font-bold text-cream">{formatKobo(balance)}</span></p>
+        {allOrders.length > 0 && (
+          <button onClick={() => ordersRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+            className="btn-ghost min-h-11 px-4 text-sm">
+            My orders ({allOrders.length}) ↓
+          </button>
+        )}
+      </div>
       {err && <p role="alert" className="card mt-4 p-4 text-sm font-semibold text-error">{err}</p>}
       {msg && <p className="card mt-4 p-4 text-sm font-semibold">{msg}</p>}
       <section className="card mt-4 p-5 sm:p-6">
@@ -356,20 +397,71 @@ export default function BoostClient() {
             <h2 className="text-xl font-extrabold text-cream">My Boost orders</h2>
             <p className="mt-1 text-sm text-muted">Track delivery, refunds and refills here.</p>
           </div>
-          {(d.orders ?? []).length > 0 && (
+          {allOrders.length > 0 && (
             <span className="rounded-full border border-line px-3 py-1 text-xs font-bold text-muted">
-              {d.orders.length} order{d.orders.length === 1 ? "" : "s"}
+              Showing {visibleOrders.length} of {filteredOrders.length}{historyFiltered ? ` matching · ${allOrders.length} total` : ` order${allOrders.length === 1 ? "" : "s"}`}
             </span>
           )}
         </div>
-        {(d.orders ?? []).length === 0 ? (
+        {allOrders.length > 0 && (
+          <div className="card mt-4 space-y-4 p-4 sm:p-5">
+            <label className="block text-sm font-semibold text-cream">Search orders
+              <input value={historyQuery}
+                onChange={(e) => { setHistoryQuery(e.target.value); setHistoryVisible(5); }}
+                placeholder="Service, link, reference or date…"
+                className="input mt-1.5" autoCapitalize="none" type="search" />
+            </label>
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wide text-muted">Status</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {historyStatuses.map((f) => (
+                  <button key={f.id} aria-pressed={historyStatus === f.id}
+                    onClick={() => { setHistoryStatus(f.id); setHistoryVisible(5); }}
+                    className={historyStatus === f.id ? "btn-primary min-h-11 px-4 text-sm" : "btn-ghost min-h-11 px-4 text-sm"}>
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {historyPlatforms.length > 1 && (
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wide text-muted">Platform</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button aria-pressed={historyPlatform === "all"}
+                    onClick={() => { setHistoryPlatform("all"); setHistoryVisible(5); }}
+                    className={historyPlatform === "all" ? "btn-primary min-h-11 px-4 text-sm" : "btn-ghost min-h-11 px-4 text-sm"}>
+                    All platforms
+                  </button>
+                  {historyPlatforms.map((pl) => (
+                    <button key={pl.id} aria-pressed={historyPlatform === pl.id}
+                      onClick={() => { setHistoryPlatform(pl.id); setHistoryVisible(5); }}
+                      className={historyPlatform === pl.id ? "btn-primary min-h-11 px-4 text-sm" : "btn-ghost min-h-11 px-4 text-sm"}>
+                      {pl.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {historyFiltered && (
+              <button onClick={clearHistoryFilters} className="btn-ghost min-h-11 px-4 text-sm">Clear search & filters</button>
+            )}
+          </div>
+        )}
+        {allOrders.length === 0 ? (
           <div className="card mt-4 p-6 text-center">
             <p className="font-bold text-cream">No Boost orders yet</p>
             <p className="mt-1 text-sm text-muted">Your orders will appear here with live delivery tracking.</p>
           </div>
+        ) : filteredOrders.length === 0 ? (
+          <div className="card mt-4 p-6 text-center">
+            <p className="font-bold text-cream">No orders match that search</p>
+            <p className="mt-1 text-sm text-muted">Try a different word, or clear the filters to see all {allOrders.length} orders.</p>
+            <button onClick={clearHistoryFilters} className="btn-primary mt-4 min-h-11 px-5 text-sm">Show all orders</button>
+          </div>
         ) : (
+          <>
           <div className="mt-4 space-y-5">
-            {d.orders.map((o: any) => {
+            {visibleOrders.map((o: any) => {
               const st = effectiveSmmStatus(o);
               const pill = st === "completed"
                 ? "bg-success/15 text-success"
@@ -382,12 +474,31 @@ export default function BoostClient() {
               const when = o.createdAt ? new Date(o.createdAt).toLocaleString("en-GB", {
                 day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true,
               }) : "";
+              // Active orders stay open so tracking is visible;
+              // finished orders collapse to a summary row.
+              const expanded = expandedOrders[o.reference] ?? isActiveOrder(o);
+              const platformLabel = PLATFORMS.find((pl) => pl.id === o.platform)?.label ?? "";
               return (
               <article key={o.reference} className="card p-5 text-cream sm:p-6">
-                <div className="flex items-start justify-between gap-3">
-                  <h3 className="min-w-0 text-base font-extrabold leading-snug text-cream">{o.serviceName}</h3>
-                  <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-extrabold ${pill}`}>{pillLabel}</span>
-                </div>
+                <button type="button" aria-expanded={expanded}
+                  aria-label={`${expanded ? "Collapse" : "Expand"} order ${o.serviceName}`}
+                  onClick={() => setExpandedOrders((prev) => ({ ...prev, [o.reference]: !expanded }))}
+                  className="flex w-full items-start justify-between gap-3 text-left">
+                  <span className="min-w-0">
+                    <span className="block text-base font-extrabold leading-snug text-cream">{o.serviceName}</span>
+                    {!expanded && (
+                      <span className="mt-1.5 block text-[13px] leading-relaxed text-muted">
+                        {o.quantity.toLocaleString()} · <span className="money">{formatKobo(o.amountKobo)}</span>
+                        {platformLabel ? ` · ${platformLabel}` : ""}{when ? ` · ${when}` : ""}
+                      </span>
+                    )}
+                  </span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    <span className={`rounded-full px-3 py-1 text-xs font-extrabold ${pill}`}>{pillLabel}</span>
+                    <span aria-hidden="true" className={`text-base font-bold text-muted transition-transform ${expanded ? "rotate-180" : ""}`}>⌄</span>
+                  </span>
+                </button>
+                {expanded && (<>
                 <p className="mt-3 break-all rounded-xl bg-surface px-3.5 py-2.5 text-[13px] leading-relaxed text-muted">{o.link}</p>
                 <dl className="mt-4 grid grid-cols-3 gap-2.5 text-center">
                   <div className="rounded-xl bg-surface px-2 py-3">
@@ -433,10 +544,32 @@ export default function BoostClient() {
                     )}
                   </div>
                 )}
+                </>)}
               </article>
               );
             })}
           </div>
+          {(filteredOrders.length > historyVisible || historyVisible > 5) && (
+            <div className="mt-5 flex flex-wrap gap-2.5">
+              {filteredOrders.length > historyVisible && (
+                <>
+                  <button onClick={() => setHistoryVisible((v) => v + 5)} className="btn-primary min-h-12 flex-1 px-5 text-sm">
+                    Show 5 more ({filteredOrders.length - historyVisible} remaining)
+                  </button>
+                  <button onClick={() => setHistoryVisible(filteredOrders.length)} className="btn-ghost min-h-12 px-5 text-sm">
+                    Show all {filteredOrders.length}
+                  </button>
+                </>
+              )}
+              {historyVisible > 5 && (
+                <button onClick={() => { setHistoryVisible(5); ordersRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
+                  className="btn-ghost min-h-12 px-5 text-sm">
+                  Show recent 5 only
+                </button>
+              )}
+            </div>
+          )}
+          </>
         )}
       </section>
     </div>
