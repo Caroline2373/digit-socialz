@@ -5,7 +5,7 @@ import { adminSavePlan, adminSaveSettings, catalogueApply, cataloguePreview, clu
 import { addMessage, adminUnlinkTelegram, agentWorkloads, assignTicket, createAgent, escalateTicket, forceLogoutAgent, getTicket, listAgents, listMessages, listTickets, resetAgentPassword, setAgentActive, setTicketStatus } from "./support";
 import { adminReviewStore, adminSetStoreStatus, applicationMissing, getStoreById, listAllStores, listSellerOrders, listSellerProducts, maskAccountNumber, updateStore, type SellerStore } from "./seller-stores";
 import { listAdminAudit, logAdminAuditEvent } from "./admin-audit";
-import { smmStatus, listSmmServices, listSmmOrders, smmProviderBalance, maskSmmLink, adminSaveSmmSettings } from "./smm";
+import { smmStatus, listSmmServices, listSmmOrders, smmProviderBalance, maskSmmLink, adminSaveSmmSettings, smmBalanceDisplay } from "./smm";
 import { isTotpConfigured } from "./totp";
 import type { AdminButton } from "./admin-telegram-core";
 export * from "./admin-telegram-core";
@@ -327,11 +327,11 @@ export async function adminSmmText(page=0):Promise<BotView>{
     st?`Customers: ${st.enabled?"🟢 ON":"🔴 OFF / hidden"}`:"Status unavailable",
     st?`Admin enable: ${adminOn?"🟢 ON":"🔴 OFF"}`:"",
     st?`Provider key: ${st.configured?"set":"not set"} · Env switch: ${st.envEnabled?"on":"off"} · SQL: ${st.ready?"ready":"pending"}`:"",
-    balance?`Provider balance: ${balance.balance} ${balance.currency}`:"Provider balance: unavailable",
-    st?`Markup: ${st.settings.markupPercent}% · FX: ${st.settings.fxNgnPerUnit||"not set"}`:"","",
+    balance?`Provider balance: ${smmBalanceDisplay(balance)}`:"Provider balance: unavailable",
+    st?`Markup: ${st.settings.markupPercent}% · FX: ${st.settings.fxNgnPerUnit||"not set"} ₦ per ${st.settings.providerCurrency||"provider unit"}${st.pricingSafe?"":" · ⚠️ pricing NOT safe — sync in dashboard"}`:"","",
     adminOn&&st&&!st.enabled?"Admin enable is ON, but Boost stays hidden until the Env switch and other setup are ready.":"",
     `Services: ${services.filter(s=>s.active).length} on / ${services.length} synced`,"",
-    ...shown.flatMap((s,i)=>[`${p*per+i+1}. ${s.active?"🟢":"⚪"} ${s.name}`,`${s.platform} · rate ${s.rate}/1,000 · min ${s.minQty.toLocaleString()}${s.refill?" · refill":""}`,""]),
+    ...shown.flatMap((s,i)=>[`${p*per+i+1}. ${s.active?"🟢":"⚪"} ${s.name}`,`${s.platform} · rate ${s.rate} ${st?.settings.providerCurrency||""}/1,000 · min ${s.minQty.toLocaleString()}${s.refill?" · refill":""}`,""]),
     "Recent orders:","",
     ...(orders.length?orders.slice(0,5).flatMap(o=>[`• ${o.serviceName} ×${o.quantity.toLocaleString()}`,`${maskSmmLink(o.link)} · ${o.status.replace(/_/g," ")} · ${formatKobo(o.amountKobo)}`,""]):["No Boost orders yet.",""]),
     "Use the button below to turn Boost on or off. This is the same Admin enable switch as the website dashboard."].filter(Boolean).join("\n"),

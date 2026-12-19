@@ -30,7 +30,7 @@ export { InsufficientBalanceError };
  * Partial/cancelled -> refund undelivered share once.
  * Never ask for a social password: public link/username only.
  */
-export const SMM_VERSION = 10;
+export const SMM_VERSION = 11;
 /** Customer cancel + no delivery for this long => force-refund undelivered part even if provider never flips status. */
 export const SMM_CANCEL_FORCE_AFTER_MS = 20 * 60_000;
 /** Hard profit floor: never sell at/below provider cost. */
@@ -47,7 +47,7 @@ export const SMM_PLATFORMS = [
 export type SmmPlatform = (typeof SMM_PLATFORMS)[number]["id"] | "other";
 export interface SmmSettings {
   enabled: boolean; markupPercent: number; markupFixedKobo: number;
-  fxNgnPerUnit: number; providerCurrency: string;
+  fxNgnPerUnit: number; providerCurrency: string; providerHost?: string;
   platforms: Record<string, boolean>;
 }
 export const DEFAULT_SMM_SETTINGS: SmmSettings = {
@@ -135,13 +135,47 @@ export async function canonicaliseSmmLink(platform: string, link: string, servic
 /** Cost in kobo for qty at rate-per-1000, converted by admin FX. */
 export const smmCostKobo = (rate: number, qty: number, fx: number) =>
   fx > 0 ? Math.ceil((rate / 1000) * qty * fx * 100) : 0;
-/** Pricing is safe only with a real FX and a real margin. */
+/**
+ * Provider API currency is NOT the website display currency.
+ * Jeskie docs (2026-12-19): services rate + balance use the panel
+ * BASE currency and balance names it. Jeskie base = KES, so a
+ * Nigerian account showing ~₦106 welcome returns balance
+ * "10.0000 KES" and rates in KES — that is real, not a display
+ * bug, and changing account display currency does not change it.
+ * FX must therefore be NGN per KES (~10.6 at Jeskie, market
+ * ~10.4-11.6 on 2026-12-19), never the old Chickletboost FX=1,
+ * which would sell Jeskie services at ~1/12 of cost.
+ * Floors below are conservative (above market) so pricing can
+ * never silently sell below cost after a provider switch.
+ */
+export const SMM_FX_FLOOR: Record<string, number> = { NGN: 1, KES: 12, USD: 1700 };
+/** Approx NGN value for admin display only (Jeskie: 10 KES ≈ ₦106). */
+export const SMM_APPROX_NGN: Record<string, number> = { NGN: 1, KES: 10.6, USD: 1500 };
+export const smmFxFloor = (currency: string) => SMM_FX_FLOOR[String(currency || "").toUpperCase()] ?? 0;
+export function smmBalanceDisplay(balance: { balance: string; currency: string } | null): string {
+  if (!balance) return "unavailable";
+  const cur = String(balance.currency || "").toUpperCase();
+  const amt = Number(balance.balance);
+  const approx = SMM_APPROX_NGN[cur];
+  const base = `${Number.isFinite(amt) ? amt.toLocaleString("en-GB", { maximumFractionDigits: 4 }) : balance.balance} ${cur || ""}`.trim();
+  if (!approx || cur === "NGN" || !Number.isFinite(amt)) return base;
+  return `${base} (≈ ₦${Math.round(amt * approx).toLocaleString("en-GB")})`;
+}
+/** Pricing is safe only with a real FX for the provider currency and a real margin. */
 export const smmPricingSafe = (s: SmmSettings) =>
-  s.fxNgnPerUnit > 0 && s.markupPercent >= SMM_MIN_MARGIN_PERCENT;
-export const smmPricingError = (s: SmmSettings) =>
-  s.fxNgnPerUnit <= 0
-    ? "Set FX first — provider balance/rates are in NGN, so set FX = 1. Boost stays off until pricing is safe."
-    : `Markup must be at least ${SMM_MIN_MARGIN_PERCENT}% so we never sell at or below cost.`;
+  s.fxNgnPerUnit > 0 && s.markupPercent >= SMM_MIN_MARGIN_PERCENT &&
+  // Known provider currency with FX below its floor = wrong-currency
+  // pricing (e.g. KES rates at FX=1). Block, never sell at a loss.
+  (smmFxFloor(s.providerCurrency) === 0 || s.fxNgnPerUnit >= smmFxFloor(s.providerCurrency));
+export const smmPricingError = (s: SmmSettings) => {
+  const cur = String(s.providerCurrency || "").toUpperCase();
+  const floor = smmFxFloor(cur);
+  if (floor > 0 && s.fxNgnPerUnit < floor)
+    return `Provider rates are in ${cur}, so conversion (FX) must be at least ${floor} NGN per ${cur} (currently ${s.fxNgnPerUnit || "not set"}). Sync services to set it safely — Boost stays off until pricing is safe.`;
+  if (s.fxNgnPerUnit <= 0)
+    return "Set FX first — sync services so the provider currency is read, then conversion is set from it. Boost stays off until pricing is safe.";
+  return `Markup must be at least ${SMM_MIN_MARGIN_PERCENT}% so we never sell at or below cost.`;
+};
 /**
  * Selling price: cost + markup% + fixed, rounded UP to nearest ₦10,
  * with a hard floor of cost + max(₦50, 10% of cost) profit per order.
@@ -325,10 +359,29 @@ export async function smmProviderBalance(): Promise<{ balance: string; currency:
 }
 
 /* ---- admin ---- */
-export async function adminSyncSmmServices(): Promise<{ synced: number; platforms: Record<string, number> }> {
-  const r = await providerCall({ action: "services" });
+export async function adminSyncSmmServices(): Promise<{ synced: number; deactivated: number; providerChanged: boolean; currency: string; fxNgnPerUnit: number; platforms: Record<string, number> }> {
+  const [r, bal, current] = await Promise.all([
+    providerCall({ action: "services" }),
+    smmProviderBalance().catch(() => null),
+    getSmmSettings().catch(() => ({ settings: { ...DEFAULT_SMM_SETTINGS }, setupPending: false })),
+  ]);
   if (!r.ok || !Array.isArray(r.data)) throw new SmmError(r.error || "Could not fetch provider services.", 502);
-  const existing = new Map((await listSmmServices()).map((s) => [s.providerServiceId, s]));
+  const currency = String(bal?.currency || "").toUpperCase();
+  let host = "";
+  try { host = new URL(smmApiUrl()).hostname.toLowerCase(); } catch { /* keep empty */ }
+  const existingList = await listSmmServices();
+  const existing = new Map(existingList.map((s) => [s.providerServiceId, s]));
+  // Provider switch detection: stored host differs, or (first sync
+  // after this fix, no host stored yet) existing services exist but
+  // the live provider currency differs from the stored one. IDs
+  // overlap between providers, so on a switch EVERY synced service
+  // starts OFF and Boost admin-enable is forced OFF — old
+  // Chickletboost on-choices must never carry onto Jeskie services.
+  const prev = current.settings;
+  const providerChanged = existingList.length > 0 && (
+    (prev.providerHost ? prev.providerHost !== host : false) ||
+    (!prev.providerHost && currency !== "" && String(prev.providerCurrency || "").toUpperCase() !== currency)
+  );
   const rows = r.data.slice(0, 5000).map((s: any) => {
     const id = String(s.service);
     const platform = detectPlatform(`${s.category ?? ""} ${s.name ?? ""}`);
@@ -339,20 +392,44 @@ export async function adminSyncSmmServices(): Promise<{ synced: number; platform
       rate: Number(s.rate) || 0, min_qty: Math.max(1, Number(s.min) || 1),
       max_qty: Math.max(1, Number(s.max) || 100000),
       refill: s.refill === true, cancel: s.cancel === true,
-      // Preserve admin on/off choice across syncs; new = off.
-      active: existing.get(id)?.active ?? false,
+      active: providerChanged ? false : (existing.get(id)?.active ?? false),
       synced_at: new Date().toISOString(), updated_at: new Date().toISOString(),
     };
   }).filter((s: any) => s.rate > 0);
+  if (!rows.length) throw new SmmError("Provider returned no usable services — nothing changed.", 502);
+  const newIds = new Set(rows.map((x: any) => x.provider_service_id));
+  // Old-provider services missing from the new catalogue: switch
+  // OFF (never delete — order history references them).
+  const stale = existingList.filter((s) => !newIds.has(s.providerServiceId) && s.active);
   if (!isSupabaseConfigured()) {
-    demo.services = rows.map((r: any) => svcRow(r));
+    const kept = demo.services.filter((s: SmmService) => !newIds.has(s.providerServiceId))
+      .map((s: SmmService) => ({ ...s, active: false }));
+    demo.services = [...rows.map((r: any) => svcRow(r)), ...kept];
   } else {
     for (let i = 0; i < rows.length; i += 500)
       await sbUpsert("smm_services", rows.slice(i, i + 500), "provider_service_id");
+    for (let i = 0; i < stale.length; i += 100) {
+      const ids = stale.slice(i, i + 100).map((s) => s.providerServiceId);
+      await sbUpdate("smm_services",
+        { provider_service_id: `in.(${ids.join(",")})` },
+        { active: false, updated_at: new Date().toISOString() });
+    }
   }
+  // Currency + FX from the REAL provider balance reply. Known
+  // currency below its FX floor (KES at old FX=1) is raised to the
+  // conservative floor; NGN is exactly 1. Unknown currency keeps
+  // admin FX and pricing stays blocked by smmPricingSafe checks.
+  const floor = smmFxFloor(currency);
+  const fx = currency === "NGN" ? 1 : floor > 0 ? Math.max(prev.fxNgnPerUnit, floor) : prev.fxNgnPerUnit;
+  await adminSaveSmmSettings({
+    ...(currency ? { providerCurrency: currency } : {}),
+    ...(host ? { providerHost: host } : {}),
+    fxNgnPerUnit: fx,
+    ...(providerChanged ? { enabled: false } : {}),
+  }).catch(() => prev);
   const platforms: Record<string, number> = {};
   for (const r of rows) platforms[r.platform] = (platforms[r.platform] ?? 0) + 1;
-  return { synced: rows.length, platforms };
+  return { synced: rows.length, deactivated: stale.length, providerChanged, currency, fxNgnPerUnit: fx, platforms };
 }
 export async function adminSaveSmmSettings(patch: Partial<SmmSettings>): Promise<SmmSettings> {
   const { settings, setupPending } = await getSmmSettings();
@@ -374,15 +451,18 @@ export async function adminSaveSmmSettings(patch: Partial<SmmSettings>): Promise
 async function assertSmmPricingSafeToEnable(): Promise<void> {
   const { settings } = await getSmmSettings();
   if (smmPricingSafe(settings)) return;
-  // Provider rates/balance are in NGN (Chickletboost), so FX = 1 is
-  // the correct conversion — set it automatically instead of
-  // silently blocking the switch with an off-screen error. Only
-  // when the provider itself reports NGN; never guess a currency.
-  if (settings.fxNgnPerUnit <= 0 && settings.markupPercent >= SMM_MIN_MARGIN_PERCENT) {
+  // Read the REAL provider currency; never assume NGN. Known
+  // currency below its floor (e.g. Jeskie KES at old FX=1) is
+  // raised to the conservative floor instead of blocking silently.
+  if (settings.markupPercent >= SMM_MIN_MARGIN_PERCENT) {
     const bal = await smmProviderBalance().catch(() => null);
-    if (bal && bal.currency.toUpperCase() === "NGN") {
-      await adminSaveSmmSettings({ fxNgnPerUnit: 1 });
-      return;
+    const cur = String(bal?.currency || settings.providerCurrency || "").toUpperCase();
+    const floor = smmFxFloor(cur);
+    if (cur && floor > 0) {
+      const fx = cur === "NGN" ? 1 : Math.max(settings.fxNgnPerUnit, floor);
+      await adminSaveSmmSettings({ providerCurrency: cur, fxNgnPerUnit: fx });
+      const { settings: next } = await getSmmSettings();
+      if (smmPricingSafe(next)) return;
     }
   }
   throw new SmmError(smmPricingError(settings));
@@ -568,7 +648,7 @@ export async function purchaseSmm(
       smmProviderBalance().catch(() => null),
       new Promise<null>((res) => setTimeout(() => res(null), 4000)),
     ]);
-    if (bal && Number(bal.balance) * 100 < costKobo) kind = "float";
+    if (bal && Number(bal.balance) * st.settings.fxNgnPerUnit * 100 < costKobo) kind = "float";
   }
   order.message = kind === "float" || kind === "unavailable"
     ? "Service busy. Please try again shortly. Refunded to wallet."
@@ -579,7 +659,7 @@ export async function purchaseSmm(
   await saveOrder(order);
   if (kind === "float") {
     void alertProviderFloatLow({
-      service: `${svc.name} ×${qty.toLocaleString()}`, provider: "Chickletboost (Boost)",
+      service: `${svc.name} ×${qty.toLocaleString()}`, provider: `${st.settings.providerHost || "SMM provider"} (Boost)`,
       amountNeededKobo: costKobo, customerEmail: customer.email,
       recipientMasked: maskSmmLink(link), reference, rawReason: rawError,
     });

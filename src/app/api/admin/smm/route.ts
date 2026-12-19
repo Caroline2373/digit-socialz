@@ -5,7 +5,7 @@ import {
   smmStatus, listSmmServices, listSmmOrders, adminSyncSmmServices,
   adminSaveSmmSettings, adminSetSmmServiceActive, adminBulkSetSmmServicesActive,
   smmProviderBalance, refreshSmmOrder, adminForceCancelSmmOrder, smmPriceKobo, smmCostKobo, smmProfitKobo,
-  SMM_MIN_PROFIT_KOBO, SMM_MIN_MARGIN_PERCENT, SmmError,
+  SMM_MIN_PROFIT_KOBO, SMM_MIN_MARGIN_PERCENT, SmmError, smmBalanceDisplay,
 } from "@/lib/smm";
 export const dynamic = "force-dynamic";
 const H = { "Cache-Control": "private, no-store" };
@@ -23,7 +23,7 @@ export async function GET() {
     ready: st.ready, setupPending: st.setupPending, settings: st.settings,
     pricingSafe: st.pricingSafe, minProfitKobo: SMM_MIN_PROFIT_KOBO,
     minMarginPercent: SMM_MIN_MARGIN_PERCENT,
-    balance,
+    balance, balanceDisplay: smmBalanceDisplay(balance),
     services: services.map((s) => ({
       ...s,
       costPer1000Kobo: smmCostKobo(s.rate, 1000, st.settings.fxNgnPerUnit),
@@ -40,7 +40,7 @@ export async function POST(req: Request) {
     const b = await req.json();
     if (b.kind === "sync") {
       const r = await adminSyncSmmServices();
-      await logAdminAudit(req, "smm_sync", `${r.synced} services`);
+      await logAdminAudit(req, "smm_sync", `${r.synced} services, ${r.deactivated} deactivated, currency=${r.currency} fx=${r.fxNgnPerUnit} providerChanged=${r.providerChanged}`);
       return NextResponse.json({ ok: true, ...r }, { headers: H });
     }
     if (b.kind === "settings") {

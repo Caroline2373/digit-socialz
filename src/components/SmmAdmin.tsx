@@ -77,7 +77,7 @@ export default function SmmAdmin() {
         <h2 className="font-extrabold text-cream">Boost / SMM panel</h2>
         <span className={`badge ${d.enabled ? "badge-accent" : ""}`}>{d.enabled ? "🟢 ON" : "🔴 OFF / hidden"}</span>
         <span className="badge">{onCount}/{allServices.length} services on</span>
-        {d.balance ? <span className="badge">Balance {d.balance.balance} {d.balance.currency}</span> : null}
+        {d.balance ? <span className="badge">Balance {d.balanceDisplay ?? `${d.balance.balance} ${d.balance.currency}`}</span> : null}
       </div>
       <p className="admin-help">Sell followers, likes and views. Customers pay from wallet; the provider delivers to their public link. Keep OFF until a small test order delivers.</p>
       <p className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-bold text-muted">
@@ -87,12 +87,12 @@ export default function SmmAdmin() {
       </p>
       {!d.pricingSafe && (
         <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-pending/40 bg-pending/10 px-3 py-2">
-          <p className="min-w-0 flex-1 text-[13px] font-semibold text-cream">Pricing not set yet. Provider rates are already in ₦, so conversion (FX) = 1. Tap the button — no typing needed.</p>
-          <button disabled={busy === "fx1"} onClick={async () => { const j = await post({ kind: "settings", settings: { fxNgnPerUnit: 1 } }, "fx1"); if (j) show("✅ Conversion set to 1 — pricing safe. Now switch services on.", true); }}
-            className="btn-primary px-3">{busy === "fx1" ? "Setting…" : "Set conversion = 1"}</button>
+          <p className="min-w-0 flex-1 text-[13px] font-semibold text-cream">Pricing not safe yet. Provider rates are in {s.providerCurrency || "provider currency"} (Jeskie API base currency is KES — 10 KES ≈ ₦106), so conversion must match that currency, not 1. Tap Sync services — it reads the real currency, sets safe conversion, switches old-provider services off and keeps Boost OFF.</p>
+          <button disabled={busy === "sync"} onClick={async () => { const j = await post({ kind: "sync" }, "sync"); if (j) show(`✅ Synced ${j.synced} services (${j.currency || "currency unknown"}, conversion ${j.fxNgnPerUnit}). ${j.deactivated} old services switched off. Boost stays OFF — switch on only the test service.`, true); }}
+            className="btn-primary px-3">{busy === "sync" ? "Syncing…" : "Sync + set safe conversion"}</button>
         </div>
       )}
-      {d.pricingSafe && <p className="mt-2 text-[13px] font-semibold text-success">🟢 Pricing safe — you always sell above cost (conversion {s.fxNgnPerUnit}, markup {s.markupPercent}%, at least {formatKobo(d.minProfitKobo ?? 5000)} profit per order).</p>}
+      {d.pricingSafe && <p className="mt-2 text-[13px] font-semibold text-success">🟢 Pricing safe — you always sell above cost (provider currency {s.providerCurrency || "?"}, conversion {s.fxNgnPerUnit} ₦ per unit, markup {s.markupPercent}%, at least {formatKobo(d.minProfitKobo ?? 5000)} profit per order).</p>}
 
       <div className="admin-panel">
         <h3 className="font-extrabold text-cream">Pricing &amp; switches</h3>
@@ -100,14 +100,14 @@ export default function SmmAdmin() {
       <div className="mt-3 grid grid-cols-2 gap-2">
         <AdminToggle label="Admin enable" help="Your switch. Customers also need the Env switch on." checked={Boolean(s.enabled)} disabled={busy==="enabled"}
           onChange={async (v) => { const j = await post({ kind: "settings", settings: { enabled: v } }, "enabled"); if (j) show(v ? "Admin enable ON (Env must also be on for customers)." : "Admin enable OFF.", true); }} />
-        <button disabled={busy === "sync"} onClick={async () => { const j = await post({ kind: "sync" }, "sync"); if (j) show(`Synced ${j.synced} provider services.`, true); }}
+        <button disabled={busy === "sync"} onClick={async () => { const j = await post({ kind: "sync" }, "sync"); if (j) show(`Synced ${j.synced} provider services (${j.currency || "currency unknown"}, conversion ${j.fxNgnPerUnit}). ${j.deactivated} old services switched off${j.providerChanged ? "; provider changed, so all services start OFF and Boost stays OFF" : ""}.`, true); }}
           className="btn-ghost px-3"><span>{busy === "sync" ? "Syncing…" : "Sync services"}<span className="admin-help block">Pull latest list + rates from provider</span></span></button>
         <label className="admin-field-label">Your profit markup %<span className="admin-help block">Added on top of provider cost. 50 = sell at cost + 50%. Minimum {d.minMarginPercent ?? 10}%.</span>
           <input type="number" key={`m-${s.markupPercent}`} defaultValue={s.markupPercent ?? 50} min={d.minMarginPercent ?? 10}
             onBlur={async (e) => { if (Number(e.target.value) !== s.markupPercent) { const j = await post({ kind: "settings", settings: { markupPercent: Number(e.target.value) } }, "markup"); if (j) show("Markup saved.", true); } }}
             className="input mt-1 h-11 min-h-11 px-3" />
         </label>
-        <label className="admin-field-label">Provider rate conversion (FX)<span className="admin-help block">Turns provider rates into ₦. Rates are already in ₦, so keep this at 1.</span>
+        <label className="admin-field-label">Provider rate conversion (FX)<span className="admin-help block">Turns provider rates ({s.providerCurrency || "provider currency"}) into ₦. Jeskie rates are in KES, so keep at 12 or above — never 1.</span>
           <input type="number" key={`fx-${s.fxNgnPerUnit}`} defaultValue={s.fxNgnPerUnit ?? 0} min={0} step="0.01"
             onBlur={async (e) => { if (Number(e.target.value) !== s.fxNgnPerUnit) { const j = await post({ kind: "settings", settings: { fxNgnPerUnit: Number(e.target.value) } }, "fx"); if (j) show("Conversion (FX) saved.", true); } }}
             className="input mt-1 h-11 min-h-11 px-3" />
@@ -160,7 +160,7 @@ export default function SmmAdmin() {
           <div key={x.providerServiceId} className="rounded-lg border border-line p-3">
             <p className="text-[13px] font-bold leading-snug text-cream">{x.active ? "🟢" : "⚪"} {x.name}</p>
             <p className="mt-0.5 text-xs capitalize text-muted">{x.platform} · {x.category} · #{x.providerServiceId} · min {x.minQty.toLocaleString()} · max {x.maxQty.toLocaleString()}{x.refill ? " · refill" : ""}{x.cancel ? " · cancel" : ""}</p>
-            <p className="mt-0.5 text-[13px] text-cream">Cost {x.costPer1000Kobo ? formatKobo(x.costPer1000Kobo) : "set conversion = 1"} · Sell {x.pricePer1000Kobo ? formatKobo(x.pricePer1000Kobo) : "—"} · <b>Profit {x.profitPer1000Kobo ? formatKobo(x.profitPer1000Kobo) : "—"}</b> /1,000</p>
+            <p className="mt-0.5 text-[13px] text-cream">Cost {x.costPer1000Kobo ? formatKobo(x.costPer1000Kobo) : "sync to set conversion"} · Sell {x.pricePer1000Kobo ? formatKobo(x.pricePer1000Kobo) : "—"} · <b>Profit {x.profitPer1000Kobo ? formatKobo(x.profitPer1000Kobo) : "—"}</b> /1,000</p>
             <div className="mt-2"><AdminToggle label={x.active ? "Service is ON" : "Service is OFF"} checked={Boolean(x.active)} disabled={busy === x.providerServiceId}
               onChange={async (v) => { const j = await post({ kind: "service_active", id: x.providerServiceId, active: v }, x.providerServiceId); if (j) show(`${x.name} switched ${v ? "on" : "off"}.`, true); }} /></div>
           </div>
