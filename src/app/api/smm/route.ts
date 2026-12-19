@@ -61,7 +61,8 @@ export async function POST(req: Request) {
   if (blocked) return rateLimitedResponse(blocked);
   try {
     if (isQuote) {
-      const q = await quoteSmm(String(b.serviceId ?? ""), Number(b.quantity));
+      const admin = await isAdmin().catch(() => false);
+      const q = await quoteSmm(String(b.serviceId ?? ""), Number(b.quantity), { adminPreview: admin });
       return NextResponse.json({ ok: true, priceKobo: q.priceKobo }, { headers: H });
     }
     const ownerId = walletOwnerId(customer) ?? undefined;

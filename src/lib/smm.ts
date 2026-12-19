@@ -28,7 +28,7 @@ export { InsufficientBalanceError };
  * Partial/cancelled -> refund undelivered share once.
  * Never ask for a social password: public link/username only.
  */
-export const SMM_VERSION = 15;
+export const SMM_VERSION = 16;
 /** A provider can return remains=0 / start_count=0 as a placeholder before
  * delivery starts (likes order showed Completed 10/10 instantly,
  * 2026-12-19). A remains=0 is only trusted as "fully delivered"
@@ -574,9 +574,14 @@ async function refundShare(order: SmmOrder, targetRefundKobo: number, reason: st
  * the per-1,000 price linearly under-quotes small orders (the
  * ₦100 shown vs ₦120 charged bug, 2026-12-19).
  */
-export async function quoteSmm(serviceId: string, quantity: number): Promise<{ priceKobo: number }> {
+export async function quoteSmm(serviceId: string, quantity: number, opts?: { adminPreview?: boolean }): Promise<{ priceKobo: number }> {
   const st = await smmStatus();
-  if (!st.enabled) throw new SmmError("Boost is not open yet.", 503);
+  // Admin preview (Boost still OFF for customers, e.g. right after a
+  // provider sync forced Admin enable OFF) must still show the exact
+  // price so the owner can verify pricing before switching Boost on.
+  // Buying stays blocked in purchaseSmm until Boost is enabled.
+  // Without this the price never loaded in preview (2026-12-19).
+  if (!st.enabled && !opts?.adminPreview) throw new SmmError("Boost is not open yet.", 503);
   const svc = (await listSmmServices(true)).find((s) => s.providerServiceId === String(serviceId));
   if (!svc) throw new SmmError("That service is not available.");
   if (!smmServiceOrderable(svc)) throw new SmmError("That service is not available right now. Please choose another service — nothing was charged.");

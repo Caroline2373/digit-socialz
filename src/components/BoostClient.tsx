@@ -151,7 +151,7 @@ export default function BoostClient() {
 
   useEffect(() => {
     setQuoteErr("");
-    if (!quoteKey || !qtyValid || d?.adminPreview) return;
+    if (!quoteKey || !qtyValid) return;
     let cancelled = false;
     const t = setTimeout(() => {
       fetchWithTimeout("/api/smm", {
@@ -317,13 +317,13 @@ export default function BoostClient() {
           )
         )}
         <p className="mt-3 text-xs leading-relaxed text-muted">Counts can drop when platforms remove inactive accounts. Refill services are refilled free within their refill period; other services carry no refill. Partial or cancelled orders refund the undelivered part to your wallet automatically.</p>
-        {priceKobo > 0 && priceKobo > balance ? (
+        {priceKobo > 0 && priceKobo > balance && !d.adminPreview ? (
           <Link href={`/account/wallet?return=${encodeURIComponent("/boost")}`} className="btn-primary mt-5 flex min-h-12 w-full items-center justify-center">Top up wallet — you need {formatKobo(priceKobo - balance)} more</Link>
         ) : (
           <button disabled={busy || !svc || !linkValid || !qtyValid || !priceKobo || d.adminPreview}
             onClick={() => setPinOpen(true)}
             className="btn-primary mt-5 min-h-12 w-full disabled:opacity-50">
-            {busy ? "Processing…" : priceKobo ? `Pay ${formatKobo(priceKobo)} from wallet` : "Pay from wallet"}
+            {busy ? "Processing…" : d.adminPreview ? (priceKobo ? `Preview price ${formatKobo(priceKobo)} — turn Boost ON to buy` : "Turn Boost ON to buy") : priceKobo ? `Pay ${formatKobo(priceKobo)} from wallet` : "Pay from wallet"}
           </button>
         )}
       </section>
