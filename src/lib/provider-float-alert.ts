@@ -20,7 +20,7 @@ export const FLOAT_ALERT_THROTTLE_MS = 10 * 60_000;
 export interface FloatAlertInput {
   /** e.g. "MTN data 1GB · 30 days" / "TikTok Likes ×35" */
   service: string;
-  /** e.g. "Vtyield" / "ClubKonnect" / "Chickletboost (Boost)" */
+  /** e.g. "Vtyield" / "ClubKonnect" / "reallysimplesocial.com (Boost)" */
   provider: string;
   /** Provider cost needed to fulfil, in kobo. */
   amountNeededKobo: number;

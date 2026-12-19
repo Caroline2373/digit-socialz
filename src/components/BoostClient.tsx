@@ -11,7 +11,7 @@ const PLATFORMS = [
   { id: "youtube", label: "YouTube" }, { id: "x", label: "X" },
   { id: "facebook", label: "Facebook" }, { id: "telegram", label: "Telegram" },
 ];
-/** Trust the server status only. Jeskie sends remains=0 as a
+/** Trust the server status only. A provider can send remains=0 as a
  * placeholder before delivery starts, so remains=0 must never
  * flip the tracker to Completed by itself (likes order showed
  * Completed 10/10 instantly, 2026-12-19). The server completes

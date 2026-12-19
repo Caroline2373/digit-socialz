@@ -1,4 +1,4 @@
--- Digit Socialz SMM / Boost (Perfect Panel API v2 provider-ready)
+-- Digit Socialz SMM / Boost (ReallySimpleSocial Perfect Panel API v2)
 -- Run once in Supabase SQL Editor. Idempotent; safe to re-run.
 -- SMM stays OFF until env SMM_ENABLED=true AND admin enables it
 -- AND provider key + FX rate are set and a test order proves it.
@@ -66,6 +66,6 @@ alter table public.smm_orders enable row level security;
 revoke all on public.smm_settings, public.smm_services, public.smm_orders from anon, authenticated;
 grant all on public.smm_settings, public.smm_services, public.smm_orders to service_role;
 insert into public.smm_settings(key, value) values
-  ('main', '{"enabled":false,"markupPercent":50,"markupFixedKobo":0,"fxNgnPerUnit":0,"providerCurrency":"USD","platforms":{"instagram":true,"tiktok":true,"youtube":true,"x":true,"facebook":true,"telegram":true}}'::jsonb)
+  ('main', '{"enabled":false,"markupPercent":50,"markupFixedKobo":0,"fxNgnPerUnit":0,"providerCurrency":"","platforms":{"instagram":true,"tiktok":true,"youtube":true,"x":true,"facebook":true,"telegram":true}}'::jsonb)
 on conflict (key) do nothing;
 notify pgrst, 'reload schema';

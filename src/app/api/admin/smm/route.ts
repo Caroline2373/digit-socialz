@@ -21,14 +21,15 @@ export async function GET() {
   return NextResponse.json({
     enabled: st.enabled, envEnabled: st.envEnabled, configured: st.configured,
     ready: st.ready, setupPending: st.setupPending, settings: st.settings,
-    pricingSafe: st.pricingSafe, minProfitKobo: SMM_MIN_PROFIT_KOBO,
+    pricingSafe: st.pricingSafe, providerHost: st.providerHost,
+    syncRequired: st.syncRequired, minProfitKobo: SMM_MIN_PROFIT_KOBO,
     minMarginPercent: SMM_MIN_MARGIN_PERCENT,
     balance, balanceDisplay: smmBalanceDisplay(balance),
     services: services.map((s) => ({
       ...s,
-      costPer1000Kobo: smmCostKobo(s.rate, 1000, st.settings.fxNgnPerUnit),
-      pricePer1000Kobo: smmPriceKobo(s.rate, 1000, st.settings),
-      profitPer1000Kobo: smmProfitKobo(s.rate, 1000, st.settings),
+      costPer1000Kobo: st.syncRequired ? 0 : smmCostKobo(s.rate, 1000, st.settings.fxNgnPerUnit),
+      pricePer1000Kobo: st.syncRequired ? 0 : smmPriceKobo(s.rate, 1000, st.settings),
+      profitPer1000Kobo: st.syncRequired ? 0 : smmProfitKobo(s.rate, 1000, st.settings),
     })),
     orders,
   }, { headers: H });
@@ -40,7 +41,7 @@ export async function POST(req: Request) {
     const b = await req.json();
     if (b.kind === "sync") {
       const r = await adminSyncSmmServices();
-      await logAdminAudit(req, "smm_sync", `${r.synced} services, ${r.deactivated} deactivated, currency=${r.currency} fx=${r.fxNgnPerUnit} providerChanged=${r.providerChanged}`);
+      await logAdminAudit(req, "smm_sync", `${r.synced} services, ${r.removed} old removed, currency=${r.currency} fx=${r.fxNgnPerUnit} providerChanged=${r.providerChanged}`);
       return NextResponse.json({ ok: true, ...r }, { headers: H });
     }
     if (b.kind === "settings") {
