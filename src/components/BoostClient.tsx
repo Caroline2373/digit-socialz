@@ -42,7 +42,7 @@ function OrderTracker({ o }: { o: any }) {
   const barColor = status === "completed" ? "bg-emerald-500"
     : terminalBad ? "bg-red-500" : status === "partial" ? "bg-amber-500" : "bg-accent";
   return (
-    <div className="mt-3">
+    <div>
       <div className="flex items-center" aria-label={`Order status: ${status.replace(/_/g, " ")}`}>
         {steps.map((label, i) => (
           <div key={label} className="flex flex-1 items-center last:flex-none">
@@ -59,13 +59,13 @@ function OrderTracker({ o }: { o: any }) {
           </div>
         ))}
       </div>
-      <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-line" role="progressbar"
+      <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-line" role="progressbar"
         aria-valuenow={pct ?? undefined} aria-valuemin={0} aria-valuemax={100}>
         <div className={`h-full rounded-full transition-all duration-700 ${barColor} ${barPct == null ? "w-[12%] animate-pulse" : ""}`}
           style={barPct == null ? undefined : { width: `${Math.max(barPct, delivered ? 3 : 0)}%` }} />
       </div>
       {!(terminalBad && !pct) && (
-        <p className="mt-1 text-xs font-semibold">
+        <p className="mt-3 text-sm font-semibold">
           {status === "completed" ? "✅ Completed — 100% delivered"
             : status === "partial" ? `🟡 Partial — ${pct ?? 0}% delivered, undelivered part refunded`
             : terminalBad ? `${pct}% had delivered`
@@ -74,22 +74,22 @@ function OrderTracker({ o }: { o: any }) {
             : `⏳ Processing — ${pct}% delivered, auto-refreshing…`}
         </p>
       )}
-      <div className="mt-2 grid grid-cols-3 gap-2 text-center">
-        <div className="rounded-lg bg-surface p-2">
+      <div className="mt-4 grid grid-cols-3 gap-2.5 text-center">
+        <div className="rounded-xl bg-surface px-2 py-3">
           <p className="text-[11px] text-muted">Start count</p>
           <p className="text-sm font-bold">{o.startCount == null ? "—" : Number(o.startCount).toLocaleString()}</p>
         </div>
-        <div className="rounded-lg bg-surface p-2">
+        <div className="rounded-xl bg-surface px-2 py-3">
           <p className="text-[11px] text-muted">Delivered</p>
           <p className="text-sm font-bold">{delivered == null ? "—" : `${delivered.toLocaleString()} / ${qty.toLocaleString()}`}</p>
         </div>
-        <div className="rounded-lg bg-surface p-2">
+        <div className="rounded-xl bg-surface px-2 py-3">
           <p className="text-[11px] text-muted">Remaining</p>
           <p className="text-sm font-bold">{status === "completed" ? "0" : remains == null ? "—" : remains.toLocaleString()}</p>
         </div>
       </div>
       {o.startCount != null && delivered != null && (
-        <p className="mt-1 text-xs text-muted">Count now ≈ {(Number(o.startCount) + delivered).toLocaleString()} (started at {Number(o.startCount).toLocaleString()})</p>
+        <p className="mt-3 text-xs text-muted">Count now ≈ {(Number(o.startCount) + delivered).toLocaleString()} (started at {Number(o.startCount).toLocaleString()})</p>
       )}
     </div>
   );
@@ -350,42 +350,92 @@ export default function BoostClient() {
           <button onClick={() => setPlaced(null)} className="btn-ghost mt-3 min-h-11 px-4 text-sm">Dismiss</button>
         </div>
       )}
-      <section ref={ordersRef} className="card mt-5 scroll-mt-28 p-5 sm:p-6">
-        <h2 className="font-extrabold">My Boost orders</h2>
-        {(d.orders ?? []).length === 0 ? <p className="mt-2 text-sm text-muted">No Boost orders yet.</p> : (
-          <div className="mt-3 space-y-4">
-            {d.orders.map((o: any) => (
-              <div key={o.reference} className="rounded-xl border border-line p-4">
-                <p className="font-bold">{o.serviceName}</p>
-                <p className="mt-1 break-all text-sm text-muted">{o.link}</p>
-                <p className="mt-1 text-sm">{o.quantity.toLocaleString()} · <span className="money">{formatKobo(o.amountKobo)}</span>{o.refundedKobo && o.refundedKobo < o.amountKobo ? ` · refunded ${formatKobo(o.refundedKobo)}` : ""}</p>
-                {o.message && <p className="mt-1 text-sm text-muted">{o.message}</p>}
-                <OrderTracker o={o} />
-                <p className="mt-2 text-xs text-muted">Ref {o.reference}</p>
-                {/* Actions only where they can still do something:
-                    terminal orders (refunded/cancelled/failed) get none. */}
-                {(["processing", "pending", "pending_review", "cancelling"].includes(effectiveSmmStatus(o)) ||
-                  ["completed", "partial"].includes(effectiveSmmStatus(o))) && (
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {["processing", "pending", "pending_review", "cancelling"].includes(effectiveSmmStatus(o)) && (
+      <section ref={ordersRef} className="mt-8 scroll-mt-28" aria-label="My Boost orders">
+        <div className="flex flex-wrap items-end justify-between gap-2 px-1">
+          <div>
+            <h2 className="text-xl font-extrabold">My Boost orders</h2>
+            <p className="mt-1 text-sm text-muted">Track delivery, refunds and refills here.</p>
+          </div>
+          {(d.orders ?? []).length > 0 && (
+            <span className="rounded-full border border-line px-3 py-1 text-xs font-bold text-muted">
+              {d.orders.length} order{d.orders.length === 1 ? "" : "s"}
+            </span>
+          )}
+        </div>
+        {(d.orders ?? []).length === 0 ? (
+          <div className="card mt-4 p-6 text-center">
+            <p className="font-bold">No Boost orders yet</p>
+            <p className="mt-1 text-sm text-muted">Your orders will appear here with live delivery tracking.</p>
+          </div>
+        ) : (
+          <div className="mt-4 space-y-5">
+            {d.orders.map((o: any) => {
+              const st = effectiveSmmStatus(o);
+              const pill = st === "completed"
+                ? "bg-emerald-500/15 text-emerald-500"
+                : ["cancelled", "refunded", "failed"].includes(st)
+                  ? "bg-red-500/15 text-red-500"
+                  : st === "partial"
+                    ? "bg-amber-500/15 text-amber-500"
+                    : "bg-accent/15 text-accent";
+              const pillLabel = st.replace(/_/g, " ").replace(/^./, (c: string) => c.toUpperCase());
+              const when = o.createdAt ? new Date(o.createdAt).toLocaleString("en-GB", {
+                day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true,
+              }) : "";
+              return (
+              <article key={o.reference} className="card p-5 sm:p-6">
+                <div className="flex items-start justify-between gap-3">
+                  <h3 className="min-w-0 text-base font-extrabold leading-snug">{o.serviceName}</h3>
+                  <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-extrabold ${pill}`}>{pillLabel}</span>
+                </div>
+                <p className="mt-3 break-all rounded-xl bg-surface px-3.5 py-2.5 text-[13px] leading-relaxed text-muted">{o.link}</p>
+                <dl className="mt-4 grid grid-cols-3 gap-2.5 text-center">
+                  <div className="rounded-xl bg-surface px-2 py-3">
+                    <dt className="text-[11px] font-semibold uppercase tracking-wide text-muted">Quantity</dt>
+                    <dd className="mt-0.5 text-sm font-extrabold">{o.quantity.toLocaleString()}</dd>
+                  </div>
+                  <div className="rounded-xl bg-surface px-2 py-3">
+                    <dt className="text-[11px] font-semibold uppercase tracking-wide text-muted">Paid</dt>
+                    <dd className="money mt-0.5 text-sm font-extrabold">{formatKobo(o.amountKobo)}</dd>
+                  </div>
+                  <div className="rounded-xl bg-surface px-2 py-3">
+                    <dt className="text-[11px] font-semibold uppercase tracking-wide text-muted">Placed</dt>
+                    <dd className="mt-0.5 text-[13px] font-extrabold leading-tight">{when || "—"}</dd>
+                  </div>
+                </dl>
+                {o.refundedKobo > 0 && (
+                  <p className="mt-3 text-sm font-semibold text-success">
+                    Refunded to wallet: <span className="money">{formatKobo(o.refundedKobo)}</span>
+                  </p>
+                )}
+                {o.message && <p className="mt-3 text-sm leading-relaxed text-muted">{o.message}</p>}
+                <div className="mt-5 rounded-2xl border border-line p-4 sm:p-5">
+                  <OrderTracker o={o} />
+                </div>
+                <p className="mt-4 break-all text-[11px] text-muted">Reference: {o.reference}</p>
+                {(["processing", "pending", "pending_review", "cancelling"].includes(st) ||
+                  ["completed", "partial"].includes(st)) && (
+                  <div className="mt-4 flex flex-wrap gap-2.5">
+                    {["processing", "pending", "pending_review", "cancelling"].includes(st) && (
                       <>
-                        <button disabled={orderAction?.reference === o.reference} onClick={() => act({ kind: "refresh", reference: o.reference })} className="btn-ghost min-h-11 px-4 text-sm disabled:opacity-60" aria-busy={orderAction?.reference === o.reference && orderAction?.kind === "refresh"}>
+                        <button disabled={orderAction?.reference === o.reference} onClick={() => act({ kind: "refresh", reference: o.reference })} className="btn-ghost min-h-11 px-5 text-sm disabled:opacity-60" aria-busy={orderAction?.reference === o.reference && orderAction?.kind === "refresh"}>
                           {orderAction?.reference === o.reference && orderAction?.kind === "refresh" ? "Refreshing…" : "Refresh status"}
                         </button>
-                        <button disabled={orderAction?.reference === o.reference || o.status === "cancelling"} onClick={() => act({ kind: "cancel", reference: o.reference })} className="btn-ghost min-h-11 px-4 text-sm disabled:opacity-60" aria-busy={orderAction?.reference === o.reference && orderAction?.kind === "cancel"}>
+                        <button disabled={orderAction?.reference === o.reference || o.status === "cancelling"} onClick={() => act({ kind: "cancel", reference: o.reference })} className="btn-ghost min-h-11 px-5 text-sm disabled:opacity-60" aria-busy={orderAction?.reference === o.reference && orderAction?.kind === "cancel"}>
                           {o.status === "cancelling" || (orderAction?.reference === o.reference && orderAction?.kind === "cancel") ? "Cancelling…" : "Cancel"}
                         </button>
                       </>
                     )}
-                    {["completed", "partial"].includes(effectiveSmmStatus(o)) && o.refillAvailable === true && (
-                      <button disabled={orderAction?.reference === o.reference} onClick={() => act({ kind: "refill", reference: o.reference })} className="btn-ghost min-h-11 px-4 text-sm disabled:opacity-60">
+                    {["completed", "partial"].includes(st) && o.refillAvailable === true && (
+                      <button disabled={orderAction?.reference === o.reference} onClick={() => act({ kind: "refill", reference: o.reference })} className="btn-ghost min-h-11 px-5 text-sm disabled:opacity-60">
                           {orderAction?.reference === o.reference && orderAction?.kind === "refill" ? "Requesting…" : "Request refill"}
                         </button>
                     )}
                   </div>
                 )}
-              </div>
-            ))}
+              </article>
+              );
+            })}
           </div>
         )}
       </section>

@@ -28,7 +28,7 @@ export { InsufficientBalanceError };
  * Partial/cancelled -> refund undelivered share once.
  * Never ask for a social password: public link/username only.
  */
-export const SMM_VERSION = 16;
+export const SMM_VERSION = 17;
 /** A provider can return remains=0 / start_count=0 as a placeholder before
  * delivery starts (likes order showed Completed 10/10 instantly,
  * 2026-12-19). A remains=0 is only trusted as "fully delivered"
@@ -41,8 +41,8 @@ export const SMM_COMPLETED_RECHECK_MS = 30 * 60_000;
 /** Customer cancel + no delivery for this long => force-refund undelivered part even if provider never flips status. */
 export const SMM_CANCEL_FORCE_AFTER_MS = 20 * 60_000;
 /** Hard profit floor: never sell at/below provider cost. */
-export const SMM_MIN_PROFIT_KOBO = 5000; // ₦50 per order
-export const SMM_MIN_MARGIN_PERCENT = 10; // of provider cost
+export const SMM_MIN_PROFIT_KOBO = 3000; // ₦30 per order (lowered 2026-12-19 to win customers, still never at a loss)
+export const SMM_MIN_MARGIN_PERCENT = 15; // of provider cost
 export const SMM_PLATFORMS = [
   { id: "instagram", label: "Instagram", hosts: ["instagram.com"] },
   { id: "tiktok", label: "TikTok", hosts: ["tiktok.com"] },
@@ -53,12 +53,12 @@ export const SMM_PLATFORMS = [
 ] as const;
 export type SmmPlatform = (typeof SMM_PLATFORMS)[number]["id"] | "other";
 export interface SmmSettings {
-  enabled: boolean; markupPercent: number; markupFixedKobo: number;
+  enabled: boolean; markupPercent: number; markupFixedKobo: number; pricingVersion?: number;
   fxNgnPerUnit: number; providerCurrency: string; providerHost?: string;
   platforms: Record<string, boolean>;
 }
 export const DEFAULT_SMM_SETTINGS: SmmSettings = {
-  enabled: false, markupPercent: 50, markupFixedKobo: 0, fxNgnPerUnit: 0,
+  enabled: false, markupPercent: 30, markupFixedKobo: 0, fxNgnPerUnit: 0, pricingVersion: 2,
   providerCurrency: "",
   platforms: { instagram: true, tiktok: true, youtube: true, x: true, facebook: true, telegram: true },
 };
@@ -205,7 +205,7 @@ export const smmPricingError = (s: SmmSettings) => {
 };
 /**
  * Selling price: cost + markup% + fixed, rounded UP to nearest ₦10,
- * with a hard floor of cost + max(₦50, 10% of cost) profit per order.
+ * with a hard floor of cost + max(₦30, 15% of cost) profit per order.
  * Sell is therefore always > provider cost, even if markup/fixed
  * are later lowered. Returns 0 when FX is unset (cannot price).
  */
@@ -262,7 +262,15 @@ export async function getSmmSettings(): Promise<{ settings: SmmSettings; setupPe
   if (!isSupabaseConfigured()) return { settings: demo.settings, setupPending: false };
   try {
     const rows = await sbSelect("smm_settings", { select: "*", key: "eq.main", limit: "1" });
-    return { settings: { ...DEFAULT_SMM_SETTINGS, ...(rows[0]?.value ?? {}), platforms: { ...DEFAULT_SMM_SETTINGS.platforms, ...(rows[0]?.value?.platforms ?? {}) } }, setupPending: false };
+    const stored = rows[0]?.value ?? {};
+    // Pricing v2 (2026-12-19): owner asked for lower customer prices.
+    // A stored 50% markup from before this change is the old default,
+    // so it becomes 30% until the owner explicitly saves a markup
+    // (adminSaveSmmSettings stamps pricingVersion, after which any
+    // saved value — including 50 — is respected as chosen).
+    const migrated = stored.pricingVersion == null && Number(stored.markupPercent) === 50
+      ? { ...stored, markupPercent: 30 } : stored;
+    return { settings: { ...DEFAULT_SMM_SETTINGS, ...migrated, platforms: { ...DEFAULT_SMM_SETTINGS.platforms, ...(stored.platforms ?? {}) } }, setupPending: false };
   } catch (e) { if (isSetupErr(e)) return { settings: { ...DEFAULT_SMM_SETTINGS }, setupPending: true }; throw e; }
 }
 export async function smmStatus() {
@@ -488,6 +496,7 @@ export async function adminSaveSmmSettings(patch: Partial<SmmSettings>): Promise
       ? 1
       : Math.max(0, Number(patch.fxNgnPerUnit ?? settings.fxNgnPerUnit) || 0),
     platforms: { ...settings.platforms, ...(patch.platforms ?? {}) },
+    pricingVersion: 2,
   };
   if (patch.markupPercent != null && next.markupPercent < SMM_MIN_MARGIN_PERCENT)
     throw new SmmError(`Markup must be at least ${SMM_MIN_MARGIN_PERCENT}% — we do not sell at or below provider cost.`);

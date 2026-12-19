@@ -92,7 +92,7 @@ export default function SmmAdmin() {
             className="btn-primary px-3">{busy === "sync" ? "Syncing…" : "Sync + set safe conversion"}</button>
         </div>
       )}
-      {d.pricingSafe && <p className="mt-2 text-[13px] font-semibold text-success">🟢 Pricing safe — you always sell above cost (provider currency {s.providerCurrency || "?"}, conversion {s.fxNgnPerUnit} ₦ per unit, markup {s.markupPercent}%, at least {formatKobo(d.minProfitKobo ?? 5000)} profit per order).</p>}
+      {d.pricingSafe && <p className="mt-2 text-[13px] font-semibold text-success">🟢 Pricing safe — you always sell above cost (provider currency {s.providerCurrency || "?"}, conversion {s.fxNgnPerUnit} ₦ per unit, markup {s.markupPercent}%, at least {formatKobo(d.minProfitKobo ?? 3000)} profit per order).</p>}
 
       <div className="admin-panel">
         <h3 className="font-extrabold text-cream">Pricing &amp; switches</h3>
@@ -102,8 +102,8 @@ export default function SmmAdmin() {
           onChange={async (v) => { const j = await post({ kind: "settings", settings: { enabled: v } }, "enabled"); if (j) show(v ? "Admin enable ON (Env must also be on for customers)." : "Admin enable OFF.", true); }} />
         <button disabled={busy === "sync"} onClick={async () => { const j = await post({ kind: "sync" }, "sync"); if (j) show(`Synced ${j.synced} provider services (${j.currency}, conversion ${j.fxNgnPerUnit}). ${j.removed} old services removed${j.providerChanged ? "; provider changed, so all services start OFF and Boost stays OFF" : ""}.`, true); }}
           className="btn-ghost px-3"><span>{busy === "sync" ? "Syncing…" : "Sync services"}<span className="admin-help block">Pull latest list + rates from provider</span></span></button>
-        <label className="admin-field-label">Your profit markup %<span className="admin-help block">Added on top of provider cost. 50 = sell at cost + 50%. Minimum {d.minMarginPercent ?? 10}%.</span>
-          <input type="number" key={`m-${s.markupPercent}`} defaultValue={s.markupPercent ?? 50} min={d.minMarginPercent ?? 10}
+        <label className="admin-field-label">Your profit markup %<span className="admin-help block">Added on top of provider cost. 30 = sell at cost + 30%. Minimum {d.minMarginPercent ?? 15}%.</span>
+          <input type="number" key={`m-${s.markupPercent}`} defaultValue={s.markupPercent ?? 30} min={d.minMarginPercent ?? 15}
             onBlur={async (e) => { if (Number(e.target.value) !== s.markupPercent) { const j = await post({ kind: "settings", settings: { markupPercent: Number(e.target.value) } }, "markup"); if (j) show("Markup saved.", true); } }}
             className="input mt-1 h-11 min-h-11 px-3" />
         </label>
