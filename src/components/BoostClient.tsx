@@ -147,7 +147,7 @@ export default function BoostClient() {
   const svc = services.find((s: any) => s.id === serviceId) ?? services[0];
   const quantity = Math.floor(Number(qty)) || 0;
   // Exact price comes from the server quote only: quantity price is
-  // proportional to the fixed sell rate per 1,000 (nearest ₦1), and
+  // proportional to the fixed sell rate per 1,000, exact to the kobo, and
   // the server quote is what will be charged.
   const quoteKey = svc && quantity ? `${svc.id}:${quantity}` : "";
   const qtyValid = Boolean(svc && quantity >= svc.minQty && quantity <= svc.maxQty);

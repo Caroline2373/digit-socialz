@@ -1,7 +1,7 @@
 import { randomHex } from "./crypto-util";
 import { allowDemoMode } from "./demo-guard";
 import { cleanEnv, isSupabaseConfigured, sbDelete, sbInsert, sbSelect, sbUpdate, sbUpsert } from "./supabase";
-import { creditWallet, debitWallet, walletOwnerId, InsufficientBalanceError } from "./wallet";
+import { creditWallet, debitWallet, walletOwnerId, InsufficientBalanceError, formatKobo } from "./wallet";
 import { notifyAdminTelegramAlert } from "./admin-telegram-core";
 import { alertProviderFloatLow } from "./provider-float-alert";
 import { classifyProviderFailure, cleanCustomerMessage } from "./customer-messages";
@@ -28,7 +28,7 @@ export { InsufficientBalanceError };
  * Partial/cancelled -> refund undelivered share once.
  * Never ask for a social password: public link/username only.
  */
-export const SMM_VERSION = 21;
+export const SMM_VERSION = 22;
 /** A provider can return remains=0 / start_count=0 as a placeholder before
  * delivery starts (likes order showed Completed 10/10 instantly,
  * 2026-12-19). A remains=0 is only trusted as "fully delivered"
@@ -214,25 +214,26 @@ export function smmSellRatePer1000Kobo(rate: number, s: SmmSettings): number {
   return Math.max(100, sellPer1000Ngn * 100); // at least ₦1 per 1,000
 }
 /**
- * Quantity price is strictly proportional to the fixed sell rate:
- * sellRate × qty / 1,000, to the nearest ₦1. E.g. a ₦1,000/1,000
- * service costs ₦1 for 1, ₦10 for 10, ₦100 for 100. There is NO
- * per-order profit floor and NO fixed fee — those distorted small
- * quantities (10 likes ₦40, 20 ₦50, 100 ₦90). Profit is therefore
+ * Quantity price is strictly proportional to the fixed sell rate,
+ * exact to the kobo: sellRate × qty / 1,000, with NO rounding to
+ * whole naira (owner rule, 2026-12-20). E.g. a ₦754/1,000 service
+ * costs ₦7.54 for 10, ₦15.08 for 20, ₦37.70 for 50, ₦75.40 for
+ * 100, ₦377 for 500, ₦754 for 1,000 — the wallet is charged that
+ * exact kobo amount and the quote displays it with 2 decimals.
+ * There is NO per-order profit floor and NO fixed fee. Profit is
  * proportional too (~30% of cost at the default markup).
- * Only guard: if nearest-₦1 rounding would land at/below the exact
- * provider cost for a tiny quantity (possible on very cheap
- * services), step up to the next whole ₦1 so we never sell at a
- * loss and the minimum quantity still earns a positive profit.
+ * Only guard: if kobo rounding on a tiny quantity of a very cheap
+ * service would land at/below the exact provider cost, step up by
+ * 1 kobo so we never sell at a loss.
  * Returns 0 when FX is unset (cannot price).
  */
 export function smmPriceKobo(rate: number, qty: number, s: SmmSettings): number {
   const sellRateKobo = smmSellRatePer1000Kobo(rate, s);
   if (!sellRateKobo || !(qty > 0)) return 0;
-  const proportionalKobo = Math.round((sellRateKobo * qty) / 1000 / 100) * 100;
+  const proportionalKobo = Math.round((sellRateKobo * qty) / 1000);
   const costKobo = smmCostKobo(rate, qty, s.fxNgnPerUnit);
   if (proportionalKobo > costKobo) return proportionalKobo;
-  return Math.floor(costKobo / 100) * 100 + 100;
+  return costKobo + 1;
 }
 export const smmProfitKobo = (rate: number, qty: number, s: SmmSettings) => {
   const price = smmPriceKobo(rate, qty, s);
@@ -598,8 +599,9 @@ async function refundShare(order: SmmOrder, targetRefundKobo: number, reason: st
 /**
  * Exact server quote for a quantity. Pricing is proportional to
  * the fixed sell rate per 1,000, but the client must still display
- * THIS server price (nearest-₦1 rounding + never-at-a-loss guard
- * are server-side), so displayed always equals charged.
+ * THIS server price (exact-kobo proportional price +
+ * never-at-a-loss guard are server-side), so displayed always
+ * equals charged, to the kobo.
  */
 export async function quoteSmm(serviceId: string, quantity: number, opts?: { adminPreview?: boolean }): Promise<{ priceKobo: number }> {
   const st = await smmStatus();
@@ -649,7 +651,7 @@ export async function purchaseSmm(
   // Quote = charge: if the price moved since the customer saw it,
   // stop before any debit and make them review the new price.
   if (input.expectedPriceKobo != null && Math.round(Number(input.expectedPriceKobo)) !== amountKobo)
-    throw new SmmError(`The price changed to ₦${(amountKobo / 100).toLocaleString("en-GB")}. Review it and tap Pay again — nothing was charged.`, 409);
+    throw new SmmError(`The price changed to ${formatKobo(amountKobo)}. Review it and tap Pay again — nothing was charged.`, 409);
 
   const idem = String(input.idempotencyKey || "").slice(0, 80);
   if (idem && isSupabaseConfigured()) {
@@ -807,7 +809,7 @@ async function forceRefundUndelivered(order: SmmOrder, reason: string, opts?: { 
     title: "🟠 Boost force-cancelled + refunded",
     lines: [`${order.serviceName} ×${order.quantity}`, `Ref: ${order.reference}`,
       `Provider #${order.providerOrderId ?? "—"} · remains ${remains}/${order.quantity}`,
-      `Refunded ₦${(order.refundedKobo / 100).toLocaleString("en-GB")} to customer wallet. Provider balance was debited — claim it back from the provider. (${reason})`,
+      `Refunded ${formatKobo(order.refundedKobo)} to customer wallet. Provider balance was debited — claim it back from the provider. (${reason})`,
       `Provider cancel attempts: ${attemptLog(opts?.attempts)}`,
       ...(opts?.providerStillProcessing ? ["⚠️ Provider order may STILL be Processing — cancel it in the provider dashboard / claim float back."] : [])],
   }).catch(() => {});

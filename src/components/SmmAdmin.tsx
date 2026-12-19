@@ -92,7 +92,7 @@ export default function SmmAdmin() {
             className="btn-primary px-3">{busy === "sync" ? "Syncing…" : "Sync + set safe conversion"}</button>
         </div>
       )}
-      {d.pricingSafe && <p className="mt-2 text-[13px] font-semibold text-success">🟢 Pricing safe — fixed sell rate per 1,000 = provider cost + {s.markupPercent}% (provider currency {s.providerCurrency || "?"}, conversion {s.fxNgnPerUnit} ₦ per unit). Quantity price is proportional: sell rate × quantity ÷ 1,000, nearest ₦1. No per-order fee or profit floor.</p>}
+      {d.pricingSafe && <p className="mt-2 text-[13px] font-semibold text-success">🟢 Pricing safe — fixed sell rate per 1,000 = provider cost + {s.markupPercent}% (provider currency {s.providerCurrency || "?"}, conversion {s.fxNgnPerUnit} ₦ per unit). Quantity price is proportional and exact to the kobo: sell rate × quantity ÷ 1,000 (e.g. ₦754/1,000 × 10 = ₦7.54). No per-order fee or profit floor.</p>}
 
       <div className="admin-panel">
         <h3 className="font-extrabold text-cream">Pricing &amp; switches</h3>
