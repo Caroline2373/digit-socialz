@@ -22,7 +22,7 @@ export async function GET() {
     const [products, orders] = await Promise.all([
       listSellerProducts(store.id), listSellerOrders(store.id)]);
     // Owner never receives their full bank account number back.
-    return NextResponse.json({ store: ownerSellerStore(store), products, orders, prefill });
+    return NextResponse.json({ store: ownerSellerStore(store), products, orders: orders.map(({ platformFeeKobo: _f, sellerAmountKobo: _s, ...o }) => o), prefill });
   } catch (e) { return err(e); }
 }
 

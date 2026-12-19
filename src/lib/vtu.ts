@@ -434,6 +434,27 @@ export async function pollPendingVtu(reference:string,delaysMs:number[]=VTU_POLL
 }
 
 const phoneOk=(v:string)=>/^0[789][01]\d{8}$/.test(v);
+/** Final charge only — markup/fee/cost never leave the server. */
+export async function quoteVtu(input:any):Promise<{priceKobo:number}>{
+ const service=String(input?.service??"") as VtuService;
+ const {plans,settings,setupPending}=await getVtuCatalog();
+ if(setupPending||!settings[service]) throw new VtuError("This service is paused right now.",503);
+ if(service==="data"||service==="cable"||service==="exam"){
+   const plan=plans.find(p=>p.id===input?.planId&&p.service===service&&p.active);
+   if(!plan) throw new VtuError("Choose a valid plan.");
+   return {priceKobo:plan.priceKobo};
+ }
+ const faceNgn=Math.round(Number(input?.amountNgn));
+ if(service==="airtime"){
+   if(!(faceNgn>=50&&faceNgn<=50000)) throw new VtuError("Airtime amount must be ₦50–₦50,000.");
+   return {priceKobo:Math.round(faceNgn*100*(1+settings.airtimeMarkupPercent/100))};
+ }
+ if(service==="electricity"){
+   if(!(faceNgn>=500&&faceNgn<=200000)) throw new VtuError("Electricity amount must be ₦500–₦200,000.");
+   return {priceKobo:faceNgn*100+settings.electricityFeeKobo};
+ }
+ throw new VtuError("Choose a service.");
+}
 export async function purchaseVtu(customer:{id?:string|null;email:string},input:any):Promise<VtuTxn>{
  if(!vtuPurchasesOpen()) throw new VtuError("Data and bill services are opening soon — please check back shortly.",503);
  const ownerId=walletOwnerId(customer); if(!ownerId) throw new VtuError("Please sign in again.",401);
@@ -839,11 +860,12 @@ export async function getServicesPayload(customer:{id:string;email:string}){
   getVtuCatalog(), getWallet(walletOwnerId(customer), customer.email, { limit: 1 }),
   listVtuTxns(walletOwnerId(customer) ?? undefined, 20),
  ]);
+ const { airtimeMarkupPercent: _m, electricityFeeKobo: _f, ...publicSettings } = settings;
  return {
   plans: plans.filter(p => p.active).map(({ costKobo, providerCode, ...p }) => p),
-  settings, networks: NETWORKS, discos: DISCOS,
+  settings: publicSettings, networks: NETWORKS, discos: DISCOS,
   balanceKobo: wallet.balanceKobo, walletSetupPending: wallet.setupPending,
   setupPending, purchasesOpen: vtuPurchasesOpen(), demo: vtuMockMode(),
-  transactions: history.txns,
+  transactions: history.txns.map(({ costKobo, ...t }) => t),
  };
 }

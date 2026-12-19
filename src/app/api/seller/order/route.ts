@@ -24,7 +24,8 @@ export async function POST(req: Request) {
           `${origin}/store-preview/${store.slug}?paid=${order.ref}`);
       } catch (e) { paymentNote = e instanceof Error ? e.message : "Online payment unavailable."; }
     }
-    return NextResponse.json({ order, whatsappUrl, authorizationUrl, paymentNote });
+    const { platformFeeKobo: _fee, sellerAmountKobo: _seller, ...publicOrder } = order;
+    return NextResponse.json({ order: publicOrder, whatsappUrl, authorizationUrl, paymentNote });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Order failed.",
       ...(e instanceof SellerSetupPendingError ? { setupPending: true } : {}) },

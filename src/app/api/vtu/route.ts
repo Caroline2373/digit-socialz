@@ -1,7 +1,7 @@
 import { after, NextResponse } from "next/server";
 import { getCurrentCustomer } from "@/lib/customer-auth";
 import { getWallet, walletOwnerId, InsufficientBalanceError, WalletSetupPendingError } from "@/lib/wallet";
-import { getServicesPayload, pollPendingVtu, purchaseVtu, resolveStalePendingVtu, VtuError } from "@/lib/vtu";
+import { getServicesPayload, pollPendingVtu, purchaseVtu, quoteVtu, resolveStalePendingVtu, VtuError } from "@/lib/vtu";
 import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
 export const dynamic = "force-dynamic";
 const H = { "Cache-Control": "private, no-store" };
@@ -25,7 +25,10 @@ export async function POST(req: Request) {
   ]);
   if (blocked) return rateLimitedResponse(blocked);
   try {
-    const txn = await purchaseVtu(customer, await req.json());
+    const body = await req.json();
+    if (body?.kind === "quote") return NextResponse.json(await quoteVtu(body), { headers: H });
+    const txnRaw = await purchaseVtu(customer, body);
+    const { costKobo: _cost, ...txn } = txnRaw;
     /* Provider still processing: keep requerying in the background
        (15s/30s/60s/120s backoff, via waitUntil) so the status
        resolves even if the customer closes the page. */

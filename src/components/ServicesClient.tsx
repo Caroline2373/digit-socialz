@@ -77,14 +77,27 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
   }, [data, service, plans]);
   const shownPlans = plans.filter((p: any) => p.provider === provider);
   const plan = shownPlans.find((p: any) => p.id === planId) ?? shownPlans[0];
-  // Server rounds face amount to whole naira before pricing —
-  // mirror it exactly so displayed price = wallet debit.
+  // Final charge comes from the server quote (markup/fee/cost
+  // are never sent to customers); plan prices are already final.
   const faceNgn = Math.round(Number(amount) || 0);
-  const priceKobo = service === "airtime"
-    ? Math.round(faceNgn * 100 * (1 + (data?.settings?.airtimeMarkupPercent ?? 0) / 100))
-    : service === "electricity"
-      ? faceNgn * 100 + (data?.settings?.electricityFeeKobo ?? 0)
-      : plan?.priceKobo ?? 0;
+  const needsQuote = service === "airtime" || service === "electricity";
+  const quoteKey = needsQuote ? `${service}:${provider}:${faceNgn}` : "";
+  const [quote, setQuote] = useState<{ key: string; priceKobo: number } | null>(null);
+  useEffect(() => {
+    if (!needsQuote || !faceNgn) return;
+    const id = setTimeout(async () => {
+      try {
+        const r = await fetchWithTimeout("/api/vtu", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ kind: "quote", service, provider, amountNgn: faceNgn }) });
+        const j = await r.json().catch(() => ({}));
+        if (r.ok && j.priceKobo) setQuote({ key: quoteKey, priceKobo: j.priceKobo });
+      } catch {}
+    }, 350);
+    return () => clearTimeout(id);
+  }, [quoteKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const priceKobo = needsQuote
+    ? (quote && quote.key === quoteKey ? quote.priceKobo : 0)
+    : plan?.priceKobo ?? 0;
   const balance = data?.balanceKobo ?? 0;
   const insufficient = priceKobo > 0 && balance < priceKobo;
   const switchService = (s: Service) => {
@@ -174,7 +187,6 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
             <label className="block text-sm font-bold text-cream" htmlFor="vtu-amount"><span className="mr-2 inline-grid h-5 w-5 place-items-center rounded-full bg-accent text-[11px] font-extrabold text-on-accent">2</span>Amount (₦)</label>
             <input id="vtu-amount" className="input mt-2" type="text" inputMode="numeric" autoComplete="off"
               value={amount} onChange={e => setAmount(e.target.value.replace(/[^\d]/g, ""))} placeholder={service === "airtime" ? "e.g. 500" : "e.g. 5000"} />
-            {service === "electricity" && <p className="mt-1.5 text-xs text-muted">Includes a {formatKobo(data.settings?.electricityFeeKobo ?? 0)} service fee.</p>}
           </div>
         )}
         <div className="mt-5">
