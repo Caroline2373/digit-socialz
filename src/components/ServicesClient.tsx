@@ -216,7 +216,7 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
         {result && (
           <div className="mt-4 rounded-[14px] border border-line bg-raised p-4">
             <p className={`text-sm font-extrabold ${result.status === "successful" ? "text-success" : "text-pending"}`}>
-              {result.status === "successful" ? "Done — delivered!" : result.status === "refunded" ? "Not delivered — wallet refunded" : "Confirming your order…"}
+              {result.status === "successful" ? "Done — delivered!" : result.status === "refunded" ? "Not delivered" : "Confirming your order…"}
             </p>
             <p className="mt-1 text-sm text-muted">{result.planName} → {result.recipient} · {formatKobo(result.amountKobo)} · Ref {result.reference}</p>
             {result.message && <p className="mt-1 text-sm text-muted">{result.message}</p>}

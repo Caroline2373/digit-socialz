@@ -483,10 +483,10 @@ export async function purchaseSmm(
     if (bal && Number(bal.balance) * 100 < costKobo) kind = "float";
   }
   order.message = kind === "float" || kind === "unavailable"
-    ? "Network busy, please try again shortly. Your wallet has been refunded."
+    ? "Service busy. Please try again shortly. Refunded to wallet."
     : kind === "invalid-recipient" || kind === "wrong-network"
-      ? "That link could not be verified. Check it and try again. Your wallet has been refunded."
-      : "This order could not be completed. Your wallet has been refunded.";
+      ? "That link could not be verified. Check it and try again. Refunded to wallet."
+      : "This order could not be completed. Refunded to wallet.";
   await refundShare(order, amountKobo, "provider rejected");
   await saveOrder(order);
   if (kind === "float") {
@@ -518,13 +518,13 @@ export async function refreshSmmOrder(reference: string, ownerId?: string): Prom
     order.status = "partial";
     const remains = Math.max(0, Math.min(order.quantity, order.remains ?? 0));
     await refundShare(order, Math.round((order.amountKobo * remains) / order.quantity), "partial delivery");
-    order.message = `Partially delivered. Undelivered part refunded to wallet.`;
+    order.message = "Partially delivered. Undelivered part refunded.";
     await notifyAdminTelegramAlert({ title: "🟡 Boost partial + refund", lines: [`${order.serviceName}`, `Ref: ${order.reference}`, `Remains: ${remains}`] });
   } else if (status.includes("cancel")) {
     const remains = order.remains == null ? order.quantity : Math.max(0, Math.min(order.quantity, order.remains));
     await refundShare(order, Math.round((order.amountKobo * remains) / order.quantity), "cancelled");
     order.status = order.refundedKobo >= order.amountKobo ? "refunded" : "cancelled";
-    order.message = "Cancelled by provider. Undelivered part refunded to wallet.";
+    order.message = "Cancelled. Undelivered part refunded.";
   } else if (status.includes("progress") || status.includes("pending") || status.includes("processing")) {
     order.status = "processing";
     order.message = "In progress.";
@@ -566,6 +566,6 @@ export const publicSmmOrder = (o: SmmOrder) => ({
   reference: o.reference, serviceName: o.serviceName, platform: o.platform,
   link: o.link, quantity: o.quantity, amountKobo: o.amountKobo,
   refundedKobo: o.refundedKobo, status: o.status, remains: o.remains,
-  startCount: o.startCount, refillStatus: o.refillStatus, message: cleanCustomerMessage(o.status, o.message),
+  startCount: o.startCount, refillStatus: o.refillStatus, message: cleanCustomerMessage(o.status, o.message, "boost"),
   createdAt: o.createdAt,
 });

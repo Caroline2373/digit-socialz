@@ -51,13 +51,15 @@ function OrderTracker({ o }: { o: any }) {
         <div className={`h-full rounded-full transition-all duration-700 ${barColor} ${pct == null ? "w-[12%] animate-pulse" : ""}`}
           style={pct == null ? undefined : { width: `${Math.max(pct, delivered ? 3 : 0)}%` }} />
       </div>
-      <p className="mt-1 text-xs font-semibold">
-        {status === "completed" ? "✅ Completed — 100% delivered"
-          : status === "partial" ? `🟡 Partial — ${pct ?? 0}% delivered, undelivered part refunded`
-          : terminalBad ? `${status === "refunded" ? "Refunded to wallet" : "Cancelled"}${pct ? ` · ${pct}% had delivered` : ""}`
-          : pct == null ? "⏳ Processing — waiting for provider counts, auto-refreshing…"
-          : `⏳ Processing — ${pct}% delivered, auto-refreshing…`}
-      </p>
+      {!(terminalBad && !pct) && (
+        <p className="mt-1 text-xs font-semibold">
+          {status === "completed" ? "✅ Completed — 100% delivered"
+            : status === "partial" ? `🟡 Partial — ${pct ?? 0}% delivered, undelivered part refunded`
+            : terminalBad ? `${pct}% had delivered`
+            : pct == null ? "⏳ Processing — auto-refreshing…"
+            : `⏳ Processing — ${pct}% delivered, auto-refreshing…`}
+        </p>
+      )}
       <div className="mt-2 grid grid-cols-3 gap-2 text-center">
         <div className="rounded-lg bg-surface p-2">
           <p className="text-[11px] text-muted">Start count</p>
@@ -281,7 +283,7 @@ export default function BoostClient() {
         <div role="status" className="card mt-5 border border-accent/50 p-5">
           <p className="font-extrabold">
             {placed.status === "refunded"
-              ? "⚠️ Provider could not accept this order — refunded to your wallet"
+              ? `⚠️ ${placed.message || "Service busy. Please try again shortly. Refunded to wallet."}`
               : placed.status === "completed"
                 ? "✅ Order completed — fully delivered"
                 : placed.status === "partial"
@@ -292,7 +294,6 @@ export default function BoostClient() {
           </p>
           <p className="mt-1 text-sm text-muted">
             {placed.quantity?.toLocaleString()} × {placed.serviceName} · <span className="money">{formatKobo(placed.amountKobo)}</span>
-            {placed.message ? ` · ${placed.message}` : ""}
           </p>
           <p className="mt-1 text-xs text-muted">Ref {placed.reference} · Track it in My Boost orders below. Do not pay again for this order.</p>
           <button onClick={() => setPlaced(null)} className="btn-ghost mt-3 min-h-11 px-4 text-sm">Dismiss</button>
@@ -306,15 +307,26 @@ export default function BoostClient() {
               <div key={o.reference} className="rounded-xl border border-line p-4">
                 <p className="font-bold">{o.serviceName}</p>
                 <p className="mt-1 break-all text-sm text-muted">{o.link}</p>
-                <p className="mt-1 text-sm">{o.quantity.toLocaleString()} · <span className="money">{formatKobo(o.amountKobo)}</span> · <b>{String(o.status).replace(/_/g, " ")}</b>{o.refundedKobo ? ` · refunded ${formatKobo(o.refundedKobo)}` : ""}</p>
+                <p className="mt-1 text-sm">{o.quantity.toLocaleString()} · <span className="money">{formatKobo(o.amountKobo)}</span>{o.refundedKobo && o.refundedKobo < o.amountKobo ? ` · refunded ${formatKobo(o.refundedKobo)}` : ""}</p>
                 {o.message && <p className="mt-1 text-sm text-muted">{o.message}</p>}
                 <OrderTracker o={o} />
                 <p className="mt-2 text-xs text-muted">Ref {o.reference}</p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <button disabled={busy} onClick={() => act({ kind: "refresh", reference: o.reference })} className="btn-ghost min-h-11 px-4 text-sm">Refresh status</button>
-                  <button disabled={busy} onClick={() => act({ kind: "refill", reference: o.reference })} className="btn-ghost min-h-11 px-4 text-sm">Request refill</button>
-                  <button disabled={busy} onClick={() => act({ kind: "cancel", reference: o.reference })} className="btn-ghost min-h-11 px-4 text-sm">Cancel</button>
-                </div>
+                {/* Actions only where they can still do something:
+                    terminal orders (refunded/cancelled/failed) get none. */}
+                {(["processing", "pending", "pending_review"].includes(o.status) ||
+                  ["completed", "partial"].includes(o.status)) && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {["processing", "pending", "pending_review"].includes(o.status) && (
+                      <>
+                        <button disabled={busy} onClick={() => act({ kind: "refresh", reference: o.reference })} className="btn-ghost min-h-11 px-4 text-sm">Refresh status</button>
+                        <button disabled={busy} onClick={() => act({ kind: "cancel", reference: o.reference })} className="btn-ghost min-h-11 px-4 text-sm">Cancel</button>
+                      </>
+                    )}
+                    {["completed", "partial"].includes(o.status) && (
+                      <button disabled={busy} onClick={() => act({ kind: "refill", reference: o.reference })} className="btn-ghost min-h-11 px-4 text-sm">Request refill</button>
+                    )}
+                  </div>
+                )}
               </div>
             ))}
           </div>

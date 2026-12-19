@@ -84,7 +84,7 @@ export const CUSTOMER_SUCCESS_MESSAGE = "Delivered successfully.";
 
 /* Anything that looks like raw provider output: codes, "Provider:"
    prefixes, MSISDN jargon, or a long technical sentence. */
-const RAW_RE = /provider:|order_[a-z]+|msisdn|request_?id|wallet_before|http \d{3}|\(\d{3}\)|insufficient|balance/i;
+const RAW_RE = /provider:|order_[a-z]+|msisdn|request_?id|wallet_before|http \d{3}|\(\d{3}\)|insufficient|balance|not enough funds/i;
 
 /**
  * Clean a stored message for customer display. Legacy rows saved
@@ -93,7 +93,7 @@ const RAW_RE = /provider:|order_[a-z]+|msisdn|request_?id|wallet_before|http \d{
  * short messages pass through.
  */
 export function cleanCustomerMessage(
-  status: string, message: string | null | undefined
+  status: string, message: string | null | undefined, variant: "vtu" | "boost" = "vtu"
 ): string | null {
   const text = String(message ?? "").trim();
   if (status === "successful" || status === "completed")
@@ -104,7 +104,12 @@ export function cleanCustomerMessage(
     return text && !RAW_RE.test(text) && text.length <= 80 ? text : "In progress.";
   if (status === "refunded" || status === "failed" || status === "cancelled" || status === "partial") {
     if (text && !RAW_RE.test(text) && text.length <= 160) return text;
-    return customerFailureMessage(classifyProviderFailure(text));
+    const kind = classifyProviderFailure(text);
+    if (variant === "boost" && (kind === "float" || kind === "unavailable"))
+      return "Service busy. Please try again shortly. Refunded to wallet.";
+    if (variant === "boost" && (kind === "invalid-recipient" || kind === "wrong-network"))
+      return "That link could not be verified. Check it and try again. Refunded to wallet.";
+    return customerFailureMessage(kind);
   }
   return text && !RAW_RE.test(text) ? text : null;
 }
