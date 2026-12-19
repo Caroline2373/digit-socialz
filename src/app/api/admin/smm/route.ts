@@ -4,8 +4,8 @@ import { logAdminAudit } from "@/lib/admin-audit";
 import {
   smmStatus, listSmmServices, listSmmOrders, adminSyncSmmServices,
   adminSaveSmmSettings, adminSetSmmServiceActive, adminBulkSetSmmServicesActive,
-  smmProviderBalance, refreshSmmOrder, adminForceCancelSmmOrder, smmPriceKobo, smmCostKobo, smmProfitKobo,
-  SMM_MIN_PROFIT_KOBO, SMM_MIN_MARGIN_PERCENT, SmmError, smmBalanceDisplay,
+  smmProviderBalance, refreshSmmOrder, adminForceCancelSmmOrder, smmSellRatePer1000Kobo, smmCostKobo, smmProfitKobo,
+  SMM_MIN_MARGIN_PERCENT, SmmError, smmBalanceDisplay,
 } from "@/lib/smm";
 export const dynamic = "force-dynamic";
 const H = { "Cache-Control": "private, no-store" };
@@ -22,13 +22,13 @@ export async function GET() {
     enabled: st.enabled, envEnabled: st.envEnabled, configured: st.configured,
     ready: st.ready, setupPending: st.setupPending, settings: st.settings,
     pricingSafe: st.pricingSafe, providerHost: st.providerHost,
-    syncRequired: st.syncRequired, minProfitKobo: SMM_MIN_PROFIT_KOBO,
+    syncRequired: st.syncRequired,
     minMarginPercent: SMM_MIN_MARGIN_PERCENT,
     balance, balanceDisplay: smmBalanceDisplay(balance),
     services: services.map((s) => ({
       ...s,
       costPer1000Kobo: st.syncRequired ? 0 : smmCostKobo(s.rate, 1000, st.settings.fxNgnPerUnit),
-      pricePer1000Kobo: st.syncRequired ? 0 : smmPriceKobo(s.rate, 1000, st.settings),
+      pricePer1000Kobo: st.syncRequired ? 0 : smmSellRatePer1000Kobo(s.rate, st.settings),
       profitPer1000Kobo: st.syncRequired ? 0 : smmProfitKobo(s.rate, 1000, st.settings),
     })),
     orders,

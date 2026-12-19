@@ -28,7 +28,7 @@ export { InsufficientBalanceError };
  * Partial/cancelled -> refund undelivered share once.
  * Never ask for a social password: public link/username only.
  */
-export const SMM_VERSION = 20;
+export const SMM_VERSION = 21;
 /** A provider can return remains=0 / start_count=0 as a placeholder before
  * delivery starts (likes order showed Completed 10/10 instantly,
  * 2026-12-19). A remains=0 is only trusted as "fully delivered"
@@ -40,9 +40,7 @@ export const SMM_REMAINS_ZERO_MIN_AGE_MS = 120_000;
 export const SMM_COMPLETED_RECHECK_MS = 30 * 60_000;
 /** Customer cancel + no delivery for this long => force-refund undelivered part even if provider never flips status. */
 export const SMM_CANCEL_FORCE_AFTER_MS = 20 * 60_000;
-/** Hard profit floor: never sell at/below provider cost. */
-export const SMM_MIN_PROFIT_KOBO = 1000; // ₦10 per order (lowered 2026-12-20: ₦30 floor made small quantities jump ₦40→₦50→₦90; still never at a loss)
-export const SMM_MIN_MARGIN_PERCENT = 15; // of provider cost
+export const SMM_MIN_MARGIN_PERCENT = 15; // of provider cost; owner default markup is 30%
 export const SMM_PLATFORMS = [
   { id: "instagram", label: "Instagram", hosts: ["instagram.com"] },
   { id: "tiktok", label: "TikTok", hosts: ["tiktok.com"] },
@@ -58,7 +56,7 @@ export interface SmmSettings {
   platforms: Record<string, boolean>;
 }
 export const DEFAULT_SMM_SETTINGS: SmmSettings = {
-  enabled: false, markupPercent: 30, markupFixedKobo: 0, fxNgnPerUnit: 0, pricingVersion: 2,
+  enabled: false, markupPercent: 30, markupFixedKobo: 0, fxNgnPerUnit: 0, pricingVersion: 3,
   providerCurrency: "",
   platforms: { instagram: true, tiktok: true, youtube: true, x: true, facebook: true, telegram: true },
 };
@@ -204,20 +202,37 @@ export const smmPricingError = (s: SmmSettings) => {
   return `Markup must be at least ${SMM_MIN_MARGIN_PERCENT}% so we never sell at or below cost.`;
 };
 /**
- * Selling price: cost + markup% + fixed, rounded UP to nearest ₦1
- * (exact per quantity, so prices rise smoothly with quantity —
- * ₦10 rounding made 100 likes ₦90 but 108 likes ₦100),
- * with a hard floor of cost + max(₦10, 15% of cost) profit per order.
- * Sell is therefore always > provider cost, even if markup/fixed
- * are later lowered. Returns 0 when FX is unset (cannot price).
+ * Fixed sell rate per 1,000 (owner rule, 2026-12-20): provider
+ * cost per 1,000 × 1.30 at the default 30% markup, rounded to the
+ * nearest ₦1 once, at the per-1,000 level. This is the rate shown
+ * to customers ("₦754 per 1,000").
+ */
+export function smmSellRatePer1000Kobo(rate: number, s: SmmSettings): number {
+  if (!(rate > 0) || !(s.fxNgnPerUnit > 0)) return 0;
+  const costPer1000Ngn = rate * s.fxNgnPerUnit;
+  const sellPer1000Ngn = Math.round(costPer1000Ngn * (1 + Math.max(0, s.markupPercent) / 100));
+  return Math.max(100, sellPer1000Ngn * 100); // at least ₦1 per 1,000
+}
+/**
+ * Quantity price is strictly proportional to the fixed sell rate:
+ * sellRate × qty / 1,000, to the nearest ₦1. E.g. a ₦1,000/1,000
+ * service costs ₦1 for 1, ₦10 for 10, ₦100 for 100. There is NO
+ * per-order profit floor and NO fixed fee — those distorted small
+ * quantities (10 likes ₦40, 20 ₦50, 100 ₦90). Profit is therefore
+ * proportional too (~30% of cost at the default markup).
+ * Only guard: if nearest-₦1 rounding would land at/below the exact
+ * provider cost for a tiny quantity (possible on very cheap
+ * services), step up to the next whole ₦1 so we never sell at a
+ * loss and the minimum quantity still earns a positive profit.
+ * Returns 0 when FX is unset (cannot price).
  */
 export function smmPriceKobo(rate: number, qty: number, s: SmmSettings): number {
-  const cost = smmCostKobo(rate, qty, s.fxNgnPerUnit);
-  if (!cost) return 0;
-  const withMarkup = cost * (1 + Math.max(0, s.markupPercent) / 100) + Math.max(0, s.markupFixedKobo);
-  const profitFloor = cost + Math.max(SMM_MIN_PROFIT_KOBO, Math.ceil((cost * SMM_MIN_MARGIN_PERCENT) / 100));
-  const raw = Math.max(withMarkup, profitFloor);
-  return Math.max(1000, Math.ceil(raw / 100) * 100);
+  const sellRateKobo = smmSellRatePer1000Kobo(rate, s);
+  if (!sellRateKobo || !(qty > 0)) return 0;
+  const proportionalKobo = Math.round((sellRateKobo * qty) / 1000 / 100) * 100;
+  const costKobo = smmCostKobo(rate, qty, s.fxNgnPerUnit);
+  if (proportionalKobo > costKobo) return proportionalKobo;
+  return Math.floor(costKobo / 100) * 100 + 100;
 }
 export const smmProfitKobo = (rate: number, qty: number, s: SmmSettings) => {
   const price = smmPriceKobo(rate, qty, s);
@@ -493,12 +508,14 @@ export async function adminSaveSmmSettings(patch: Partial<SmmSettings>): Promise
   const next: SmmSettings = {
     ...settings, ...patch,
     markupPercent: Math.min(1000, Math.max(0, Number(patch.markupPercent ?? settings.markupPercent) || 0)),
-    markupFixedKobo: Math.max(0, Math.round(Number(patch.markupFixedKobo ?? settings.markupFixedKobo) || 0)),
+    // Fixed per-order fees are removed (2026-12-20): pricing is a
+    // fixed sell rate per 1,000, strictly proportional by quantity.
+    markupFixedKobo: 0,
     fxNgnPerUnit: String(patch.providerCurrency ?? settings.providerCurrency).toUpperCase() === "NGN"
       ? 1
       : Math.max(0, Number(patch.fxNgnPerUnit ?? settings.fxNgnPerUnit) || 0),
     platforms: { ...settings.platforms, ...(patch.platforms ?? {}) },
-    pricingVersion: 2,
+    pricingVersion: 3,
   };
   if (patch.markupPercent != null && next.markupPercent < SMM_MIN_MARGIN_PERCENT)
     throw new SmmError(`Markup must be at least ${SMM_MIN_MARGIN_PERCENT}% — we do not sell at or below provider cost.`);
@@ -579,11 +596,10 @@ async function refundShare(order: SmmOrder, targetRefundKobo: number, reason: st
   return order;
 }
 /**
- * Exact server quote for a quantity. The client must display THIS
- * price, never derive one from pricePer1000: smmPriceKobo applies
- * a per-order profit floor + fixed fee, so scaling
- * the per-1,000 price linearly under-quotes small orders (the
- * ₦100 shown vs ₦120 charged bug, 2026-12-19).
+ * Exact server quote for a quantity. Pricing is proportional to
+ * the fixed sell rate per 1,000, but the client must still display
+ * THIS server price (nearest-₦1 rounding + never-at-a-loss guard
+ * are server-side), so displayed always equals charged.
  */
 export async function quoteSmm(serviceId: string, quantity: number, opts?: { adminPreview?: boolean }): Promise<{ priceKobo: number }> {
   const st = await smmStatus();
@@ -1006,7 +1022,7 @@ export const smmServiceOrderable = (s: SmmService) =>
 export const publicSmmService = (s: SmmService, settings: SmmSettings) => ({
   id: s.providerServiceId, name: s.name, category: s.category, platform: s.platform,
   minQty: s.minQty, maxQty: s.maxQty, refill: smmRefillAvailable(s), cancel: s.cancel,
-  pricePer1000Kobo: smmPriceKobo(s.rate, 1000, settings),
+  pricePer1000Kobo: smmSellRatePer1000Kobo(s.rate, settings),
 });
 export const publicSmmOrder = (o: SmmOrder, refillAvailable = false) => ({
   reference: o.reference, serviceName: o.serviceName, platform: o.platform,

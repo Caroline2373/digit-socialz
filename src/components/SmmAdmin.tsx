@@ -92,7 +92,7 @@ export default function SmmAdmin() {
             className="btn-primary px-3">{busy === "sync" ? "Syncing…" : "Sync + set safe conversion"}</button>
         </div>
       )}
-      {d.pricingSafe && <p className="mt-2 text-[13px] font-semibold text-success">🟢 Pricing safe — you always sell above cost (provider currency {s.providerCurrency || "?"}, conversion {s.fxNgnPerUnit} ₦ per unit, markup {s.markupPercent}%, at least {formatKobo(d.minProfitKobo ?? 1000)} profit per order).</p>}
+      {d.pricingSafe && <p className="mt-2 text-[13px] font-semibold text-success">🟢 Pricing safe — fixed sell rate per 1,000 = provider cost + {s.markupPercent}% (provider currency {s.providerCurrency || "?"}, conversion {s.fxNgnPerUnit} ₦ per unit). Quantity price is proportional: sell rate × quantity ÷ 1,000, nearest ₦1. No per-order fee or profit floor.</p>}
 
       <div className="admin-panel">
         <h3 className="font-extrabold text-cream">Pricing &amp; switches</h3>
@@ -102,7 +102,7 @@ export default function SmmAdmin() {
           onChange={async (v) => { const j = await post({ kind: "settings", settings: { enabled: v } }, "enabled"); if (j) show(v ? "Admin enable ON (Env must also be on for customers)." : "Admin enable OFF.", true); }} />
         <button disabled={busy === "sync"} onClick={async () => { const j = await post({ kind: "sync" }, "sync"); if (j) show(`Synced ${j.synced} provider services (${j.currency}, conversion ${j.fxNgnPerUnit}). ${j.removed} old services removed${j.providerChanged ? "; provider changed, so all services start OFF and Boost stays OFF" : ""}.`, true); }}
           className="btn-ghost px-3"><span>{busy === "sync" ? "Syncing…" : "Sync services"}<span className="admin-help block">Pull latest list + rates from provider</span></span></button>
-        <label className="admin-field-label">Your profit markup %<span className="admin-help block">Added on top of provider cost. 30 = sell at cost + 30%. Minimum {d.minMarginPercent ?? 15}%.</span>
+        <label className="admin-field-label">Your profit markup %<span className="admin-help block">Sets the fixed sell rate per 1,000: cost × (1 + markup). 30 = cost × 1.30, rounded to nearest ₦1 per 1,000. Minimum {d.minMarginPercent ?? 15}%.</span>
           <input type="number" key={`m-${s.markupPercent}`} defaultValue={s.markupPercent ?? 30} min={d.minMarginPercent ?? 15}
             onBlur={async (e) => { if (Number(e.target.value) !== s.markupPercent) { const j = await post({ kind: "settings", settings: { markupPercent: Number(e.target.value) } }, "markup"); if (j) show("Markup saved.", true); } }}
             className="input mt-1 h-11 min-h-11 px-3" />
@@ -110,11 +110,6 @@ export default function SmmAdmin() {
         <label className="admin-field-label">Provider rate conversion (FX)<span className="admin-help block">{d.syncRequired ? "Sync first — conversion is set from the provider balance currency." : `Turns provider rates (${s.providerCurrency || "provider currency"}) into ₦.${s.providerCurrency === "NGN" ? " NGN conversion is exactly 1." : ""}`}</span>
           <input type="number" key={`fx-${d.syncRequired ? "sync" : s.fxNgnPerUnit}`} defaultValue={d.syncRequired ? "" : (s.fxNgnPerUnit ?? 0)} placeholder={d.syncRequired ? "Sync first" : undefined} disabled={Boolean(d.syncRequired) || s.providerCurrency === "NGN"} min={0} step="0.01"
             onBlur={async (e) => { if (Number(e.target.value) !== s.fxNgnPerUnit) { const j = await post({ kind: "settings", settings: { fxNgnPerUnit: Number(e.target.value) } }, "fx"); if (j) show("Conversion (FX) saved.", true); } }}
-            className="input mt-1 h-11 min-h-11 px-3" />
-        </label>
-        <label className="admin-field-label">Extra fee per order (₦)<span className="admin-help block">Optional flat amount added to every order. 0 is fine.</span>
-          <input type="number" key={`f-${s.markupFixedKobo}`} defaultValue={Math.round((s.markupFixedKobo ?? 0) / 100)} min={0}
-            onBlur={async (e) => { const v = Math.round(Number(e.target.value) * 100); if (v !== s.markupFixedKobo) { const j = await post({ kind: "settings", settings: { markupFixedKobo: v } }, "fixed"); if (j) show("Fixed fee saved.", true); } }}
             className="input mt-1 h-11 min-h-11 px-3" />
         </label>
       </div>

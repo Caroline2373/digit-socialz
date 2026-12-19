@@ -146,9 +146,9 @@ export default function BoostClient() {
   const services = useMemo(() => (d?.services ?? []).filter((s: any) => s.platform === platform), [d, platform]);
   const svc = services.find((s: any) => s.id === serviceId) ?? services[0];
   const quantity = Math.floor(Number(qty)) || 0;
-  // Exact price comes from the server quote only. Deriving it from
-  // pricePer1000 under-quoted small orders (per-order profit floor),
-  // showing ₦100 while ₦120 was charged.
+  // Exact price comes from the server quote only: quantity price is
+  // proportional to the fixed sell rate per 1,000 (nearest ₦1), and
+  // the server quote is what will be charged.
   const quoteKey = svc && quantity ? `${svc.id}:${quantity}` : "";
   const qtyValid = Boolean(svc && quantity >= svc.minQty && quantity <= svc.maxQty);
   const priceKobo = quote && quote.key === quoteKey ? quote.priceKobo : 0;
@@ -333,7 +333,7 @@ export default function BoostClient() {
             ))}
           </select>
         )}
-        {svc && <p className="mt-2 text-xs text-muted">Minimum {svc.minQty.toLocaleString()} · Maximum {svc.maxQty.toLocaleString()}{svc.refill ? " · Refill included if count drops within the refill period" : " · No refill on this service"}</p>}
+        {svc && <p className="mt-2 text-xs text-muted"><b className="money text-cream">{formatKobo(svc.pricePer1000Kobo)} per 1,000</b> · price is proportional to quantity · Minimum {svc.minQty.toLocaleString()} · Maximum {svc.maxQty.toLocaleString()}{svc.refill ? " · Refill included if count drops within the refill period" : " · No refill on this service"}</p>}
         <h2 className="mt-6 font-extrabold">3. Public link and quantity</h2>
         <label className="mt-3 block text-sm font-semibold">Public link or username
           <input value={link} onChange={(e) => { setLink(e.target.value); setLinkTouched(true); }}
@@ -352,7 +352,7 @@ export default function BoostClient() {
         )}
         {svc && qtyValid && (
           priceKobo ? (
-            <p className="mt-4 text-sm">You are buying <b>{quantity.toLocaleString()} × {svc.name}</b> for <b>{link || "your link"}</b> — <b className="money text-accent">{formatKobo(priceKobo)}</b> from your wallet.</p>
+            <p className="mt-4 text-sm">You are buying <b>{quantity.toLocaleString()} × {svc.name}</b> for <b>{link || "your link"}</b> — <b className="money text-accent">{formatKobo(priceKobo)}</b> from your wallet. <span className="text-muted">({formatKobo(svc.pricePer1000Kobo)} per 1,000 × {quantity.toLocaleString()} ÷ 1,000)</span></p>
           ) : (
             <p className="mt-4 text-sm text-muted">{quoteErr || "Getting exact price…"}</p>
           )
