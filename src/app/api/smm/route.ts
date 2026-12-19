@@ -7,6 +7,7 @@ import {
   refillSmmOrder, cancelSmmOrder, publicSmmService, publicSmmOrder, SmmError,
 } from "@/lib/smm";
 import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
+import { verifyTransactionPin, PinError } from "@/lib/transaction-pin";
 export const dynamic = "force-dynamic";
 const H = { "Cache-Control": "private, no-store" };
 
@@ -81,6 +82,7 @@ export async function POST(req: Request) {
         : await cancelSmmOrder(ref, ownerId);
       return NextResponse.json({ ok: true, order: publicSmmOrder(order) }, { headers: H });
     }
+    await verifyTransactionPin(customer.id, b.pin);
     const order = await purchaseSmm(customer, {
       serviceId: String(b.serviceId ?? ""), link: String(b.link ?? ""),
       quantity: Number(b.quantity), idempotencyKey: String(b.idempotencyKey ?? ""),
@@ -94,6 +96,7 @@ export async function POST(req: Request) {
   } catch (e) {
     if (e instanceof InsufficientBalanceError)
       return NextResponse.json({ error: e.message, code: "INSUFFICIENT", balanceKobo: e.balanceKobo, requiredKobo: e.requiredKobo }, { status: 402, headers: H });
+    if (e instanceof PinError) return NextResponse.json({ error: e.message, code: e.code }, { status: e.status, headers: H });
     if (e instanceof SmmError) return NextResponse.json({ error: e.message }, { status: e.status, headers: H });
     console.error("[smm] failed:", e instanceof Error ? e.message : e);
     return NextResponse.json({ error: "Something went wrong. If money left your wallet, contact support with your reference." }, { status: 500, headers: H });

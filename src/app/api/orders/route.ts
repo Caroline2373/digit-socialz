@@ -7,6 +7,7 @@ import {
 } from "@/lib/wallet";
 import type { PaymentMethod } from "@/lib/types";
 import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
+import { verifyTransactionPin, PinError } from "@/lib/transaction-pin";
 
 export const dynamic = "force-dynamic";
 
@@ -89,6 +90,14 @@ export async function POST(req: Request) {
       );
     }
 
+    // Transaction PIN confirms EVERY payment (wallet + Paystack
+    // redirect) before an order exists or money moves.
+    try { await verifyTransactionPin(customer.id, body.pin); }
+    catch (e) {
+      if (e instanceof PinError)
+        return NextResponse.json({ error: e.message, code: e.code }, { status: e.status });
+      throw e;
+    }
     const { order, replayed } = await createOrder({
       customerName: name, email: customer.email, whatsapp, items,
       userId: ownerId, paymentMethod, idempotencyKey,

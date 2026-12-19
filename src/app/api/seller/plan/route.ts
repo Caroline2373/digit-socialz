@@ -3,6 +3,7 @@ import { getCurrentCustomer } from "@/lib/customer-auth";
 import { applyPlanPayment, getStoreForOwner, PLAN_PRICES_KOBO, planPaymentRef, SellerSetupPendingError } from "@/lib/seller-stores";
 import { debitWallet, InsufficientBalanceError } from "@/lib/wallet";
 import { cleanEnv } from "@/lib/supabase";
+import { verifyTransactionPin, PinError } from "@/lib/transaction-pin";
 export const dynamic = "force-dynamic";
 
 /** Upgrade via wallet (instant) or Paystack test checkout. Plan
@@ -21,6 +22,7 @@ export async function POST(req: Request) {
     const amountKobo = PLAN_PRICES_KOBO[plan];
     if (body.expectedAmountKobo != null && Math.round(Number(body.expectedAmountKobo)) !== amountKobo)
       return NextResponse.json({ error: "The plan price changed. Refresh and review it — nothing was charged." }, { status: 409 });
+    await verifyTransactionPin(customer.id, body.pin);
     const ref = planPaymentRef();
     if (body.method === "paystack") {
       const key = cleanEnv(process.env.PAYSTACK_SECRET_KEY);
@@ -43,6 +45,8 @@ export async function POST(req: Request) {
     const updated = await applyPlanPayment(store, plan, "wallet", ref);
     return NextResponse.json({ store: updated });
   } catch (e) {
+    if (e instanceof PinError)
+      return NextResponse.json({ error: e.message, code: e.code }, { status: e.status });
     if (e instanceof InsufficientBalanceError)
       return NextResponse.json({ error: "Wallet balance is too low. Top up your wallet first." }, { status: 402 });
     return NextResponse.json({ error: e instanceof Error ? e.message : "Upgrade failed.",

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { formatKobo } from "@/lib/data";
 import DeliveryBox from "./DeliveryBox";
 import { fetchWithTimeout } from "./fetchWithTimeout";
+import TransactionPinPrompt from "./TransactionPinPrompt";
 
 type Service = "data" | "airtime" | "electricity" | "cable" | "exam";
 const TABS: { id: Service; label: string; hint: string }[] = [
@@ -27,6 +28,7 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
   const [loading, setLoading] = useState(!initialData);
   const [result, setResult] = useState<any>(null);
   const [verified, setVerified] = useState("");
+  const [pinOpen, setPinOpen] = useState(false);
   const idem = useRef("");
   const load = async () => {
     setLoading(true);
@@ -112,13 +114,13 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
     if (!r.ok) setError(j.error || "Could not verify that number.");
     else setVerified(j.name ? `Verified: ${j.name}` : "Verified");
   };
-  const buy = async () => {
+  const buy = async (pin: string | null) => {
     if (busy) return;
     setBusy(true); setError(""); setResult(null);
     if (!idem.current) idem.current = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     try {
       const r = await fetchWithTimeout("/api/vtu", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ service, provider, planId: plan?.id, recipient, phone, amountNgn: Number(amount), expectedPriceKobo: priceKobo, idempotencyKey: idem.current }) });
+        body: JSON.stringify({ service, provider, planId: plan?.id, recipient, phone, amountNgn: Number(amount), expectedPriceKobo: priceKobo, pin, idempotencyKey: idem.current }) });
       const j = await r.json().catch(() => ({}));
       if (j.transaction) { setResult(j.transaction); idem.current = ""; if (typeof j.balanceKobo === "number") setData((d: any) => ({ ...d, balanceKobo: j.balanceKobo })); load(); }
       else setError(j.error || "Purchase failed. Please try again.");
@@ -227,12 +229,14 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
             Top up wallet — you need {formatKobo(priceKobo - balance)} more
           </Link>
         ) : (
-          <button onClick={buy} disabled={busy || !data.purchasesOpen || data.setupPending || priceKobo <= 0 || !recipient || ((service === "electricity" || service === "cable") && phone.length !== 11)}
+          <button onClick={() => setPinOpen(true)} disabled={busy || !data.purchasesOpen || data.setupPending || priceKobo <= 0 || !recipient || ((service === "electricity" || service === "cable") && phone.length !== 11)}
             className="btn-primary mt-5 w-full" aria-busy={busy}>
             {busy ? "Processing…" : `Pay ${priceKobo ? formatKobo(priceKobo) : ""} from wallet`}
           </button>
         )}
         <p className="mt-3 text-center text-xs leading-relaxed text-muted">Failed deliveries are refunded to your wallet automatically.</p>
+        <TransactionPinPrompt open={pinOpen} title={priceKobo ? `Pay ${formatKobo(priceKobo)} from wallet` : "Confirm payment"}
+          onClose={() => setPinOpen(false)} onPin={(pin) => { setPinOpen(false); buy(pin); }} />
       </section>
       {(data.transactions?.length ?? 0) > 0 && (
         <section className="card mt-5 p-5 sm:p-6">

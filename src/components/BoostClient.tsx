@@ -3,6 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { formatKobo } from "@/lib/data";
 import { fetchWithTimeout } from "./fetchWithTimeout";
+import TransactionPinPrompt from "./TransactionPinPrompt";
+import { validateSmmLinkForService, smmLinkHint, smmLinkKind, SmmLinkError } from "@/lib/smm-link";
 
 const PLATFORMS = [
   { id: "instagram", label: "Instagram" }, { id: "tiktok", label: "TikTok" },
@@ -89,6 +91,8 @@ export default function BoostClient() {
   const [quote, setQuote] = useState<{ key: string; priceKobo: number } | null>(null);
   const [quoteErr, setQuoteErr] = useState("");
   const [placed, setPlaced] = useState<any>(null);
+  const [pinOpen, setPinOpen] = useState(false);
+  const [linkTouched, setLinkTouched] = useState(false);
   const idem = useRef("");
   const paying = useRef(false);
   const ordersRef = useRef<HTMLElement | null>(null);
@@ -158,15 +162,22 @@ export default function BoostClient() {
     finally { setBusy(false); }
   }
 
-  async function pay() {
-    if (paying.current || busy || !svc || !priceKobo) return; // double-pay lock
+  const linkKind = svc ? smmLinkKind(svc.name, svc.category) : "any";
+  let linkError = "";
+  if (svc && link.trim()) {
+    try { validateSmmLinkForService(platform, link, svc.name, svc.category); }
+    catch (e) { linkError = e instanceof SmmLinkError ? e.message : "That link is not correct for this service."; }
+  }
+  const linkValid = Boolean(link.trim()) && !linkError;
+  async function pay(pin: string | null) {
+    if (paying.current || busy || !svc || !priceKobo || !linkValid) return; // double-pay + link guard
     paying.current = true;
     setBusy(true); setErr(""); setMsg(""); setPlaced(null);
     if (!idem.current) idem.current = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     try {
       const r = await fetchWithTimeout("/api/smm", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ serviceId: svc.id, link, quantity, idempotencyKey: idem.current, expectedPriceKobo: priceKobo }),
+        body: JSON.stringify({ serviceId: svc.id, link, quantity, pin, idempotencyKey: idem.current, expectedPriceKobo: priceKobo }),
       });
       const j = await r.json().catch(() => ({}));
       if (!j.order) {
@@ -231,10 +242,13 @@ export default function BoostClient() {
         {svc && <p className="mt-2 text-xs text-muted">Minimum {svc.minQty.toLocaleString()} · Maximum {svc.maxQty.toLocaleString()}{svc.refill ? " · Refill included if count drops within the refill period" : " · No refill on this service"}</p>}
         <h2 className="mt-6 font-extrabold">3. Public link and quantity</h2>
         <label className="mt-3 block text-sm font-semibold">Public link or username
-          <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://… or @username"
-            className="input mt-1" autoCapitalize="none" />
+          <input value={link} onChange={(e) => { setLink(e.target.value); setLinkTouched(true); }}
+            placeholder={linkKind === "post" ? "Paste the post/video link" : "https://… or @username"}
+            className="input mt-1" autoCapitalize="none" aria-invalid={Boolean(linkTouched && linkError)} />
         </label>
-        <p className="mt-1 text-xs text-muted">Never enter your password. We only need the public link. Make sure the account/post is public.</p>
+        <p className="mt-1 text-xs text-muted">{svc ? smmLinkHint(platform, linkKind) : ""} Never enter your password.</p>
+        {linkTouched && linkError && <p role="alert" className="mt-2 text-sm font-semibold text-error">{linkError}</p>}
+        {linkValid && <p className="mt-2 text-sm font-semibold text-success">✓ Link looks correct for this service.</p>}
         <label className="mt-3 block text-sm font-semibold">Quantity
           <input value={qty} onChange={(e) => setQty(e.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder={svc ? String(svc.minQty) : ""}
             className="input mt-1" />
@@ -253,13 +267,16 @@ export default function BoostClient() {
         {priceKobo > 0 && priceKobo > balance ? (
           <Link href={`/account/wallet?return=${encodeURIComponent("/boost")}`} className="btn-primary mt-5 flex min-h-12 w-full items-center justify-center">Top up wallet — you need {formatKobo(priceKobo - balance)} more</Link>
         ) : (
-          <button disabled={busy || !svc || !link || !qtyValid || !priceKobo || d.adminPreview}
-            onClick={pay}
+          <button disabled={busy || !svc || !linkValid || !qtyValid || !priceKobo || d.adminPreview}
+            onClick={() => setPinOpen(true)}
             className="btn-primary mt-5 min-h-12 w-full disabled:opacity-50">
             {busy ? "Processing…" : priceKobo ? `Pay ${formatKobo(priceKobo)} from wallet` : "Pay from wallet"}
           </button>
         )}
       </section>
+      <TransactionPinPrompt open={pinOpen} title={svc && priceKobo ? `Pay ${formatKobo(priceKobo)} for ${svc.name}` : "Confirm Boost payment"}
+        onClose={() => setPinOpen(false)}
+        onPin={(pin) => { setPinOpen(false); pay(pin); }} />
       {placed && (
         <div role="status" className="card mt-5 border border-accent/50 p-5">
           <p className="font-extrabold">

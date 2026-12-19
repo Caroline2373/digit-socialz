@@ -9,6 +9,7 @@ import {
 import { checkRateLimit, recordRateLimit } from "@/lib/rate-limit";
 import { turnstileConfigured, verifyTurnstile } from "@/lib/turnstile";
 import { cleanEnv } from "@/lib/supabase";
+import { pinStrengthError, setTransactionPin, PinError } from "@/lib/transaction-pin";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -159,6 +160,11 @@ export async function POST(req: Request) {
   }
   // Demo mode with no Turnstile keys: bypass (local development).
 
+  // Transaction PIN is set at account opening: validate before
+  // creating the account so a weak PIN never orphans an account.
+  const pinErr = pinStrengthError((body as any).pin);
+  if (pinErr) return fail(pinErr, 400, "pin" as AuthField);
+
   // 3) Record the attempt, then create + auto-login.
   recordRateLimit(ipKey, IP_RULE);
   if (emailKey) recordRateLimit(emailKey, EMAIL_RULE);
@@ -166,5 +172,14 @@ export async function POST(req: Request) {
   const result = await signupCustomer(body as any);
   if (!result.ok)
     return fail(result.error, result.status, result.field ?? "form");
-  return NextResponse.json({ ok: true, user: result.user, demo: isDemoAuth() });
+  let pinSet = true;
+  try {
+    await setTransactionPin(result.user.id, result.user.email, (body as any).pin);
+  } catch (e) {
+    // Account exists + signed in; PIN prompt at first payment will
+    // finish setup (e.g. SQL not run yet). Never fail the signup.
+    pinSet = false;
+    console.error("[signup] PIN set deferred:", e instanceof PinError ? e.code : e);
+  }
+  return NextResponse.json({ ok: true, user: result.user, demo: isDemoAuth(), pinSet });
 }

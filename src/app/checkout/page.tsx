@@ -8,6 +8,7 @@ import { useCatalog } from "@/components/useCatalog";
 import ProductLogo from "@/components/ProductLogo";
 import AsyncButton from "@/components/AsyncButton";
 import { fetchWithTimeout } from "@/components/fetchWithTimeout";
+import TransactionPinPrompt from "@/components/TransactionPinPrompt";
 import { BagIcon, BoltIcon, LockIcon, ShieldIcon, WalletIcon } from "@/components/icons";
 
 type PaymentMethod = "paystack" | "wallet";
@@ -23,6 +24,7 @@ export default function CheckoutPage() {
   const [form, setForm] = useState({ name: "", email: "", whatsapp: "" });
   const [accountEmail, setAccountEmail] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [pinOpen, setPinOpen] = useState(false);
   const [error, setError] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("paystack");
   const [wallet, setWallet] = useState<WalletState>({
@@ -87,8 +89,12 @@ export default function CheckoutPage() {
   // second charge), cleared once the server gives a definitive
   // answer so the next checkout is a fresh order.
   const idemKeyRef = useRef("");
-  async function pay(e: React.FormEvent) {
+  function pay(e: React.FormEvent) {
     e.preventDefault();
+    setError("");
+    setPinOpen(true); // PIN confirms wallet AND Paystack payment
+  }
+  async function doPay(pin: string | null) {
     setBusy(true);
     setError("");
     if (!idemKeyRef.current)
@@ -104,7 +110,7 @@ export default function CheckoutPage() {
           "Idempotency-Key": idemKeyRef.current,
         },
         body: JSON.stringify({
-          ...form, items: lines, paymentMethod, expectedTotalNgn: total,
+          ...form, items: lines, paymentMethod, expectedTotalNgn: total, pin,
           idempotencyKey: idemKeyRef.current,
         }),
       }, 20_000);
@@ -216,6 +222,8 @@ export default function CheckoutPage() {
           </li>
         ))}
       </ol>
+      <TransactionPinPrompt open={pinOpen} title={`Pay ${formatNgn(total)}`}
+        onClose={() => setPinOpen(false)} onPin={(pin) => { setPinOpen(false); doPay(pin); }} />
       <div className="mt-6 grid items-start gap-4 lg:grid-cols-[1fr_360px]">
         <form onSubmit={pay} className="card space-y-5 rounded-[20px] border-line bg-surface p-5 shadow-none sm:p-6">
           <p

@@ -121,7 +121,7 @@ export function AuthStepIndicator({
   );
 }
 
-type Field = "name" | "email" | "phone" | "password" | "turnstile";
+type Field = "name" | "email" | "phone" | "password" | "pin" | "turnstile";
 type FieldErrors = Partial<Record<Field, string>>;
 
 const inputCls = (hasError: boolean) =>
@@ -410,6 +410,8 @@ export default function AuthForm({
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [pin, setPin] = useState("");
+  const [pinConfirm, setPinConfirm] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<{
     message: string;
@@ -464,6 +466,12 @@ export default function AuthForm({
       errors.password = "Password must be at least 8 characters.";
     else if (password.length > 128)
       errors.password = "Password is too long (128 characters maximum).";
+    if (isSignup) {
+      if (!/^\d{4}$/.test(pin)) errors.pin = "Choose a 4-digit transaction PIN.";
+      else if (pin !== pinConfirm) errors.pin = "PINs do not match. Enter the same 4 digits twice.";
+      else if (/^(\d)\1{3}$/.test(pin) || pin === "1234" || pin === "4321")
+        errors.pin = "Choose a less obvious PIN — not 1111 or 1234.";
+    }
     return errors;
   }
 
@@ -535,7 +543,7 @@ export default function AuthForm({
       errors.turnstile = "Please complete the security check, then try again.";
     setFieldErrors(errors);
     const firstInvalid = (
-      ["name", "email", "phone", "password"] as Field[]
+      ["name", "email", "phone", "password", "pin"] as Field[]
     ).find((f) => errors[f]);
     if (firstInvalid) {
       if (
@@ -572,6 +580,7 @@ export default function AuthForm({
             ? {
                 name: name.trim(),
                 phone: phone.trim(),
+                pin,
                 ...(turnstileToken ? { turnstileToken } : {}),
               }
             : {}),
@@ -905,6 +914,24 @@ export default function AuthForm({
               </p>
             )}
           </div>
+          )}
+
+          {isSignup && step === 2 && (
+            <div>
+              <p className="text-[13px] font-bold text-cream">Transaction PIN</p>
+              <p className={helpCls}>Choose a 4-digit PIN. You will enter it every time you pay for anything. Never share it.</p>
+              <div className="mt-2 grid grid-cols-2 gap-3">
+                <input id="auth-pin" aria-label="4-digit transaction PIN" type="password" inputMode="numeric"
+                  autoComplete="off" placeholder="4-digit PIN" value={pin}
+                  className={`${inputCls(Boolean(fieldErrors.pin))} text-center text-lg tracking-[0.4em]`}
+                  onChange={(e) => { setPin(e.target.value.replace(/\D/g, "").slice(0, 4)); clearFieldError("pin"); }} />
+                <input aria-label="Confirm transaction PIN" type="password" inputMode="numeric"
+                  autoComplete="off" placeholder="Confirm PIN" value={pinConfirm}
+                  className={`${inputCls(Boolean(fieldErrors.pin))} text-center text-lg tracking-[0.4em]`}
+                  onChange={(e) => { setPinConfirm(e.target.value.replace(/\D/g, "").slice(0, 4)); clearFieldError("pin"); }} />
+              </div>
+              {fieldErrors.pin && <p id="auth-pin-error" className={errorCls}>{fieldErrors.pin}</p>}
+            </div>
           )}
 
           {verificationRequired && step === 2 && (

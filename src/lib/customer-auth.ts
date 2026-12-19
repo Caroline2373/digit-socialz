@@ -54,7 +54,7 @@ export interface Customer {
 }
 
 /** Form field an auth error belongs to, for inline display. */
-export type AuthField = "name" | "email" | "phone" | "password" | "turnstile" | "form";
+export type AuthField = "name" | "email" | "phone" | "password" | "pin" | "turnstile" | "form";
 
 export type AuthResult =
   // needsConfirmation is kept in the type for caller compatibility
@@ -718,6 +718,21 @@ export async function changeCustomerPassword(input: {
   } catch {
     return { ok: false, status: 502, error: "Could not reach the account service. Please try again." };
   }
+}
+
+/** Verify the signed-in customer's account password (PIN reset). */
+export async function verifyCustomerPassword(password: unknown): Promise<boolean> {
+  const pw = typeof password === "string" ? password : "";
+  if (!pw || pw.length > 128) return false;
+  const customer = await getCurrentCustomer({ allowRefresh: true });
+  if (!customer) return false;
+  if (isDemoAuth()) {
+    const record = demoAuth.users.get(customer.email);
+    if (!record) return false;
+    return timingSafeEqualStr(await hashPassword(pw, record.salt), record.hash);
+  }
+  const grant = await passwordGrant(customer.email, pw);
+  return grant.ok;
 }
 
 /**

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { createSellerOrder, getStoreBySlug, initializeSellerPayment, SellerSetupPendingError } from "@/lib/seller-stores";
 import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
+import { getCurrentCustomer } from "@/lib/customer-auth";
+import { verifyTransactionPin, PinError } from "@/lib/transaction-pin";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
@@ -11,6 +13,19 @@ export async function POST(req: Request) {
     const store = await getStoreBySlug(String(body.slug ?? ""));
     if (!store || store.status !== "active")
       return NextResponse.json({ error: "This store is not available." }, { status: 404 });
+    // Signed-in Digit Socialz users confirm online payment with
+    // their transaction PIN; guest storefront buyers pay by card.
+    if (body.payOnline === true) {
+      const customer = await getCurrentCustomer({ allowRefresh: true }).catch(() => null);
+      if (customer) {
+        try { await verifyTransactionPin(customer.id, body.pin); }
+        catch (e) {
+          if (e instanceof PinError)
+            return NextResponse.json({ error: e.message, code: e.code }, { status: e.status });
+          throw e;
+        }
+      }
+    }
     const { order, product } = await createSellerOrder(store, body);
     const waText = encodeURIComponent(
       `Hello ${store.name}, I want to order:\n${order.quantity} × ${product.name}\nTotal: ₦${(order.totalKobo / 100).toLocaleString("en-GB")}\nOrder ref: ${order.ref}\nName: ${order.customerName}`);

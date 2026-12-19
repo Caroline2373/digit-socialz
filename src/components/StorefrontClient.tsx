@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import type { SellerProduct, SellerStore } from "@/lib/seller-stores";
+import TransactionPinPrompt from "./TransactionPinPrompt";
 const ngn = (k: number) => "₦" + (k / 100).toLocaleString("en-GB");
 
 export default function StorefrontClient({ store, products, paidRef }: {
@@ -9,6 +10,7 @@ export default function StorefrontClient({ store, products, paidRef }: {
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState("");
   const [form, setForm] = useState({ name: "", email: "", phone: "" });
+  const [pinFor, setPinFor] = useState<SellerProduct | null>(null);
   useEffect(() => {
     if (paidRef) fetch("/api/seller/verify", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ reference: paidRef }) }).then((r) => r.json())
@@ -16,13 +18,13 @@ export default function StorefrontClient({ store, products, paidRef }: {
       .catch(() => {});
   }, [paidRef]);
 
-  async function order(p: SellerProduct, payOnline: boolean) {
+  async function order(p: SellerProduct, payOnline: boolean, pin: string | null = null) {
     setBusy(p.id + (payOnline ? "-pay" : "-wa")); setMsg("");
     try {
       const res = await fetch("/api/seller/order", { method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ slug: store.slug, productId: p.id, quantity: 1, payOnline, expectedTotalKobo: p.priceKobo,
-          customerName: form.name, customerEmail: form.email, customerPhone: form.phone }) });
+          customerName: form.name, customerEmail: form.email, customerPhone: form.phone, pin }) });
       const d = await res.json();
       if (!res.ok) throw new Error(d.error || "Order failed.");
       if (d.authorizationUrl) { window.location.href = d.authorizationUrl; return; }
@@ -63,12 +65,15 @@ export default function StorefrontClient({ store, products, paidRef }: {
               <button className="btn-primary w-full" disabled={busy !== null || p.stock === 0}
                 onClick={() => order(p, false)}>{busy === p.id + "-wa" ? "Opening…" : "Order on WhatsApp"}</button>
               <button className="btn-secondary w-full" disabled={busy !== null || p.stock === 0}
-                onClick={() => order(p, true)}>{busy === p.id + "-pay" ? "Starting payment…" : "Pay online"}</button>
+                onClick={() => setPinFor(p)}>{busy === p.id + "-pay" ? "Starting payment…" : "Pay online"}</button>
             </div>
           </article>
         ))}
         {products.length === 0 && <p className="empty-state col-span-full">No products yet. Please check back soon.</p>}
       </section>
+      <TransactionPinPrompt open={Boolean(pinFor)} guestOk title="Confirm online payment"
+        onClose={() => setPinFor(null)}
+        onPin={(pin) => { const p = pinFor; setPinFor(null); if (p) order(p, true, pin); }} />
       {store.effectivePlan === "free" && (
         <footer className="mt-12 text-center text-xs text-faint">Powered by Digit Socialz</footer>)}
     </div>

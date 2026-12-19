@@ -9,6 +9,7 @@ import dynamic from "next/dynamic";
 const BottomSheet = dynamic(() => import("./BottomSheet"), { ssr: false });
 import AsyncButton from "./AsyncButton";
 import { fetchWithTimeout } from "./fetchWithTimeout";
+import TransactionPinPrompt from "./TransactionPinPrompt";
 import { useToast } from "./Toast";
 import { SkeletonRegion } from "./Skeleton";
 import {
@@ -118,6 +119,7 @@ export default function WalletClient({
   // Mirrors the page banner inside the sheet, where the banner
   // itself sits behind the overlay.
   const [depositError, setDepositError] = useState("");
+  const [pinOpen, setPinOpen] = useState(false);
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -251,8 +253,15 @@ export default function WalletClient({
     amountNgn >= MIN_DEPOSIT &&
     amountNgn <= MAX_DEPOSIT;
 
-  async function deposit(e: React.FormEvent) {
+  function deposit(e: React.FormEvent) {
     e.preventDefault();
+    if (!amountValid) {
+      const message = `Enter a whole amount between ${formatNgn(MIN_DEPOSIT)} and ${formatNgn(MAX_DEPOSIT)}.`;
+      setBanner({ kind: "error", message }); setDepositError(message); return;
+    }
+    setPinOpen(true);
+  }
+  async function doDeposit(pin: string | null) {
     if (!amountValid) {
       const message = `Enter a whole amount between ${formatNgn(MIN_DEPOSIT)} and ${formatNgn(MAX_DEPOSIT)}.`;
       setBanner({ kind: "error", message });
@@ -267,7 +276,7 @@ export default function WalletClient({
       const res = await fetchWithTimeout("/api/wallet/deposit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amountNgn, ...(returnTo ? { returnTo } : {}) }),
+        body: JSON.stringify({ amountNgn, pin, ...(returnTo ? { returnTo } : {}) }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -699,6 +708,8 @@ export default function WalletClient({
           Pay securely with Paystack by card or bank transfer. Your balance
           updates automatically once the payment is confirmed.
         </p>
+        <TransactionPinPrompt open={pinOpen} title={`Top up ${formatNgn(amountNgn || 0)}`}
+          onClose={() => setPinOpen(false)} onPin={(pin) => { setPinOpen(false); doDeposit(pin); }} />
         <form onSubmit={deposit} className="mt-5">
           <div
             className="grid grid-cols-3 gap-2"

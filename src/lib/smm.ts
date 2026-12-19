@@ -3,6 +3,7 @@ import { allowDemoMode } from "./demo-guard";
 import { cleanEnv, isSupabaseConfigured, sbInsert, sbSelect, sbUpdate, sbUpsert } from "./supabase";
 import { creditWallet, debitWallet, walletOwnerId, InsufficientBalanceError } from "./wallet";
 import { notifyAdminTelegramAlert } from "./admin-telegram-core";
+import { validateSmmLinkForService, SmmLinkError } from "./smm-link";
 export { InsufficientBalanceError };
 
 /**
@@ -27,7 +28,7 @@ export { InsufficientBalanceError };
  * Partial/cancelled -> refund undelivered share once.
  * Never ask for a social password: public link/username only.
  */
-export const SMM_VERSION = 4;
+export const SMM_VERSION = 5;
 /** Hard profit floor: never sell at/below provider cost. */
 export const SMM_MIN_PROFIT_KOBO = 5000; // ₦50 per order
 export const SMM_MIN_MARGIN_PERCENT = 10; // of provider cost
@@ -81,18 +82,9 @@ export function detectPlatform(text: string): string {
   if (t.includes("twitter")) return "x";
   return "other";
 }
-export function validateSmmLink(platform: string, raw: string): string {
-  const link = String(raw || "").trim();
-  if (!link || link.length > 500) throw new SmmError("Paste the public link or username.");
-  if (/password|login code|otp/i.test(link)) throw new SmmError("Never enter a password. Public link only.");
-  const p = SMM_PLATFORMS.find((x) => x.id === platform);
-  if (/^@?[A-Za-z0-9._-]{2,60}$/.test(link) && ["instagram", "tiktok", "x", "telegram"].includes(platform)) return link;
-  let url: URL;
-  try { url = new URL(link.startsWith("http") ? link : `https://${link}`); }
-  catch { throw new SmmError("That link does not look valid."); }
-  if (p && !p.hosts.some((h) => url.hostname === h || url.hostname.endsWith(`.${h}`)))
-    throw new SmmError(`That is not an ${p.label} link. Check the platform and link.`);
-  return url.toString();
+export function validateSmmLink(platform: string, raw: string, serviceName = "", category = ""): string {
+  try { return validateSmmLinkForService(platform, raw, serviceName, category); }
+  catch (e) { throw new SmmError(e instanceof SmmLinkError ? e.message : "That link is not valid for this service."); }
 }
 /** Cost in kobo for qty at rate-per-1000, converted by admin FX. */
 export const smmCostKobo = (rate: number, qty: number, fx: number) =>
@@ -411,7 +403,7 @@ export async function purchaseSmm(
   const qty = Math.floor(Number(input.quantity));
   if (!Number.isFinite(qty) || qty < svc.minQty || qty > svc.maxQty)
     throw new SmmError(`Quantity must be between ${svc.minQty.toLocaleString()} and ${svc.maxQty.toLocaleString()}.`);
-  const link = validateSmmLink(svc.platform, input.link);
+  const link = validateSmmLink(svc.platform, input.link, svc.name, svc.category);
   const amountKobo = smmPriceKobo(svc.rate, qty, st.settings);
   const costKobo = smmCostKobo(svc.rate, qty, st.settings.fxNgnPerUnit);
   if (!amountKobo || !smmPricingSafe(st.settings) || amountKobo <= costKobo)

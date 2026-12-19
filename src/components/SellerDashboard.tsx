@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import TransactionPinPrompt from "./TransactionPinPrompt";
 const ngn = (k: number) => "₦" + (k / 100).toLocaleString("en-GB");
 const CATEGORIES = ["Fashion & clothing","Food & drinks","Beauty & skincare","Phones & gadgets",
   "Digital products","Home & living","Services","Health & fitness","Kids & baby","Other"];
@@ -60,6 +61,7 @@ export default function SellerDashboard() {
   const [appTerms, setAppTerms] = useState(false);
   const [storeForm, setStoreForm] = useState<any>({});
   const [product, setProduct] = useState<any>({ name: "", description: "", priceNgn: "", stock: "", imageUrl: "" });
+  const [planPin, setPlanPin] = useState<any>(null);
 
   const load = useCallback(async () => {
     const res = await fetch("/api/seller"); const d = await res.json();
@@ -206,11 +208,16 @@ export default function SellerDashboard() {
           {(["pro", "premium"] as const).map((plan) => (
             <div key={plan} className="grid gap-2 rounded-lg border border-line p-3">
               <p className="font-black capitalize">{plan} — {plan === "pro" ? "₦3,000" : "₦7,500"}/month</p>
-              <button className="btn-primary w-full" disabled={busy || !approved} onClick={() => act({ plan, method: "wallet", expectedAmountKobo: plan === "pro" ? 300_000 : 750_000 }, "/api/seller/plan")}>Pay from wallet</button>
-              <button className="btn-secondary w-full" disabled={busy || !approved} onClick={() => act({ plan, method: "paystack", expectedAmountKobo: plan === "pro" ? 300_000 : 750_000 }, "/api/seller/plan")}>Pay by card/transfer</button>
+              <button className="btn-primary w-full" disabled={busy || !approved} onClick={() => setPlanPin({ plan, method: "wallet" })}>Pay from wallet</button>
+              <button className="btn-secondary w-full" disabled={busy || !approved} onClick={() => setPlanPin({ plan, method: "paystack" })}>Pay by card/transfer</button>
             </div>))}
         </div>
       </section>
+      <TransactionPinPrompt open={Boolean(planPin)}
+        title={planPin ? `Pay for ${planPin.plan} plan` : "Confirm plan payment"}
+        onClose={() => setPlanPin(null)}
+        onPin={(pin) => { const p = planPin; setPlanPin(null);
+          if (p) act({ plan: p.plan, method: p.method, pin, expectedAmountKobo: p.plan === "pro" ? 300_000 : 750_000 }, "/api/seller/plan"); }} />
     </div>
   );
 }

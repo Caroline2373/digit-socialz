@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Avatar from "./Avatar";
 import LogoutButton from "./LogoutButton";
 import ThemeToggle from "./ThemeToggle";
@@ -80,6 +80,36 @@ export default function ProfileClient({
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [savingPassword, setSavingPassword] = useState(false);
+  const [pinSet, setPinSet] = useState<boolean | null>(null);
+  const [pinForm, setPinForm] = useState({ currentPin: "", pin: "", confirm: "", password: "" });
+  const [pinMode, setPinMode] = useState<"change" | "reset">("change");
+  const [savingPin, setSavingPin] = useState(false);
+  useEffect(() => {
+    fetchWithTimeout("/api/account/pin", { cache: "no-store" })
+      .then((r) => r.json()).then((j) => setPinSet(Boolean(j.set))).catch(() => setPinSet(null));
+  }, []);
+  const savePin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!/^\d{4}$/.test(pinForm.pin)) return toast.error("PIN must be exactly 4 digits.");
+    if (pinForm.pin !== pinForm.confirm) return toast.error("PINs do not match.");
+    setSavingPin(true);
+    try {
+      const body = pinSet === false
+        ? { action: "set", pin: pinForm.pin }
+        : pinMode === "reset"
+          ? { action: "reset", password: pinForm.password, pin: pinForm.pin }
+          : { action: "change", currentPin: pinForm.currentPin, pin: pinForm.pin };
+      const res = await fetchWithTimeout("/api/account/pin", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      }, 15_000);
+      const j = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(j?.error || "Could not update your PIN.");
+      setPinSet(true);
+      setPinForm({ currentPin: "", pin: "", confirm: "", password: "" });
+      toast.success(j.message || "Transaction PIN updated.");
+    } catch (err) { toast.error(err instanceof Error ? err.message : "Could not update your PIN."); }
+    finally { setSavingPin(false); }
+  };
   const fileRef = useRef<HTMLInputElement>(null);
 
   const saveProfile = async (e: React.FormEvent) => {
@@ -335,6 +365,48 @@ export default function ProfileClient({
           </div>
           <button type="submit" disabled={savingPassword} className="btn-primary min-h-[52px] w-full px-5 sm:w-auto sm:min-w-44">
             {savingPassword ? "Updating…" : "Update password"}
+          </button>
+        </form>
+      </section>
+
+      {/* Transaction PIN */}
+      <section id="transaction-pin" className="card scroll-mt-28 p-5 sm:p-6" aria-labelledby="profile-pin-title">
+        <h2 id="profile-pin-title" className="flex items-center gap-2 font-display text-lg font-extrabold tracking-tight text-cream">
+          <span className="icon-tile h-9 w-9"><ShieldIcon className="h-[18px] w-[18px]" /></span>
+          Transaction PIN
+        </h2>
+        <p className="mt-2 text-sm leading-relaxed text-muted">
+          {pinSet === false
+            ? "Set your 4-digit PIN now. You will enter it every time you pay for anything."
+            : "Your 4-digit PIN confirms every payment. Change it with your current PIN, or reset it with your account password if you forgot it. Nobody at Digit Socialz can see your PIN."}
+        </p>
+        <form onSubmit={savePin} className="mt-5 space-y-4">
+          {pinSet && (
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setPinMode("change")} className={pinMode === "change" ? "btn-primary min-h-11 px-4 text-sm" : "btn-ghost min-h-11 px-4 text-sm"}>Change PIN</button>
+              <button type="button" onClick={() => setPinMode("reset")} className={pinMode === "reset" ? "btn-primary min-h-11 px-4 text-sm" : "btn-ghost min-h-11 px-4 text-sm"}>Forgot PIN</button>
+            </div>
+          )}
+          {pinSet && pinMode === "change" && (
+            <div><label className="label" htmlFor="pin-current">Current PIN</label>
+              <input id="pin-current" type="password" inputMode="numeric" autoComplete="off" className="input mt-2 text-center text-lg tracking-[0.4em]"
+                value={pinForm.currentPin} onChange={(e) => setPinForm({ ...pinForm, currentPin: e.target.value.replace(/\D/g, "").slice(0, 4) })} /></div>
+          )}
+          {pinSet && pinMode === "reset" && (
+            <div><label className="label" htmlFor="pin-password">Account password</label>
+              <input id="pin-password" type="password" autoComplete="current-password" className="input mt-2"
+                value={pinForm.password} onChange={(e) => setPinForm({ ...pinForm, password: e.target.value })} /></div>
+          )}
+          <div className="grid grid-cols-2 gap-3">
+            <div><label className="label" htmlFor="pin-new">New 4-digit PIN</label>
+              <input id="pin-new" type="password" inputMode="numeric" autoComplete="off" className="input mt-2 text-center text-lg tracking-[0.4em]"
+                value={pinForm.pin} onChange={(e) => setPinForm({ ...pinForm, pin: e.target.value.replace(/\D/g, "").slice(0, 4) })} /></div>
+            <div><label className="label" htmlFor="pin-confirm">Confirm PIN</label>
+              <input id="pin-confirm" type="password" inputMode="numeric" autoComplete="off" className="input mt-2 text-center text-lg tracking-[0.4em]"
+                value={pinForm.confirm} onChange={(e) => setPinForm({ ...pinForm, confirm: e.target.value.replace(/\D/g, "").slice(0, 4) })} /></div>
+          </div>
+          <button type="submit" disabled={savingPin} className="btn-primary min-h-[52px] w-full px-5 sm:w-auto sm:min-w-44">
+            {savingPin ? "Saving…" : pinSet === false ? "Set PIN" : pinMode === "reset" ? "Reset PIN" : "Change PIN"}
           </button>
         </form>
       </section>

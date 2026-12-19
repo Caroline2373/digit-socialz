@@ -3,6 +3,7 @@ import { getCurrentCustomer } from "@/lib/customer-auth";
 import { getWallet, walletOwnerId, InsufficientBalanceError, WalletSetupPendingError } from "@/lib/wallet";
 import { getServicesPayload, pollPendingVtu, purchaseVtu, quoteVtu, resolveStalePendingVtu, VtuError } from "@/lib/vtu";
 import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
+import { verifyTransactionPin, PinError } from "@/lib/transaction-pin";
 export const dynamic = "force-dynamic";
 const H = { "Cache-Control": "private, no-store" };
 export async function GET() {
@@ -27,6 +28,7 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     if (body?.kind === "quote") return NextResponse.json(await quoteVtu(body), { headers: H });
+    await verifyTransactionPin(customer.id, body?.pin);
     const txnRaw = await purchaseVtu(customer, body);
     const { costKobo: _cost, ...txn } = txnRaw;
     /* Provider still processing: keep requerying in the background
@@ -39,6 +41,8 @@ export async function POST(req: Request) {
   } catch (e) {
     if (e instanceof InsufficientBalanceError)
       return NextResponse.json({ error: e.message, code: "INSUFFICIENT", balanceKobo: e.balanceKobo, requiredKobo: e.requiredKobo }, { status: 402, headers: H });
+    if (e instanceof PinError)
+      return NextResponse.json({ error: e.message, code: e.code }, { status: e.status, headers: H });
     if (e instanceof WalletSetupPendingError || e instanceof VtuError)
       return NextResponse.json({ error: e.message }, { status: e instanceof VtuError ? e.status : 503, headers: H });
     console.error("[vtu] purchase failed:", e instanceof Error ? e.message : e);

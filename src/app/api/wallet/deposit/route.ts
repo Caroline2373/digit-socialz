@@ -10,6 +10,7 @@ import {
   WALLET_MAX_DEPOSIT_NGN, WALLET_MIN_DEPOSIT_NGN, WalletSetupPendingError,
 } from "@/lib/wallet";
 import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
+import { verifyTransactionPin, PinError } from "@/lib/transaction-pin";
 
 export const dynamic = "force-dynamic";
 
@@ -57,6 +58,12 @@ export async function POST(req: Request) {
       "Too many top-up attempts. Please wait a while and try again."
     );
 
+  try { await verifyTransactionPin(customer.id, body?.pin); }
+  catch (e) {
+    if (e instanceof PinError)
+      return NextResponse.json({ error: e.message, code: e.code }, { status: e.status });
+    throw e;
+  }
   const ownerId = walletOwnerId(customer);
   if (!ownerId) {
     return NextResponse.json(
