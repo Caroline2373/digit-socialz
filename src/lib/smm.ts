@@ -30,7 +30,7 @@ export { InsufficientBalanceError };
  * Partial/cancelled -> refund undelivered share once.
  * Never ask for a social password: public link/username only.
  */
-export const SMM_VERSION = 6;
+export const SMM_VERSION = 7;
 /** Hard profit floor: never sell at/below provider cost. */
 export const SMM_MIN_PROFIT_KOBO = 5000; // ₦50 per order
 export const SMM_MIN_MARGIN_PERCENT = 10; // of provider cost
@@ -204,6 +204,13 @@ export async function listSmmServices(activeOnly = false): Promise<SmmService[]>
     return (await sbSelect("smm_services", q)).map(svcRow);
   } catch (e) { if (isSetupErr(e)) return []; throw e; }
 }
+async function findSmmService(providerServiceId: string): Promise<SmmService | null> {
+  if (!isSupabaseConfigured()) return demo.services.find((x: SmmService) => x.providerServiceId === providerServiceId) ?? null;
+  try {
+    const rows = await sbSelect("smm_services", { select: "*", provider_service_id: `eq.${providerServiceId}`, limit: "1" });
+    return rows[0] ? svcRow(rows[0]) : null;
+  } catch (e) { if (isSetupErr(e)) return null; throw e; }
+}
 export async function listSmmOrders(userId?: string, limit = 50): Promise<SmmOrder[]> {
   if (!isSupabaseConfigured()) return demo.orders.filter((o: SmmOrder) => !userId || o.userId === userId).slice(0, limit);
   try {
@@ -240,7 +247,7 @@ async function saveOrder(o: SmmOrder): Promise<SmmOrder> {
 
 /* ---- provider (Perfect Panel v2) ---- */
 interface ProviderReply { ok: boolean; unknown?: boolean; data?: any; error?: string }
-async function providerCall(params: Record<string, string>): Promise<ProviderReply> {
+async function providerCall(params: Record<string, string>, timeoutMs = 20000): Promise<ProviderReply> {
   if (smmMockMode()) return mockProvider(params);
   if (!smmConfigured()) return { ok: false, error: "SMM provider is not set up yet." };
   try {
@@ -248,7 +255,7 @@ async function providerCall(params: Record<string, string>): Promise<ProviderRep
     const res = await fetch(smmApiUrl(), {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
-      body, signal: AbortSignal.timeout(20000),
+      body, signal: AbortSignal.timeout(timeoutMs),
     });
     const text = await res.text();
     let data: any = null;
@@ -548,12 +555,12 @@ export async function purchaseSmm(
   return order;
 }
 
-export async function refreshSmmOrder(reference: string, ownerId?: string): Promise<SmmOrder> {
+export async function refreshSmmOrder(reference: string, ownerId?: string, timeoutMs = 8000): Promise<SmmOrder> {
   const order = await findOrder(reference);
   if (!order) throw new SmmError("Boost order not found.", 404);
   if (ownerId && order.userId !== ownerId) throw new SmmError("Boost order not found.", 404);
   if (!order.providerOrderId || ["completed", "refunded", "failed"].includes(order.status)) return order;
-  const r = await providerCall({ action: "status", order: order.providerOrderId });
+  const r = await providerCall({ action: "status", order: order.providerOrderId }, timeoutMs);
   if (!r.ok || !r.data) return order; // unknown: keep state, retry later
   const d = r.data;
   const status = String(d.status || "").toLowerCase();
@@ -583,9 +590,9 @@ export async function refillSmmOrder(reference: string, ownerId?: string): Promi
   const order = await findOrder(reference);
   if (!order || (ownerId && order.userId !== ownerId)) throw new SmmError("Boost order not found.", 404);
   if (!order.providerOrderId) throw new SmmError("This order cannot be refilled yet.");
-  const svc = (await listSmmServices()).find((s) => s.providerServiceId === order.providerServiceId);
+  const svc = await findSmmService(order.providerServiceId);
   if (!svc?.refill) throw new SmmError("This service does not include refill.");
-  const r = await providerCall({ action: "refill", order: order.providerOrderId });
+  const r = await providerCall({ action: "refill", order: order.providerOrderId }, 8000);
   if (!r.ok) throw new SmmError("Refill is not available for this order yet. Please try again later.", 502);
   const refillId = r.data?.refill ?? (Array.isArray(r.data) ? r.data[0]?.refill : null);
   order.refillId = refillId == null ? order.refillId : String(refillId);
@@ -597,13 +604,19 @@ export async function cancelSmmOrder(reference: string, ownerId?: string): Promi
   const order = await findOrder(reference);
   if (!order || (ownerId && order.userId !== ownerId)) throw new SmmError("Boost order not found.", 404);
   if (!order.providerOrderId) throw new SmmError("This order cannot be cancelled.");
-  const svc = (await listSmmServices()).find((s) => s.providerServiceId === order.providerServiceId);
+  if (["cancelled", "refunded", "failed", "completed", "partial"].includes(order.status)) return order;
+  const svc = await findSmmService(order.providerServiceId);
   if (!svc?.cancel) throw new SmmError("This service cannot be cancelled.");
-  const r = await providerCall({ action: "cancel", orders: order.providerOrderId });
+  // Fast path: 7s provider cancel + 4s status confirm (was 20s+20s
+  // plus a full reload). If the provider is slow to flip status,
+  // return "cancel requested" at once and the client's fast poll
+  // (3s) picks up the refund — the customer never stares at a
+  // dead button.
+  const r = await providerCall({ action: "cancel", orders: order.providerOrderId }, 7000);
   if (!r.ok) throw new SmmError("This order cannot be cancelled right now. Please try again later.", 502);
-  order.message = "Cancel requested. Any undelivered part is refunded after provider confirms.";
+  order.message = "Cancelling — any undelivered part is refunded to your wallet.";
   await saveOrder(order);
-  return refreshSmmOrder(reference, ownerId);
+  return refreshSmmOrder(reference, ownerId, 4000);
 }
 /**
  * Only "Default" services order with link+quantity alone. Other

@@ -30,8 +30,8 @@ export async function GET() {
     if (ownerId) {
       const mine = await listSmmOrders(ownerId, 30);
       // Refresh a few in-flight orders on view (status polling).
-      for (const o of mine.filter((x) => ["processing", "pending_review"].includes(x.status)).slice(0, 3))
-        await refreshSmmOrder(o.reference, ownerId).catch(() => o);
+      await Promise.all(mine.filter((x) => ["processing", "pending_review"].includes(x.status)).slice(0, 3)
+        .map((o) => refreshSmmOrder(o.reference, ownerId, 4000).catch(() => o)));
       orders = (await listSmmOrders(ownerId, 30)).map(publicSmmOrder);
     }
     const wallet = await getWallet(walletOwnerId(customer), customer.email, { limit: 1 }).catch(() => null);
@@ -69,8 +69,8 @@ export async function POST(req: Request) {
       // provider (status remains/start_count), return orders only.
       if (!ownerId) return NextResponse.json({ ok: true, orders: [] }, { headers: H });
       const mine = await listSmmOrders(ownerId, 30);
-      for (const o of mine.filter((x) => ["processing", "pending_review", "pending"].includes(x.status)).slice(0, 5))
-        await refreshSmmOrder(o.reference, ownerId).catch(() => o);
+      await Promise.all(mine.filter((x) => ["processing", "pending_review", "pending"].includes(x.status)).slice(0, 5)
+        .map((o) => refreshSmmOrder(o.reference, ownerId, 4000).catch(() => o)));
       const orders = (await listSmmOrders(ownerId, 30)).map(publicSmmOrder);
       const wallet = await getWallet(ownerId, customer.email, { limit: 1 }).catch(() => null);
       return NextResponse.json({ ok: true, orders, balanceKobo: wallet?.balanceKobo ?? null }, { headers: H });
@@ -80,7 +80,8 @@ export async function POST(req: Request) {
       const order = b.kind === "refresh" ? await refreshSmmOrder(ref, ownerId)
         : b.kind === "refill" ? await refillSmmOrder(ref, ownerId)
         : await cancelSmmOrder(ref, ownerId);
-      return NextResponse.json({ ok: true, order: publicSmmOrder(order) }, { headers: H });
+      const wallet = ownerId ? await getWallet(ownerId, customer.email, { limit: 1 }).catch(() => null) : null;
+      return NextResponse.json({ ok: true, order: publicSmmOrder(order), balanceKobo: wallet?.balanceKobo ?? null }, { headers: H });
     }
     await verifyTransactionPin(customer.id, b.pin);
     const order = await purchaseSmm(customer, {

@@ -94,6 +94,8 @@ export default function BoostClient() {
   const [quoteErr, setQuoteErr] = useState("");
   const [placed, setPlaced] = useState<any>(null);
   const [pinOpen, setPinOpen] = useState(false);
+  const [orderAction, setOrderAction] = useState<{ reference: string; kind: string } | null>(null);
+  const acting = useRef<Set<string>>(new Set());
   const [linkTouched, setLinkTouched] = useState(false);
   const idem = useRef("");
   const paying = useRef(false);
@@ -152,16 +154,50 @@ export default function BoostClient() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quoteKey, qtyValid]);
 
+  // Order actions (cancel/refresh/refill): instant per-order busy
+  // state on tap, double-tap lock, result merged into the list at
+  // once (no full reload), and a fast 3s poll fallback while a
+  // cancel is still confirming so the refund appears by itself.
   async function act(body: any) {
-    setBusy(true); setErr(""); setMsg("");
+    const key = `${body.kind}:${body.reference}`;
+    if (acting.current.has(key)) return;
+    acting.current.add(key);
+    setOrderAction({ reference: body.reference, kind: body.kind });
+    setErr(""); setMsg(body.kind === "cancel" ? "Cancelling…" : "");
+    if (body.kind === "cancel")
+      setD((prev: any) => prev ? { ...prev, orders: prev.orders.map((o: any) =>
+        o.reference === body.reference ? { ...o, message: "Cancelling — any undelivered part is refunded to your wallet." } : o) } : prev);
     try {
-      const r = await fetchWithTimeout("/api/smm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const r = await fetchWithTimeout("/api/smm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, 15000);
       const j = await r.json().catch(() => ({}));
-      if (!r.ok && !j.order) { setErr(j.error || "Something went wrong."); return; }
-      setMsg(j.order?.message || "Done.");
-      await load();
-    } catch { setErr("Network problem. Check your orders below before trying again."); }
-    finally { setBusy(false); }
+      if (!r.ok && !j.order) { setErr(j.error || "Something went wrong."); setMsg(""); return; }
+      if (j.order) {
+        setD((prev: any) => prev ? {
+          ...prev,
+          balanceKobo: j.balanceKobo ?? prev.balanceKobo,
+          orders: prev.orders.map((o: any) => o.reference === j.order.reference ? j.order : o),
+        } : prev);
+        setMsg(j.order.message || "Done.");
+        // Cancel accepted but provider status lagging: poll fast
+        // until it flips to cancelled/refunded (max ~30s).
+        if (body.kind === "cancel" && ["processing", "pending", "pending_review"].includes(j.order.status)) {
+          for (let i = 0; i < 10; i++) {
+            await new Promise((res) => setTimeout(res, 3000));
+            const pr = await fetchWithTimeout("/api/smm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "poll" }) }, 10000).catch(() => null);
+            const pj = pr ? await pr.json().catch(() => ({})) : {};
+            if (!Array.isArray(pj.orders)) continue;
+            setD((prev: any) => prev ? { ...prev, orders: pj.orders, balanceKobo: pj.balanceKobo ?? prev.balanceKobo } : prev);
+            const fresh = pj.orders.find((o: any) => o.reference === body.reference);
+            if (fresh && !["processing", "pending", "pending_review"].includes(fresh.status)) {
+              setMsg(fresh.message || "Cancelled. Undelivered part refunded.");
+              break;
+            }
+            if (i === 9) setMsg("Cancel requested — refund will show here automatically once confirmed.");
+          }
+        }
+      }
+    } catch { setErr("Network problem. Check your orders below before trying again."); setMsg(""); }
+    finally { acting.current.delete(key); setOrderAction(null); }
   }
 
   const linkKind = svc ? smmLinkKind(svc.name, svc.category) : "any";
@@ -318,12 +354,18 @@ export default function BoostClient() {
                   <div className="mt-3 flex flex-wrap gap-2">
                     {["processing", "pending", "pending_review"].includes(o.status) && (
                       <>
-                        <button disabled={busy} onClick={() => act({ kind: "refresh", reference: o.reference })} className="btn-ghost min-h-11 px-4 text-sm">Refresh status</button>
-                        <button disabled={busy} onClick={() => act({ kind: "cancel", reference: o.reference })} className="btn-ghost min-h-11 px-4 text-sm">Cancel</button>
+                        <button disabled={orderAction?.reference === o.reference} onClick={() => act({ kind: "refresh", reference: o.reference })} className="btn-ghost min-h-11 px-4 text-sm disabled:opacity-60" aria-busy={orderAction?.reference === o.reference && orderAction?.kind === "refresh"}>
+                          {orderAction?.reference === o.reference && orderAction?.kind === "refresh" ? "Refreshing…" : "Refresh status"}
+                        </button>
+                        <button disabled={orderAction?.reference === o.reference} onClick={() => act({ kind: "cancel", reference: o.reference })} className="btn-ghost min-h-11 px-4 text-sm disabled:opacity-60" aria-busy={orderAction?.reference === o.reference && orderAction?.kind === "cancel"}>
+                          {orderAction?.reference === o.reference && orderAction?.kind === "cancel" ? "Cancelling…" : "Cancel"}
+                        </button>
                       </>
                     )}
                     {["completed", "partial"].includes(o.status) && (
-                      <button disabled={busy} onClick={() => act({ kind: "refill", reference: o.reference })} className="btn-ghost min-h-11 px-4 text-sm">Request refill</button>
+                      <button disabled={orderAction?.reference === o.reference} onClick={() => act({ kind: "refill", reference: o.reference })} className="btn-ghost min-h-11 px-4 text-sm disabled:opacity-60">
+                          {orderAction?.reference === o.reference && orderAction?.kind === "refill" ? "Requesting…" : "Request refill"}
+                        </button>
                     )}
                   </div>
                 )}
