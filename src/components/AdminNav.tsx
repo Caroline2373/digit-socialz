@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 /* Order matches the page top-to-bottom (Wallet = the status box at
    the top), so the highlight moves in the same direction as the
@@ -19,35 +19,60 @@ const LINKS: [string, string][] = [
   ["Audit", "admin-security"],
 ];
 
-/* Sticky, horizontally scrollable admin section nav.
+/* Sticky, horizontally scrollable admin section nav with a live
+ * scroll-spy highlight.
  *
- * Scroll rules (fix for the "can't scroll down, it bounces back"
- * glitch on Chrome Android):
- * - The scroll-spy ONLY changes which pill is highlighted. It must
- *   never scroll anything: the old code called
- *   pill.scrollIntoView({ block: "nearest", behavior: "smooth" })
- *   on every section change, and scrollIntoView scrolls every
- *   scrollable ancestor — including the page — so each highlight
- *   change smooth-scrolled the page back towards the sticky nav,
- *   fighting the user's thumb in a loop.
- * - The page scrolls only when a tab is tapped, instantly (no
- *   smooth animation to fight a follow-up swipe), and the hash is
- *   set with replaceState so the browser's anchor/scroll-anchoring
- *   machinery never re-jumps to a :target while panels load.
- * - The pill row centres the tapped pill by setting its own
- *   scrollLeft — container only, the page is untouched. */
+ * The exact loop behind the "can't scroll down, it bounces back"
+ * glitch: the spy used to centre the active pill with
+ * pill.scrollIntoView({ block: "nearest", inline: "center",
+ * behavior: "smooth" }). scrollIntoView scrolls EVERY scrollable
+ * ancestor — the pill row AND the page. The nav is sticky, so the
+ * pill's layout position sits far above the current viewport once
+ * you have scrolled down; each highlight change therefore started
+ * a smooth page-scroll back up towards the nav, the spy fired
+ * again on the way, the active section flipped back, and another
+ * smooth scroll started — the page fought the user's thumb and
+ * never got past Products (Wallet stayed highlighted in the
+ * screenshot for exactly this reason).
+ *
+ * The fix keeps every behaviour — smooth page scroll, sticky tabs,
+ * highlight following the scroll, active pill kept in view — but
+ * breaks the loop by construction:
+ * - The spy only sets state. It never scrolls the page.
+ * - The active pill is centred with nav.scrollTo({ left }) which
+ *   scrolls ONLY the pill-row container; it cannot move the page,
+ *   and its scroll event does not reach the window spy listener.
+ * - A tap smooth-scrolls the page to the section (clear of the
+ *   sticky header + nav). The hash is set with replaceState, not
+ *   a real anchor jump, so :target / scroll-anchoring never
+ *   re-jumps while async panels change height (the shell also
+ *   sets overflow-anchor: none). */
 export default function AdminNav() {
   const [active, setActive] = useState("admin-wallet");
   const navRef = useRef<HTMLElement>(null);
 
-  useEffect(() => {
-    /* Admin is a tool: kill the site-wide smooth scrolling while it
-       is open so taps land instantly and nothing animates against
-       the user's scroll. Restored on unmount. */
-    const root = document.documentElement;
-    const prevBehavior = root.style.scrollBehavior;
-    root.style.scrollBehavior = "auto";
+  /* Centre a pill inside the pill row only — never the page.
+     No-op when the pill is already fully visible in the row, so
+     ordinary scrolling doesn't keep the row animating. */
+  const centrePill = useCallback((id: string) => {
+    const nav = navRef.current;
+    const pill = nav?.querySelector<HTMLElement>(`a[data-id="${id}"]`);
+    if (!nav || !pill) return;
+    const viewLeft = pill.offsetLeft - nav.scrollLeft;
+    const viewRight = viewLeft + pill.offsetWidth;
+    if (viewLeft >= 8 && viewRight <= nav.clientWidth - 8) return;
+    const reduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    nav.scrollTo({
+      left: pill.offsetLeft - (nav.clientWidth - pill.offsetWidth) / 2,
+      behavior: reduced ? "auto" : "smooth",
+    });
+  }, []);
 
+  /* Scroll-spy: highlight follows the section under the sticky
+     header+nav. rAF-throttled, passive, state only. */
+  useEffect(() => {
     const sections = LINKS.map(([, id]) => document.getElementById(id))
       .filter((el): el is HTMLElement => Boolean(el))
       .sort((a, b) => a.offsetTop - b.offsetTop);
@@ -72,27 +97,32 @@ export default function AdminNav() {
     };
     spy();
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      root.style.scrollBehavior = prevBehavior;
-    };
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
+
+  /* Keep the active pill visible in the row as the highlight moves.
+     Container-only scroll — this is what replaces scrollIntoView. */
+  useEffect(() => {
+    centrePill(active);
+  }, [active, centrePill]);
 
   const goTo = (e: React.MouseEvent<HTMLAnchorElement>, id: string) => {
     e.preventDefault();
     setActive(id);
-    /* Centre the tapped pill inside the pill row only. */
-    const nav = navRef.current;
-    const pill = e.currentTarget;
-    if (nav) {
-      nav.scrollLeft =
-        pill.offsetLeft - (nav.clientWidth - pill.offsetWidth) / 2;
-    }
+    centrePill(id);
     const el = document.getElementById(id);
     if (el) {
-      /* Instant jump, clear of the sticky header (49px) + nav (~49px). */
+      /* Smooth page scroll, landing clear of the sticky header
+         (49px) + nav (~49px). A user swipe interrupts it natively;
+         the spy just follows wherever they end up. */
       const top = el.getBoundingClientRect().top + window.scrollY - 108;
-      window.scrollTo(0, Math.max(0, top));
+      const reduced = window.matchMedia(
+        "(prefers-reduced-motion: reduce)",
+      ).matches;
+      window.scrollTo({
+        top: Math.max(0, top),
+        behavior: reduced ? "auto" : "smooth",
+      });
     }
     history.replaceState(null, "", `#${id}`);
   };
