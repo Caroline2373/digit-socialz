@@ -11,12 +11,28 @@ const PLATFORMS = [
   { id: "youtube", label: "YouTube" }, { id: "x", label: "X" },
   { id: "facebook", label: "Facebook" }, { id: "telegram", label: "Telegram" },
 ];
+/** remains=0 on an in-flight order = fully delivered; the provider
+ * status word can lag at "Processing" (Jeskie, 2026-12-19). Show
+ * Completed so steps, bar and text agree; the server flips the
+ * stored status on the next poll. */
+function effectiveSmmStatus(o: any) {
+  const s = String(o.status);
+  if (Number(o.quantity) > 0 && o.remains != null && Number(o.remains) <= 0
+    && ["processing", "pending", "pending_review", "cancelling"].includes(s))
+    return "completed";
+  return s;
+}
 function OrderTracker({ o }: { o: any }) {
-  const status = String(o.status);
+  const status = effectiveSmmStatus(o);
   const qty = Number(o.quantity) || 0;
   const remains = o.remains == null ? null : Math.max(0, Math.min(qty, Number(o.remains)));
   const delivered = status === "completed" ? qty : remains == null ? null : qty - remains;
-  const pct = delivered == null || !qty ? null : Math.round((delivered / qty) * 100);
+  const rawPct = delivered == null || !qty ? null : Math.round((delivered / qty) * 100);
+  // Never show 100% / a full bar before Completed: rounding alone
+  // (999/1000) could fill the bar while still Processing.
+  const inFlight = ["processing", "pending", "pending_review", "cancelling"].includes(status);
+  const pct = rawPct == null ? null : inFlight ? Math.min(rawPct, 99) : rawPct;
+  const barPct = pct == null ? null : inFlight ? Math.min(pct, 95) : pct;
   const terminalBad = ["cancelled", "refunded", "failed"].includes(status);
   const steps = terminalBad
     ? ["Placed", status === "refunded" ? "Refunded" : "Cancelled"]
@@ -48,8 +64,8 @@ function OrderTracker({ o }: { o: any }) {
       </div>
       <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-line" role="progressbar"
         aria-valuenow={pct ?? undefined} aria-valuemin={0} aria-valuemax={100}>
-        <div className={`h-full rounded-full transition-all duration-700 ${barColor} ${pct == null ? "w-[12%] animate-pulse" : ""}`}
-          style={pct == null ? undefined : { width: `${Math.max(pct, delivered ? 3 : 0)}%` }} />
+        <div className={`h-full rounded-full transition-all duration-700 ${barColor} ${barPct == null ? "w-[12%] animate-pulse" : ""}`}
+          style={barPct == null ? undefined : { width: `${Math.max(barPct, delivered ? 3 : 0)}%` }} />
       </div>
       {!(terminalBad && !pct) && (
         <p className="mt-1 text-xs font-semibold">
@@ -345,15 +361,15 @@ export default function BoostClient() {
                 <p className="font-bold">{o.serviceName}</p>
                 <p className="mt-1 break-all text-sm text-muted">{o.link}</p>
                 <p className="mt-1 text-sm">{o.quantity.toLocaleString()} · <span className="money">{formatKobo(o.amountKobo)}</span>{o.refundedKobo && o.refundedKobo < o.amountKobo ? ` · refunded ${formatKobo(o.refundedKobo)}` : ""}</p>
-                {o.message && <p className="mt-1 text-sm text-muted">{o.message}</p>}
+                {(effectiveSmmStatus(o) === "completed" && o.status !== "completed" ? "Completed." : o.message) && <p className="mt-1 text-sm text-muted">{effectiveSmmStatus(o) === "completed" && o.status !== "completed" ? "Completed." : o.message}</p>}
                 <OrderTracker o={o} />
                 <p className="mt-2 text-xs text-muted">Ref {o.reference}</p>
                 {/* Actions only where they can still do something:
                     terminal orders (refunded/cancelled/failed) get none. */}
-                {(["processing", "pending", "pending_review", "cancelling"].includes(o.status) ||
-                  ["completed", "partial"].includes(o.status)) && (
+                {(["processing", "pending", "pending_review", "cancelling"].includes(effectiveSmmStatus(o)) ||
+                  ["completed", "partial"].includes(effectiveSmmStatus(o))) && (
                   <div className="mt-3 flex flex-wrap gap-2">
-                    {["processing", "pending", "pending_review", "cancelling"].includes(o.status) && (
+                    {["processing", "pending", "pending_review", "cancelling"].includes(effectiveSmmStatus(o)) && (
                       <>
                         <button disabled={orderAction?.reference === o.reference} onClick={() => act({ kind: "refresh", reference: o.reference })} className="btn-ghost min-h-11 px-4 text-sm disabled:opacity-60" aria-busy={orderAction?.reference === o.reference && orderAction?.kind === "refresh"}>
                           {orderAction?.reference === o.reference && orderAction?.kind === "refresh" ? "Refreshing…" : "Refresh status"}
@@ -363,7 +379,7 @@ export default function BoostClient() {
                         </button>
                       </>
                     )}
-                    {["completed", "partial"].includes(o.status) && (
+                    {["completed", "partial"].includes(effectiveSmmStatus(o)) && (
                       <button disabled={orderAction?.reference === o.reference} onClick={() => act({ kind: "refill", reference: o.reference })} className="btn-ghost min-h-11 px-4 text-sm disabled:opacity-60">
                           {orderAction?.reference === o.reference && orderAction?.kind === "refill" ? "Requesting…" : "Request refill"}
                         </button>

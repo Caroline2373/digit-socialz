@@ -30,7 +30,7 @@ export { InsufficientBalanceError };
  * Partial/cancelled -> refund undelivered share once.
  * Never ask for a social password: public link/username only.
  */
-export const SMM_VERSION = 12;
+export const SMM_VERSION = 13;
 /** Customer cancel + no delivery for this long => force-refund undelivered part even if provider never flips status. */
 export const SMM_CANCEL_FORCE_AFTER_MS = 20 * 60_000;
 /** Hard profit floor: never sell at/below provider cost. */
@@ -758,7 +758,17 @@ export async function refreshSmmOrder(reference: string, ownerId?: string, timeo
   const order = await findOrder(reference);
   if (!order) throw new SmmError("Boost order not found.", 404);
   if (ownerId && order.userId !== ownerId) throw new SmmError("Boost order not found.", 404);
-  if (!order.providerOrderId || ["completed", "refunded", "failed"].includes(order.status)) return order;
+  if (["completed", "refunded", "failed"].includes(order.status)) return order;
+  // Provider already reported remains=0 on an earlier poll but its
+  // status lagged at "Processing" (Jeskie TikTok views 100/100,
+  // 2026-12-19): delivered in full, so complete locally instead of
+  // showing a full bar under an unlit Completed step forever.
+  if (order.quantity > 0 && order.remains != null && order.remains <= 0
+    && ["processing", "pending", "pending_review", "cancelling"].includes(order.status)) {
+    order.status = "completed"; order.remains = 0; order.message = "Completed.";
+    return saveOrder(order);
+  }
+  if (!order.providerOrderId) return order;
   const wasCancelling = order.status === "cancelling";
   const r = await providerCall({ action: "status", order: order.providerOrderId }, timeoutMs);
   if (!r.ok || !r.data) {
@@ -775,7 +785,16 @@ export async function refreshSmmOrder(reference: string, ownerId?: string, timeo
   const status = String(d.status || "").toLowerCase();
   order.startCount = d.start_count == null ? order.startCount : Number(d.start_count);
   order.remains = d.remains == null ? order.remains : Number(d.remains);
-  if (status.includes("complete")) {
+  // remains=0 means the full quantity delivered, whatever lagging
+  // status word the provider still sends ("Processing" included).
+  // Auto-complete: no refund share exists at remains=0, and the
+  // tracker steps/bar/text must agree. Explicit partial/cancel
+  // words with remains>0 still take their refund paths below.
+  const fullyDelivered = order.quantity > 0 && d.remains != null && Number(d.remains) <= 0
+    && (status.includes("complete") || status.includes("progress")
+      || status.includes("pending") || status.includes("processing")
+      || status.includes("partial") || status.includes("cancel"));
+  if (status.includes("complete") || fullyDelivered) {
     order.status = "completed"; order.remains = 0;
     order.message = "Completed.";
   } else if (status.includes("partial")) {
