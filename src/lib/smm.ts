@@ -30,7 +30,7 @@ export { InsufficientBalanceError };
  * Partial/cancelled -> refund undelivered share once.
  * Never ask for a social password: public link/username only.
  */
-export const SMM_VERSION = 5;
+export const SMM_VERSION = 6;
 /** Hard profit floor: never sell at/below provider cost. */
 export const SMM_MIN_PROFIT_KOBO = 5000; // ₦50 per order
 export const SMM_MIN_MARGIN_PERCENT = 10; // of provider cost
@@ -87,6 +87,48 @@ export function detectPlatform(text: string): string {
 export function validateSmmLink(platform: string, raw: string, serviceName = "", category = ""): string {
   try { return validateSmmLinkForService(platform, raw, serviceName, category); }
   catch (e) { throw new SmmError(e instanceof SmmLinkError ? e.message : "That link is not valid for this service."); }
+}
+/**
+ * Short share links (vm./vt.tiktok.com, fb.watch) carry no post ID,
+ * and many provider backends parse the ID out of the link itself —
+ * the order is accepted, then sits pending at 0% forever. Resolve
+ * the redirect server-side and send the canonical post URL instead.
+ * SSRF-safe: only known short hosts are fetched, redirects are
+ * followed manually (max 3), and the final URL must re-validate
+ * for the same platform/service. On any failure the original
+ * (already validated) link is sent unchanged.
+ */
+const SHORT_HOSTS = new Set(["vm.tiktok.com", "vt.tiktok.com", "fb.watch"]);
+export async function canonicaliseSmmLink(platform: string, link: string, serviceName = "", category = ""): Promise<string> {
+  let host = "";
+  try { host = new URL(link).hostname.toLowerCase(); } catch { return link; }
+  if (!SHORT_HOSTS.has(host)) {
+    // Strip tracking query where the ID is in the path (never for
+    // youtube watch?v= / facebook profile.php?id= style links).
+    if (["tiktok", "instagram", "x", "telegram"].includes(platform)) {
+      try { const u = new URL(link); u.search = ""; u.hash = ""; return u.toString(); } catch { return link; }
+    }
+    return link;
+  }
+  let current = link;
+  for (let hop = 0; hop < 3; hop++) {
+    let res: Response;
+    try {
+      res = await fetch(current, { method: "HEAD", redirect: "manual", signal: AbortSignal.timeout(5000) });
+    } catch { return link; }
+    const loc = res.headers.get("location");
+    if (!loc || res.status < 300 || res.status >= 400) return link;
+    let next: URL;
+    try { next = new URL(loc, current); } catch { return link; }
+    if (next.protocol !== "https:") return link;
+    current = next.toString();
+    if (!SHORT_HOSTS.has(next.hostname.toLowerCase())) break;
+  }
+  try {
+    const clean = new URL(current); clean.hash = "";
+    if (platform === "tiktok") clean.search = "";
+    return validateSmmLink(platform, clean.toString(), serviceName, category);
+  } catch { return link; }
 }
 /** Cost in kobo for qty at rate-per-1000, converted by admin FX. */
 export const smmCostKobo = (rate: number, qty: number, fx: number) =>
@@ -381,6 +423,7 @@ export async function quoteSmm(serviceId: string, quantity: number): Promise<{ p
   if (!st.enabled) throw new SmmError("Boost is not open yet.", 503);
   const svc = (await listSmmServices(true)).find((s) => s.providerServiceId === String(serviceId));
   if (!svc) throw new SmmError("That service is not available.");
+  if (!smmServiceOrderable(svc)) throw new SmmError("That service is not available right now. Please choose another service — nothing was charged.");
   if (st.settings.platforms[svc.platform] === false) throw new SmmError("That platform is paused.");
   const qty = Math.floor(Number(quantity));
   if (!Number.isFinite(qty) || qty < svc.minQty || qty > svc.maxQty)
@@ -401,11 +444,16 @@ export async function purchaseSmm(
   const services = await listSmmServices(true);
   const svc = services.find((s) => s.providerServiceId === String(input.serviceId));
   if (!svc) throw new SmmError("That service is not available.");
+  if (!smmServiceOrderable(svc)) throw new SmmError("That service is not available right now. Please choose another service — nothing was charged.");
   if (st.settings.platforms[svc.platform] === false) throw new SmmError("That platform is paused.");
   const qty = Math.floor(Number(input.quantity));
   if (!Number.isFinite(qty) || qty < svc.minQty || qty > svc.maxQty)
     throw new SmmError(`Quantity must be between ${svc.minQty.toLocaleString()} and ${svc.maxQty.toLocaleString()}.`);
-  const link = validateSmmLink(svc.platform, input.link, svc.name, svc.category);
+  const link = await canonicaliseSmmLink(
+    svc.platform,
+    validateSmmLink(svc.platform, input.link, svc.name, svc.category),
+    svc.name, svc.category
+  );
   const amountKobo = smmPriceKobo(svc.rate, qty, st.settings);
   const costKobo = smmCostKobo(svc.rate, qty, st.settings.fxNgnPerUnit);
   if (!amountKobo || !smmPricingSafe(st.settings) || amountKobo <= costKobo)
@@ -557,6 +605,15 @@ export async function cancelSmmOrder(reference: string, ownerId?: string): Promi
   await saveOrder(order);
   return refreshSmmOrder(reference, ownerId);
 }
+/**
+ * Only "Default" services order with link+quantity alone. Other
+ * Perfect Panel types (Custom Comments, Mentions, Package,
+ * Subscriptions…) need extra params our form does not collect —
+ * sending link+quantity only leaves them pending at 0%. Keep them
+ * out of the customer catalogue until those forms exist.
+ */
+export const smmServiceOrderable = (s: SmmService) =>
+  !s.serviceType || s.serviceType.trim().toLowerCase() === "default";
 export const publicSmmService = (s: SmmService, settings: SmmSettings) => ({
   id: s.providerServiceId, name: s.name, category: s.category, platform: s.platform,
   minQty: s.minQty, maxQty: s.maxQty, refill: s.refill, cancel: s.cancel,

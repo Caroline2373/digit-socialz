@@ -4,7 +4,7 @@ import { isAdmin } from "@/lib/admin-auth";
 import { getWallet, walletOwnerId, InsufficientBalanceError } from "@/lib/wallet";
 import {
   smmStatus, listSmmServices, listSmmOrders, purchaseSmm, quoteSmm, refreshSmmOrder,
-  refillSmmOrder, cancelSmmOrder, publicSmmService, publicSmmOrder, SmmError,
+  refillSmmOrder, cancelSmmOrder, publicSmmService, publicSmmOrder, SmmError, smmServiceOrderable,
 } from "@/lib/smm";
 import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
 import { verifyTransactionPin, PinError } from "@/lib/transaction-pin";
@@ -21,7 +21,7 @@ export async function GET() {
   if (!customer && !admin)
     return NextResponse.json({ enabled: st.enabled, signedIn: false }, { headers: H });
   const services = (await listSmmServices(true))
-    .filter((s) => st.settings.platforms[s.platform] !== false)
+    .filter((s) => st.settings.platforms[s.platform] !== false && smmServiceOrderable(s))
     .map((s) => publicSmmService(s, st.settings));
   let orders: ReturnType<typeof publicSmmOrder>[] = [];
   let balanceKobo: number | null = null;
