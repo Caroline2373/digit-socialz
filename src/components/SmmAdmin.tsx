@@ -92,7 +92,7 @@ export default function SmmAdmin() {
             className="btn-primary px-3">{busy === "sync" ? "Syncing…" : "Sync + set safe conversion"}</button>
         </div>
       )}
-      {d.pricingSafe && <p className="mt-2 text-[13px] font-semibold text-success">🟢 Pricing safe — you always sell above cost (provider currency {s.providerCurrency || "?"}, conversion {s.fxNgnPerUnit} ₦ per unit, markup {s.markupPercent}%, at least {formatKobo(d.minProfitKobo ?? 3000)} profit per order).</p>}
+      {d.pricingSafe && <p className="mt-2 text-[13px] font-semibold text-success">🟢 Pricing safe — you always sell above cost (provider currency {s.providerCurrency || "?"}, conversion {s.fxNgnPerUnit} ₦ per unit, markup {s.markupPercent}%, at least {formatKobo(d.minProfitKobo ?? 1000)} profit per order).</p>}
 
       <div className="admin-panel">
         <h3 className="font-extrabold text-cream">Pricing &amp; switches</h3>

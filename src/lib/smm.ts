@@ -28,7 +28,7 @@ export { InsufficientBalanceError };
  * Partial/cancelled -> refund undelivered share once.
  * Never ask for a social password: public link/username only.
  */
-export const SMM_VERSION = 19;
+export const SMM_VERSION = 20;
 /** A provider can return remains=0 / start_count=0 as a placeholder before
  * delivery starts (likes order showed Completed 10/10 instantly,
  * 2026-12-19). A remains=0 is only trusted as "fully delivered"
@@ -41,7 +41,7 @@ export const SMM_COMPLETED_RECHECK_MS = 30 * 60_000;
 /** Customer cancel + no delivery for this long => force-refund undelivered part even if provider never flips status. */
 export const SMM_CANCEL_FORCE_AFTER_MS = 20 * 60_000;
 /** Hard profit floor: never sell at/below provider cost. */
-export const SMM_MIN_PROFIT_KOBO = 3000; // ₦30 per order (lowered 2026-12-19 to win customers, still never at a loss)
+export const SMM_MIN_PROFIT_KOBO = 1000; // ₦10 per order (lowered 2026-12-20: ₦30 floor made small quantities jump ₦40→₦50→₦90; still never at a loss)
 export const SMM_MIN_MARGIN_PERCENT = 15; // of provider cost
 export const SMM_PLATFORMS = [
   { id: "instagram", label: "Instagram", hosts: ["instagram.com"] },
@@ -204,8 +204,10 @@ export const smmPricingError = (s: SmmSettings) => {
   return `Markup must be at least ${SMM_MIN_MARGIN_PERCENT}% so we never sell at or below cost.`;
 };
 /**
- * Selling price: cost + markup% + fixed, rounded UP to nearest ₦10,
- * with a hard floor of cost + max(₦30, 15% of cost) profit per order.
+ * Selling price: cost + markup% + fixed, rounded UP to nearest ₦1
+ * (exact per quantity, so prices rise smoothly with quantity —
+ * ₦10 rounding made 100 likes ₦90 but 108 likes ₦100),
+ * with a hard floor of cost + max(₦10, 15% of cost) profit per order.
  * Sell is therefore always > provider cost, even if markup/fixed
  * are later lowered. Returns 0 when FX is unset (cannot price).
  */
@@ -215,7 +217,7 @@ export function smmPriceKobo(rate: number, qty: number, s: SmmSettings): number 
   const withMarkup = cost * (1 + Math.max(0, s.markupPercent) / 100) + Math.max(0, s.markupFixedKobo);
   const profitFloor = cost + Math.max(SMM_MIN_PROFIT_KOBO, Math.ceil((cost * SMM_MIN_MARGIN_PERCENT) / 100));
   const raw = Math.max(withMarkup, profitFloor);
-  return Math.max(1000, Math.ceil(raw / 1000) * 1000);
+  return Math.max(1000, Math.ceil(raw / 100) * 100);
 }
 export const smmProfitKobo = (rate: number, qty: number, s: SmmSettings) => {
   const price = smmPriceKobo(rate, qty, s);
@@ -579,7 +581,7 @@ async function refundShare(order: SmmOrder, targetRefundKobo: number, reason: st
 /**
  * Exact server quote for a quantity. The client must display THIS
  * price, never derive one from pricePer1000: smmPriceKobo applies
- * a per-order profit floor + fixed fee + ₦10 rounding, so scaling
+ * a per-order profit floor + fixed fee, so scaling
  * the per-1,000 price linearly under-quotes small orders (the
  * ₦100 shown vs ₦120 charged bug, 2026-12-19).
  */
