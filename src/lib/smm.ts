@@ -30,7 +30,7 @@ export { InsufficientBalanceError };
  * Partial/cancelled -> refund undelivered share once.
  * Never ask for a social password: public link/username only.
  */
-export const SMM_VERSION = 11;
+export const SMM_VERSION = 12;
 /** Customer cancel + no delivery for this long => force-refund undelivered part even if provider never flips status. */
 export const SMM_CANCEL_FORCE_AFTER_MS = 20 * 60_000;
 /** Hard profit floor: never sell at/below provider cost. */
@@ -81,9 +81,14 @@ const demo = (g.__smmDb ??= { settings: { ...DEFAULT_SMM_SETTINGS }, services: [
 const isSetupErr = (e: any) => /smm_|relation .* does not exist|could not find|PGRST205|42703|42501/i.test(String(e?.message ?? e) + String(e?.code ?? ""));
 
 export function detectPlatform(text: string): string {
-  const t = text.toLowerCase();
-  for (const p of SMM_PLATFORMS) if (t.includes(p.id) || t.includes(p.label.toLowerCase())) return p.id;
-  if (t.includes("twitter")) return "x";
+  const t = ` ${text.toLowerCase()} `;
+  // Word-boundary match: plain includes("x") misclassified any
+  // service containing the letter x (e.g. "Max") as platform X.
+  for (const p of SMM_PLATFORMS) {
+    if (p.id === "x") continue;
+    if (t.includes(p.id)) return p.id;
+  }
+  if (/\btwitter\b/.test(t) || /(^|[\s|[\](\-])x([\s|[\])\-:]|$)/.test(t)) return "x";
   return "other";
 }
 export function validateSmmLink(platform: string, raw: string, serviceName = "", category = ""): string {
@@ -247,9 +252,25 @@ export async function smmStatus() {
 export async function listSmmServices(activeOnly = false): Promise<SmmService[]> {
   if (!isSupabaseConfigured()) return demo.services.filter((s: SmmService) => !activeOnly || s.active);
   try {
-    const q: any = { select: "*", order: "platform.asc,name.asc", limit: "2000" };
-    if (activeOnly) q.active = "eq.true";
-    return (await sbSelect("smm_services", q)).map(svcRow);
+    // PostgREST caps every response at 1,000 rows (max-rows),
+    // whatever limit we ask for. Jeskie syncs 2,625 services and
+    // platform.asc ordering put facebook/instagram/other in the
+    // first 1,000 — TikTok/YouTube/X/Telegram never reached the
+    // admin list or search (2026-12-19). Page through with
+    // offset until a short page; stable order incl. unique id.
+    const PAGE = 1000;
+    const all: any[] = [];
+    for (let offset = 0; offset < 10000; offset += PAGE) {
+      const q: any = {
+        select: "*", order: "platform.asc,name.asc,provider_service_id.asc",
+        limit: String(PAGE), offset: String(offset),
+      };
+      if (activeOnly) q.active = "eq.true";
+      const rows = await sbSelect("smm_services", q);
+      all.push(...rows);
+      if (rows.length < PAGE) break;
+    }
+    return all.map(svcRow);
   } catch (e) { if (isSetupErr(e)) return []; throw e; }
 }
 async function findSmmService(providerServiceId: string): Promise<SmmService | null> {
