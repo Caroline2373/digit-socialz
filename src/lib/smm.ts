@@ -30,7 +30,7 @@ export { InsufficientBalanceError };
  * Partial/cancelled -> refund undelivered share once.
  * Never ask for a social password: public link/username only.
  */
-export const SMM_VERSION = 8;
+export const SMM_VERSION = 9;
 /** Customer cancel + no delivery for this long => force-refund undelivered part even if provider never flips status. */
 export const SMM_CANCEL_FORCE_AFTER_MS = 20 * 60_000;
 /** Hard profit floor: never sell at/below provider cost. */
@@ -172,12 +172,24 @@ const svcRow = (r: any): SmmService => ({
   refill: r.refill === true, cancel: r.cancel === true, active: r.active === true,
   syncedAt: r.synced_at,
 });
+/* "cancelling" is a VIRTUAL status. The live smm_orders check
+   constraint (supabase/smm.sql as originally run) does not allow
+   it, so persisting it made every cancel save throw a constraint
+   violation -> generic 500 "Something went wrong" (2026-12-19).
+   Cancel intent is stored as status='processing' + the
+   "Cancel requested" message, and mapped back to "cancelling"
+   here. No SQL re-run needed; smm.sql now also allows the value
+   for any future direct use. */
+export const SMM_CANCEL_MESSAGE_PREFIX = "Cancel requested";
 const ordRow = (r: any): SmmOrder => ({
   id: String(r.id), reference: r.reference, userId: String(r.user_id), email: r.email,
   providerServiceId: String(r.provider_service_id), serviceName: r.service_name,
   platform: r.platform ?? "other", link: r.link, quantity: Number(r.quantity),
   amountKobo: Number(r.amount_kobo), costKobo: Number(r.cost_kobo ?? 0),
-  refundedKobo: Number(r.refunded_kobo ?? 0), status: r.status,
+  refundedKobo: Number(r.refunded_kobo ?? 0),
+  status: (r.status === "processing" || r.status === "pending")
+    && String(r.message ?? "").startsWith(SMM_CANCEL_MESSAGE_PREFIX)
+    ? "cancelling" : r.status,
   providerOrderId: r.provider_order_id ?? null,
   startCount: r.start_count == null ? null : Number(r.start_count),
   remains: r.remains == null ? null : Number(r.remains),
@@ -238,7 +250,10 @@ async function saveOrder(o: SmmOrder): Promise<SmmOrder> {
     provider_service_id: o.providerServiceId, service_name: o.serviceName,
     platform: o.platform, link: o.link, quantity: o.quantity,
     amount_kobo: o.amountKobo, cost_kobo: o.costKobo, refunded_kobo: o.refundedKobo,
-    status: o.status, provider_order_id: o.providerOrderId,
+    // Never persist the virtual "cancelling" status (see ordRow):
+    // the DB constraint rejects it. Intent lives in the message.
+    status: o.status === "cancelling" ? "processing" : o.status,
+    provider_order_id: o.providerOrderId,
     start_count: o.startCount, remains: o.remains,
     refill_id: o.refillId, refill_status: o.refillStatus, message: o.message,
     updated_at: new Date().toISOString(),

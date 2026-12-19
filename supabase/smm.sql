@@ -38,7 +38,7 @@ create table if not exists public.smm_orders (
   cost_kobo bigint not null default 0 check (cost_kobo >= 0),
   refunded_kobo bigint not null default 0 check (refunded_kobo >= 0),
   status text not null default 'pending'
-    check (status in ('pending','processing','completed','partial','cancelled','failed','refunded','pending_review')),
+    check (status in ('pending','processing','cancelling','completed','partial','cancelled','failed','refunded','pending_review')),
   provider_order_id text,
   start_count bigint,
   remains bigint,
@@ -50,6 +50,12 @@ create table if not exists public.smm_orders (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+-- Existing installs: allow 'cancelling' (added 2026-12-19; the app
+-- also works without this via a virtual status, so re-running is
+-- optional, but keep the constraint truthful).
+alter table public.smm_orders drop constraint if exists smm_orders_status_check;
+alter table public.smm_orders add constraint smm_orders_status_check
+  check (status in ('pending','processing','cancelling','completed','partial','cancelled','failed','refunded','pending_review'));
 create index if not exists smm_orders_user_idx on public.smm_orders(user_id, created_at desc);
 create index if not exists smm_orders_created_idx on public.smm_orders(created_at desc);
 create index if not exists smm_orders_status_idx on public.smm_orders(status, created_at desc);
