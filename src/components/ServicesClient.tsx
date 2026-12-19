@@ -5,6 +5,7 @@ import { formatKobo } from "@/lib/data";
 import DeliveryBox from "./DeliveryBox";
 import { fetchWithTimeout } from "./fetchWithTimeout";
 import TransactionPinPrompt from "./TransactionPinPrompt";
+import { networkMismatchMessage } from "@/lib/customer-messages";
 
 type Service = "data" | "airtime" | "electricity" | "cable" | "exam";
 const TABS: { id: Service; label: string; hint: string }[] = [
@@ -97,6 +98,8 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
     }, 350);
     return () => clearTimeout(id);
   }, [quoteKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mismatch = (service === "data" || service === "airtime") && recipient.length === 11
+    ? networkMismatchMessage(provider, recipient) : null;
   const priceKobo = needsQuote
     ? (quote && quote.key === quoteKey ? quote.priceKobo : 0)
     : plan?.priceKobo ?? 0;
@@ -197,6 +200,7 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
             value={recipient} onChange={e => { setRecipient(e.target.value.replace(/[^\d]/g, "")); setVerified(""); }}
             placeholder={service === "electricity" ? "Meter number" : service === "cable" ? "Smartcard number" : "0803 123 4567"} />
         </div>
+        {mismatch && <p role="alert" className="mt-3 rounded-[14px] border border-error/40 bg-raised p-3.5 text-sm font-semibold text-error">{mismatch}</p>}
         {(service === "electricity" || service === "cable") && (
           <div className="mt-4">
             <label className="block text-sm font-bold text-cream" htmlFor="vtu-phone">Phone number</label>
@@ -212,7 +216,7 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
         {result && (
           <div className="mt-4 rounded-[14px] border border-line bg-raised p-4">
             <p className={`text-sm font-extrabold ${result.status === "successful" ? "text-success" : "text-pending"}`}>
-              {result.status === "successful" ? "Done — delivered!" : result.status === "refunded" ? "Not delivered — wallet refunded" : "Confirming with provider…"}
+              {result.status === "successful" ? "Done — delivered!" : result.status === "refunded" ? "Not delivered — wallet refunded" : "Confirming your order…"}
             </p>
             <p className="mt-1 text-sm text-muted">{result.planName} → {result.recipient} · {formatKobo(result.amountKobo)} · Ref {result.reference}</p>
             {result.message && <p className="mt-1 text-sm text-muted">{result.message}</p>}
@@ -229,7 +233,7 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
             Top up wallet — you need {formatKobo(priceKobo - balance)} more
           </Link>
         ) : (
-          <button onClick={() => setPinOpen(true)} disabled={busy || !data.purchasesOpen || data.setupPending || priceKobo <= 0 || !recipient || ((service === "electricity" || service === "cable") && phone.length !== 11)}
+          <button onClick={() => setPinOpen(true)} disabled={busy || !!mismatch || !data.purchasesOpen || data.setupPending || priceKobo <= 0 || !recipient || ((service === "electricity" || service === "cable") && phone.length !== 11)}
             className="btn-primary mt-5 w-full" aria-busy={busy}>
             {busy ? "Processing…" : `Pay ${priceKobo ? formatKobo(priceKobo) : ""} from wallet`}
           </button>
@@ -246,9 +250,8 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
           </div>
           {data.transactions.some((t: any) => t.status === "pending_review" || t.status === "pending") && (
             <p className="mt-2 text-sm font-semibold text-pending">
-              A purchase is still being confirmed with the provider. This page checks
-              automatically every few seconds — if it did not go through, your wallet is
-              refunded automatically. Please do not buy the same thing again yet.
+              Confirming a purchase — please do not buy again yet. If it did not go
+              through, your wallet is refunded automatically.
             </p>)}
           <ul className="mt-4 space-y-3">
             {data.transactions.map((t: any) => (

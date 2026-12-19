@@ -3,6 +3,8 @@ import { allowDemoMode } from "./demo-guard";
 import { cleanEnv, isSupabaseConfigured, sbInsert, sbSelect, sbUpdate, sbUpsert } from "./supabase";
 import { creditWallet, debitWallet, walletOwnerId, InsufficientBalanceError } from "./wallet";
 import { notifyAdminTelegramAlert } from "./admin-telegram-core";
+import { alertProviderFloatLow } from "./provider-float-alert";
+import { classifyProviderFailure, cleanCustomerMessage } from "./customer-messages";
 import { validateSmmLinkForService, SmmLinkError } from "./smm-link";
 export { InsufficientBalanceError };
 
@@ -461,16 +463,40 @@ export async function purchaseSmm(
   }
   if (r.unknown) {
     order.status = "pending_review";
-    order.message = "We are confirming this order with the provider. Do not order again yet.";
+    order.message = "Confirming your order. Please do not order again yet.";
     await saveOrder(order);
     await notifyAdminTelegramAlert({ title: "⚠️ Boost order needs review", lines: [`${svc.name} ×${qty}`, `Ref: ${reference}`, "Provider did not respond — check before refunding."] });
     return order;
   }
   order.status = "refunded";
-  order.message = r.error || "Provider could not accept this order.";
+  /* Raw provider error never reaches the customer. Float-out
+     (said outright, or balance below cost on a generic error)
+     reads as "Network busy" + instant fund-now alert to admin
+     and support. */
+  const rawError = r.error || "Provider could not accept this order.";
+  let kind = classifyProviderFailure(rawError);
+  if (kind === "generic" || kind === "unavailable") {
+    const bal = await Promise.race([
+      smmProviderBalance().catch(() => null),
+      new Promise<null>((res) => setTimeout(() => res(null), 4000)),
+    ]);
+    if (bal && Number(bal.balance) * 100 < costKobo) kind = "float";
+  }
+  order.message = kind === "float" || kind === "unavailable"
+    ? "Network busy, please try again shortly. Your wallet has been refunded."
+    : kind === "invalid-recipient" || kind === "wrong-network"
+      ? "That link could not be verified. Check it and try again. Your wallet has been refunded."
+      : "This order could not be completed. Your wallet has been refunded.";
   await refundShare(order, amountKobo, "provider rejected");
   await saveOrder(order);
-  await notifyAdminTelegramAlert({ title: "🔴 Boost order failed + refunded", lines: [`${svc.name} ×${qty}`, `Ref: ${reference}`, order.message] });
+  if (kind === "float") {
+    void alertProviderFloatLow({
+      service: `${svc.name} ×${qty.toLocaleString()}`, provider: "Chickletboost (Boost)",
+      amountNeededKobo: costKobo, customerEmail: customer.email,
+      recipientMasked: maskSmmLink(link), reference, rawReason: rawError,
+    });
+  }
+  await notifyAdminTelegramAlert({ title: "🔴 Boost order failed + refunded", lines: [`${svc.name} ×${qty}`, `Ref: ${reference}`, rawError] });
   return order;
 }
 
@@ -512,7 +538,7 @@ export async function refillSmmOrder(reference: string, ownerId?: string): Promi
   const svc = (await listSmmServices()).find((s) => s.providerServiceId === order.providerServiceId);
   if (!svc?.refill) throw new SmmError("This service does not include refill.");
   const r = await providerCall({ action: "refill", order: order.providerOrderId });
-  if (!r.ok) throw new SmmError(r.error || "Refill was rejected by the provider.", 502);
+  if (!r.ok) throw new SmmError("Refill is not available for this order yet. Please try again later.", 502);
   const refillId = r.data?.refill ?? (Array.isArray(r.data) ? r.data[0]?.refill : null);
   order.refillId = refillId == null ? order.refillId : String(refillId);
   order.refillStatus = "requested";
@@ -526,7 +552,7 @@ export async function cancelSmmOrder(reference: string, ownerId?: string): Promi
   const svc = (await listSmmServices()).find((s) => s.providerServiceId === order.providerServiceId);
   if (!svc?.cancel) throw new SmmError("This service cannot be cancelled.");
   const r = await providerCall({ action: "cancel", orders: order.providerOrderId });
-  if (!r.ok) throw new SmmError(r.error || "Cancel was rejected by the provider.", 502);
+  if (!r.ok) throw new SmmError("This order cannot be cancelled right now. Please try again later.", 502);
   order.message = "Cancel requested. Any undelivered part is refunded after provider confirms.";
   await saveOrder(order);
   return refreshSmmOrder(reference, ownerId);
@@ -540,6 +566,6 @@ export const publicSmmOrder = (o: SmmOrder) => ({
   reference: o.reference, serviceName: o.serviceName, platform: o.platform,
   link: o.link, quantity: o.quantity, amountKobo: o.amountKobo,
   refundedKobo: o.refundedKobo, status: o.status, remains: o.remains,
-  startCount: o.startCount, refillStatus: o.refillStatus, message: o.message,
+  startCount: o.startCount, refillStatus: o.refillStatus, message: cleanCustomerMessage(o.status, o.message),
   createdAt: o.createdAt,
 });

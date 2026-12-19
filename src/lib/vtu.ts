@@ -3,6 +3,12 @@ import { allowDemoMode } from "./demo-guard";
 import { cleanEnv, isSupabaseConfigured, sbInsert, sbSelect, sbUpdate, sbUpsert } from "./supabase";
 import { creditWallet, debitWallet, getWallet, InsufficientBalanceError, walletOwnerId } from "./wallet";
 import { notifyAdminTelegramAlert } from "./admin-telegram-core";
+import { alertProviderFloatLow } from "./provider-float-alert";
+import {
+  classifyProviderFailure, cleanCustomerMessage, customerFailureMessage,
+  networkMismatchMessage, CUSTOMER_PENDING_MESSAGE, CUSTOMER_SUCCESS_MESSAGE,
+  type ProviderFailureKind,
+} from "./customer-messages";
 export { InsufficientBalanceError };
 
 /**
@@ -226,6 +232,37 @@ export async function providerFloatKobo():Promise<number|null>{
   const v=Number(String(field(json,"balance")??"").replace(/,/g,"")); return Number.isFinite(v)?Math.round(v*100):null;
  }catch{ return null; }
 }
+/* ---- customer-safe failure handling ----
+   Raw provider text never reaches customers or the stored
+   message; it goes to admin/support alerts + logs only. When a
+   failure looks generic, check provider float (best effort,
+   short race so a slow balance endpoint cannot hang checkout):
+   float below cost = "Network busy" for the customer plus an
+   instant fund-now alert to admin + support. */
+const vtuProviderName=(t:VtuTxn)=>
+  (t.providerReference??"").startsWith("vtyield:")?"Vtyield":"ClubKonnect";
+async function floatBelowCost(t:VtuTxn):Promise<boolean>{
+  if(vtuMockMode()) return false;
+  const needed=t.costKobo>0?t.costKobo:t.amountKobo;
+  const check=vtuProviderName(t)==="Vtyield"?vtyieldFloatKobo():providerFloatKobo();
+  const float=await Promise.race([check.catch(()=>null),
+    new Promise<null>(r=>setTimeout(()=>r(null),4000))]);
+  return float!=null&&float<needed;
+}
+async function vtuFailureOutcome(t:VtuTxn,raw:string):Promise<{kind:ProviderFailureKind;customerMessage:string}>{
+  let kind=classifyProviderFailure(raw);
+  if((kind==="generic"||kind==="unavailable")&&await floatBelowCost(t).catch(()=>false)) kind="float";
+  if(kind==="float"){
+    void alertProviderFloatLow({
+      service:t.planName, provider:vtuProviderName(t),
+      amountNeededKobo:t.costKobo>0?t.costKobo:t.amountKobo,
+      customerEmail:t.email, recipientMasked:`••••${t.recipient.slice(-4)}`,
+      reference:t.reference, rawReason:raw,
+    });
+  }
+  console.error("[vtu] provider failure:",t.reference,kind,raw.slice(0,200));
+  return {kind,customerMessage:customerFailureMessage(kind)};
+}
 export async function verifyRecipient(service:string,provider:string,recipient:string):Promise<{name:string|null;message:string}>{
  const {settings}=await getVtuCatalog();
  if(service!=="electricity"&&service!=="cable") throw new VtuError("Verification is only for electricity and cable.",400);
@@ -350,16 +387,17 @@ export async function resolvePendingVtu(reference:string,opts:{ownerId?:string}=
  if(result.ok){
    txn.status="successful"; txn.providerReference=result.reference||txn.providerReference;
    txn.delivery=result.delivery??txn.delivery; if(result.chargedKobo)txn.costKobo=result.chargedKobo;
-   txn.message=`Provider: ${providerStatus} — ${result.message}`;
+   txn.message=CUSTOMER_SUCCESS_MESSAGE;
    return {transaction:await saveTxn(txn),action:"successful",providerStatus,providerMessage:result.message};
  }
  const notFoundPastGrace=!!result.notFound&&ageMs>=VTU_NOT_FOUND_GRACE_MS;
  if(result.definiteFailure||notFoundPastGrace){
    const why=result.definiteFailure?result.message
      :`Provider has no record of this order after ${Math.round(VTU_NOT_FOUND_GRACE_MS/60000)} minutes (${providerStatus})`;
+   const outcome=await vtuFailureOutcome(txn,why);
    await creditWallet({ownerId:txn.userId,email:txn.email,amountKobo:txn.amountKobo,
      reference:`vtu-refund:${txn.reference}`,type:"refund",description:`Refund: ${txn.planName}`});
-   txn.status="refunded"; txn.message=`Provider: ${providerStatus} — ${why}. Your wallet has been refunded.`;
+   txn.status="refunded"; txn.message=outcome.customerMessage;
    const saved=await saveTxn(txn);
    void notifyAdminTelegramAlert({ title: "⚠️ Data/airtime failed and refunded",
      lines: [`${txn.planName} → ••••${txn.recipient.slice(-4)}`, `Amount refunded: ₦${(txn.amountKobo/100).toLocaleString("en-GB")}`, `Reason: ${why}`],
@@ -367,9 +405,7 @@ export async function resolvePendingVtu(reference:string,opts:{ownerId?:string}=
    return {transaction:saved,action:"refunded",providerStatus,providerMessage:why};
  }
  txn.status="pending_review";
- txn.message=result.notFound
-   ?`Provider: ${providerStatus} — not found yet; refunding automatically if still missing ${Math.round(VTU_NOT_FOUND_GRACE_MS/60000)} minutes after purchase. Please do not buy again yet.`
-   :`Provider: ${providerStatus} — ${result.message}. Still confirming; your wallet will be refunded automatically if it did not go through — please do not buy again yet.`;
+ txn.message=CUSTOMER_PENDING_MESSAGE;
  return {transaction:await saveTxn(txn),action:"still_pending",providerStatus,providerMessage:result.message};
 }
 /* Auto-requery stale pending rows (admin load / customer refresh).
@@ -505,6 +541,14 @@ export async function purchaseVtu(customer:{id?:string|null;email:string},input:
  if(service==="exam"&&provider!=="waec"&&provider!=="jamb") throw new VtuError("This exam PIN is not available yet.",503);
  if((service==="cable"||service==="electricity"||(service==="exam"&&provider==="jamb"))&&!phoneOk(phone)) throw new VtuError("Enter a valid 11-digit phone number for delivery updates.");
  if(service==="data"||service==="airtime"||(service==="exam"&&provider==="waec")){ if(!phoneOk(recipient)) throw new VtuError("Enter a valid 11-digit phone number."); }
+ /* Wrong-network guard before any debit: a number whose prefix
+    clearly belongs to another network is blocked with a clear
+    message instead of failing at the provider and refunding.
+    Unknown/ported prefixes pass; the provider decides. */
+ if(service==="data"||service==="airtime"){
+   const mismatch=networkMismatchMessage(provider,recipient);
+   if(mismatch) throw new VtuError(mismatch,400);
+ }
  else if(service==="electricity"){ if(!/^\d{6,15}$/.test(recipient)) throw new VtuError("Enter a valid meter number."); }
  else if(service==="cable"){ if(!/^\d{8,12}$/.test(recipient)) throw new VtuError("Enter a valid smartcard/IUC number."); }
  const clientRef=String(input?.idempotencyKey??"").replace(/[^A-Za-z0-9_-]/g,"").slice(0,48);
@@ -518,16 +562,17 @@ export async function purchaseVtu(customer:{id?:string|null;email:string},input:
  }catch(e){ txn.status="failed"; txn.message=e instanceof Error?e.message:"Wallet debit failed"; await saveTxn(txn).catch(()=>{}); throw e; }
  let result=await providerPurchase(txn,plan,faceNgn,phone);
  if(!result.ok&&result.unknown) result=await providerRequery(txn);
- if(result.ok){ txn.status="successful"; txn.providerReference=result.reference||null; txn.delivery=result.delivery??null; txn.message=result.message; if(result.chargedKobo)txn.costKobo=result.chargedKobo; return saveTxn(txn); }
+ if(result.ok){ txn.status="successful"; txn.providerReference=result.reference||null; txn.delivery=result.delivery??null; txn.message=CUSTOMER_SUCCESS_MESSAGE; if(result.chargedKobo)txn.costKobo=result.chargedKobo; return saveTxn(txn); }
  if(result.unknown){ txn.status="pending_review"; if(result.reference)txn.providerReference=result.reference; requeryAttempts.set(reference,Date.now());
-   txn.message=`Provider: ${result.providerStatus??"UNKNOWN"} — ${result.message}. We are confirming this with the provider; your wallet will be refunded automatically if it did not go through — please do not buy again yet.`;
+   txn.message=CUSTOMER_PENDING_MESSAGE;
    const saved=await saveTxn(txn);
    void notifyAdminTelegramAlert({ title: "🟡 Data/airtime pending review",
      lines: [`${txn.planName} → ••••${txn.recipient.slice(-4)}`, `Amount: ₦${(txn.amountKobo/100).toLocaleString("en-GB")}`, "Provider outcome unknown. Auto-requery is running; wallet refunds automatically if it failed."],
      buttons: [[{ text: "Data & airtime", callback_data: "view:vtu" }]] });
    return saved; }
  await creditWallet({ownerId,email:customer.email,amountKobo,reference:`vtu-refund:${reference}`,type:"refund",description:`Refund: ${planName}`});
- txn.status="refunded"; txn.message=`${result.message}. Your wallet has been refunded.`;
+ const outcome=await vtuFailureOutcome(txn,result.message);
+ txn.status="refunded"; txn.message=outcome.customerMessage;
  const saved=await saveTxn(txn);
  void notifyAdminTelegramAlert({ title: "⚠️ Data/airtime failed and refunded",
    lines: [`${txn.planName} → ••••${txn.recipient.slice(-4)}`, `Amount refunded: ₦${(txn.amountKobo/100).toLocaleString("en-GB")}`, `Reason: ${result.message}`],
@@ -866,6 +911,6 @@ export async function getServicesPayload(customer:{id:string;email:string}){
   settings: publicSettings, networks: NETWORKS, discos: DISCOS,
   balanceKobo: wallet.balanceKobo, walletSetupPending: wallet.setupPending,
   setupPending, purchasesOpen: vtuPurchasesOpen(), demo: vtuMockMode(),
-  transactions: history.txns.map(({ costKobo, ...t }) => t),
+  transactions: history.txns.map(({ costKobo, ...t }) => ({ ...t, message: cleanCustomerMessage(t.status, t.message) })),
  };
 }
