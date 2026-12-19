@@ -27,7 +27,7 @@ export { InsufficientBalanceError };
  * Partial/cancelled -> refund undelivered share once.
  * Never ask for a social password: public link/username only.
  */
-export const SMM_VERSION = 3;
+export const SMM_VERSION = 4;
 /** Hard profit floor: never sell at/below provider cost. */
 export const SMM_MIN_PROFIT_KOBO = 5000; // ₦50 per order
 export const SMM_MIN_MARGIN_PERCENT = 10; // of provider cost
@@ -375,9 +375,30 @@ async function refundShare(order: SmmOrder, targetRefundKobo: number, reason: st
   }
   return order;
 }
+/**
+ * Exact server quote for a quantity. The client must display THIS
+ * price, never derive one from pricePer1000: smmPriceKobo applies
+ * a per-order profit floor + fixed fee + ₦10 rounding, so scaling
+ * the per-1,000 price linearly under-quotes small orders (the
+ * ₦100 shown vs ₦120 charged bug, 2026-12-19).
+ */
+export async function quoteSmm(serviceId: string, quantity: number): Promise<{ priceKobo: number }> {
+  const st = await smmStatus();
+  if (!st.enabled) throw new SmmError("Boost is not open yet.", 503);
+  const svc = (await listSmmServices(true)).find((s) => s.providerServiceId === String(serviceId));
+  if (!svc) throw new SmmError("That service is not available.");
+  if (st.settings.platforms[svc.platform] === false) throw new SmmError("That platform is paused.");
+  const qty = Math.floor(Number(quantity));
+  if (!Number.isFinite(qty) || qty < svc.minQty || qty > svc.maxQty)
+    throw new SmmError(`Quantity must be between ${svc.minQty.toLocaleString()} and ${svc.maxQty.toLocaleString()}.`);
+  const priceKobo = smmPriceKobo(svc.rate, qty, st.settings);
+  if (!priceKobo || !smmPricingSafe(st.settings)) throw new SmmError("Boost pricing is not safe yet. Please try again later.", 503);
+  return { priceKobo };
+}
+
 export async function purchaseSmm(
   customer: { id?: string | null; email: string },
-  input: { serviceId: string; link: string; quantity: number; idempotencyKey?: string }
+  input: { serviceId: string; link: string; quantity: number; idempotencyKey?: string; expectedPriceKobo?: number }
 ): Promise<SmmOrder> {
   const st = await smmStatus();
   if (!st.enabled) throw new SmmError("Boost is not open yet.", 503);
@@ -395,6 +416,10 @@ export async function purchaseSmm(
   const costKobo = smmCostKobo(svc.rate, qty, st.settings.fxNgnPerUnit);
   if (!amountKobo || !smmPricingSafe(st.settings) || amountKobo <= costKobo)
     throw new SmmError("Boost pricing is not safe yet. Please try again later.", 503);
+  // Quote = charge: if the price moved since the customer saw it,
+  // stop before any debit and make them review the new price.
+  if (input.expectedPriceKobo != null && Math.round(Number(input.expectedPriceKobo)) !== amountKobo)
+    throw new SmmError(`The price changed to ₦${(amountKobo / 100).toLocaleString("en-GB")}. Review it and tap Pay again — nothing was charged.`, 409);
 
   const idem = String(input.idempotencyKey || "").slice(0, 80);
   if (idem && isSupabaseConfigured()) {

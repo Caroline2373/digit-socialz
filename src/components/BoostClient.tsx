@@ -9,6 +9,74 @@ const PLATFORMS = [
   { id: "youtube", label: "YouTube" }, { id: "x", label: "X" },
   { id: "facebook", label: "Facebook" }, { id: "telegram", label: "Telegram" },
 ];
+function OrderTracker({ o }: { o: any }) {
+  const status = String(o.status);
+  const qty = Number(o.quantity) || 0;
+  const remains = o.remains == null ? null : Math.max(0, Math.min(qty, Number(o.remains)));
+  const delivered = status === "completed" ? qty : remains == null ? null : qty - remains;
+  const pct = delivered == null || !qty ? null : Math.round((delivered / qty) * 100);
+  const terminalBad = ["cancelled", "refunded", "failed"].includes(status);
+  const steps = terminalBad
+    ? ["Placed", status === "refunded" ? "Refunded" : "Cancelled"]
+    : status === "partial"
+      ? ["Placed", "Processing", "Partial"]
+      : ["Placed", "Processing", "Completed"];
+  const activeStep = terminalBad ? 1
+    : status === "completed" || status === "partial" ? 2
+    : status === "processing" ? 1 : 0;
+  const barColor = status === "completed" ? "bg-emerald-500"
+    : terminalBad ? "bg-red-500" : status === "partial" ? "bg-amber-500" : "bg-accent";
+  return (
+    <div className="mt-3">
+      <div className="flex items-center" aria-label={`Order status: ${status.replace(/_/g, " ")}`}>
+        {steps.map((label, i) => (
+          <div key={label} className="flex flex-1 items-center last:flex-none">
+            <div className="flex flex-col items-center">
+              <span className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold ${
+                i < activeStep || (i === activeStep && (status === "completed" || terminalBad))
+                  ? `${barColor} text-white`
+                  : i === activeStep ? "bg-accent text-white animate-pulse" : "bg-line text-muted"}`}>
+                {i < activeStep || status === "completed" ? "✓" : i + 1}
+              </span>
+              <span className={`mt-1 text-[11px] font-semibold ${i <= activeStep ? "" : "text-muted"}`}>{label}</span>
+            </div>
+            {i < steps.length - 1 && <div className={`mx-1 mb-5 h-1 flex-1 rounded ${i < activeStep ? barColor : "bg-line"}`} />}
+          </div>
+        ))}
+      </div>
+      <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-line" role="progressbar"
+        aria-valuenow={pct ?? undefined} aria-valuemin={0} aria-valuemax={100}>
+        <div className={`h-full rounded-full transition-all duration-700 ${barColor} ${pct == null ? "w-[12%] animate-pulse" : ""}`}
+          style={pct == null ? undefined : { width: `${Math.max(pct, delivered ? 3 : 0)}%` }} />
+      </div>
+      <p className="mt-1 text-xs font-semibold">
+        {status === "completed" ? "✅ Completed — 100% delivered"
+          : status === "partial" ? `🟡 Partial — ${pct ?? 0}% delivered, undelivered part refunded`
+          : terminalBad ? `${status === "refunded" ? "Refunded to wallet" : "Cancelled"}${pct ? ` · ${pct}% had delivered` : ""}`
+          : pct == null ? "⏳ Processing — waiting for provider counts, auto-refreshing…"
+          : `⏳ Processing — ${pct}% delivered, auto-refreshing…`}
+      </p>
+      <div className="mt-2 grid grid-cols-3 gap-2 text-center">
+        <div className="rounded-lg bg-surface p-2">
+          <p className="text-[11px] text-muted">Start count</p>
+          <p className="text-sm font-bold">{o.startCount == null ? "—" : Number(o.startCount).toLocaleString()}</p>
+        </div>
+        <div className="rounded-lg bg-surface p-2">
+          <p className="text-[11px] text-muted">Delivered</p>
+          <p className="text-sm font-bold">{delivered == null ? "—" : `${delivered.toLocaleString()} / ${qty.toLocaleString()}`}</p>
+        </div>
+        <div className="rounded-lg bg-surface p-2">
+          <p className="text-[11px] text-muted">Remaining</p>
+          <p className="text-sm font-bold">{status === "completed" ? "0" : remains == null ? "—" : remains.toLocaleString()}</p>
+        </div>
+      </div>
+      {o.startCount != null && delivered != null && (
+        <p className="mt-1 text-xs text-muted">Count now ≈ {(Number(o.startCount) + delivered).toLocaleString()} (started at {Number(o.startCount).toLocaleString()})</p>
+      )}
+    </div>
+  );
+}
+
 export default function BoostClient() {
   const [d, setD] = useState<any>(null);
   const [platform, setPlatform] = useState("instagram");
@@ -18,14 +86,65 @@ export default function BoostClient() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
+  const [quote, setQuote] = useState<{ key: string; priceKobo: number } | null>(null);
+  const [quoteErr, setQuoteErr] = useState("");
+  const [placed, setPlaced] = useState<any>(null);
   const idem = useRef("");
+  const paying = useRef(false);
+  const ordersRef = useRef<HTMLElement | null>(null);
   const load = () => fetchWithTimeout("/api/smm", { cache: "no-store" }).then((r) => r.json()).then(setD).catch(() => setErr("Could not load Boost."));
   useEffect(() => { load(); }, []);
+  const hasInFlight = (d?.orders ?? []).some((o: any) => ["processing", "pending_review", "pending"].includes(o.status));
+  useEffect(() => {
+    if (!hasInFlight) return;
+    let cancelled = false;
+    const poll = () => {
+      fetchWithTimeout("/api/smm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "poll" }) })
+        .then((r) => r.json())
+        .then((j) => {
+          if (cancelled || !Array.isArray(j.orders)) return;
+          setD((prev: any) => prev ? { ...prev, orders: j.orders, balanceKobo: j.balanceKobo ?? prev.balanceKobo } : prev);
+          setPlaced((prev: any) => {
+            if (!prev) return prev;
+            const fresh = j.orders.find((o: any) => o.reference === prev.reference);
+            return fresh ?? prev;
+          });
+        })
+        .catch(() => { /* keep last state, next tick retries */ });
+    };
+    const t = setInterval(poll, 15000);
+    return () => { cancelled = true; clearInterval(t); };
+  }, [hasInFlight]);
   const services = useMemo(() => (d?.services ?? []).filter((s: any) => s.platform === platform), [d, platform]);
   const svc = services.find((s: any) => s.id === serviceId) ?? services[0];
   const quantity = Math.floor(Number(qty)) || 0;
-  const priceKobo = svc && quantity ? Math.max(1000, Math.ceil(((svc.pricePer1000Kobo / 1000) * quantity) / 1000) * 1000) : 0;
+  // Exact price comes from the server quote only. Deriving it from
+  // pricePer1000 under-quoted small orders (per-order profit floor),
+  // showing ₦100 while ₦120 was charged.
+  const quoteKey = svc && quantity ? `${svc.id}:${quantity}` : "";
+  const qtyValid = Boolean(svc && quantity >= svc.minQty && quantity <= svc.maxQty);
+  const priceKobo = quote && quote.key === quoteKey ? quote.priceKobo : 0;
   const balance = d?.balanceKobo ?? 0;
+
+  useEffect(() => {
+    setQuoteErr("");
+    if (!quoteKey || !qtyValid || d?.adminPreview) return;
+    let cancelled = false;
+    const t = setTimeout(() => {
+      fetchWithTimeout("/api/smm", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind: "quote", serviceId: svc.id, quantity }),
+      }).then((r) => r.json().then((j) => ({ ok: r.ok, j })))
+        .then(({ ok, j }) => {
+          if (cancelled) return;
+          if (ok && j.priceKobo) setQuote({ key: quoteKey, priceKobo: j.priceKobo });
+          else setQuoteErr(j.error || "Could not get the exact price. Try again.");
+        })
+        .catch(() => { if (!cancelled) setQuoteErr("Could not get the exact price. Check connection and try again."); });
+    }, 300);
+    return () => { cancelled = true; clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quoteKey, qtyValid]);
 
   async function act(body: any) {
     setBusy(true); setErr(""); setMsg("");
@@ -34,10 +153,41 @@ export default function BoostClient() {
       const j = await r.json().catch(() => ({}));
       if (!r.ok && !j.order) { setErr(j.error || "Something went wrong."); return; }
       setMsg(j.order?.message || "Done.");
-      idem.current = "";
       await load();
     } catch { setErr("Network problem. Check your orders below before trying again."); }
     finally { setBusy(false); }
+  }
+
+  async function pay() {
+    if (paying.current || busy || !svc || !priceKobo) return; // double-pay lock
+    paying.current = true;
+    setBusy(true); setErr(""); setMsg(""); setPlaced(null);
+    if (!idem.current) idem.current = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    try {
+      const r = await fetchWithTimeout("/api/smm", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ serviceId: svc.id, link, quantity, idempotencyKey: idem.current, expectedPriceKobo: priceKobo }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!j.order) {
+        // Price changed / insufficient / validation: nothing charged.
+        // Drop the stale quote so a fresh exact price is fetched.
+        setQuote(null);
+        setErr(j.error || "Something went wrong. Nothing was charged.");
+        await load();
+        return;
+      }
+      idem.current = "";
+      setPlaced(j.order);
+      // Clear the form so the buying summary + Pay button for the
+      // paid order disappear; the banner + order card take over.
+      setLink(""); setQty(""); setQuote(null); setQuoteErr("");
+      await load();
+      setTimeout(() => ordersRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+    } catch {
+      setErr("Network problem. Check My Boost orders below before paying again — do not pay twice.");
+      await load().catch(() => {});
+    } finally { paying.current = false; setBusy(false); }
   }
   if (!d) return <div className="card mt-5 p-6 text-muted">Loading Boost…</div>;
   if (!d.enabled && !d.adminPreview)
@@ -89,21 +239,49 @@ export default function BoostClient() {
           <input value={qty} onChange={(e) => setQty(e.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder={svc ? String(svc.minQty) : ""}
             className="input mt-1" />
         </label>
-        {svc && quantity > 0 && (
-          <p className="mt-4 text-sm">You are buying <b>{quantity.toLocaleString()} × {svc.name}</b> for <b>{link || "your link"}</b> — <b className="money text-accent">{formatKobo(priceKobo)}</b> from your wallet.</p>
+        {svc && quantity > 0 && !qtyValid && (
+          <p className="mt-4 text-sm font-semibold text-error">Quantity must be between {svc.minQty.toLocaleString()} and {svc.maxQty.toLocaleString()}.</p>
+        )}
+        {svc && qtyValid && (
+          priceKobo ? (
+            <p className="mt-4 text-sm">You are buying <b>{quantity.toLocaleString()} × {svc.name}</b> for <b>{link || "your link"}</b> — <b className="money text-accent">{formatKobo(priceKobo)}</b> from your wallet.</p>
+          ) : (
+            <p className="mt-4 text-sm text-muted">{quoteErr || "Getting exact price…"}</p>
+          )
         )}
         <p className="mt-3 text-xs leading-relaxed text-muted">Counts can drop when platforms remove inactive accounts. Refill services are refilled free within their refill period; other services carry no refill. Partial or cancelled orders refund the undelivered part to your wallet automatically.</p>
-        {priceKobo > balance ? (
+        {priceKobo > 0 && priceKobo > balance ? (
           <Link href={`/account/wallet?return=${encodeURIComponent("/boost")}`} className="btn-primary mt-5 flex min-h-12 w-full items-center justify-center">Top up wallet — you need {formatKobo(priceKobo - balance)} more</Link>
         ) : (
-          <button disabled={busy || !svc || !link || !quantity || d.adminPreview}
-            onClick={() => { if (!idem.current) idem.current = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`; act({ serviceId: svc.id, link, quantity, idempotencyKey: idem.current }); }}
+          <button disabled={busy || !svc || !link || !qtyValid || !priceKobo || d.adminPreview}
+            onClick={pay}
             className="btn-primary mt-5 min-h-12 w-full disabled:opacity-50">
-            {busy ? "Processing…" : `Pay ${priceKobo ? formatKobo(priceKobo) : ""} from wallet`}
+            {busy ? "Processing…" : priceKobo ? `Pay ${formatKobo(priceKobo)} from wallet` : "Pay from wallet"}
           </button>
         )}
       </section>
-      <section className="card mt-5 p-5 sm:p-6">
+      {placed && (
+        <div role="status" className="card mt-5 border border-accent/50 p-5">
+          <p className="font-extrabold">
+            {placed.status === "refunded"
+              ? "⚠️ Provider could not accept this order — refunded to your wallet"
+              : placed.status === "completed"
+                ? "✅ Order completed — fully delivered"
+                : placed.status === "partial"
+                  ? "🟡 Order partially delivered — undelivered part refunded"
+                  : placed.status === "pending_review"
+                    ? "✅ Order placed — confirming with provider"
+                    : "✅ Order placed — processing"}
+          </p>
+          <p className="mt-1 text-sm text-muted">
+            {placed.quantity?.toLocaleString()} × {placed.serviceName} · <span className="money">{formatKobo(placed.amountKobo)}</span>
+            {placed.message ? ` · ${placed.message}` : ""}
+          </p>
+          <p className="mt-1 text-xs text-muted">Ref {placed.reference} · Track it in My Boost orders below. Do not pay again for this order.</p>
+          <button onClick={() => setPlaced(null)} className="btn-ghost mt-3 min-h-11 px-4 text-sm">Dismiss</button>
+        </div>
+      )}
+      <section ref={ordersRef} className="card mt-5 scroll-mt-28 p-5 sm:p-6">
         <h2 className="font-extrabold">My Boost orders</h2>
         {(d.orders ?? []).length === 0 ? <p className="mt-2 text-sm text-muted">No Boost orders yet.</p> : (
           <div className="mt-3 space-y-4">
@@ -113,7 +291,8 @@ export default function BoostClient() {
                 <p className="mt-1 break-all text-sm text-muted">{o.link}</p>
                 <p className="mt-1 text-sm">{o.quantity.toLocaleString()} · <span className="money">{formatKobo(o.amountKobo)}</span> · <b>{String(o.status).replace(/_/g, " ")}</b>{o.refundedKobo ? ` · refunded ${formatKobo(o.refundedKobo)}` : ""}</p>
                 {o.message && <p className="mt-1 text-sm text-muted">{o.message}</p>}
-                <p className="mt-1 text-xs text-muted">Ref {o.reference}</p>
+                <OrderTracker o={o} />
+                <p className="mt-2 text-xs text-muted">Ref {o.reference}</p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button disabled={busy} onClick={() => act({ kind: "refresh", reference: o.reference })} className="btn-ghost min-h-11 px-4 text-sm">Refresh status</button>
                   <button disabled={busy} onClick={() => act({ kind: "refill", reference: o.reference })} className="btn-ghost min-h-11 px-4 text-sm">Request refill</button>

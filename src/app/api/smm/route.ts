@@ -3,7 +3,7 @@ import { getCurrentCustomer } from "@/lib/customer-auth";
 import { isAdmin } from "@/lib/admin-auth";
 import { getWallet, walletOwnerId, InsufficientBalanceError } from "@/lib/wallet";
 import {
-  smmStatus, listSmmServices, listSmmOrders, purchaseSmm, refreshSmmOrder,
+  smmStatus, listSmmServices, listSmmOrders, purchaseSmm, quoteSmm, refreshSmmOrder,
   refillSmmOrder, cancelSmmOrder, publicSmmService, publicSmmOrder, SmmError,
 } from "@/lib/smm";
 import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
@@ -45,14 +45,35 @@ export async function GET() {
 export async function POST(req: Request) {
   const customer = await getCurrentCustomer({ allowRefresh: true });
   if (!customer) return NextResponse.json({ error: "Sign in to buy Boost." }, { status: 401, headers: H });
+  let b: any;
+  try { b = await req.json(); } catch { return NextResponse.json({ error: "Invalid request." }, { status: 400, headers: H }); }
+  // Quotes fire while typing quantity, so they get a wider limit
+  // than purchases/order actions.
+  const isQuote = b?.kind === "quote";
+  const isPoll = b?.kind === "poll";
+  const wide = isQuote || isPoll;
   const blocked = enforceRateLimits([
-    { key: `smm:ip:${clientIp(req)}`, rule: { limit: 30, windowMs: 15 * 60_000 } },
-    { key: `smm:user:${customer.email}`, rule: { limit: 20, windowMs: 15 * 60_000 } },
+    { key: `smm${wide ? "-quote" : ""}:ip:${clientIp(req)}`, rule: { limit: wide ? 240 : 30, windowMs: 15 * 60_000 } },
+    { key: `smm${wide ? "-quote" : ""}:user:${customer.email}`, rule: { limit: wide ? 240 : 20, windowMs: 15 * 60_000 } },
   ]);
   if (blocked) return rateLimitedResponse(blocked);
   try {
-    const b = await req.json();
+    if (isQuote) {
+      const q = await quoteSmm(String(b.serviceId ?? ""), Number(b.quantity));
+      return NextResponse.json({ ok: true, priceKobo: q.priceKobo }, { headers: H });
+    }
     const ownerId = walletOwnerId(customer) ?? undefined;
+    if (isPoll) {
+      // Live tracker polling: refresh in-flight orders from the
+      // provider (status remains/start_count), return orders only.
+      if (!ownerId) return NextResponse.json({ ok: true, orders: [] }, { headers: H });
+      const mine = await listSmmOrders(ownerId, 30);
+      for (const o of mine.filter((x) => ["processing", "pending_review", "pending"].includes(x.status)).slice(0, 5))
+        await refreshSmmOrder(o.reference, ownerId).catch(() => o);
+      const orders = (await listSmmOrders(ownerId, 30)).map(publicSmmOrder);
+      const wallet = await getWallet(ownerId, customer.email, { limit: 1 }).catch(() => null);
+      return NextResponse.json({ ok: true, orders, balanceKobo: wallet?.balanceKobo ?? null }, { headers: H });
+    }
     if (b.kind === "refresh" || b.kind === "refill" || b.kind === "cancel") {
       const ref = String(b.reference ?? "");
       const order = b.kind === "refresh" ? await refreshSmmOrder(ref, ownerId)
@@ -63,6 +84,7 @@ export async function POST(req: Request) {
     const order = await purchaseSmm(customer, {
       serviceId: String(b.serviceId ?? ""), link: String(b.link ?? ""),
       quantity: Number(b.quantity), idempotencyKey: String(b.idempotencyKey ?? ""),
+      expectedPriceKobo: b.expectedPriceKobo == null ? undefined : Number(b.expectedPriceKobo),
     });
     const wallet = await getWallet(walletOwnerId(customer), customer.email, { limit: 1 }).catch(() => null);
     return NextResponse.json(
