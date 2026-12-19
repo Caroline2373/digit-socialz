@@ -373,7 +373,10 @@ html[data-low-end] .animate-spin { animation: spin .7s linear infinite !importan
    14px base, 14px card padding, 15px section titles, 40px
    controls, grouped sub-panels, plain help text under fields.
    Scoped to .admin-shell; customer pages unchanged. */
-.admin-shell { font-size: .875rem; line-height: 1.45; }
+/* overflow-anchor:none — async admin panels change height as they
+   load; browser scroll anchoring would yank the page to compensate
+   and fight the user's scroll ("bouncing back" glitch). */
+.admin-shell { font-size: .875rem; line-height: 1.45; overflow-anchor: none; }
 .admin-shell section.card, .admin-shell form.card, .admin-shell div.card {
   padding: .875rem; border-radius: 1rem;
 }
@@ -406,6 +409,10 @@ html[data-low-end] .animate-spin { animation: spin .7s linear infinite !importan
 .admin-nav {
   position: sticky; top: 49px; z-index: 30; display: flex; gap: .375rem;
   overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  /* Sideways pill swipes stay in the row — no chaining into page
+     scroll or the browser back-swipe. Vertical swipes still scroll
+     the page (touch-action keeps both axes available). */
+  overscroll-behavior-x: contain; touch-action: pan-x pan-y;
   margin: .625rem -.25rem 0; padding: .375rem .25rem;
   background: var(--bg); border-bottom: 1px solid var(--line);
 }

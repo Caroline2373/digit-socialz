@@ -17,7 +17,7 @@ export default function SmmAdmin() {
     setMsg(text); setMsgOk(ok);
     // The message sits inside the bulk card; bring it into view so
     // a tap never looks like it did nothing.
-    requestAnimationFrame(() => msgRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+    requestAnimationFrame(() => msgRef.current?.scrollIntoView({ block: "nearest" }));
   }
   async function post(body: any, label: string) {
     setBusy(label);
