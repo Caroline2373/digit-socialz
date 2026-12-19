@@ -100,6 +100,8 @@ export function cleanCustomerMessage(
     return text && !RAW_RE.test(text) && text.length <= 80 ? text : CUSTOMER_SUCCESS_MESSAGE;
   if (status === "pending" || status === "pending_review")
     return CUSTOMER_PENDING_MESSAGE;
+  if (status === "cancelling")
+    return text && !RAW_RE.test(text) && text.length <= 160 ? text : "Cancel requested — refunding any undelivered part.";
   if (status === "processing")
     return text && !RAW_RE.test(text) && text.length <= 80 ? text : "In progress.";
   if (status === "refunded" || status === "failed" || status === "cancelled" || status === "partial") {

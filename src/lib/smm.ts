@@ -30,7 +30,9 @@ export { InsufficientBalanceError };
  * Partial/cancelled -> refund undelivered share once.
  * Never ask for a social password: public link/username only.
  */
-export const SMM_VERSION = 7;
+export const SMM_VERSION = 8;
+/** Customer cancel + no delivery for this long => force-refund undelivered part even if provider never flips status. */
+export const SMM_CANCEL_FORCE_AFTER_MS = 20 * 60_000;
 /** Hard profit floor: never sell at/below provider cost. */
 export const SMM_MIN_PROFIT_KOBO = 5000; // ₦50 per order
 export const SMM_MIN_MARGIN_PERCENT = 10; // of provider cost
@@ -263,6 +265,15 @@ async function providerCall(params: Record<string, string>, timeoutMs = 20000): 
     if (!res.ok) return { ok: false, unknown: res.status >= 500, error: data?.error || `Provider error (${res.status}).` };
     if (data && typeof data === "object" && !Array.isArray(data) && data.error)
       return { ok: false, error: String(data.error) };
+    // Perfect Panel batch actions (cancel/refill) reply with an
+    // ARRAY whose items can carry their own error, e.g.
+    // [{order:123,error:"..."}]. Ignoring that made a rejected
+    // cancel look accepted, then status stayed "processing"
+    // forever and the customer could never cancel (2026-12-19).
+    if (Array.isArray(data)) {
+      const bad = data.find((x: any) => x && typeof x === "object" && x.error);
+      if (bad) return { ok: false, data, error: String(bad.error) };
+    }
     return { ok: true, data };
   } catch {
     return { ok: false, unknown: true, error: "Provider did not respond in time." };
@@ -555,13 +566,47 @@ export async function purchaseSmm(
   return order;
 }
 
+
+const orderAgeMs = (o: SmmOrder) => Date.now() - new Date(o.createdAt).getTime();
+const remainsOf = (o: SmmOrder) => o.remains == null ? null : Math.max(0, Math.min(o.quantity, o.remains));
+/**
+ * Force-refund the undelivered share and close the order locally.
+ * Used when the provider confirms cancel but status lags, when a
+ * customer-cancelled order shows no delivery after the timeout,
+ * and by the admin force-cancel tool. Provider float was already
+ * debited, so admin is alerted to claim it back from the provider.
+ */
+async function forceRefundUndelivered(order: SmmOrder, reason: string): Promise<SmmOrder> {
+  const remains = remainsOf(order) ?? order.quantity;
+  await refundShare(order, Math.round((order.amountKobo * remains) / order.quantity), reason);
+  order.status = order.refundedKobo >= order.amountKobo ? "refunded" : "cancelled";
+  order.message = order.status === "refunded"
+    ? "Cancelled. Refunded to wallet."
+    : "Cancelled. Undelivered part refunded.";
+  const saved = await saveOrder(order);
+  await notifyAdminTelegramAlert({
+    title: "🟠 Boost force-cancelled + refunded",
+    lines: [`${order.serviceName} ×${order.quantity}`, `Ref: ${order.reference}`,
+      `Provider #${order.providerOrderId ?? "—"} · remains ${remains}/${order.quantity}`,
+      `Refunded ₦${(order.refundedKobo / 100).toLocaleString("en-GB")} to customer wallet. Provider balance was debited — claim it back from the provider. (${reason})`],
+  }).catch(() => {});
+  return saved;
+}
 export async function refreshSmmOrder(reference: string, ownerId?: string, timeoutMs = 8000): Promise<SmmOrder> {
   const order = await findOrder(reference);
   if (!order) throw new SmmError("Boost order not found.", 404);
   if (ownerId && order.userId !== ownerId) throw new SmmError("Boost order not found.", 404);
   if (!order.providerOrderId || ["completed", "refunded", "failed"].includes(order.status)) return order;
+  const wasCancelling = order.status === "cancelling";
   const r = await providerCall({ action: "status", order: order.providerOrderId }, timeoutMs);
-  if (!r.ok || !r.data) return order; // unknown: keep state, retry later
+  if (!r.ok || !r.data) {
+    // Provider unreachable, but customer already cancelled, order
+    // is past the timeout and last known remains show undelivered
+    // share: refund it instead of leaving money stuck.
+    if (wasCancelling && orderAgeMs(order) >= SMM_CANCEL_FORCE_AFTER_MS && remainsOf(order) != null)
+      return forceRefundUndelivered(order, "cancel timeout, provider unreachable");
+    return order; // unknown: keep state, retry later
+  }
   const d = r.data;
   const status = String(d.status || "").toLowerCase();
   order.startCount = d.start_count == null ? order.startCount : Number(d.start_count);
@@ -581,8 +626,17 @@ export async function refreshSmmOrder(reference: string, ownerId?: string, timeo
     order.status = order.refundedKobo >= order.amountKobo ? "refunded" : "cancelled";
     order.message = "Cancelled. Undelivered part refunded.";
   } else if (status.includes("progress") || status.includes("pending") || status.includes("processing")) {
-    order.status = "processing";
-    order.message = "In progress.";
+    if (wasCancelling) {
+      // Customer cancelled and provider still has not flipped:
+      // after the timeout, refund the undelivered share locally.
+      if (orderAgeMs(order) >= SMM_CANCEL_FORCE_AFTER_MS)
+        return forceRefundUndelivered(order, "cancel timeout, no provider confirmation");
+      order.status = "cancelling";
+      order.message = "Cancel requested — refunding any undelivered part.";
+    } else {
+      order.status = "processing";
+      order.message = "In progress.";
+    }
   }
   return saveOrder(order);
 }
@@ -603,20 +657,60 @@ export async function refillSmmOrder(reference: string, ownerId?: string): Promi
 export async function cancelSmmOrder(reference: string, ownerId?: string): Promise<SmmOrder> {
   const order = await findOrder(reference);
   if (!order || (ownerId && order.userId !== ownerId)) throw new SmmError("Boost order not found.", 404);
-  if (!order.providerOrderId) throw new SmmError("This order cannot be cancelled.");
   if (["cancelled", "refunded", "failed", "completed", "partial"].includes(order.status)) return order;
-  const svc = await findSmmService(order.providerServiceId);
-  if (!svc?.cancel) throw new SmmError("This service cannot be cancelled.");
-  // Fast path: 7s provider cancel + 4s status confirm (was 20s+20s
-  // plus a full reload). If the provider is slow to flip status,
-  // return "cancel requested" at once and the client's fast poll
-  // (3s) picks up the refund — the customer never stares at a
-  // dead button.
+  if (!order.providerOrderId) {
+    // Never reached the provider: nothing to cancel there.
+    if (order.status === "pending_review")
+      throw new SmmError("This order is being confirmed. Please contact support to cancel it.", 409);
+    return forceRefundUndelivered(order, "cancelled before provider");
+  }
+  // Do NOT hard-block on the catalogue cancel flag: many services
+  // report cancel=false yet the provider still accepts, and a
+  // stuck 0%-delivered order must never trap customer money.
+  // Record the cancel intent first (status "cancelling") so the
+  // poller can force-refund after the timeout even if the
+  // provider rejects or ignores the cancel.
   const r = await providerCall({ action: "cancel", orders: order.providerOrderId }, 7000);
-  if (!r.ok) throw new SmmError("This order cannot be cancelled right now. Please try again later.", 502);
-  order.message = "Cancelling — any undelivered part is refunded to your wallet.";
+  order.status = "cancelling";
+  order.message = "Cancel requested — refunding any undelivered part.";
   await saveOrder(order);
-  return refreshSmmOrder(reference, ownerId, 4000);
+  const refreshed = await refreshSmmOrder(reference, ownerId, 4000);
+  if (refreshed.status !== "cancelling") return refreshed;
+  if (r.ok) {
+    // Provider confirmed the cancel; only its status is lagging.
+    // Refund the undelivered share now instead of waiting.
+    return forceRefundUndelivered(refreshed, "provider confirmed cancel");
+  }
+  // Provider rejected/ignored cancel (raw reason to admin only).
+  await notifyAdminTelegramAlert({
+    title: "🟠 Boost cancel not accepted by provider",
+    lines: [`${order.serviceName} ×${order.quantity}`, `Ref: ${order.reference}`,
+      `Provider #${order.providerOrderId}: ${r.error || "no response"}`,
+      orderAgeMs(order) >= SMM_CANCEL_FORCE_AFTER_MS
+        ? "Past timeout — auto force-refund on next refresh."
+        : "Auto force-refund of undelivered part after 20 minutes from ordering if still not delivered."],
+  }).catch(() => {});
+  if (orderAgeMs(refreshed) >= SMM_CANCEL_FORCE_AFTER_MS)
+    return forceRefundUndelivered(refreshed, "cancel rejected by provider, past timeout");
+  refreshed.message = "Cancel requested. If delivery has not started within 20 minutes of ordering, the undelivered part refunds automatically.";
+  return saveOrder(refreshed);
+}
+/**
+ * Admin force cancel/refund: best-effort provider cancel + status
+ * refresh, then refund the undelivered share and close locally
+ * regardless of provider state. For stuck orders.
+ */
+export async function adminForceCancelSmmOrder(reference: string): Promise<SmmOrder> {
+  const order = await findOrder(reference);
+  if (!order) throw new SmmError("Boost order not found.", 404);
+  if (["cancelled", "refunded", "failed"].includes(order.status)) return order;
+  if (order.providerOrderId) {
+    await providerCall({ action: "cancel", orders: order.providerOrderId }, 7000).catch(() => null);
+    const refreshed = await refreshSmmOrder(reference, undefined, 4000).catch(() => order);
+    if (["cancelled", "refunded", "failed", "completed", "partial"].includes(refreshed.status)) return refreshed;
+    return forceRefundUndelivered(refreshed, "admin force cancel");
+  }
+  return forceRefundUndelivered(order, "admin force cancel");
 }
 /**
  * Only "Default" services order with link+quantity alone. Other

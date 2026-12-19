@@ -4,7 +4,7 @@ import { logAdminAudit } from "@/lib/admin-audit";
 import {
   smmStatus, listSmmServices, listSmmOrders, adminSyncSmmServices,
   adminSaveSmmSettings, adminSetSmmServiceActive, adminBulkSetSmmServicesActive,
-  smmProviderBalance, refreshSmmOrder, smmPriceKobo, smmCostKobo, smmProfitKobo,
+  smmProviderBalance, refreshSmmOrder, adminForceCancelSmmOrder, smmPriceKobo, smmCostKobo, smmProfitKobo,
   SMM_MIN_PROFIT_KOBO, SMM_MIN_MARGIN_PERCENT, SmmError,
 } from "@/lib/smm";
 export const dynamic = "force-dynamic";
@@ -62,6 +62,11 @@ export async function POST(req: Request) {
     if (b.kind === "refresh") {
       const order = await refreshSmmOrder(String(b.reference ?? ""));
       await logAdminAudit(req, "smm_refresh", `${order.reference} -> ${order.status}`);
+      return NextResponse.json({ ok: true, order }, { headers: H });
+    }
+    if (b.kind === "force_cancel") {
+      const order = await adminForceCancelSmmOrder(String(b.reference ?? ""));
+      await logAdminAudit(req, "smm_force_cancel", `${order.reference} -> ${order.status}, refunded ${order.refundedKobo} kobo`);
       return NextResponse.json({ ok: true, order }, { headers: H });
     }
     return NextResponse.json({ error: "Unknown action." }, { status: 400, headers: H });

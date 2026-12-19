@@ -30,7 +30,7 @@ export async function GET() {
     if (ownerId) {
       const mine = await listSmmOrders(ownerId, 30);
       // Refresh a few in-flight orders on view (status polling).
-      await Promise.all(mine.filter((x) => ["processing", "pending_review"].includes(x.status)).slice(0, 3)
+      await Promise.all(mine.filter((x) => ["processing", "pending_review", "cancelling"].includes(x.status)).slice(0, 3)
         .map((o) => refreshSmmOrder(o.reference, ownerId, 4000).catch(() => o)));
       orders = (await listSmmOrders(ownerId, 30)).map(publicSmmOrder);
     }
@@ -69,7 +69,7 @@ export async function POST(req: Request) {
       // provider (status remains/start_count), return orders only.
       if (!ownerId) return NextResponse.json({ ok: true, orders: [] }, { headers: H });
       const mine = await listSmmOrders(ownerId, 30);
-      await Promise.all(mine.filter((x) => ["processing", "pending_review", "pending"].includes(x.status)).slice(0, 5)
+      await Promise.all(mine.filter((x) => ["processing", "pending_review", "pending", "cancelling"].includes(x.status)).slice(0, 5)
         .map((o) => refreshSmmOrder(o.reference, ownerId, 4000).catch(() => o)));
       const orders = (await listSmmOrders(ownerId, 30)).map(publicSmmOrder);
       const wallet = await getWallet(ownerId, customer.email, { limit: 1 }).catch(() => null);

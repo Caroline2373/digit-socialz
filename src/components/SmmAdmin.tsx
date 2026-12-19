@@ -175,7 +175,7 @@ export default function SmmAdmin() {
         )}
       </div>
 
-      <details className="admin-fold">
+      <details className="admin-fold" open={(d.orders ?? []).some((o:any)=>["processing","pending","pending_review","cancelling"].includes(o.status))}>
         <summary>Recent Boost orders ({(d.orders ?? []).length})</summary>
         <div className="admin-fold-body space-y-2">
         {(d.orders ?? []).map((o: any) => (
@@ -184,7 +184,23 @@ export default function SmmAdmin() {
             <p className="mt-0.5 break-all text-xs text-muted">{o.link}</p>
             <p className="mt-0.5 text-[13px] text-cream">{o.quantity.toLocaleString()} · {formatKobo(o.amountKobo)} · cost {formatKobo(o.costKobo)} · <b>{String(o.status).replace(/_/g, " ")}</b>{o.refundedKobo ? ` · refunded ${formatKobo(o.refundedKobo)}` : ""}</p>
             <p className="mt-0.5 break-all text-xs text-muted">{o.email} · Ref {o.reference}{o.providerOrderId ? ` · Provider #${o.providerOrderId}` : ""}</p>
-            <button disabled={busy === o.reference} onClick={() => post({ kind: "refresh", reference: o.reference }, o.reference)} className="btn-ghost mt-2 min-h-10 px-3 text-[13px]">Refresh status</button>
+            <p className="mt-0.5 text-xs text-muted">{o.remains == null ? "Delivered unknown" : `Delivered ${Math.max(0, o.quantity - o.remains).toLocaleString()} / ${o.quantity.toLocaleString()} · remaining ${Number(o.remains).toLocaleString()}`} · ordered {new Date(o.createdAt).toLocaleString("en-GB")}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button disabled={busy === o.reference} onClick={() => post({ kind: "refresh", reference: o.reference }, o.reference)} className="btn-ghost min-h-10 px-3 text-[13px]">{busy === o.reference ? "Working…" : "Refresh status"}</button>
+              {["processing","pending","pending_review","cancelling"].includes(o.status) && (
+                <button disabled={busy === `force-${o.reference}`}
+                  onClick={async () => {
+                    const key = `force-${o.reference}`;
+                    if (confirmKey !== key) { setConfirmKey(key); return; }
+                    setConfirmKey("");
+                    const j = await post({ kind: "force_cancel", reference: o.reference }, key);
+                    if (j) show(`Force-cancelled ${o.reference}: ${j.order.status}, refunded ${formatKobo(j.order.refundedKobo)} to customer wallet. Provider balance was debited — claim it back from the provider.`, true);
+                  }}
+                  className="btn-primary min-h-10 px-3 text-[13px]">
+                  {busy === `force-${o.reference}` ? "Cancelling…" : confirmKey === `force-${o.reference}` ? "Tap again: refund undelivered part" : "Force cancel / refund"}
+                </button>
+              )}
+            </div>
           </div>
         ))}
         {(d.orders ?? []).length === 0 && <p className="text-sm text-muted">No Boost orders yet.</p>}

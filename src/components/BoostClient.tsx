@@ -25,7 +25,7 @@ function OrderTracker({ o }: { o: any }) {
       : ["Placed", "Processing", "Completed"];
   const activeStep = terminalBad ? 1
     : status === "completed" || status === "partial" ? 2
-    : status === "processing" ? 1 : 0;
+    : ["processing","cancelling"].includes(status) ? 1 : 0;
   const barColor = status === "completed" ? "bg-emerald-500"
     : terminalBad ? "bg-red-500" : status === "partial" ? "bg-amber-500" : "bg-accent";
   return (
@@ -56,6 +56,7 @@ function OrderTracker({ o }: { o: any }) {
           {status === "completed" ? "✅ Completed — 100% delivered"
             : status === "partial" ? `🟡 Partial — ${pct ?? 0}% delivered, undelivered part refunded`
             : terminalBad ? `${pct}% had delivered`
+            : status === "cancelling" ? "🟠 Cancelling — refunding any undelivered part…"
             : pct == null ? "⏳ Processing — auto-refreshing…"
             : `⏳ Processing — ${pct}% delivered, auto-refreshing…`}
         </p>
@@ -102,7 +103,7 @@ export default function BoostClient() {
   const ordersRef = useRef<HTMLElement | null>(null);
   const load = () => fetchWithTimeout("/api/smm", { cache: "no-store" }).then((r) => r.json()).then(setD).catch(() => setErr("Could not load Boost."));
   useEffect(() => { load(); }, []);
-  const hasInFlight = (d?.orders ?? []).some((o: any) => ["processing", "pending_review", "pending"].includes(o.status));
+  const hasInFlight = (d?.orders ?? []).some((o: any) => ["processing", "pending_review", "pending", "cancelling"].includes(o.status));
   useEffect(() => {
     if (!hasInFlight) return;
     let cancelled = false;
@@ -180,7 +181,7 @@ export default function BoostClient() {
         setMsg(j.order.message || "Done.");
         // Cancel accepted but provider status lagging: poll fast
         // until it flips to cancelled/refunded (max ~30s).
-        if (body.kind === "cancel" && ["processing", "pending", "pending_review"].includes(j.order.status)) {
+        if (body.kind === "cancel" && ["processing", "pending", "pending_review", "cancelling"].includes(j.order.status)) {
           for (let i = 0; i < 10; i++) {
             await new Promise((res) => setTimeout(res, 3000));
             const pr = await fetchWithTimeout("/api/smm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "poll" }) }, 10000).catch(() => null);
@@ -188,7 +189,7 @@ export default function BoostClient() {
             if (!Array.isArray(pj.orders)) continue;
             setD((prev: any) => prev ? { ...prev, orders: pj.orders, balanceKobo: pj.balanceKobo ?? prev.balanceKobo } : prev);
             const fresh = pj.orders.find((o: any) => o.reference === body.reference);
-            if (fresh && !["processing", "pending", "pending_review"].includes(fresh.status)) {
+            if (fresh && !["processing", "pending", "pending_review", "cancelling"].includes(fresh.status)) {
               setMsg(fresh.message || "Cancelled. Undelivered part refunded.");
               break;
             }
@@ -349,16 +350,16 @@ export default function BoostClient() {
                 <p className="mt-2 text-xs text-muted">Ref {o.reference}</p>
                 {/* Actions only where they can still do something:
                     terminal orders (refunded/cancelled/failed) get none. */}
-                {(["processing", "pending", "pending_review"].includes(o.status) ||
+                {(["processing", "pending", "pending_review", "cancelling"].includes(o.status) ||
                   ["completed", "partial"].includes(o.status)) && (
                   <div className="mt-3 flex flex-wrap gap-2">
-                    {["processing", "pending", "pending_review"].includes(o.status) && (
+                    {["processing", "pending", "pending_review", "cancelling"].includes(o.status) && (
                       <>
                         <button disabled={orderAction?.reference === o.reference} onClick={() => act({ kind: "refresh", reference: o.reference })} className="btn-ghost min-h-11 px-4 text-sm disabled:opacity-60" aria-busy={orderAction?.reference === o.reference && orderAction?.kind === "refresh"}>
                           {orderAction?.reference === o.reference && orderAction?.kind === "refresh" ? "Refreshing…" : "Refresh status"}
                         </button>
-                        <button disabled={orderAction?.reference === o.reference} onClick={() => act({ kind: "cancel", reference: o.reference })} className="btn-ghost min-h-11 px-4 text-sm disabled:opacity-60" aria-busy={orderAction?.reference === o.reference && orderAction?.kind === "cancel"}>
-                          {orderAction?.reference === o.reference && orderAction?.kind === "cancel" ? "Cancelling…" : "Cancel"}
+                        <button disabled={orderAction?.reference === o.reference || o.status === "cancelling"} onClick={() => act({ kind: "cancel", reference: o.reference })} className="btn-ghost min-h-11 px-4 text-sm disabled:opacity-60" aria-busy={orderAction?.reference === o.reference && orderAction?.kind === "cancel"}>
+                          {o.status === "cancelling" || (orderAction?.reference === o.reference && orderAction?.kind === "cancel") ? "Cancelling…" : "Cancel"}
                         </button>
                       </>
                     )}
