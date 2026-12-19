@@ -53,7 +53,7 @@ function OrderTracker({ o }: { o: any }) {
                   : i === activeStep ? "bg-accent text-white animate-pulse" : "bg-line text-muted"}`}>
                 {i < activeStep || status === "completed" ? "✓" : i + 1}
               </span>
-              <span className={`mt-1 text-[11px] font-semibold ${i <= activeStep ? "" : "text-muted"}`}>{label}</span>
+              <span className={`mt-1 text-[11px] font-semibold ${i <= activeStep ? "text-cream" : "text-muted"}`}>{label}</span>
             </div>
             {i < steps.length - 1 && <div className={`mx-1 mb-5 h-1 flex-1 rounded ${i < activeStep ? barColor : "bg-line"}`} />}
           </div>
@@ -65,7 +65,7 @@ function OrderTracker({ o }: { o: any }) {
           style={barPct == null ? undefined : { width: `${Math.max(barPct, delivered ? 3 : 0)}%` }} />
       </div>
       {!(terminalBad && !pct) && (
-        <p className="mt-3 text-sm font-semibold">
+        <p className="mt-3 text-sm font-semibold text-cream">
           {status === "completed" ? "✅ Completed — 100% delivered"
             : status === "partial" ? `🟡 Partial — ${pct ?? 0}% delivered, undelivered part refunded`
             : terminalBad ? `${pct}% had delivered`
@@ -77,15 +77,15 @@ function OrderTracker({ o }: { o: any }) {
       <div className="mt-4 grid grid-cols-3 gap-2.5 text-center">
         <div className="rounded-xl bg-surface px-2 py-3">
           <p className="text-[11px] text-muted">Start count</p>
-          <p className="text-sm font-bold">{o.startCount == null ? "—" : Number(o.startCount).toLocaleString()}</p>
+          <p className="text-sm font-bold text-cream">{o.startCount == null ? "—" : Number(o.startCount).toLocaleString()}</p>
         </div>
         <div className="rounded-xl bg-surface px-2 py-3">
           <p className="text-[11px] text-muted">Delivered</p>
-          <p className="text-sm font-bold">{delivered == null ? "—" : `${delivered.toLocaleString()} / ${qty.toLocaleString()}`}</p>
+          <p className="text-sm font-bold text-cream">{delivered == null ? "—" : `${delivered.toLocaleString()} / ${qty.toLocaleString()}`}</p>
         </div>
         <div className="rounded-xl bg-surface px-2 py-3">
           <p className="text-[11px] text-muted">Remaining</p>
-          <p className="text-sm font-bold">{status === "completed" ? "0" : remains == null ? "—" : remains.toLocaleString()}</p>
+          <p className="text-sm font-bold text-cream">{status === "completed" ? "0" : remains == null ? "—" : remains.toLocaleString()}</p>
         </div>
       </div>
       {o.startCount != null && delivered != null && (
@@ -353,7 +353,7 @@ export default function BoostClient() {
       <section ref={ordersRef} className="mt-8 scroll-mt-28" aria-label="My Boost orders">
         <div className="flex flex-wrap items-end justify-between gap-2 px-1">
           <div>
-            <h2 className="text-xl font-extrabold">My Boost orders</h2>
+            <h2 className="text-xl font-extrabold text-cream">My Boost orders</h2>
             <p className="mt-1 text-sm text-muted">Track delivery, refunds and refills here.</p>
           </div>
           {(d.orders ?? []).length > 0 && (
@@ -364,7 +364,7 @@ export default function BoostClient() {
         </div>
         {(d.orders ?? []).length === 0 ? (
           <div className="card mt-4 p-6 text-center">
-            <p className="font-bold">No Boost orders yet</p>
+            <p className="font-bold text-cream">No Boost orders yet</p>
             <p className="mt-1 text-sm text-muted">Your orders will appear here with live delivery tracking.</p>
           </div>
         ) : (
@@ -372,35 +372,35 @@ export default function BoostClient() {
             {d.orders.map((o: any) => {
               const st = effectiveSmmStatus(o);
               const pill = st === "completed"
-                ? "bg-emerald-500/15 text-emerald-500"
+                ? "bg-success/15 text-success"
                 : ["cancelled", "refunded", "failed"].includes(st)
-                  ? "bg-red-500/15 text-red-500"
+                  ? "bg-error/15 text-error"
                   : st === "partial"
-                    ? "bg-amber-500/15 text-amber-500"
+                    ? "bg-pending/15 text-pending"
                     : "bg-accent/15 text-accent";
               const pillLabel = st.replace(/_/g, " ").replace(/^./, (c: string) => c.toUpperCase());
               const when = o.createdAt ? new Date(o.createdAt).toLocaleString("en-GB", {
                 day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true,
               }) : "";
               return (
-              <article key={o.reference} className="card p-5 sm:p-6">
+              <article key={o.reference} className="card p-5 text-cream sm:p-6">
                 <div className="flex items-start justify-between gap-3">
-                  <h3 className="min-w-0 text-base font-extrabold leading-snug">{o.serviceName}</h3>
+                  <h3 className="min-w-0 text-base font-extrabold leading-snug text-cream">{o.serviceName}</h3>
                   <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-extrabold ${pill}`}>{pillLabel}</span>
                 </div>
                 <p className="mt-3 break-all rounded-xl bg-surface px-3.5 py-2.5 text-[13px] leading-relaxed text-muted">{o.link}</p>
                 <dl className="mt-4 grid grid-cols-3 gap-2.5 text-center">
                   <div className="rounded-xl bg-surface px-2 py-3">
                     <dt className="text-[11px] font-semibold uppercase tracking-wide text-muted">Quantity</dt>
-                    <dd className="mt-0.5 text-sm font-extrabold">{o.quantity.toLocaleString()}</dd>
+                    <dd className="mt-0.5 text-sm font-extrabold text-cream">{o.quantity.toLocaleString()}</dd>
                   </div>
                   <div className="rounded-xl bg-surface px-2 py-3">
                     <dt className="text-[11px] font-semibold uppercase tracking-wide text-muted">Paid</dt>
-                    <dd className="money mt-0.5 text-sm font-extrabold">{formatKobo(o.amountKobo)}</dd>
+                    <dd className="money mt-0.5 text-sm font-extrabold text-cream">{formatKobo(o.amountKobo)}</dd>
                   </div>
                   <div className="rounded-xl bg-surface px-2 py-3">
                     <dt className="text-[11px] font-semibold uppercase tracking-wide text-muted">Placed</dt>
-                    <dd className="mt-0.5 text-[13px] font-extrabold leading-tight">{when || "—"}</dd>
+                    <dd className="mt-0.5 text-[13px] font-extrabold leading-tight text-cream">{when || "—"}</dd>
                   </div>
                 </dl>
                 {o.refundedKobo > 0 && (
