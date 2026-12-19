@@ -30,7 +30,16 @@ export { InsufficientBalanceError };
  * Partial/cancelled -> refund undelivered share once.
  * Never ask for a social password: public link/username only.
  */
-export const SMM_VERSION = 13;
+export const SMM_VERSION = 14;
+/** Jeskie returns remains=0 / start_count=0 as a placeholder before
+ * delivery starts (likes order showed Completed 10/10 instantly,
+ * 2026-12-19). A remains=0 is only trusted as "fully delivered"
+ * with evidence: provider status Completed, a previously observed
+ * remains>0 dropping to 0, or this much time elapsed. */
+export const SMM_REMAINS_ZERO_MIN_AGE_MS = 120_000;
+/** Completed orders younger than this are re-checked against the
+ * provider so a false auto-complete can reopen to Processing. */
+export const SMM_COMPLETED_RECHECK_MS = 30 * 60_000;
 /** Customer cancel + no delivery for this long => force-refund undelivered part even if provider never flips status. */
 export const SMM_CANCEL_FORCE_AFTER_MS = 20 * 60_000;
 /** Hard profit floor: never sell at/below provider cost. */
@@ -618,14 +627,14 @@ export async function purchaseSmm(
     id: reference, reference, userId: ownerId, email: customer.email,
     providerServiceId: svc.providerServiceId, serviceName: svc.name, platform: svc.platform,
     link, quantity: qty, amountKobo, costKobo, refundedKobo: 0, status: "pending",
-    providerOrderId: null, startCount: null, remains: null, refillId: null,
+    providerOrderId: null, startCount: null, remains: qty, refillId: null,
     refillStatus: null, message: null, createdAt: new Date().toISOString(),
   };
   if (isSupabaseConfigured()) {
     const rows = await sbInsert("smm_orders", [{
       reference, idempotency_key: idem || null, user_id: ownerId, email: customer.email,
       provider_service_id: svc.providerServiceId, service_name: svc.name, platform: svc.platform,
-      link, quantity: qty, amount_kobo: amountKobo, cost_kobo: costKobo, status: "pending",
+      link, quantity: qty, amount_kobo: amountKobo, cost_kobo: costKobo, status: "pending", remains: qty,
     }]);
     order = ordRow(rows[0]);
   } else {
@@ -729,6 +738,18 @@ const attemptLog = (a?: ProviderCancelAttempt[]) =>
 
 const orderAgeMs = (o: SmmOrder) => Date.now() - new Date(o.createdAt).getTime();
 const remainsOf = (o: SmmOrder) => o.remains == null ? null : Math.max(0, Math.min(o.quantity, o.remains));
+/** Provider count fields: missing/empty/non-numeric = UNKNOWN (null),
+ * never 0. Number("") === 0 turned an absent remains into
+ * "fully delivered". */
+const parseProviderCount = (v: any): number | null => {
+  if (v == null || (typeof v === "string" && v.trim() === "")) return null;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+};
+/** Refill only when the catalogue says refill AND the service is not
+ * labelled NR / No Refill (Jeskie NR likes still showed the button). */
+export const smmRefillAvailable = (svc: SmmService | null | undefined): boolean =>
+  Boolean(svc?.refill && !/(^|[\s|\[\(])nr([\s|\]\)]|$)|no[- ]?refill|non[- ]?refill/i.test(`${svc.name} ${svc.category}`));
 /**
  * Force-refund the undelivered share and close the order locally.
  * Used when the provider confirms cancel but status lags, when a
@@ -758,23 +779,27 @@ export async function refreshSmmOrder(reference: string, ownerId?: string, timeo
   const order = await findOrder(reference);
   if (!order) throw new SmmError("Boost order not found.", 404);
   if (ownerId && order.userId !== ownerId) throw new SmmError("Boost order not found.", 404);
-  if (["completed", "refunded", "failed"].includes(order.status)) return order;
-  // Provider already reported remains=0 on an earlier poll but its
-  // status lagged at "Processing" (Jeskie TikTok views 100/100,
-  // 2026-12-19): delivered in full, so complete locally instead of
-  // showing a full bar under an unlit Completed step forever.
-  if (order.quantity > 0 && order.remains != null && order.remains <= 0
-    && ["processing", "pending", "pending_review", "cancelling"].includes(order.status)) {
-    order.status = "completed"; order.remains = 0; order.message = "Completed.";
-    return saveOrder(order);
-  }
+  if (["refunded", "failed"].includes(order.status)) return order;
+  // A young "completed" order is re-checked: the old auto-complete
+  // flipped Jeskie orders to Completed on the placeholder
+  // remains=0 before delivery started. Older completed orders and
+  // provider-confirmed ones stay completed below.
+  if (order.status === "completed" && orderAgeMs(order) >= SMM_COMPLETED_RECHECK_MS) return order;
   if (!order.providerOrderId) return order;
   const wasCancelling = order.status === "cancelling";
+  const prevRemains = order.remains;
+  const prevStart = order.startCount;
+  const prevMessage = order.message ?? "";
   const r = await providerCall({ action: "status", order: order.providerOrderId }, timeoutMs);
   if (!r.ok || !r.data) {
-    // Provider unreachable, but customer already cancelled, order
-    // is past the timeout and last known remains show undelivered
-    // share: refund it instead of leaving money stuck.
+    // Provider unreachable. A stored remains=0 only completes
+    // locally once the order is old enough for it to be evidence,
+    // never on a fresh placeholder.
+    if (order.status !== "completed" && order.remains != null && order.remains <= 0
+      && orderAgeMs(order) >= SMM_REMAINS_ZERO_MIN_AGE_MS) {
+      order.status = "completed"; order.remains = 0; order.message = "Completed.";
+      return saveOrder(order);
+    }
     if (wasCancelling && orderAgeMs(order) >= SMM_CANCEL_FORCE_AFTER_MS && remainsOf(order) != null && order.providerOrderId) {
       const pc = await providerCancel(order.providerOrderId);
       return forceRefundUndelivered(order, "cancel timeout, provider unreachable", { attempts: pc.attempts, providerStillProcessing: !pc.confirmed });
@@ -783,50 +808,85 @@ export async function refreshSmmOrder(reference: string, ownerId?: string, timeo
   }
   const d = r.data;
   const status = String(d.status || "").toLowerCase();
-  order.startCount = d.start_count == null ? order.startCount : Number(d.start_count);
-  order.remains = d.remains == null ? order.remains : Number(d.remains);
-  // remains=0 means the full quantity delivered, whatever lagging
-  // status word the provider still sends ("Processing" included).
-  // Auto-complete: no refund share exists at remains=0, and the
-  // tracker steps/bar/text must agree. Explicit partial/cancel
-  // words with remains>0 still take their refund paths below.
-  const fullyDelivered = order.quantity > 0 && d.remains != null && Number(d.remains) <= 0
+  const providerRemains = parseProviderCount(d.remains);
+  const providerStart = parseProviderCount(d.start_count);
+  const age = orderAgeMs(order);
+  // Evidence that remains=0 means delivered, not placeholder:
+  // - a previously OBSERVED remains>0 (provider-reported, i.e. the
+  //   order already polled to "In progress", or partial progress
+  //   0<remains<qty) has now dropped to 0, or
+  // - enough time has elapsed for instant delivery, or
+  // - a real (non-zero) start count was already known a minute in.
+  // The initial remains=quantity we set at purchase is NOT evidence.
+  const observedProgress = prevRemains != null && prevRemains > 0
+    && (prevRemains < order.quantity || prevMessage === "In progress." || wasCancelling);
+  const remainsZeroCredible = providerRemains != null && providerRemains <= 0 && (
+    age >= SMM_REMAINS_ZERO_MIN_AGE_MS || observedProgress
+    || (prevStart != null && prevStart > 0 && age >= 60_000));
+  const fullyDelivered = order.quantity > 0 && remainsZeroCredible
     && (status.includes("complete") || status.includes("progress")
       || status.includes("pending") || status.includes("processing")
       || status.includes("partial") || status.includes("cancel"));
   if (status.includes("complete") || fullyDelivered) {
+    // Provider word Completed is trusted on its own; remains=0
+    // only with the evidence above.
+    if (providerStart != null) order.startCount = providerStart;
     order.status = "completed"; order.remains = 0;
     order.message = "Completed.";
   } else if (status.includes("partial")) {
     order.status = "partial";
-    const remains = Math.max(0, Math.min(order.quantity, order.remains ?? 0));
+    if (providerStart != null) order.startCount = providerStart;
+    // Unknown remains on a partial: refund the full amount rather
+    // than guessing delivered (old code used ?? 0 = refund nothing).
+    const remains = providerRemains == null ? order.quantity
+      : Math.max(0, Math.min(order.quantity, providerRemains));
+    order.remains = remains;
     await refundShare(order, Math.round((order.amountKobo * remains) / order.quantity), "partial delivery");
     order.message = "Partially delivered. Undelivered part refunded.";
-    await notifyAdminTelegramAlert({ title: "🟡 Boost partial + refund", lines: [`${order.serviceName}`, `Ref: ${order.reference}`, `Remains: ${remains}`] });
+    await notifyAdminTelegramAlert({ title: "🟡 Boost partial + refund", lines: [`${order.serviceName}`, `Ref: ${order.reference}`, `Remains: ${providerRemains == null ? "unknown (full refund)" : remains}`] });
   } else if (status.includes("cancel")) {
-    const remains = order.remains == null ? order.quantity : Math.max(0, Math.min(order.quantity, order.remains));
+    if (providerStart != null) order.startCount = providerStart;
+    const remains = providerRemains == null ? order.quantity
+      : Math.max(0, Math.min(order.quantity, providerRemains));
+    order.remains = remains;
     await refundShare(order, Math.round((order.amountKobo * remains) / order.quantity), "cancelled");
     order.status = order.refundedKobo >= order.amountKobo ? "refunded" : "cancelled";
     order.message = "Cancelled. Undelivered part refunded.";
   } else if (status.includes("progress") || status.includes("pending") || status.includes("processing")) {
+    if (providerRemains != null && providerRemains > 0) {
+      // Real tracking: remains and start count (incl. a real 0) count.
+      order.remains = Math.min(order.quantity, providerRemains);
+      if (providerStart != null) order.startCount = providerStart;
+    } else if (providerRemains != null && providerRemains <= 0) {
+      // Placeholder remains=0, not yet credible: delivered is
+      // UNKNOWN, not 100%. Keep a non-zero start count if given;
+      // a 0 start here is the same placeholder, so stay unknown.
+      order.remains = null;
+      if (providerStart != null && providerStart > 0) order.startCount = providerStart;
+    } else {
+      // Provider sent no remains: unknown, never 0.
+      order.remains = null;
+      if (providerStart != null && providerStart > 0) order.startCount = providerStart;
+    }
     if (wasCancelling) {
-      // Customer cancelled and provider still has not flipped:
-      // after the timeout, refund the undelivered share locally.
-      if (orderAgeMs(order) >= SMM_CANCEL_FORCE_AFTER_MS && order.providerOrderId) {
+      if (age >= SMM_CANCEL_FORCE_AFTER_MS && order.providerOrderId) {
         const pc = await providerCancel(order.providerOrderId);
-        // Provider may have flipped after the cancel calls.
         const again = await providerCall({ action: "status", order: order.providerOrderId }, 4000);
         const st2 = String(again.data?.status || "").toLowerCase();
-        if (st2.includes("cancel")) { order.remains = again.data?.remains == null ? order.remains : Number(again.data.remains); }
+        const againRemains = parseProviderCount(again.data?.remains);
+        if (st2.includes("cancel") && againRemains != null) order.remains = againRemains;
         return forceRefundUndelivered(order, pc.confirmed ? "provider confirmed cancel on retry" : "cancel timeout, no provider confirmation",
           { attempts: pc.attempts, providerStillProcessing: !pc.confirmed && !st2.includes("cancel") });
       }
       order.status = "cancelling";
       order.message = "Cancel requested — refunding any undelivered part.";
     } else {
+      // Also reopens a young false-Completed order to Processing.
       order.status = "processing";
       order.message = "In progress.";
     }
+  } else if (order.status === "completed") {
+    return order; // unrecognised provider word: keep completed
   }
   return saveOrder(order);
 }
@@ -835,7 +895,7 @@ export async function refillSmmOrder(reference: string, ownerId?: string): Promi
   if (!order || (ownerId && order.userId !== ownerId)) throw new SmmError("Boost order not found.", 404);
   if (!order.providerOrderId) throw new SmmError("This order cannot be refilled yet.");
   const svc = await findSmmService(order.providerServiceId);
-  if (!svc?.refill) throw new SmmError("This service does not include refill.");
+  if (!smmRefillAvailable(svc)) throw new SmmError("This service does not include refill.");
   const r = await providerCall({ action: "refill", order: order.providerOrderId }, 8000);
   if (!r.ok) throw new SmmError("Refill is not available for this order yet. Please try again later.", 502);
   const refillId = r.data?.refill ?? (Array.isArray(r.data) ? r.data[0]?.refill : null);
@@ -847,7 +907,15 @@ export async function refillSmmOrder(reference: string, ownerId?: string): Promi
 export async function cancelSmmOrder(reference: string, ownerId?: string): Promise<SmmOrder> {
   const order = await findOrder(reference);
   if (!order || (ownerId && order.userId !== ownerId)) throw new SmmError("Boost order not found.", 404);
-  if (["cancelled", "refunded", "failed", "completed", "partial"].includes(order.status)) return order;
+  if (["cancelled", "refunded", "failed", "partial"].includes(order.status)) return order;
+  if (order.status === "completed") {
+    // Young completed may be a false auto-complete: re-check, and
+    // only block cancel if the provider confirms completion.
+    if (orderAgeMs(order) >= SMM_COMPLETED_RECHECK_MS) return order;
+    const rechecked = await refreshSmmOrder(reference, ownerId, 4000).catch(() => order);
+    if (rechecked.status === "completed") return rechecked;
+    return cancelSmmOrder(reference, ownerId);
+  }
   if (!order.providerOrderId) {
     // Never reached the provider: nothing to cancel there.
     if (order.status === "pending_review")
@@ -915,13 +983,25 @@ export const smmServiceOrderable = (s: SmmService) =>
   !s.serviceType || s.serviceType.trim().toLowerCase() === "default";
 export const publicSmmService = (s: SmmService, settings: SmmSettings) => ({
   id: s.providerServiceId, name: s.name, category: s.category, platform: s.platform,
-  minQty: s.minQty, maxQty: s.maxQty, refill: s.refill, cancel: s.cancel,
+  minQty: s.minQty, maxQty: s.maxQty, refill: smmRefillAvailable(s), cancel: s.cancel,
   pricePer1000Kobo: smmPriceKobo(s.rate, 1000, settings),
 });
-export const publicSmmOrder = (o: SmmOrder) => ({
+export const publicSmmOrder = (o: SmmOrder, refillAvailable = false) => ({
   reference: o.reference, serviceName: o.serviceName, platform: o.platform,
   link: o.link, quantity: o.quantity, amountKobo: o.amountKobo,
   refundedKobo: o.refundedKobo, status: o.status, remains: o.remains,
-  startCount: o.startCount, refillStatus: o.refillStatus, message: cleanCustomerMessage(o.status, o.message, "boost"),
+  startCount: o.startCount, refillStatus: o.refillStatus, refillAvailable,
+  message: cleanCustomerMessage(o.status, o.message, "boost"),
   createdAt: o.createdAt,
 });
+/** Public orders with the real refill flag (catalogue refill AND not
+ * NR-labelled), looked up once per distinct service. */
+export async function publicSmmOrders(orders: SmmOrder[]) {
+  const ids = [...new Set(orders.map((o) => o.providerServiceId))];
+  const flags = new Map<string, boolean>();
+  await Promise.all(ids.map(async (id) => {
+    flags.set(id, smmRefillAvailable(await findSmmService(id).catch(() => null)));
+  }));
+  return orders.map((o) => publicSmmOrder(o, flags.get(o.providerServiceId) ?? false));
+}
+export const publicSmmOrderAsync = async (o: SmmOrder) => (await publicSmmOrders([o]))[0];

@@ -11,16 +11,13 @@ const PLATFORMS = [
   { id: "youtube", label: "YouTube" }, { id: "x", label: "X" },
   { id: "facebook", label: "Facebook" }, { id: "telegram", label: "Telegram" },
 ];
-/** remains=0 on an in-flight order = fully delivered; the provider
- * status word can lag at "Processing" (Jeskie, 2026-12-19). Show
- * Completed so steps, bar and text agree; the server flips the
- * stored status on the next poll. */
+/** Trust the server status only. Jeskie sends remains=0 as a
+ * placeholder before delivery starts, so remains=0 must never
+ * flip the tracker to Completed by itself (likes order showed
+ * Completed 10/10 instantly, 2026-12-19). The server completes
+ * only on provider Completed or evidence-backed remains=0. */
 function effectiveSmmStatus(o: any) {
-  const s = String(o.status);
-  if (Number(o.quantity) > 0 && o.remains != null && Number(o.remains) <= 0
-    && ["processing", "pending", "pending_review", "cancelling"].includes(s))
-    return "completed";
-  return s;
+  return String(o.status);
 }
 function OrderTracker({ o }: { o: any }) {
   const status = effectiveSmmStatus(o);
@@ -119,7 +116,8 @@ export default function BoostClient() {
   const ordersRef = useRef<HTMLElement | null>(null);
   const load = () => fetchWithTimeout("/api/smm", { cache: "no-store" }).then((r) => r.json()).then(setD).catch(() => setErr("Could not load Boost."));
   useEffect(() => { load(); }, []);
-  const hasInFlight = (d?.orders ?? []).some((o: any) => ["processing", "pending_review", "pending", "cancelling"].includes(o.status));
+  const hasInFlight = (d?.orders ?? []).some((o: any) => ["processing", "pending_review", "pending", "cancelling"].includes(o.status)
+    || (o.status === "completed" && Date.now() - new Date(o.createdAt).getTime() < 5 * 60_000));
   useEffect(() => {
     if (!hasInFlight) return;
     let cancelled = false;
@@ -361,7 +359,7 @@ export default function BoostClient() {
                 <p className="font-bold">{o.serviceName}</p>
                 <p className="mt-1 break-all text-sm text-muted">{o.link}</p>
                 <p className="mt-1 text-sm">{o.quantity.toLocaleString()} · <span className="money">{formatKobo(o.amountKobo)}</span>{o.refundedKobo && o.refundedKobo < o.amountKobo ? ` · refunded ${formatKobo(o.refundedKobo)}` : ""}</p>
-                {(effectiveSmmStatus(o) === "completed" && o.status !== "completed" ? "Completed." : o.message) && <p className="mt-1 text-sm text-muted">{effectiveSmmStatus(o) === "completed" && o.status !== "completed" ? "Completed." : o.message}</p>}
+                {o.message && <p className="mt-1 text-sm text-muted">{o.message}</p>}
                 <OrderTracker o={o} />
                 <p className="mt-2 text-xs text-muted">Ref {o.reference}</p>
                 {/* Actions only where they can still do something:
@@ -379,7 +377,7 @@ export default function BoostClient() {
                         </button>
                       </>
                     )}
-                    {["completed", "partial"].includes(effectiveSmmStatus(o)) && (
+                    {["completed", "partial"].includes(effectiveSmmStatus(o)) && o.refillAvailable === true && (
                       <button disabled={orderAction?.reference === o.reference} onClick={() => act({ kind: "refill", reference: o.reference })} className="btn-ghost min-h-11 px-4 text-sm disabled:opacity-60">
                           {orderAction?.reference === o.reference && orderAction?.kind === "refill" ? "Requesting…" : "Request refill"}
                         </button>

@@ -4,7 +4,7 @@ import { isAdmin } from "@/lib/admin-auth";
 import { getWallet, walletOwnerId, InsufficientBalanceError } from "@/lib/wallet";
 import {
   smmStatus, listSmmServices, listSmmOrders, purchaseSmm, quoteSmm, refreshSmmOrder,
-  refillSmmOrder, cancelSmmOrder, publicSmmService, publicSmmOrder, SmmError, smmServiceOrderable,
+  refillSmmOrder, cancelSmmOrder, publicSmmService, publicSmmOrders, publicSmmOrderAsync, SmmError, smmServiceOrderable, SMM_COMPLETED_RECHECK_MS,
 } from "@/lib/smm";
 import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
 import { verifyTransactionPin, PinError } from "@/lib/transaction-pin";
@@ -23,16 +23,17 @@ export async function GET() {
   const services = (await listSmmServices(true))
     .filter((s) => st.settings.platforms[s.platform] !== false && smmServiceOrderable(s))
     .map((s) => publicSmmService(s, st.settings));
-  let orders: ReturnType<typeof publicSmmOrder>[] = [];
+  let orders: Awaited<ReturnType<typeof publicSmmOrders>> = [];
   let balanceKobo: number | null = null;
   if (customer) {
     const ownerId = walletOwnerId(customer);
     if (ownerId) {
       const mine = await listSmmOrders(ownerId, 30);
       // Refresh a few in-flight orders on view (status polling).
-      await Promise.all(mine.filter((x) => ["processing", "pending_review", "cancelling"].includes(x.status)).slice(0, 3)
+      await Promise.all(mine.filter((x) => ["processing", "pending_review", "cancelling"].includes(x.status)
+        || (x.status === "completed" && Date.now() - new Date(x.createdAt).getTime() < SMM_COMPLETED_RECHECK_MS)).slice(0, 3)
         .map((o) => refreshSmmOrder(o.reference, ownerId, 4000).catch(() => o)));
-      orders = (await listSmmOrders(ownerId, 30)).map(publicSmmOrder);
+      orders = await publicSmmOrders(await listSmmOrders(ownerId, 30));
     }
     const wallet = await getWallet(walletOwnerId(customer), customer.email, { limit: 1 }).catch(() => null);
     balanceKobo = wallet?.balanceKobo ?? null;
@@ -69,9 +70,10 @@ export async function POST(req: Request) {
       // provider (status remains/start_count), return orders only.
       if (!ownerId) return NextResponse.json({ ok: true, orders: [] }, { headers: H });
       const mine = await listSmmOrders(ownerId, 30);
-      await Promise.all(mine.filter((x) => ["processing", "pending_review", "pending", "cancelling"].includes(x.status)).slice(0, 5)
+      await Promise.all(mine.filter((x) => ["processing", "pending_review", "pending", "cancelling"].includes(x.status)
+        || (x.status === "completed" && Date.now() - new Date(x.createdAt).getTime() < SMM_COMPLETED_RECHECK_MS)).slice(0, 5)
         .map((o) => refreshSmmOrder(o.reference, ownerId, 4000).catch(() => o)));
-      const orders = (await listSmmOrders(ownerId, 30)).map(publicSmmOrder);
+      const orders = await publicSmmOrders(await listSmmOrders(ownerId, 30));
       const wallet = await getWallet(ownerId, customer.email, { limit: 1 }).catch(() => null);
       return NextResponse.json({ ok: true, orders, balanceKobo: wallet?.balanceKobo ?? null }, { headers: H });
     }
@@ -81,7 +83,7 @@ export async function POST(req: Request) {
         : b.kind === "refill" ? await refillSmmOrder(ref, ownerId)
         : await cancelSmmOrder(ref, ownerId);
       const wallet = ownerId ? await getWallet(ownerId, customer.email, { limit: 1 }).catch(() => null) : null;
-      return NextResponse.json({ ok: true, order: publicSmmOrder(order), balanceKobo: wallet?.balanceKobo ?? null }, { headers: H });
+      return NextResponse.json({ ok: true, order: await publicSmmOrderAsync(order), balanceKobo: wallet?.balanceKobo ?? null }, { headers: H });
     }
     await verifyTransactionPin(customer.id, b.pin);
     const order = await purchaseSmm(customer, {
@@ -91,7 +93,7 @@ export async function POST(req: Request) {
     });
     const wallet = await getWallet(walletOwnerId(customer), customer.email, { limit: 1 }).catch(() => null);
     return NextResponse.json(
-      { ok: ["processing", "completed"].includes(order.status), order: publicSmmOrder(order), balanceKobo: wallet?.balanceKobo ?? null },
+      { ok: ["processing", "completed"].includes(order.status), order: await publicSmmOrderAsync(order), balanceKobo: wallet?.balanceKobo ?? null },
       { status: order.status === "pending_review" ? 202 : order.status === "refunded" ? 402 : 200, headers: H }
     );
   } catch (e) {
