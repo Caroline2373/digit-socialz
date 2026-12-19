@@ -43,6 +43,7 @@ const helpText = (alerts: boolean) => [
   "🏪 Sellers — approve/reject/suspend, bank, subaccount", "",
   "📶 Data & airtime — plans, prices, toggles, catalogue sync, requery", "",
   "🎧 Support — tickets, reply, assign, agents", "",
+  "🚀 Boost — status, balance, orders, turn ON/OFF", "",
   "⚙️ Settings — alerts, audit, unlink", "",
   `Alerts are ${alerts ? "ON" : "OFF"}. /cancel stops any step.`,
   "Sensitive actions ask confirm + authenticator code.",
@@ -269,7 +270,10 @@ export async function POST(req: Request) {
             : action === "ticket-escalate" ? { ref: rest[0] }
             : {};
           await ack("Confirm first");
-          await askConfirm(chatId, `${action.replace(/-/g, " ")}${rest.filter(Boolean).length ? ` — ${rest.filter(Boolean).join(" · ")}` : ""}?`, action, payload);
+          const label = action === "boost-off" ? "Turn Boost OFF and hide it from customers?"
+            : action === "boost-on" ? "Turn Boost Admin enable ON?"
+            : `${action.replace(/-/g, " ")}${rest.filter(Boolean).length ? ` — ${rest.filter(Boolean).join(" · ")}` : ""}?`;
+          await askConfirm(chatId, label, action, payload);
         }
         else if (head === "alerts-toggle") {
           const next = !state.alertsEnabled;

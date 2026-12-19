@@ -5,7 +5,7 @@ import { adminSavePlan, adminSaveSettings, catalogueApply, cataloguePreview, clu
 import { addMessage, adminUnlinkTelegram, agentWorkloads, assignTicket, createAgent, escalateTicket, forceLogoutAgent, getTicket, listAgents, listMessages, listTickets, resetAgentPassword, setAgentActive, setTicketStatus } from "./support";
 import { adminReviewStore, adminSetStoreStatus, applicationMissing, getStoreById, listAllStores, listSellerOrders, listSellerProducts, maskAccountNumber, updateStore, type SellerStore } from "./seller-stores";
 import { listAdminAudit, logAdminAuditEvent } from "./admin-audit";
-import { smmStatus, listSmmServices, listSmmOrders, smmProviderBalance, maskSmmLink } from "./smm";
+import { smmStatus, listSmmServices, listSmmOrders, smmProviderBalance, maskSmmLink, adminSaveSmmSettings } from "./smm";
 import { isTotpConfigured } from "./totp";
 import type { AdminButton } from "./admin-telegram-core";
 export * from "./admin-telegram-core";
@@ -296,6 +296,13 @@ export async function executeAdminAction(action:string,p:any):Promise<BotView>{
     case "ticket-status":{await setTicketStatus(p.ref,p.status);await audit("ticket_status",`${p.ref} ${p.status}`);return adminTicketText(p.ref);}
     case "ticket-escalate":{await escalateTicket(p.ref);await audit("ticket_escalated",p.ref);return adminTicketText(p.ref);}
     case "ticket-message":{const t=await getTicket(p.ref);if(!t)throw new Error("Ticket not found.");await addMessage({ticket:t,senderType:"admin",senderName:"Digit Socialz Admin",body:p.body,internal:!!p.internal,nextStatus:p.internal?undefined:"waiting"});await audit(p.internal?"ticket_note":"ticket_reply",p.ref);return adminTicketText(p.ref);}
+    case "boost-on":case "boost-off":{
+      const enabled=action==="boost-on";
+      await adminSaveSmmSettings({enabled});
+      await audit(enabled?"smm_enabled":"smm_disabled","Admin enable switched via admin Telegram bot");
+      const view=await adminSmmText();
+      return{text:`${enabled?"✅ Boost Admin enable is ON.":"✅ Boost is OFF and hidden from customers."}\n\n${view.text}`,buttons:view.buttons};
+    }
     default:throw new Error("Unknown action.");
   }
 }
@@ -315,15 +322,20 @@ export async function adminSmmText(page=0):Promise<BotView>{
     settled(smmStatus(),null),settled(listSmmServices(),[]),settled(listSmmOrders(undefined,10),[]),
     settled(smmProviderBalance(),null)]);
   const per=6,p=Math.min(page,Math.max(0,Math.ceil(services.length/per)-1)),shown=services.slice(p*per,p*per+per);
+  const adminOn=Boolean(st?.settings.enabled);
   return {text:[head("Boost / SMM"),"",
-    st?`Status: ${st.enabled?"🟢 ON for customers":"🔴 OFF / hidden"}`:"Status unavailable",
-    st?`Provider key: ${st.configured?"set":"not set"} · Env: ${st.envEnabled?"on":"off"} · SQL: ${st.ready?"ready":"pending"}`:"",
+    st?`Customers: ${st.enabled?"🟢 ON":"🔴 OFF / hidden"}`:"Status unavailable",
+    st?`Admin enable: ${adminOn?"🟢 ON":"🔴 OFF"}`:"",
+    st?`Provider key: ${st.configured?"set":"not set"} · Env switch: ${st.envEnabled?"on":"off"} · SQL: ${st.ready?"ready":"pending"}`:"",
     balance?`Provider balance: ${balance.balance} ${balance.currency}`:"Provider balance: unavailable",
     st?`Markup: ${st.settings.markupPercent}% · FX: ${st.settings.fxNgnPerUnit||"not set"}`:"","",
+    adminOn&&st&&!st.enabled?"Admin enable is ON, but Boost stays hidden until the Env switch and other setup are ready.":"",
     `Services: ${services.filter(s=>s.active).length} on / ${services.length} synced`,"",
     ...shown.flatMap((s,i)=>[`${p*per+i+1}. ${s.active?"🟢":"⚪"} ${s.name}`,`${s.platform} · rate ${s.rate}/1,000 · min ${s.minQty.toLocaleString()}${s.refill?" · refill":""}`,""]),
     "Recent orders:","",
     ...(orders.length?orders.slice(0,5).flatMap(o=>[`• ${o.serviceName} ×${o.quantity.toLocaleString()}`,`${maskSmmLink(o.link)} · ${o.status.replace(/_/g," ")} · ${formatKobo(o.amountKobo)}`,""]):["No Boost orders yet.",""]),
-    "Sync, prices and on/off switches are in admin dashboard → Boost. Keep OFF until a test order delivers."].filter(Boolean).join("\n"),
-  buttons:[pageBtns("boost",p,services.length,per),nav()]};
+    "Use the button below to turn Boost on or off. This is the same Admin enable switch as the website dashboard."].filter(Boolean).join("\n"),
+  buttons:[
+    [adminOn?btn("🔴 Turn Boost OFF","act:boost-off"):btn("🟢 Turn Boost ON","act:boost-on")],
+    pageBtns("boost",p,services.length,per),nav()]};
 }
