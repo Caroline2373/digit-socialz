@@ -59,7 +59,7 @@ export default function Header() {
   // Auth/wallet/support-unread come from the ONE shared bootstrap
   // fetch (HeaderBootstrap) — no per-component or per-navigation
   // auth/wallet/support requests from the header any more.
-  const { loaded, email, name, avatarUrl, balanceNgn: balance, supportUnread, authHint } =
+  const { loaded, email, name, avatarUrl, balanceNgn: balance, supportUnread, boostEnabled, authHint } =
     useHeaderState();
   /* Guest first page = portfolio landing, not the app: no bottom
      nav, search, bag, avatar or More. authHint (server cookie
@@ -104,7 +104,7 @@ export default function Header() {
      its sign-in redirect. Until bootstrap lands we keep the plain
      href so signed-in customers never flash a login link. */
   const gate = (path: string) =>
-    loaded && !email && (path === "/shop" || path === "/services" || path.startsWith("/shop?"))
+    loaded && !email && (path === "/shop" || path === "/services" || path === "/boost" || path.startsWith("/shop?"))
       ? `/login?next=${encodeURIComponent(path)}&reason=signin`
       : path;
 
@@ -215,8 +215,10 @@ export default function Header() {
     return () => clearTimeout(t);
   }, [pendingTab]);
 
-  const isTabActive = (tab: { href: string; label: string }) =>
-    pendingTab ? pendingTab === tab.label : isActive(tab.href);
+  const isTabActive = (tab: { href: string; label: string; more?: boolean }) =>
+    pendingTab ? pendingTab === tab.label
+    : tab.more ? pathname === "/boost" || pathname === "/account/wallet" || pathname === "/services"
+    : isActive(tab.href);
 
   /* Any nav link (tab, drawer, More, desktop): reflect its hash
      immediately so section links never light the wrong tab. */
@@ -251,6 +253,7 @@ export default function Header() {
       { href: "/", label: "Home", icon: HomeIcon },
       { href: "/shop", label: "Shop products", icon: GridIcon },
       { href: "/services", label: "Data & airtime", icon: BoltIcon },
+      ...(email && boostEnabled ? [{ href: "/boost", label: "Boost — followers, likes & views", icon: BoltIcon }] : []),
     ]},
     { label: "My account", links: [
       { href: "/account/profile", label: "My profile", icon: UserIcon },
@@ -268,12 +271,17 @@ export default function Header() {
  squeeze each tab to 60px and crush labels like "Purchases".
  Wallet is one tap away in the drawer above, in the desktop nav,
  and from the account page instead. */
-  const tabs: { href: string; label: string; icon: typeof HomeIcon; badge?: number; external?: boolean }[] = [
+  /* When Boost is on, the last bottom tab becomes More (Boost is
+     first in that sheet, Wallet stays inside it too) so phone
+     customers can actually find Boost; off = classic Wallet tab. */
+  const tabs: { href: string; label: string; icon: typeof HomeIcon; badge?: number; external?: boolean; more?: boolean }[] = [
     { href: "/", label: "Home", icon: HomeIcon },
     { href: "/shop", label: "Shop", icon: GridIcon },
     { href: "/cart", label: "Bag", icon: BagIcon, badge: count },
     { href: "/account/purchases", label: "Purchases", icon: ReceiptIcon, badge: supportUnread },
-    { href: "/account/wallet", label: "Wallet", icon: WalletIcon },
+    email && boostEnabled
+      ? { href: "/boost", label: "More", icon: MoreIcon, more: true }
+      : { href: "/account/wallet", label: "Wallet", icon: WalletIcon },
   ];
 
   return (
@@ -332,6 +340,7 @@ export default function Header() {
               : [
                   { href: "/shop", label: "Shop" },
                   { href: "/services", label: "Services" },
+                  ...(email && boostEnabled ? [{ href: "/boost", label: "Boost" }] : []),
                   { href: "/account/purchases", label: "Purchases" },
                   { href: "/account/wallet", label: "Wallet" },
                   { href: "/track", label: "Track order" },
@@ -669,6 +678,7 @@ export default function Header() {
         <p className="section-label">Your store</p>
         <div className="mt-3 grid grid-cols-2 gap-2.5">
           {[
+            ...(email && boostEnabled ? [{ href: "/boost", label: "Boost", icon: BoltIcon }] : []),
             { href: "/services", label: "Data & airtime", icon: BoltIcon },
             { href: "/track", label: "Track an order", icon: PackageIcon },
             { href: "/account/profile", label: "My profile", icon: UserIcon },
@@ -719,7 +729,7 @@ export default function Header() {
           >
             <span className="h-[3px] w-9 rounded-full bg-accent" />
           </span>
-          {tabs.map(({ href, label, icon: Icon, badge, external }) => {
+          {tabs.map(({ href, label, icon: Icon, badge, external, more }) => {
             const active = !external && isTabActive({ href, label });
             const cls = `relative flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 py-2.5 text-[10px] font-bold transition-colors duration-150 ${
               active ? "text-accent" : "text-muted"
@@ -737,7 +747,11 @@ export default function Header() {
                 <span className="block max-w-full truncate">{label}</span>
               </>
             );
-            return external ? (
+            return more ? (
+              <button key={label} type="button" onClick={() => setMoreOpen(true)} className={cls} aria-haspopup="dialog" aria-label="More — Boost, wallet and more">
+                {inner}
+              </button>
+            ) : external ? (
               <a
                 key={label}
                 href={href}

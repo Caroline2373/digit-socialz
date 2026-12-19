@@ -15,6 +15,7 @@ import { getWallet, walletOwnerId } from "@/lib/wallet";
 import { listTicketsForCustomer } from "@/lib/support";
 import { getStoreForOwner } from "@/lib/seller-stores";
 import SellerEntryCard from "@/components/SellerEntryCard";
+import { smmStatus } from "@/lib/smm";
 import type { Order } from "@/lib/types";
 import {
   ArrowRightIcon,
@@ -23,7 +24,7 @@ import {
   PlusIcon,
   ReceiptIcon,
   SlidersIcon,
-  WalletIcon, HeadsetIcon } from "@/components/icons";
+  WalletIcon, HeadsetIcon, SparklesIcon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
@@ -44,7 +45,7 @@ export default async function AccountPage() {
   const ownerId = walletOwnerId(customer);
   // Orders + wallet summary in parallel (was sequential round trips).
   // Each fails independently: wallet trouble never blocks purchases.
-  const [ordersResult, wallet, support, sellerStore] = await Promise.all([
+  const [ordersResult, wallet, support, sellerStore, boostEnabled] = await Promise.all([
     // Account-id orders + legacy guest orders for this email only.
     listOrdersForCustomer({ id: ownerId, email: customer.email })
       .then((orders) => ({ orders, loadError: false }))
@@ -67,6 +68,7 @@ export default async function AccountPage() {
     listTicketsForCustomer(customer).catch(() => ({ tickets: [], setupPending: true })),
     // Seller application state for the Become a seller / My store card.
     getStoreForOwner(customer.id).catch(() => null),
+    smmStatus().then((s) => s.enabled).catch(() => false),
   ]);
   const { orders } = ordersResult;
   const unreadSupport = support.tickets.filter((t) => t.unreadForCustomer).length;
@@ -112,6 +114,19 @@ export default async function AccountPage() {
       <div className="mt-3">
         <SellerEntryCard store={sellerStore} id="account-seller-title" />
       </div>
+
+      {boostEnabled && (
+        <Link href="/boost" className="card mt-3 flex min-h-[64px] min-w-0 items-center gap-3 border-accent/40 p-4 transition-colors duration-150 hover:border-accent/70 sm:p-5">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-accent/30 bg-accent/10 text-accent">
+            <SparklesIcon className="h-5 w-5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-extrabold tracking-tight text-cream">Boost</span>
+            <span className="mt-0.5 block text-[13px] text-muted">Followers, likes &amp; views for your social accounts, paid from your wallet.</span>
+          </span>
+          <ArrowRightIcon className="h-4 w-4 shrink-0 text-faint" />
+        </Link>
+      )}
 
       {/* Stat tiles */}
       <section

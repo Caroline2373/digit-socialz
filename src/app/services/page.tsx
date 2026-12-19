@@ -5,6 +5,8 @@ import { walletOwnerId } from "@/lib/wallet";
 import { pageMetadata } from "@/lib/page-metadata";
 import { getServicesPayload } from "@/lib/vtu";
 import ServicesClient from "@/components/ServicesClient";
+import Link from "next/link";
+import { smmStatus } from "@/lib/smm";
 export const dynamic = "force-dynamic";
 export const metadata = pageMetadata({
   title: "Data & Airtime",
@@ -21,6 +23,21 @@ export default async function ServicesPage() {
   after(() =>
     resolveStalePendingVtu({ ownerId: walletOwnerId(customer) ?? undefined, limit: 3, minAgeMs: 0, rateMs: 15_000 }).catch(() => []),
   );
-  const initialData = await getServicesPayload(customer).catch(() => null);
-  return <ServicesClient initialData={initialData} />;
+  const [initialData, boostEnabled] = await Promise.all([
+    getServicesPayload(customer).catch(() => null),
+    smmStatus().then((s) => s.enabled).catch(() => false),
+  ]);
+  return (
+    <>
+      {boostEnabled && (
+        <section aria-label="Boost" className="mx-auto mt-6 max-w-3xl rounded-[20px] border border-accent/40 bg-surface p-5 sm:p-6">
+          <p className="section-label">Boost</p>
+          <h2 className="mt-1.5 font-display text-xl font-bold tracking-tight text-cream">Followers, likes &amp; views</h2>
+          <p className="mt-1.5 text-[15px] leading-relaxed text-muted">Boost your social accounts from your wallet — Instagram, TikTok, YouTube, X, Facebook and Telegram. Public link only, never your password.</p>
+          <Link href="/boost" className="btn-primary mt-4 inline-flex min-h-12 px-6">Open Boost</Link>
+        </section>
+      )}
+      <ServicesClient initialData={initialData} />
+    </>
+  );
 }

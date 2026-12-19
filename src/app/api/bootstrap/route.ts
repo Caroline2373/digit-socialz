@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentCustomer, isDemoAuth } from "@/lib/customer-auth";
 import { getWalletBalanceKobo, walletOwnerId } from "@/lib/wallet";
 import { countUnreadForCustomer } from "@/lib/support";
+import { smmStatus } from "@/lib/smm";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -27,12 +28,13 @@ export async function GET() {
     const user = await getCurrentCustomer({ allowRefresh: true });
     if (!user)
       return NextResponse.json(
-        { user: null, demo: isDemoAuth(), balanceNgn: null, walletSetupPending: false, supportUnread: 0 },
+        { user: null, demo: isDemoAuth(), balanceNgn: null, walletSetupPending: false, supportUnread: 0, boostEnabled: false },
         { headers },
       );
-    const [balanceKobo, supportUnread] = await Promise.all([
+    const [balanceKobo, supportUnread, boostEnabled] = await Promise.all([
       getWalletBalanceKobo(walletOwnerId(user)).catch(() => null),
       countUnreadForCustomer(user).catch(() => 0),
+      smmStatus().then((s) => s.enabled).catch(() => false),
     ]);
     return NextResponse.json(
       {
@@ -41,13 +43,14 @@ export async function GET() {
         balanceNgn: balanceKobo === null ? null : balanceKobo / 100,
         walletSetupPending: balanceKobo === null,
         supportUnread,
+        boostEnabled,
       },
       { headers },
     );
   } catch (e) {
     console.error("[bootstrap] failed:", e instanceof Error ? e.message : e);
     return NextResponse.json(
-      { user: null, demo: isDemoAuth(), balanceNgn: null, walletSetupPending: false, supportUnread: 0, error: "Could not check your session." },
+      { user: null, demo: isDemoAuth(), balanceNgn: null, walletSetupPending: false, supportUnread: 0, boostEnabled: false, error: "Could not check your session." },
       { status: 500, headers },
     );
   }

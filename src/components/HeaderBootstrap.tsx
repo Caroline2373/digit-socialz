@@ -35,6 +35,8 @@ export interface HeaderState {
   avatarUrl: string | null;
   balanceNgn: number | null;
   supportUnread: number;
+  /** SMM/Boost customer switch — entry points render only when true. */
+  boostEnabled: boolean;
   /** Server cookie hint (ds_user presence only, never trusted for
    *  auth): lets SSR render guest portfolio chrome with no app
    *  bottom nav in guest HTML, while signed-in phones keep the
@@ -50,6 +52,7 @@ const HeaderContext = createContext<HeaderState>({
   avatarUrl: null,
   balanceNgn: null,
   supportUnread: 0,
+  boostEnabled: false,
   authHint: false,
   refresh: () => {},
 });
@@ -74,6 +77,7 @@ export default function HeaderBootstrap({
     avatarUrl: null,
     balanceNgn: null,
     supportUnread: 0,
+    boostEnabled: false,
   });
   const inFlight = useRef<Promise<void> | null>(null);
   const lastFetchAt = useRef(0);
@@ -94,6 +98,7 @@ export default function HeaderBootstrap({
           balanceNgn: typeof j?.balanceNgn === "number" ? j.balanceNgn : null,
           supportUnread:
             typeof j?.supportUnread === "number" ? j.supportUnread : 0,
+          boostEnabled: j?.boostEnabled === true,
         });
       })
       .catch(() => {
@@ -121,7 +126,7 @@ export default function HeaderBootstrap({
   useEffect(() => {
     if (!state.email || warmedRef.current) return;
     warmedRef.current = true;
-    const routes = ["/shop", "/services", "/account", "/account/purchases", "/account/wallet", "/account/profile", "/cart"];
+    const routes = ["/shop", "/services", ...(state.boostEnabled ? ["/boost"] : []), "/account", "/account/purchases", "/account/wallet", "/account/profile", "/cart"];
     let i = 0; let timer = 0; let idle = 0;
     const step = () => {
       if (i >= routes.length) return;
@@ -136,7 +141,7 @@ export default function HeaderBootstrap({
       window.clearTimeout(timer);
       (window as any).cancelIdleCallback?.(idle);
     };
-  }, [state.email, router]);
+  }, [state.email, state.boostEnabled, router]);
 
   useEffect(() => {
     if (!emailRef.current) {

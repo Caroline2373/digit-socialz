@@ -19,6 +19,7 @@ import ProductCard from "@/components/ProductCard";
 import HeroSearch from "@/components/HeroSearch";
 import PromoCarousel from "@/components/PromoCarousel";
 import ProductLogo from "@/components/ProductLogo";
+import { smmStatus } from "@/lib/smm";
 import {
   ArrowRightIcon,
   BoltIcon,
@@ -148,10 +149,11 @@ export default function Home() {
 }
 
 async function HomeContent() {
-  const [products, stock, customer] = await Promise.all([
+  const [products, stock, customer, boostEnabled] = await Promise.all([
     listProducts(),
     stockByVariant(),
     getCurrentCustomer(),
+    smmStatus().then((s) => s.enabled).catch(() => false),
   ]);
   const locked = !customer;
 
@@ -339,6 +341,7 @@ async function HomeContent() {
     const quickActions = [
       { href: "/shop", label: "Shop", icon: GridIcon, external: false },
       { href: "/services", label: "Data", icon: BoltIcon, external: false },
+      ...(boostEnabled ? [{ href: "/boost", label: "Boost", icon: SparklesIcon, external: false }] : []),
       { href: "/account/wallet", label: "Top up", icon: PlusIcon, external: false },
       { href: "/account/purchases", label: "Purchases", icon: ReceiptIcon, external: false },
       { href: "/account/support", label: "Support", icon: HeadsetIcon, external: false },
@@ -406,7 +409,7 @@ async function HomeContent() {
 
         {/* Circular quick actions */}
         <nav aria-label="Quick actions" className="mt-6">
-          <ul className="grid grid-cols-5 gap-1.5 sm:gap-4">
+          <ul className={`grid gap-1.5 sm:gap-4 ${boostEnabled ? "grid-cols-3 sm:grid-cols-6" : "grid-cols-5"}`}>
             {quickActions.map(({ href, label, icon: Icon, external }) => {
               const inner = (
                 <>
@@ -525,6 +528,19 @@ async function HomeContent() {
             <Link href="/services" className={orangeBtn}>Buy data or airtime <ArrowRightIcon className="h-4 w-4" /></Link>
           </div>
         </section>
+
+        {boostEnabled && (
+          <section aria-label="Boost" className="mt-6 rounded-[20px] border border-accent/40 bg-surface p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="min-w-0 max-w-xl">
+                <p className="section-label">Boost</p>
+                <h2 className="mt-1.5 font-display text-[clamp(1.25rem,5vw,1.5rem)] font-bold tracking-tight text-cream">Followers, likes &amp; views</h2>
+                <p className="mt-1.5 text-[15px] leading-relaxed text-muted">Boost Instagram, TikTok, YouTube, X, Facebook and Telegram from your wallet — public link only, never your password.</p>
+              </div>
+              <Link href="/boost" className={orangeBtn}>Open Boost <ArrowRightIcon className="h-4 w-4" /></Link>
+            </div>
+          </section>
+        )}
 
         {/* Trust strip */}
         <section
