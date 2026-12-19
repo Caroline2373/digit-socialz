@@ -6,6 +6,7 @@ import { CATEGORIES, formatNgn } from "@/lib/data";
 import ProductLogo from "./ProductLogo";
 import ProductLogoField from "./ProductLogoField";
 import { XIcon } from "./icons";
+import AdminToggle from "./AdminToggle";
 
 /**
  * Admin product manager: create / edit / deactivate / delete products,
@@ -275,14 +276,14 @@ export default function ProductManager({
                   disabled={busy}
                   onClick={() => toggle(p, "featured")}
                 >
-                  {p.featured ? "Unfeature" : "Feature"}
+                  {p.featured ? "★ Featured ON" : "☆ Feature OFF"}
                 </button>
                 <button
                   className="btn-ghost px-3 py-1.5"
                   disabled={busy}
                   onClick={() => toggle(p, "active")}
                 >
-                  {p.active ? "Deactivate" : "Activate"}
+                  {p.active ? "● Live ON" : "○ Hidden OFF"}
                 </button>
                 <button
                   className="inline-flex min-h-11 items-center rounded-lg border border-error/30 bg-error/10 px-3 py-1.5 font-semibold text-error transition-colors duration-150 hover:bg-error/20"
@@ -454,22 +455,8 @@ export default function ProductManager({
             />
           </label>
           <div className="flex flex-wrap gap-5 text-sm font-semibold">
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={draft.active}
-                onChange={(e) => set({ active: e.target.checked })}
-              />
-              Active (visible in shop)
-            </label>
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={draft.featured}
-                onChange={(e) => set({ featured: e.target.checked })}
-              />
-              Featured on home page
-            </label>
+            <AdminToggle label="Active" help="Visible in shop" checked={draft.active} onChange={(v) => set({ active: v })} />
+            <AdminToggle label="Featured" help="Shown on home page" checked={draft.featured} onChange={(v) => set({ featured: v })} />
           </div>
 
           <div>
@@ -557,16 +544,8 @@ export default function ProductManager({
                     <span className="text-muted">
                       stock {v.id ? (stock[v.id] ?? 0) : 0}
                     </span>
-                    <label className="flex items-center gap-1">
-                      <input
-                        type="checkbox"
-                        checked={v.active}
-                        onChange={(e) =>
-                          setVariant(i, { active: e.target.checked })
-                        }
-                      />{" "}
-                      on
-                    </label>
+                    <button type="button" aria-pressed={v.active} onClick={() => setVariant(i, { active: !v.active })}
+                        className={`min-h-9 rounded-full border px-2.5 font-extrabold ${v.active ? "border-success/40 bg-success/10 text-success" : "border-line text-muted"}`}>{v.active ? "ON" : "OFF"}</button>
                     <button
                       type="button"
                       aria-label="Remove plan"

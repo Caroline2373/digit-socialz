@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { formatKobo } from "@/lib/data";
+import AdminToggle from "./AdminToggle";
 
 export default function SmmAdmin() {
   const [d, setD] = useState<any>(null);
@@ -80,8 +81,8 @@ export default function SmmAdmin() {
       </div>
       <p className="admin-help">Sell followers, likes and views. Customers pay from wallet; the provider delivers to their public link. Keep OFF until a small test order delivers.</p>
       <p className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-bold text-muted">
-        <span className="badge">Provider key: {d.configured ? "set ✓" : "not set"}</span>
-        <span className="badge">Customer switch (Env): {d.envEnabled ? "on" : "off"}</span>
+        <span className="badge">Provider key: {d.configured ? "SET ✓" : "NOT SET"}</span>
+        <span className="badge">Customer switch (Env): {d.envEnabled ? "ON ✓" : "OFF"}</span>
         <span className="badge">Database: {d.setupPending ? "run supabase/smm.sql" : "ready ✓"}</span>
       </p>
       {!d.pricingSafe && (
@@ -97,10 +98,8 @@ export default function SmmAdmin() {
         <h3 className="font-extrabold text-cream">Pricing &amp; switches</h3>
         <p className="admin-help">Fields save when you tap outside them. There is no Save button.</p>
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <label className="flex min-h-11 items-center gap-2 rounded-lg border border-line px-3 text-[13px] font-semibold text-cream">
-          <input type="checkbox" checked={Boolean(s.enabled)} onChange={async (e) => { const j = await post({ kind: "settings", settings: { enabled: e.target.checked } }, "enabled"); if (j) show(e.target.checked ? "Admin enable ON (Env must also be on for customers)." : "Admin enable OFF.", true); }} />
-          <span>Admin enable<span className="admin-help block">Your switch. Customers also need the Env switch on.</span></span>
-        </label>
+        <AdminToggle label="Admin enable" help="Your switch. Customers also need the Env switch on." checked={Boolean(s.enabled)} disabled={busy==="enabled"}
+          onChange={async (v) => { const j = await post({ kind: "settings", settings: { enabled: v } }, "enabled"); if (j) show(v ? "Admin enable ON (Env must also be on for customers)." : "Admin enable OFF.", true); }} />
         <button disabled={busy === "sync"} onClick={async () => { const j = await post({ kind: "sync" }, "sync"); if (j) show(`Synced ${j.synced} provider services.`, true); }}
           className="btn-ghost px-3"><span>{busy === "sync" ? "Syncing…" : "Sync services"}<span className="admin-help block">Pull latest list + rates from provider</span></span></button>
         <label className="admin-field-label">Your profit markup %<span className="admin-help block">Added on top of provider cost. 50 = sell at cost + 50%. Minimum {d.minMarginPercent ?? 10}%.</span>
@@ -121,14 +120,14 @@ export default function SmmAdmin() {
       </div>
       <div className="mt-2 flex flex-wrap gap-1.5">
         {Object.keys(s.platforms ?? {}).map((p) => (
-          <label key={p} className="flex min-h-9 items-center gap-1.5 rounded-full border border-line px-2.5 text-[13px] font-semibold capitalize text-cream">
-            <input type="checkbox" checked={s.platforms[p] !== false}
-              onChange={(e) => post({ kind: "settings", settings: { platforms: { [p]: e.target.checked } } }, p)} />
-            {p}
-          </label>
+          <button key={p} type="button" aria-pressed={s.platforms[p] !== false}
+            onClick={() => post({ kind: "settings", settings: { platforms: { [p]: s.platforms[p] === false } } }, p)}
+            className={`min-h-9 rounded-full border px-3 text-[13px] font-bold capitalize ${s.platforms[p] !== false ? "border-success/40 bg-success/10 text-success" : "border-line text-muted"}`}>
+            {p} · {s.platforms[p] !== false ? "ON" : "OFF"}
+          </button>
         ))}
       </div>
-      <p className="admin-help mt-2">Platforms ticked above are the ones customers can choose when Boost is on.</p>
+      <p className="admin-help mt-2">Platforms marked ON are the ones customers can choose when Boost is on. Tap to switch.</p>
       </div>
 
       <h3 className="mt-4 font-extrabold text-cream">Services — {onCount} on / {allServices.length} synced</h3>
@@ -162,8 +161,8 @@ export default function SmmAdmin() {
             <p className="text-[13px] font-bold leading-snug text-cream">{x.active ? "🟢" : "⚪"} {x.name}</p>
             <p className="mt-0.5 text-xs capitalize text-muted">{x.platform} · {x.category} · #{x.providerServiceId} · min {x.minQty.toLocaleString()} · max {x.maxQty.toLocaleString()}{x.refill ? " · refill" : ""}{x.cancel ? " · cancel" : ""}</p>
             <p className="mt-0.5 text-[13px] text-cream">Cost {x.costPer1000Kobo ? formatKobo(x.costPer1000Kobo) : "set conversion = 1"} · Sell {x.pricePer1000Kobo ? formatKobo(x.pricePer1000Kobo) : "—"} · <b>Profit {x.profitPer1000Kobo ? formatKobo(x.profitPer1000Kobo) : "—"}</b> /1,000</p>
-            <button disabled={busy === x.providerServiceId} onClick={async () => { const j = await post({ kind: "service_active", id: x.providerServiceId, active: !x.active }, x.providerServiceId); if (j) show(`${x.name} switched ${x.active ? "off" : "on"}.`, true); }}
-              className="btn-ghost mt-2 min-h-10 px-3 text-[13px]">{busy === x.providerServiceId ? "Switching…" : x.active ? "Switch off" : "Switch on"}</button>
+            <div className="mt-2"><AdminToggle label={x.active ? "Service is ON" : "Service is OFF"} checked={Boolean(x.active)} disabled={busy === x.providerServiceId}
+              onChange={async (v) => { const j = await post({ kind: "service_active", id: x.providerServiceId, active: v }, x.providerServiceId); if (j) show(`${x.name} switched ${v ? "on" : "off"}.`, true); }} /></div>
           </div>
         ))}
         {services.length === 0 && <p className="text-sm text-muted">No services yet. Add provider key, then Sync.</p>}

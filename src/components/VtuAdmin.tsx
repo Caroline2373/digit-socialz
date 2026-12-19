@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { formatKobo } from "@/lib/data";
+import AdminToggle from "./AdminToggle";
 export default function VtuAdmin() {
   const [d, setD] = useState<any>(null);
   const [msg, setMsg] = useState("");
@@ -226,9 +227,9 @@ export default function VtuAdmin() {
                 <span className="block text-xs capitalize text-muted">{p.service}</span></p>
               <span className={`money text-sm font-extrabold ${p.priceKobo - p.costKobo >= 10000 ? "text-success" : "text-pending"}`}>
                 Profit {formatKobo(p.priceKobo - p.costKobo)}</span>
-              <button onClick={() => post({ kind: "plan", plan: { ...p, active: !p.active } })}
-                className={`min-h-11 shrink-0 rounded-full border px-3 text-xs font-extrabold ${p.active ? "border-success/40 text-success" : "border-line text-muted"}`}>{p.active ? "On" : "Off"}</button>
+              <span className={`badge ${p.active ? "badge-success" : ""}`}>{p.active ? "ON" : "OFF"}</span>
             </div>
+            <div className="mt-2"><AdminToggle label={p.active ? "Plan is ON — customers can buy it" : "Plan is OFF — hidden from customers"} checked={Boolean(p.active)} onChange={(v) => post({ kind: "plan", plan: { ...p, active: v } })} /></div>
             {failingPlans.some((f: any) => f.id === p.id) && (
               <p className="mt-2 text-sm font-bold text-pending">
                 ⚠️ Last 2 transactions refunded/failed — switch this plan&apos;s type via Fetch codes above.
