@@ -72,7 +72,7 @@ export default function BoostClient() {
         <h2 className="mt-6 font-extrabold">2. Choose service</h2>
         {services.length === 0 ? <p className="mt-2 text-sm text-muted">No services switched on for this platform yet.</p> : (
           <select aria-label="Service" value={svc?.id ?? ""} onChange={(e) => setServiceId(e.target.value)}
-            className="mt-3 min-h-12 w-full rounded-xl border border-border bg-surface px-3 text-base">
+            className="input mt-3">
             {services.map((s: any) => (
               <option key={s.id} value={s.id}>{s.name} — {formatKobo(s.pricePer1000Kobo)} per 1,000{s.refill ? " · refill" : ""}</option>
             ))}
@@ -82,12 +82,12 @@ export default function BoostClient() {
         <h2 className="mt-6 font-extrabold">3. Public link and quantity</h2>
         <label className="mt-3 block text-sm font-semibold">Public link or username
           <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://… or @username"
-            className="mt-1 min-h-12 w-full rounded-xl border border-border bg-surface px-3 text-base" autoCapitalize="none" />
+            className="input mt-1" autoCapitalize="none" />
         </label>
         <p className="mt-1 text-xs text-muted">Never enter your password. We only need the public link. Make sure the account/post is public.</p>
         <label className="mt-3 block text-sm font-semibold">Quantity
           <input value={qty} onChange={(e) => setQty(e.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder={svc ? String(svc.minQty) : ""}
-            className="mt-1 min-h-12 w-full rounded-xl border border-border bg-surface px-3 text-base" />
+            className="input mt-1" />
         </label>
         {svc && quantity > 0 && (
           <p className="mt-4 text-sm">You are buying <b>{quantity.toLocaleString()} × {svc.name}</b> for <b>{link || "your link"}</b> — <b className="money text-accent">{formatKobo(priceKobo)}</b> from your wallet.</p>
@@ -108,7 +108,7 @@ export default function BoostClient() {
         {(d.orders ?? []).length === 0 ? <p className="mt-2 text-sm text-muted">No Boost orders yet.</p> : (
           <div className="mt-3 space-y-4">
             {d.orders.map((o: any) => (
-              <div key={o.reference} className="rounded-xl border border-border p-4">
+              <div key={o.reference} className="rounded-xl border border-line p-4">
                 <p className="font-bold">{o.serviceName}</p>
                 <p className="mt-1 break-all text-sm text-muted">{o.link}</p>
                 <p className="mt-1 text-sm">{o.quantity.toLocaleString()} · <span className="money">{formatKobo(o.amountKobo)}</span> · <b>{String(o.status).replace(/_/g, " ")}</b>{o.refundedKobo ? ` · refunded ${formatKobo(o.refundedKobo)}` : ""}</p>

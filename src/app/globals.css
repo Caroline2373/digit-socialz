@@ -107,6 +107,22 @@ main, header, footer { max-width: 100%; }
 img, video, canvas { max-width: 100%; height: auto; }
 svg { max-width: 100%; }
 input, select, textarea { max-width: 100%; min-width: 0; }
+/* Form-control text must follow the theme everywhere — Chrome's
+   default control colour is black, which is unreadable on the dark
+   theme for any field that does not use .input (e.g. Boost select).
+   color-scheme is set per theme above; these rules pin the actual
+   text/background/option colours to the theme variables. */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+select, textarea { color: var(--text); background-color: var(--surface); caret-color: var(--accent); }
+input::placeholder, textarea::placeholder { color: var(--faint); opacity: 1; }
+select option, select optgroup { background-color: var(--surface); color: var(--text); }
+select option:checked { background-color: var(--raised); color: var(--text); }
+input:disabled, select:disabled, textarea:disabled { color: var(--muted); -webkit-text-fill-color: var(--muted); opacity: 1; }
+input:-webkit-autofill, textarea:-webkit-autofill, select:-webkit-autofill {
+  -webkit-text-fill-color: var(--text);
+  -webkit-box-shadow: 0 0 0 1000px var(--raised) inset;
+  caret-color: var(--accent);
+}
 /* Grid/flex children may shrink below content size (long words,
    prices, emails) instead of forcing the row past 320px. */
 :where(.grid, .flex) > * { min-width: 0; }
