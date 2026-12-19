@@ -458,6 +458,13 @@ export async function purchaseVtu(customer:{id?:string|null;email:string},input:
      amountKobo=faceNgn*100+settings.electricityFeeKobo; costKobo=Math.round(faceNgn*99.9);
      planName=`${DISCOS.find(d=>d.id===provider)?.label} ₦${faceNgn.toLocaleString()}`; }
  }
+ /* Quote = charge + profit guard, before any debit: if price
+    moved since the customer saw it, stop and make them review;
+    never sell a plan at/below known provider cost. */
+ if(input?.expectedPriceKobo!=null&&Math.round(Number(input.expectedPriceKobo))!==amountKobo)
+   throw new VtuError(`The price changed to ₦${(amountKobo/100).toLocaleString("en-GB")}. Review it and tap Pay again — your wallet has not been charged.`,409);
+ if((service==="data"||service==="cable"||service==="exam")&&costKobo>0&&amountKobo<=costKobo)
+   throw new VtuError("This plan is being updated right now. Please try again shortly — your wallet has not been charged.",503);
  const phone=String(input?.phone??"").replace(/[\s-]/g,"");
  /* Seeded data codes are placeholders, not ClubKonnect catalogue
     codes. Block before any debit until admin syncs the real codes
@@ -510,6 +517,7 @@ export async function purchaseVtu(customer:{id?:string|null;email:string},input:
 export async function adminSavePlan(p:any):Promise<VtuPlan>{
  const plan:VtuPlan={id:String(p.id||`plan-${randomHex(4)}`).toLowerCase().replace(/[^a-z0-9-]/g,"-"),service:p.service,provider:String(p.provider||"").toLowerCase(),providerLabel:String(p.providerLabel||p.provider||""),name:String(p.name||""),providerCode:String(p.providerCode||""),costKobo:Math.max(0,Math.round(Number(p.costKobo)||0)),priceKobo:Math.round(Number(p.priceKobo)||0),active:p.active!==false,sortOrder:Math.round(Number(p.sortOrder)||0)};
  if(!plan.name||!plan.provider||plan.priceKobo<=0) throw new VtuError("Plan needs provider, name and a selling price.");
+ if(plan.active&&plan.costKobo>0&&plan.priceKobo<=plan.costKobo) throw new VtuError("Selling price must be above provider cost — that price would lose money. Raise the selling price or switch the plan off.");
  if(!isSupabaseConfigured()){ const i=demo.plans.findIndex((x:VtuPlan)=>x.id===plan.id); if(i>=0)demo.plans[i]=plan; else demo.plans.push(plan); return plan; }
  const rows=await sbUpsert("vtu_plans",[{id:plan.id,service:plan.service,provider:plan.provider,provider_label:plan.providerLabel,name:plan.name,provider_code:plan.providerCode,cost_kobo:plan.costKobo,price_kobo:plan.priceKobo,active:plan.active,sort_order:plan.sortOrder,updated_at:new Date().toISOString()}],"id");
  return planRow(rows[0]);

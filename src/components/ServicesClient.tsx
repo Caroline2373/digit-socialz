@@ -77,10 +77,13 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
   }, [data, service, plans]);
   const shownPlans = plans.filter((p: any) => p.provider === provider);
   const plan = shownPlans.find((p: any) => p.id === planId) ?? shownPlans[0];
+  // Server rounds face amount to whole naira before pricing —
+  // mirror it exactly so displayed price = wallet debit.
+  const faceNgn = Math.round(Number(amount) || 0);
   const priceKobo = service === "airtime"
-    ? Math.round((Number(amount) || 0) * 100 * (1 + (data?.settings?.airtimeMarkupPercent ?? 0) / 100))
+    ? Math.round(faceNgn * 100 * (1 + (data?.settings?.airtimeMarkupPercent ?? 0) / 100))
     : service === "electricity"
-      ? (Number(amount) || 0) * 100 + (data?.settings?.electricityFeeKobo ?? 0)
+      ? faceNgn * 100 + (data?.settings?.electricityFeeKobo ?? 0)
       : plan?.priceKobo ?? 0;
   const balance = data?.balanceKobo ?? 0;
   const insufficient = priceKobo > 0 && balance < priceKobo;
@@ -102,7 +105,7 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
     if (!idem.current) idem.current = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     try {
       const r = await fetchWithTimeout("/api/vtu", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ service, provider, planId: plan?.id, recipient, phone, amountNgn: Number(amount), idempotencyKey: idem.current }) });
+        body: JSON.stringify({ service, provider, planId: plan?.id, recipient, phone, amountNgn: Number(amount), expectedPriceKobo: priceKobo, idempotencyKey: idem.current }) });
       const j = await r.json().catch(() => ({}));
       if (j.transaction) { setResult(j.transaction); idem.current = ""; if (typeof j.balanceKobo === "number") setData((d: any) => ({ ...d, balanceKobo: j.balanceKobo })); load(); }
       else setError(j.error || "Purchase failed. Please try again.");

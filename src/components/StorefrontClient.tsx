@@ -21,7 +21,7 @@ export default function StorefrontClient({ store, products, paidRef }: {
     try {
       const res = await fetch("/api/seller/order", { method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug: store.slug, productId: p.id, quantity: 1, payOnline,
+        body: JSON.stringify({ slug: store.slug, productId: p.id, quantity: 1, payOnline, expectedTotalKobo: p.priceKobo,
           customerName: form.name, customerEmail: form.email, customerPhone: form.phone }) });
       const d = await res.json();
       if (!res.ok) throw new Error(d.error || "Order failed.");

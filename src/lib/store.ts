@@ -121,10 +121,12 @@ export function sanitizeProduct(input: any, existingSlug: string | undefined, ca
     let id = str(rv?.id) || `${slug}-${slugify(label)}`;
     if (usedIds.has(id) || otherIds.has(id)) id = `${id}-${rand(4).toLowerCase()}`;
     usedIds.add(id);
-    const priceNgn = num(rv?.priceNgn, NaN);
+    // Whole naira only: a decimal price would display rounded
+    // but charge differently in kobo.
+    const priceNgn = Math.round(num(rv?.priceNgn, NaN));
     if (!Number.isFinite(priceNgn) || priceNgn < 0)
       throw new Error(`Plan "${label}": enter a valid price in ₦ (0 or more).`);
-    const compareAt = num(rv?.compareAtNgn, 0);
+    const compareAt = Math.round(num(rv?.compareAtNgn, 0));
     return {
       id, label,
       durationDays: num(rv?.durationDays, 30),
@@ -695,6 +697,8 @@ export async function createOrder(input: {
   userId?: string | null;
   paymentMethod?: PaymentMethod;
   idempotencyKey?: string | null;
+  /** Total the customer saw at checkout; mismatch = 409, no charge. */
+  expectedTotalNgn?: number | null;
 }): Promise<{ order: Order; replayed: boolean }> {
   const email = input.email.trim().toLowerCase();
   const paymentMethod = input.paymentMethod ?? "paystack";
@@ -752,6 +756,9 @@ export async function createOrder(input: {
     status: "pending_payment",
     createdAt: new Date().toISOString(),
   };
+  // Quote = charge: price moved since checkout was shown.
+  if (input.expectedTotalNgn != null && Math.round(Number(input.expectedTotalNgn)) !== order.totalNgn)
+    throw new Error(`The total changed to ₦${order.totalNgn.toLocaleString("en-GB")}. Review your bag and tap Pay again — nothing was charged.`);
   if (!isSupabaseMode()) {
     demoDb.orders.set(order.id, order);
     return { order, replayed: false };

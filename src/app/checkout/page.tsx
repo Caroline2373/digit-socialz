@@ -104,7 +104,7 @@ export default function CheckoutPage() {
           "Idempotency-Key": idemKeyRef.current,
         },
         body: JSON.stringify({
-          ...form, items: lines, paymentMethod,
+          ...form, items: lines, paymentMethod, expectedTotalNgn: total,
           idempotencyKey: idemKeyRef.current,
         }),
       }, 20_000);

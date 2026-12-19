@@ -206,8 +206,8 @@ export default function SellerDashboard() {
           {(["pro", "premium"] as const).map((plan) => (
             <div key={plan} className="grid gap-2 rounded-lg border border-line p-3">
               <p className="font-black capitalize">{plan} — {plan === "pro" ? "₦3,000" : "₦7,500"}/month</p>
-              <button className="btn-primary w-full" disabled={busy || !approved} onClick={() => act({ plan, method: "wallet" }, "/api/seller/plan")}>Pay from wallet</button>
-              <button className="btn-secondary w-full" disabled={busy || !approved} onClick={() => act({ plan, method: "paystack" }, "/api/seller/plan")}>Pay by card/transfer</button>
+              <button className="btn-primary w-full" disabled={busy || !approved} onClick={() => act({ plan, method: "wallet", expectedAmountKobo: plan === "pro" ? 300_000 : 750_000 }, "/api/seller/plan")}>Pay from wallet</button>
+              <button className="btn-secondary w-full" disabled={busy || !approved} onClick={() => act({ plan, method: "paystack", expectedAmountKobo: plan === "pro" ? 300_000 : 750_000 }, "/api/seller/plan")}>Pay by card/transfer</button>
             </div>))}
         </div>
       </section>

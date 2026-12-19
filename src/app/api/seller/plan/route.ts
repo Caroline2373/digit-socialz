@@ -19,6 +19,8 @@ export async function POST(req: Request) {
     if (!store) throw new Error("Create your store first.");
     if (store.status !== "active") throw new Error("Plans open after admin approves your store.");
     const amountKobo = PLAN_PRICES_KOBO[plan];
+    if (body.expectedAmountKobo != null && Math.round(Number(body.expectedAmountKobo)) !== amountKobo)
+      return NextResponse.json({ error: "The plan price changed. Refresh and review it — nothing was charged." }, { status: 409 });
     const ref = planPaymentRef();
     if (body.method === "paystack") {
       const key = cleanEnv(process.env.PAYSTACK_SECRET_KEY);

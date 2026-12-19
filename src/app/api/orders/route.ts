@@ -92,6 +92,7 @@ export async function POST(req: Request) {
     const { order, replayed } = await createOrder({
       customerName: name, email: customer.email, whatsapp, items,
       userId: ownerId, paymentMethod, idempotencyKey,
+      expectedTotalNgn: typeof body.expectedTotalNgn === "number" ? body.expectedTotalNgn : null,
     });
 
     // Idempotent replay of a finished wallet checkout: report the

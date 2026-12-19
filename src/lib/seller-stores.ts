@@ -304,6 +304,8 @@ export async function createSellerOrder(store: SellerStore, input: any) {
   const quantity = Math.min(99, Math.max(1, Math.floor(Number(input.quantity) || 1)));
   if (product.stock !== null && product.stock < quantity) throw new Error("Not enough stock for that quantity.");
   const totalKobo = product.priceKobo * quantity;
+  if (input.expectedTotalKobo != null && Math.round(Number(input.expectedTotalKobo)) !== totalKobo)
+    throw new Error(`The price changed to ₦${(totalKobo / 100).toLocaleString("en-GB")}. Refresh the store and order again — nothing was charged.`);
   const fee = Math.round((totalKobo * PLATFORM_FEE_PERCENT) / 100);
   const payOnline = input.payOnline === true && totalKobo > 0;
   const orderRef = ref("sord");
