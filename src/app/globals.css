@@ -892,3 +892,11 @@ html,body{max-width:100%;overflow-x:clip}
 .admin-shell :where(input,select,textarea,button){max-width:100%}
 footer.pro-footer{content-visibility:auto;contain-intrinsic-size:auto 640px}
 @media(max-width:412px){.admin-shell{padding-inline:16px}.admin-shell .card{padding:16px}}
+
+/* Claude QA B: visibility, search padding, clearance */
+.product-card,.product-card .money,.product-card h3{color:var(--text)}
+.product-card .money span:last-child{color:var(--accent-text);font-weight:800}
+.chip-active,.chip.bg-inverse{background-color:var(--accent)!important;color:var(--on-accent)!important;border-color:var(--accent)!important}
+label.relative>input.input,label.relative>input.pro-search{padding-left:48px!important;padding-right:48px!important}
+input[type="search"].input{color:var(--text)}
+main{scroll-padding-bottom:calc(120px + env(safe-area-inset-bottom))}

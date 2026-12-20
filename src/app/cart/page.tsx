@@ -8,7 +8,7 @@ import { ArrowRightIcon, BagIcon, XIcon } from "@/components/icons";
 
 export default function CartPage() {
   const { lines, setQty, remove } = useCart();
-  const { findVariant, loading } = useCatalog();
+  const { findVariant, loading, stock } = useCatalog();
   const detailed = lines
     .map((l) => ({ ...l, found: findVariant(l.variantId) }))
     .filter((l) => l.found);
@@ -57,6 +57,9 @@ export default function CartPage() {
           {unavailableCount} item{unavailableCount === 1 ? " is" : "s are"} no longer available and {unavailableCount === 1 ? "was" : "were"} removed from your total.
         </p>
       )}
+      {detailed.some((l) => l.qty > (stock[l.variantId] ?? l.qty)) && (
+        <p role="alert" className="mt-4 rounded-lg border border-error/30 bg-error/10 px-4 py-3 text-sm font-semibold text-cream">One item is above available stock. Reduce its quantity before checkout.</p>
+      )}
       <div className="card mt-5 divide-y divide-line rounded-[24px] border-line bg-surface shadow-none">
         {detailed.map(({ variantId, qty, found }) => (
           <div
@@ -95,8 +98,10 @@ export default function CartPage() {
               </span>
               <button
                 aria-label={`Increase quantity of ${found!.product.name}`}
-                className="grid h-11 w-11 place-items-center rounded-sm font-bold text-cream hover:bg-raised active:scale-[.98]"
-                onClick={() => setQty(variantId, qty + 1)}
+                disabled={qty >= (stock[variantId] ?? qty)}
+                title={qty >= (stock[variantId] ?? qty) ? "Only " + (stock[variantId] ?? qty) + " in stock" : undefined}
+                className="grid h-11 w-11 place-items-center rounded-sm font-bold text-cream hover:bg-raised active:scale-[.98] disabled:opacity-40"
+                onClick={() => setQty(variantId, Math.min(qty + 1, stock[variantId] ?? qty + 1))}
               >
                 +
               </button>

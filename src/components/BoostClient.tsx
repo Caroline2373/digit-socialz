@@ -155,7 +155,7 @@ export default function BoostClient() {
     if (serviceSort === "name") return [...list].sort((a:any,b:any)=>String(a.name).localeCompare(String(b.name)));
     return list;
   }, [d, platform, serviceSort]);
-  const svc = services.find((s: any) => s.id === serviceId) ?? services[0];
+  const svc = services.find((s: any) => s.id === serviceId) ?? [...services].sort((a:any,b:any)=>a.pricePer1000Kobo-b.pricePer1000Kobo)[0];
   // Service search across every platform, so customers type
   // "TikTok likes" instead of scrolling the long dropdown.
   // Every word must match name/category/platform; exact phrase

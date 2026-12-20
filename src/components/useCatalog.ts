@@ -13,11 +13,12 @@ import { fetchWithTimeout } from "./fetchWithTimeout";
    catalogue instantly, then refreshes in the background so prices
    stay current. Concurrent mounts share one request. */
 let cached: Product[] | null = null;
+let cachedStock: Record<string, number> = {};
 let inFlight: Promise<Product[]> | null = null;
 function loadCatalog(): Promise<Product[]> {
   inFlight ??= fetchWithTimeout("/api/products")
     .then((r) => r.json())
-    .then((j) => { cached = (j.products ?? []) as Product[]; return cached as Product[]; })
+    .then((j) => { cached = (j.products ?? []) as Product[]; cachedStock = (j.stock ?? {}) as Record<string, number>; return cached as Product[]; })
     .catch(() => cached ?? [])
     
     .then((p) => { inFlight = null; return p; });
@@ -25,13 +26,15 @@ function loadCatalog(): Promise<Product[]> {
 }
 export function useCatalog() {
   const [products, setProducts] = useState<Product[] | null>(cached);
+  const [stock, setStock] = useState<Record<string, number>>(cachedStock);
   useEffect(() => {
     let live = true;
-    loadCatalog().then((p) => { if (live) setProducts(p); });
+    loadCatalog().then((p) => { if (live) { setProducts(p); setStock(cachedStock); } });
     return () => { live = false; };
   }, []);
   return {
     products,
+    stock,
     loading: products === null,
     findVariant: (variantId: string) =>
       products ? findVariantIn(products, variantId) : null,

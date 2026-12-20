@@ -451,6 +451,7 @@ async function cachedCatalog(fresh: boolean): Promise<Product[]> {
  * cart variant lookup needs every plan. Optional limit/offset exist
  * for API callers that want pages; no UI paginates the catalog.
  */
+export const isTestProduct = (x: Product) => /^(test|test product|placeholder)$/i.test(x.name.trim()) || /^(test|test-product|placeholder)$/i.test(x.slug.trim());
 export async function listProducts(
   opts: { includeInactive?: boolean; limit?: number; offset?: number; fresh?: boolean } = {}
 ): Promise<Product[]> {
@@ -461,15 +462,15 @@ export async function listProducts(
     try {
       if (offset === 0 && limit >= 1000) {
         const all = await cachedCatalog(!!opts.fresh);
-        return (opts.includeInactive ? all : all.filter((x) => x.active)).slice(0, limit);
+        return (opts.includeInactive ? all : all.filter((x) => x.active && !isTestProduct(x))).slice(0, limit);
       }
-      return await sbCatalog(!!opts.includeInactive, limit, offset);
+      const rows = await sbCatalog(!!opts.includeInactive, limit, offset); return opts.includeInactive ? rows : rows.filter((x) => !isTestProduct(x));
     } catch (e) {
       markCatalogDown("listProducts", e);
       return seedCatalog(!!opts.includeInactive).slice(offset, offset + limit);
     }
   }
-  const list = opts.includeInactive ? demoDb.products : demoDb.products.filter((p) => p.active);
+  const list = opts.includeInactive ? demoDb.products : demoDb.products.filter((p) => p.active && !isTestProduct(p));
   return structuredClone(list.slice(offset, offset + limit));
 }
 
@@ -480,7 +481,7 @@ export async function getProduct(
     if (!catalogDown()) {
       try {
         const row = await sbProductRow(slug);
-        if (!row || (!opts.includeInactive && !row.active)) return undefined;
+        if (!row || (!opts.includeInactive && (!row.active || isTestProduct(rowToProduct(row))))) return undefined;
         return rowToProduct(row);
       } catch (e) {
         markCatalogDown("getProduct", e);

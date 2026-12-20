@@ -654,9 +654,8 @@ export default function WalletClient({
               type="text"
               pattern="[0-9]*"
               inputMode="numeric"
-              min={MIN_DEPOSIT}
-              max={MAX_DEPOSIT}
-              step={1}
+              name="wallet-amount"
+              autoComplete="off"
               required
               placeholder={`e.g. 5000 (min ${formatNgn(MIN_DEPOSIT)})`}
               value={amount}
