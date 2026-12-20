@@ -31,6 +31,8 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
   const [result, setResult] = useState<any>(null);
   const [verified, setVerified] = useState("");
   const [pinOpen, setPinOpen] = useState(false);
+  const [savedRecipient, setSavedRecipient] = useState("");
+  useEffect(()=>{ try{ setSavedRecipient(localStorage.getItem("ds-vtu-recipient")||""); }catch{} },[]);
   const idem = useRef("");
   const load = async () => {
     setLoading(true);
@@ -126,7 +128,7 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
       const r = await fetchWithTimeout("/api/vtu", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ service, provider, planId: plan?.id, recipient, phone, amountNgn: Number(amount), expectedPriceKobo: priceKobo, pin, idempotencyKey: idem.current }) });
       const j = await r.json().catch(() => ({}));
-      if (j.transaction) { setResult(j.transaction); idem.current = ""; if (typeof j.balanceKobo === "number") setData((d: any) => ({ ...d, balanceKobo: j.balanceKobo })); load(); }
+      if (j.transaction) { try{ localStorage.setItem("ds-vtu-recipient", recipient); setSavedRecipient(recipient); }catch{} setResult(j.transaction); idem.current = ""; if (typeof j.balanceKobo === "number") setData((d: any) => ({ ...d, balanceKobo: j.balanceKobo })); load(); }
       else setError(j.error || "Purchase failed. Please try again.");
     } catch { setError("Network problem — check your history below before buying again."); }
     setBusy(false);
@@ -191,14 +193,16 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
             <label className="block text-sm font-bold text-cream" htmlFor="vtu-amount">Amount (₦)</label>
             <input id="vtu-amount" className="input mt-2" type="text" inputMode="numeric" autoComplete="off"
               value={amount} onChange={e => setAmount(e.target.value.replace(/[^\d]/g, ""))} placeholder={service === "airtime" ? "e.g. 500" : "e.g. 5000"} />
+            {service === "airtime" && <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Quick airtime amounts">{[100,200,500,1000,2000].map(v=><button key={v} type="button" aria-pressed={amount===String(v)} onClick={()=>setAmount(String(v))} className={`chip money ${amount===String(v)?"chip-active":""}`}>₦{v.toLocaleString()}</button>)}</div>}
           </div>
         )}
         <div className="mt-5">
           <label className="block text-sm font-bold text-cream" htmlFor="vtu-recipient">{recipientLabel}</label>
-          <input id="vtu-recipient" className="input mt-2" type="text" inputMode="numeric" autoComplete="off"
-            value={recipient} onChange={e => { setRecipient(e.target.value.replace(/[^\d]/g, "")); setVerified(""); }}
+          <input id="vtu-recipient" className="input mt-2" type="text" inputMode="numeric"
+            value={recipient} autoComplete={service==="data"||service==="airtime"?"tel":"off"} onChange={e => { setRecipient(e.target.value.replace(/[^\d]/g, "")); setVerified(""); }}
             placeholder={service === "electricity" ? "Meter number" : service === "cable" ? "Smartcard number" : "0803 123 4567"} />
         </div>
+        {savedRecipient && savedRecipient!==recipient && (service==="data"||service==="airtime") && <button type="button" onClick={()=>setRecipient(savedRecipient)} className="btn-ghost mt-3 px-4 text-sm">Use saved number {savedRecipient}</button>}
         {mismatch && <p role="alert" className="mt-3 rounded-lg border border-error/40 bg-raised p-3.5 text-sm font-semibold text-error">{mismatch}</p>}
         {(service === "electricity" || service === "cable") && (
           <div className="mt-4">
@@ -217,7 +221,7 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
             <p className={`text-sm font-extrabold ${result.status === "successful" ? "text-success" : "text-pending"}`}>
               {result.status === "successful" ? "Done — delivered!" : result.status === "refunded" ? "Not delivered" : "Confirming your order…"}
             </p>
-            <p className="mt-1 text-sm text-muted">{result.planName} → {result.recipient} · {formatKobo(result.amountKobo)} · Ref {result.reference}</p>
+            <p className="mt-1 text-sm text-muted">{result.planName} → {result.recipient} · {formatKobo(result.amountKobo)} · Ref <span className="receipt-ref">{result.reference}</span></p>
             {result.message && <p className="mt-1 text-sm text-muted">{result.message}</p>}
             {result.delivery && <div className="mt-3"><DeliveryBox title="Your delivery" secret={result.delivery} /></div>}
           </div>

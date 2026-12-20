@@ -308,7 +308,7 @@ export async function GET() {
       // 1 = design-polish pass 2026-12-20 (fit/search/tap targets,
       // theme-token colours, static balance, transform-only Boost
       // tracker, no looping skeleton/pulse).
-      designVersion: 18,
+      designVersion: 19,
       pinVersion: PIN_VERSION,
       pinReady: await pinReady().catch(() => false),
       // SMM/Boost: booleans only, hidden/off until proven.

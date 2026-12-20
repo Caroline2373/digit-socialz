@@ -119,6 +119,7 @@ export default function BoostClient() {
   const [expandedOrders, setExpandedOrders] = useState<Record<string, boolean>>({});
   const acting = useRef<Set<string>>(new Set());
   const [linkTouched, setLinkTouched] = useState(false);
+  const [serviceSort, setServiceSort] = useState("best");
   const idem = useRef("");
   const paying = useRef(false);
   const ordersRef = useRef<HTMLElement | null>(null);
@@ -146,7 +147,14 @@ export default function BoostClient() {
     const t = setInterval(poll, 15000);
     return () => { cancelled = true; clearInterval(t); };
   }, [hasInFlight]);
-  const services = useMemo(() => (d?.services ?? []).filter((s: any) => s.platform === platform), [d, platform]);
+  const services = useMemo(() => {
+    const list = (d?.services ?? []).filter((s: any) => s.platform === platform);
+    if (serviceSort === "price-asc") return [...list].sort((a:any,b:any)=>a.pricePer1000Kobo-b.pricePer1000Kobo);
+    if (serviceSort === "price-desc") return [...list].sort((a:any,b:any)=>b.pricePer1000Kobo-a.pricePer1000Kobo);
+    if (serviceSort === "refill") return [...list].sort((a:any,b:any)=>Number(b.refill)-Number(a.refill)||a.pricePer1000Kobo-b.pricePer1000Kobo);
+    if (serviceSort === "name") return [...list].sort((a:any,b:any)=>String(a.name).localeCompare(String(b.name)));
+    return list;
+  }, [d, platform, serviceSort]);
   const svc = services.find((s: any) => s.id === serviceId) ?? services[0];
   // Service search across every platform, so customers type
   // "TikTok likes" instead of scrolling the long dropdown.
@@ -166,9 +174,9 @@ export default function BoostClient() {
         return { s, score };
       })
       .filter(Boolean)
-      .sort((a: any, b: any) => a.score - b.score || a.s.pricePer1000Kobo - b.s.pricePer1000Kobo)
+      .sort((a: any, b: any) => serviceSort === "price-desc" ? b.s.pricePer1000Kobo - a.s.pricePer1000Kobo : serviceSort === "name" ? String(a.s.name).localeCompare(String(b.s.name)) : serviceSort === "refill" ? Number(b.s.refill)-Number(a.s.refill) || a.s.pricePer1000Kobo-b.s.pricePer1000Kobo : a.score - b.score || a.s.pricePer1000Kobo - b.s.pricePer1000Kobo)
       .map((x: any) => x.s);
-  }, [d, serviceQuery]);
+  }, [d, serviceQuery, serviceSort]);
   const quantity = Math.floor(Number(qty)) || 0;
   // Exact price comes from the server quote only: quantity price is
   // proportional to the fixed sell rate per 1,000, exact to the kobo, and
@@ -310,7 +318,7 @@ export default function BoostClient() {
       await load().catch(() => {});
     } finally { paying.current = false; setBusy(false); }
   }
-  if (!d) return <div className="card mt-5 p-6 text-muted">Loading Boost…</div>;
+  if (!d) return <div className="mt-5" role="status" aria-label="Loading Boost"><div className="skeleton h-12 rounded-xl" /><div className="skeleton mt-4 h-64 rounded-2xl" /><div className="skeleton mt-4 h-32 rounded-2xl" /></div>;
   if (!d.enabled && !d.adminPreview)
     return (
       <div className="card mt-5 p-6">
@@ -404,7 +412,7 @@ export default function BoostClient() {
               className={platform === p.id ? "btn-primary min-h-11 px-4 text-sm" : "btn-ghost min-h-11 px-4 text-sm"}>{p.label}</button>
           ))}
         </div>
-        <h2 className="mt-6 font-extrabold">Service</h2>
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3"><h2 className="font-extrabold">Service</h2><label className="text-xs font-bold text-muted">Sort <select aria-label="Sort Boost services" value={serviceSort} onChange={(e)=>setServiceSort(e.target.value)} className="input ml-2 w-auto px-3"><option value="best">Best match</option><option value="price-asc">Price: low first</option><option value="price-desc">Price: high first</option><option value="refill">Refill first</option><option value="name">Name</option></select></label></div>
         {services.length === 0 ? <p className="mt-2 text-sm text-muted">No services switched on for this platform yet.</p> : (
           <select aria-label="Service" value={svc?.id ?? ""} onChange={(e) => setServiceId(e.target.value)}
             className="input mt-3 w-full text-ellipsis">
@@ -420,14 +428,14 @@ export default function BoostClient() {
         <label className="mt-3 block text-sm font-semibold">Public link or username
           <input value={link} onChange={(e) => { setLink(e.target.value); setLinkTouched(true); }}
             placeholder={linkKind === "post" ? "Paste the post/video link" : "https://… or @username"}
-            className="input mt-1" autoCapitalize="none" aria-invalid={Boolean(linkTouched && linkError)} />
+            className="input mt-1" autoCapitalize="none" autoComplete="off" spellCheck={false} aria-invalid={Boolean(linkTouched && linkError)} />
         </label>
         <p className="mt-1.5 text-xs leading-relaxed text-muted">{svc ? smmLinkHint(platform, linkKind) : ""} No password.</p>
         {linkTouched && linkError && <p role="alert" className="mt-2 text-sm font-semibold text-error">{linkError}</p>}
         {linkValid && <p className="mt-2 text-sm font-semibold text-success">✓ Link correct.</p>}
         <label className="mt-5 block text-sm font-semibold">Quantity
           <input value={qty} onChange={(e) => setQty(e.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder={svc ? String(svc.minQty) : ""}
-            className="input mt-1" />
+            className="input mt-1" autoComplete="off" />
         </label>
         {svc && quantity > 0 && !qtyValid && (
           <p className="mt-4 text-sm font-semibold text-error">Quantity must be between {svc.minQty.toLocaleString()} and {svc.maxQty.toLocaleString()}.</p>

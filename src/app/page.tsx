@@ -513,7 +513,7 @@ async function HomeContent() {
                 <h2 className="font-display text-2xl font-bold tracking-tight text-cream">Boost — followers, likes &amp; views</h2>
                 <p className="mt-1.5 text-sm leading-relaxed text-muted">Boost Instagram, TikTok, YouTube, X, Facebook and Telegram from your wallet — public link only, never your password.</p>
               </div>
-              <Link href="/boost" className={orangeBtn}>Open Boost <ArrowRightIcon className="h-4 w-4" /></Link>
+              <Link href="/boost" className="btn-ghost max-w-full px-6 text-center text-sm">Open Boost <ArrowRightIcon className="h-4 w-4" /></Link>
             </div>
           </section>
         )}
