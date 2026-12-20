@@ -30,7 +30,7 @@ export default function ProductBuyBox({
 
   if (product.variants.length === 0)
     return (
-      <div className="card rounded-[20px] border-line bg-surface p-5 text-sm font-medium text-muted shadow-none">
+      <div className="card rounded-[24px] border-line bg-surface p-5 text-sm font-medium text-muted shadow-none">
         No plans are available right now — check back soon or ask on WhatsApp.
       </div>
     );
@@ -43,7 +43,7 @@ export default function ProductBuyBox({
     : 0;
 
   return (
-    <div className="card rounded-[20px] border-line bg-surface p-5 shadow-none sm:p-6">
+    <div className="card rounded-[24px] border-line bg-surface p-5 shadow-none sm:p-6">
       <p className="label font-display text-sm font-bold tracking-tight text-cream">
         Choose your plan
       </p>

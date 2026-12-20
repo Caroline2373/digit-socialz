@@ -58,7 +58,7 @@ export default {
       // Cards 20px, buttons/inputs 14px, pills full.
       borderRadius: {
         none: "0", sm: "10px", DEFAULT: "14px", md: "14px", lg: "14px",
-        xl: "20px", "2xl": "20px", "3xl": "20px", full: "999px",
+        xl: "24px", "2xl": "24px", "3xl": "28px", full: "999px",
       },
       // Small, soft, neutral shadows only — no coloured glow.
       boxShadow: {

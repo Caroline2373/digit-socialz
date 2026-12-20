@@ -80,11 +80,11 @@ export default async function AccountPage() {
     <div className="mx-auto w-full min-w-0 max-w-3xl pb-32 pt-6 sm:pt-8 md:pb-10">
       {/* Profile header: avatar + name/email full width, actions in
           their own row below — never crammed into a right column. */}
-      <section className="card min-w-0 max-w-full p-4 sm:p-5">
+      <section className="card pro-panel min-w-0 max-w-full">
         <div className="flex min-w-0 items-center gap-3.5">
           <Avatar name={customer.name} email={customer.email} avatarUrl={customer.avatarUrl} className="h-14 w-14 shrink-0 text-xl" />
           <div className="min-w-0 flex-1">
-            <h1 className="break-words text-lg font-extrabold leading-tight tracking-tight text-cream">
+            <h1 className="break-words text-2xl font-extrabold leading-tight tracking-tight text-cream">
               {customer.name || "My account"}
             </h1>
             <p className="mt-0.5 break-all text-[13px] leading-snug text-muted">{customer.email}</p>

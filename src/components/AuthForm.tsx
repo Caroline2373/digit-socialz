@@ -635,11 +635,11 @@ export default function AuthForm({
  (-mx-5 cancels the shell padding) so the content column
  stays ≥320px at a 360px viewport — wide enough for the
  Turnstile widget's 300px minimum without clipping. */}
-      <div className="-mx-4 border-y border-line bg-surface px-4 py-7 shadow-pop sm:mx-0 sm:rounded-[20px] sm:border sm:p-8">
+      <div className="-mx-4 border-y border-line bg-surface px-4 py-7 shadow-pop sm:mx-0 sm:rounded-[24px] sm:border sm:p-8">
         <p className="text-[11px] font-extrabold uppercase tracking-[.22em] text-accent">
           {isSignup ? "Create account" : "Log in"}
         </p>
-        <h1 className="mt-2.5 font-display text-[26px] font-extrabold leading-[1.12] tracking-tight text-cream sm:text-[30px]">
+        <h1 className="mt-2.5 font-display text-[32px] font-extrabold leading-[1.05] tracking-tight text-cream sm:text-[38px]">
           {isSignup ? (
             <>
               Create your <span className="text-accent">account.</span>

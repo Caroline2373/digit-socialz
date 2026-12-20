@@ -368,7 +368,7 @@ async function HomeContent() {
         {/* Wallet card — real balance on a themed surface card */}
         <section
           aria-label="Wallet"
-          className="hero-card mt-6 min-w-0 rounded-[20px] p-5 text-cream shadow-pop sm:p-6"
+          className="hero-card pro-wallet mt-6 min-w-0 text-cream shadow-pop"
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <p className="flex min-w-0 items-center gap-2 text-[11px] font-bold uppercase tracking-[.18em] text-muted">
@@ -408,7 +408,7 @@ async function HomeContent() {
         </section>
 
         {/* Circular quick actions */}
-        <nav aria-label="Quick actions" className="mt-6">
+        <nav aria-label="Quick actions" className="pro-quick mt-6">
           <ul className={`grid gap-1.5 sm:gap-4 ${boostEnabled ? "grid-cols-3 sm:grid-cols-6" : "grid-cols-5"}`}>
             {quickActions.map(({ href, label, icon: Icon, external }) => {
               const inner = (
@@ -518,7 +518,7 @@ async function HomeContent() {
           "/shop?sort=price-asc",
         )}
 
-        <section aria-label="Data and airtime" className="mt-12 rounded-[20px] border border-line bg-surface p-5 sm:p-6">
+        <section aria-label="Data and airtime" className="mt-12 pro-panel border border-line bg-surface">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="min-w-0 max-w-xl">
               <p className="section-label">Data &amp; airtime</p>
@@ -530,7 +530,7 @@ async function HomeContent() {
         </section>
 
         {boostEnabled && (
-          <section aria-label="Boost" className="mt-6 rounded-[20px] border border-accent/40 bg-surface p-5 sm:p-6">
+          <section aria-label="Boost" className="mt-6 pro-panel border border-accent/40 bg-surface">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="min-w-0 max-w-xl">
                 <p className="section-label">Boost</p>
@@ -584,7 +584,7 @@ async function HomeContent() {
 
         {/* Closing panel */}
         <section className="pt-12 sm:pt-14">
-          <div className="min-w-0 rounded-[20px] border border-line bg-raised px-5 py-8 sm:px-8">
+          <div className="min-w-0 pro-panel border border-line bg-raised">
             <div className="flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-center">
               <div className="min-w-0 max-w-xl">
                 <h2 className="font-display text-[clamp(1.375rem,5.5vw,1.625rem)] font-bold leading-snug tracking-tight text-cream">
@@ -625,7 +625,7 @@ async function HomeContent() {
       {jsonLdScript}
 
       {/* HERO — themed surface panel with hero-wash in both themes */}
-      <section className="hero-card mt-4 max-w-full rounded-[20px] px-5 py-8 text-cream shadow-pop sm:mt-6 sm:px-8 sm:py-12">
+      <section className="hero-card pro-hero mt-4 max-w-full text-cream shadow-pop sm:mt-6">
         <div className="grid min-w-0 gap-10 lg:grid-cols-[1.12fr_.88fr] lg:gap-12">
           <div className="min-w-0">
             <p className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-full border border-accent/40 bg-accent/10 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[.18em] text-accent">

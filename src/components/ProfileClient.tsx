@@ -230,7 +230,7 @@ export default function ProfileClient({
   return (
     <div className="space-y-5">
       {/* Picture + identity */}
-      <section className="hero-card rounded-[20px] p-5 shadow-pop sm:p-6" aria-label="Profile picture">
+      <section className="hero-card rounded-[24px] p-5 shadow-pop sm:p-6" aria-label="Profile picture">
         <div className="flex min-w-0 flex-wrap items-center gap-4">
           <Avatar name={name} email={email} avatarUrl={avatarUrl} className="h-20 w-20 text-3xl" />
           <div className="min-w-0 flex-1">

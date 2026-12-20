@@ -50,7 +50,7 @@ export default async function ShopPage() {
             {[0, 1, 2, 3].map((i) => (
               <div
                 key={i}
-                className="space-y-3 rounded-[20px] border border-line bg-surface p-3"
+                className="space-y-3 rounded-[24px] border border-line bg-surface p-3"
               >
                 <div className="skeleton aspect-[4/3] w-full rounded-[14px] sm:aspect-[16/10]" />
                 <div className="skeleton h-4 w-3/4" />

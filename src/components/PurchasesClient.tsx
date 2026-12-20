@@ -110,7 +110,7 @@ export default function PurchasesClient({
           >
             {t.label}
             <span
-              className={`money ml-1.5 rounded-full px-1.5 py-px text-[10px] font-extrabold ${
+              className={`money ml-1.5 rounded-full px-1.5 py-px text-[11px] font-extrabold ${
                 tab === t.key
                   ? "bg-on-accent/20 text-on-accent"
                   : "bg-tile text-muted"

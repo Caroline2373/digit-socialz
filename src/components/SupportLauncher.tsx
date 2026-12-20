@@ -63,12 +63,12 @@ export default function SupportLauncher() {
         onClick={() => setOpen(true)}
         aria-label={unread > 0 ? `Open support menu, ${unread} unread replies` : "Open support menu"}
         aria-haspopup="dialog"
-        className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-40 flex h-[52px] min-w-[52px] items-center justify-center gap-2 rounded-full bg-accent px-3.5 text-on-accent shadow-pop transition duration-150 hover:bg-accent-strong active:scale-95 md:bottom-6 md:right-6"
+        className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] right-4 z-40 flex h-[52px] min-w-[52px] items-center justify-center gap-2 rounded-[18px] bg-accent px-3.5 text-on-accent shadow-pop transition duration-150 hover:bg-accent-strong active:scale-95 md:bottom-6 md:right-6"
       >
         <span className="relative shrink-0">
           <HeadsetIcon className="h-6 w-6" />
           {unread > 0 && (
-            <span className="absolute -right-2 -top-2 grid h-5 min-w-5 place-items-center rounded-full border-2 border-base bg-error px-0.5 text-[10px] font-extrabold text-on-error">{unread}</span>
+            <span className="absolute -right-2 -top-2 grid h-5 min-w-5 place-items-center rounded-full border-2 border-base bg-error px-0.5 text-[11px] font-extrabold text-on-error">{unread}</span>
           )}
         </span>
         <span className="hidden text-sm font-bold sm:inline">Support</span>
@@ -88,7 +88,7 @@ export default function SupportLauncher() {
                 {unread > 0 ? `${unread} unread ${unread === 1 ? "reply" : "replies"} waiting` : "See replies and answer support"}
               </span>
             </span>
-            {unread > 0 && <span className="grid h-6 min-w-6 shrink-0 place-items-center rounded-full bg-accent px-1 text-xs font-extrabold text-on-accent">{unread}</span>}
+            {unread > 0 && <span className="grid h-6 min-w-6 shrink-0 place-items-center rounded-[18px] bg-accent px-1 text-xs font-extrabold text-on-accent">{unread}</span>}
             <ChevronRightIcon className="h-4 w-4 shrink-0 text-faint" />
           </Link>
           <Link href="/contact" onClick={() => setOpen(false)} className={row}>

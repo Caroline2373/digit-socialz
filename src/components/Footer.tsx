@@ -45,7 +45,7 @@ export default function Footer() {
     "inline-flex items-center gap-1 rounded-full border border-line bg-raised px-2.5 py-1 text-[11px] font-bold text-muted";
 
   return (
-    <footer className="mt-16 w-full max-w-full min-w-0 border-t border-line chrome-surface text-cream">
+    <footer className="pro-footer mt-16 w-full max-w-full min-w-0 border-t border-line chrome-surface text-cream">
       <div className="mx-auto grid w-full min-w-0 max-w-7xl gap-10 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-5">
         <div className="min-w-0">
           <p aria-label={SITE_NAME} className="flex min-w-0 items-center">

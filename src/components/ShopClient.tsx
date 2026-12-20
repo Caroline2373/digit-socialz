@@ -313,7 +313,7 @@ export default function ShopClient({
       {filtersOpen && (
         <div
           id="shop-filters"
-          className="mt-3 flex flex-wrap items-center gap-2.5 rounded-[20px] border border-line bg-surface p-3.5"
+          className="mt-3 flex flex-wrap items-center gap-2.5 rounded-[24px] border border-line bg-surface p-3.5"
         >
           {filterControls}
         </div>
@@ -379,7 +379,7 @@ export default function ShopClient({
       </p>
 
       {products.length === 0 ? (
-        <div className="mt-4 rounded-[20px] border border-line bg-surface px-6 py-14 text-center">
+        <div className="mt-4 rounded-[24px] border border-line bg-surface px-6 py-14 text-center">
           <span className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-accent/25 bg-accent/10 text-accent">
             <PackageIcon className="h-5 w-5" />
           </span>
@@ -402,7 +402,7 @@ export default function ShopClient({
           </a>
         </div>
       ) : results.length === 0 ? (
-        <div className="mt-4 rounded-[20px] border border-line bg-surface px-6 py-14 text-center">
+        <div className="mt-4 rounded-[24px] border border-line bg-surface px-6 py-14 text-center">
           <span className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-accent/25 bg-accent/10 text-accent">
             {savedOnly && savedCount === 0 ? (
               <HeartIcon className="h-5 w-5" />

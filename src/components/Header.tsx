@@ -289,8 +289,8 @@ export default function Header() {
       {/* Sticky at every width with a SOLID background. Never add
  backdrop blur here: blurring content scrolling under sticky
  chrome was a proven Chrome Android ghosting culprit. */}
-      <header className="sticky top-0 z-40 w-full max-w-full min-w-0 border-b border-line chrome-surface shadow-card">
-        <div className={`mx-auto flex h-[60px] w-full min-w-0 max-w-7xl items-center sm:gap-4 sm:px-6 ${guestLanding ? "gap-1 px-2" : "gap-2 px-3"}`}>
+      <header className="pro-header sticky top-0 z-40 w-full max-w-full min-w-0 border-b border-line chrome-surface">
+        <div className={`mx-auto flex h-[64px] w-full min-w-0 max-w-7xl items-center sm:gap-4 sm:px-6 ${guestLanding ? "gap-1 px-2" : "gap-2 px-3"}`}>
           <button
             type="button"
             ref={menuBtnRef}
@@ -319,7 +319,7 @@ export default function Header() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search…"
               aria-label="Search products"
-              className="h-12 w-full min-w-0 rounded-lg border border-line bg-raised pl-11 pr-11 text-base text-cream outline-none transition duration-150 placeholder:text-faint focus:border-accent focus:shadow-ring"
+              className="h-12 w-full min-w-0 pro-search border bg-raised pl-11 pr-11 text-base text-cream outline-none transition duration-150 placeholder:text-faint focus:border-accent focus:shadow-ring"
             />
             {query && (<button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-0.5 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-muted transition hover:bg-raised hover:text-cream"><XIcon className="h-4 w-4" /></button>)}
           </form>
@@ -453,11 +453,11 @@ export default function Header() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search…"
               aria-label="Search products"
-              className="h-12 w-full min-w-0 rounded-full border border-line bg-raised pl-11 pr-11 text-base text-cream outline-none transition duration-150 placeholder:text-faint focus:border-accent focus:shadow-ring"
+              className="h-12 w-full min-w-0 pro-search border bg-raised pl-11 pr-11 text-base text-cream outline-none transition duration-150 placeholder:text-faint focus:border-accent focus:shadow-ring"
             />
             {query && (<button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-0.5 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-muted transition hover:bg-raised hover:text-cream"><XIcon className="h-4 w-4" /></button>)}
           </form>
-          <Link href={gate("/shop?filters=1")} className="icon-btn !h-12 !w-12 shrink-0 !rounded-full" aria-label="Filter products">
+          <Link href={gate("/shop?filters=1")} className="icon-btn !h-12 !w-12 shrink-0" aria-label="Filter products">
             <SlidersIcon className="h-5 w-5" />
           </Link>
         </div>
@@ -546,7 +546,7 @@ export default function Header() {
               <SearchIcon className="pointer-events-none absolute left-4 top-[15px] h-[18px] w-[18px] text-faint" />
               <input type="search" autoComplete="off" enterKeyHint="search" value={query} onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search…" aria-label="Search products"
-                className="h-12 w-full min-w-0 rounded-full border border-line bg-surface pl-11 pr-11 text-base text-cream outline-none placeholder:text-faint focus:border-accent focus:shadow-ring" />
+                className="h-12 w-full min-w-0 pro-search border bg-surface pl-11 pr-11 text-base text-cream outline-none placeholder:text-faint focus:border-accent focus:shadow-ring" />
             {query && (<button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-0.5 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-muted transition hover:bg-raised hover:text-cream"><XIcon className="h-4 w-4" /></button>)}
             </form>
             )}
@@ -714,7 +714,7 @@ export default function Header() {
       {!guestLanding && (
       <nav
         aria-label="Mobile"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-line chrome-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="pro-bottom-nav fixed inset-x-0 bottom-0 z-40 chrome-surface md:hidden"
       >
         <div className="relative grid w-full min-w-0 grid-cols-5">
           {/* Sliding active indicator: transform only, 260ms.

@@ -317,7 +317,7 @@ export default function BoostClient() {
       </div>
       {err && <p role="alert" className="card mt-4 p-4 text-sm font-semibold text-error">{err}</p>}
       {msg && <p className="card mt-4 p-4 text-sm font-semibold">{msg}</p>}
-      <section className="card mt-4 p-5 text-cream sm:p-6">
+      <section className="card pro-panel mt-4 text-cream">
         <h2 className="font-extrabold">1. Choose platform</h2>
         <div className="mt-3 flex flex-wrap gap-2">
           {PLATFORMS.map((p) => (
@@ -497,7 +497,7 @@ export default function BoostClient() {
               const expanded = expandedOrders[o.reference] ?? isActiveOrder(o);
               const platformLabel = PLATFORMS.find((pl) => pl.id === o.platform)?.label ?? "";
               return (
-              <article key={o.reference} className="card p-5 text-cream sm:p-6">
+              <article key={o.reference} className="card pro-panel text-cream">
                 <button type="button" aria-expanded={expanded}
                   aria-label={`${expanded ? "Collapse" : "Expand"} order ${o.serviceName}`}
                   onClick={() => setExpandedOrders((prev) => ({ ...prev, [o.reference]: !expanded }))}

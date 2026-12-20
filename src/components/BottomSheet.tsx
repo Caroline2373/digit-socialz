@@ -118,7 +118,7 @@ export default function BottomSheet({
         }`}
       />
       <div
-        className="sheet-panel absolute inset-x-0 bottom-0 mx-auto max-h-[88dvh] w-full min-w-0 max-w-full overflow-y-auto rounded-t-[20px] border-t border-line bg-raised px-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-2 shadow-pop sm:max-w-lg"
+        className="sheet-panel absolute inset-x-0 bottom-0 mx-auto max-h-[88dvh] w-full min-w-0 max-w-full overflow-y-auto rounded-t-[24px] border-t border-line bg-raised px-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-2 shadow-pop sm:max-w-lg"
         style={{
           transform: entered
             ? `translateY(${dragY}px)`

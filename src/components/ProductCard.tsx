@@ -54,7 +54,7 @@ function ProductCard({
   return (
     <article
       style={style}
-      className={`group flex min-w-0 max-w-full flex-col product-card overflow-hidden rounded-[20px] border border-line p-3 text-cream hover:border-accent/50 sm:p-3.5 ${className}`}
+      className={`group flex min-w-0 max-w-full flex-col product-card overflow-hidden rounded-[24px] border border-line p-3 text-cream hover:border-accent/50 sm:p-3.5 ${className}`}
     >
       <div className="relative min-w-0 max-w-full product-tile overflow-hidden rounded-[14px] border border-line">
         <Link
@@ -69,11 +69,11 @@ function ProductCard({
 
         {!locked &&
           (inStock ? (
-            <span className="pointer-events-none absolute bottom-2 left-2 inline-flex max-w-[calc(100%-1rem)] items-center gap-1 truncate rounded-full border border-success/40 bg-surface px-2 py-[3px] text-[10px] font-bold uppercase tracking-wide text-success">
+            <span className="pointer-events-none absolute bottom-2 left-2 inline-flex max-w-[calc(100%-1rem)] items-center gap-1 truncate rounded-[9px] border border-success/40 bg-surface px-2 py-[3px] text-[11px] font-bold uppercase tracking-wide text-success">
               <BoltIcon className="h-3 w-3" /> Instant
             </span>
           ) : (
-            <span className="pointer-events-none absolute bottom-2 left-2 inline-flex max-w-[calc(100%-1rem)] items-center truncate rounded-full border border-line bg-surface px-2 py-[3px] text-[10px] font-bold uppercase tracking-wide text-muted">
+            <span className="pointer-events-none absolute bottom-2 left-2 inline-flex max-w-[calc(100%-1rem)] items-center truncate rounded-[9px] border border-line bg-surface px-2 py-[3px] text-[11px] font-bold uppercase tracking-wide text-muted">
               Sold out
             </span>
           ))}

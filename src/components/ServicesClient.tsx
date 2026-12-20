@@ -133,20 +133,20 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
   if (!data && loadError && !loading) return (
     <div className="mx-auto max-w-3xl pb-16 pt-6 sm:pt-8">
       <p className="eyebrow">Services</p>
-      <h1 className="mt-1.5 text-[28px] font-extrabold tracking-tight text-cream sm:text-3xl">Data &amp; airtime</h1>
-      <div className="card mt-5 p-5 sm:p-6" role="alert">
+      <h1 className="mt-1.5 text-[34px] font-extrabold leading-none tracking-tight text-cream sm:text-3xl">Data &amp; airtime</h1>
+      <div className="card pro-panel mt-5" role="alert">
         <p className="text-base font-extrabold text-cream">Services could not load</p>
         <p className="mt-1.5 text-sm leading-relaxed text-muted">{loadError} Your wallet has not been charged. Check your connection and try again.</p>
         <button onClick={load} className="btn-primary mt-4 min-h-12 px-6">Retry</button>
       </div>
     </div>
   );
-  if (!data) return <div className="skeleton-enter pt-6" role="status" aria-label="Loading services"><div className="skeleton h-9 w-56 rounded-[14px]" /><div className="skeleton mt-5 h-48 rounded-[20px]" /></div>;
+  if (!data) return <div className="skeleton-enter pt-6" role="status" aria-label="Loading services"><div className="skeleton h-9 w-56 rounded-[14px]" /><div className="skeleton mt-5 h-48 rounded-[24px]" /></div>;
   const recipientLabel = service === "electricity" ? "Meter number" : service === "cable" ? "Smartcard / IUC number" : service === "exam" ? "Phone number (for your records)" : "Phone number";
   return (
     <div className="mx-auto max-w-3xl pb-16 pt-6 sm:pt-8">
       <p className="eyebrow">Services</p>
-      <h1 className="mt-1.5 text-[28px] font-extrabold tracking-tight text-cream sm:text-3xl">Data &amp; airtime</h1>
+      <h1 className="mt-1.5 text-[34px] font-extrabold leading-none tracking-tight text-cream sm:text-3xl">Data &amp; airtime</h1>
       <p className="mt-2 text-sm leading-relaxed text-muted">Pay from your wallet, delivered in seconds. Wallet balance: <span className="money font-bold text-cream">{formatKobo(balance)}</span></p>
       {data.demo && <p className="card mt-4 p-4 text-sm font-semibold text-pending">Demo mode — purchases are simulated, no real data or money moves.</p>}
       {!data.purchasesOpen && <p className="card mt-4 p-4 text-sm font-semibold text-pending">Services are opening soon. You can browse plans now; buying switches on once our provider is connected.</p>}
@@ -163,7 +163,7 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
             className={`min-h-11 shrink-0 rounded-full border px-4 text-sm font-bold transition duration-150 active:scale-[.98] ${service === t.id ? "border-accent bg-accent text-on-accent" : "border-line bg-surface text-cream"}`}>{t.label}</button>
         ))}
       </div>
-      <section className="card mt-4 p-5 sm:p-6">
+      <section className="card pro-panel mt-4">
         <p className="text-sm font-semibold text-muted">{TABS.find(t => t.id === service)?.hint}</p>
         <label className="mt-4 block text-sm font-bold text-cream" htmlFor="vtu-provider"><span className="mr-2 inline-grid h-5 w-5 place-items-center rounded-full bg-accent text-[11px] font-extrabold text-on-accent">1</span>{service === "electricity" ? "Provider" : service === "cable" || service === "exam" ? "Service" : "Network"}</label>
         <div className="mt-2 flex flex-wrap gap-2">
@@ -243,7 +243,7 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
           onClose={() => setPinOpen(false)} onPin={(pin) => { setPinOpen(false); buy(pin); }} />
       </section>
       {(data.transactions?.length ?? 0) > 0 && (
-        <section className="card mt-5 p-5 sm:p-6">
+        <section className="card pro-panel mt-5">
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="text-lg font-extrabold tracking-tight text-cream">Recent services</h2>
             <button onClick={load} className="btn-ghost ml-auto min-h-11 px-4 text-sm">Refresh status</button>

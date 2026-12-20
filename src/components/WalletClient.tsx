@@ -398,7 +398,7 @@ export default function WalletClient({
           <p className="text-[11px] font-extrabold uppercase tracking-[.18em] text-accent">
             Digit Socialz wallet
           </p>
-          <h1 className="mt-1.5 flex items-center gap-2.5 font-display text-[27px] font-extrabold leading-none tracking-tight text-cream sm:text-[32px]">
+          <h1 className="mt-1.5 flex items-center gap-2.5 font-display text-[34px] font-extrabold leading-none tracking-tight text-cream sm:text-[40px]">
             <WalletIcon className="h-7 w-7 shrink-0 text-accent" /> My wallet
           </h1>
           <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-muted">
@@ -445,7 +445,7 @@ export default function WalletClient({
       )}
 
       {setupPending ? (
-        <section className="card mt-6 p-6 text-center sm:p-8">
+        <section className="card pro-panel mt-6 text-center">
           <span className="mx-auto grid h-14 w-14 place-items-center rounded-full border border-accent/25 bg-accent/10 text-accent">
             <WalletIcon className="h-7 w-7" />
           </span>
@@ -667,7 +667,7 @@ export default function WalletClient({
                   {txn.orderCode ? (
                     <Link
                       href={`/account/orders/${encodeURIComponent(txn.orderCode)}`}
-                      className="card flex min-w-0 max-w-full items-center gap-3.5 p-4 hover:border-accent/50 sm:p-5"
+                      className="card flex min-w-0 max-w-full items-center gap-4 p-5 hover:border-accent/50 sm:p-6"
                     >
                       {row}
                     </Link>

@@ -22,8 +22,8 @@ export default function CartPage() {
     return (
       <div className="skeleton-enter mx-auto max-w-3xl pt-8" role="status" aria-busy="true" aria-label="Loading your bag">
         <div className="skeleton h-9 w-44" />
-        <div className="skeleton mt-6 h-28 rounded-[20px]" />
-        <div className="skeleton mt-3 h-44 rounded-[20px]" />
+        <div className="skeleton mt-6 h-28 rounded-[24px]" />
+        <div className="skeleton mt-3 h-44 rounded-[24px]" />
       </div>
     );
 
@@ -61,7 +61,7 @@ export default function CartPage() {
           {unavailableCount} item{unavailableCount === 1 ? " is" : "s are"} no longer available and {unavailableCount === 1 ? "was" : "were"} removed from your total.
         </p>
       )}
-      <div className="card mt-5 divide-y divide-line rounded-[20px] border-line bg-surface shadow-none">
+      <div className="card mt-5 divide-y divide-line rounded-[24px] border-line bg-surface shadow-none">
         {detailed.map(({ variantId, qty, found }) => (
           <div
             key={variantId}
@@ -119,7 +119,7 @@ export default function CartPage() {
         ))}
       </div>
 
-      <div className="card ux-sticky-bar mt-3.5 rounded-[20px] border-line bg-surface p-5 shadow-pop sm:p-6">
+      <div className="card ux-sticky-bar mt-3.5 rounded-[24px] border-line bg-surface p-5 shadow-pop sm:p-6">
         <div className="flex justify-between text-sm text-muted">
           <span>Subtotal</span>
           <span className="money font-semibold text-cream">

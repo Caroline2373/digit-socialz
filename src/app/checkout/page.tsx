@@ -179,7 +179,7 @@ export default function CheckoutPage() {
     return (
       <div className="skeleton-enter mx-auto max-w-4xl pt-8" role="status" aria-busy="true" aria-label="Loading checkout">
         <div className="skeleton h-9 w-44" />
-        <div className="skeleton mt-6 h-72 rounded-[20px]" />
+        <div className="skeleton mt-6 h-72 rounded-[24px]" />
       </div>
     );
   if (detailed.length === 0)
@@ -225,7 +225,7 @@ export default function CheckoutPage() {
       <TransactionPinPrompt open={pinOpen} title={`Pay ${formatNgn(total)}`}
         onClose={() => setPinOpen(false)} onPin={(pin) => { setPinOpen(false); doPay(pin); }} />
       <div className="mt-6 grid items-start gap-4 lg:grid-cols-[1fr_360px]">
-        <form onSubmit={pay} className="card space-y-5 rounded-[20px] border-line bg-surface p-5 shadow-none sm:p-6">
+        <form onSubmit={pay} className="card space-y-5 rounded-[24px] border-line bg-surface p-5 shadow-none sm:p-6">
           <p
             role="status"
             className="rounded-[14px] border border-line bg-raised px-4 py-3 text-sm text-muted"
@@ -435,7 +435,7 @@ export default function CheckoutPage() {
           </p>
         </form>
 
-        <aside className="card rounded-[20px] border-line bg-surface p-5 shadow-none sm:p-6">
+        <aside className="card rounded-[24px] border-line bg-surface p-5 shadow-none sm:p-6">
           <h2 className="font-display text-sm font-bold text-cream">Order summary</h2>
           <div className="mt-4 space-y-3.5">
             {detailed.map(({ variantId, qty, found }) => (
