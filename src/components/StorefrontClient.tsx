@@ -38,7 +38,7 @@ export default function StorefrontClient({ store, products, paidRef }: {
     <div className="mx-auto w-full max-w-5xl px-4 pb-16 pt-8">
       <header className="text-center">
         {store.logoUrl ? /* eslint-disable-next-line @next/next/no-img-element */
-          <img src={store.logoUrl} alt="" className="mx-auto h-20 w-20 rounded-2xl object-cover" />
+          <img src={store.logoUrl} alt={`${store.name} logo`} width={80} height={80} className="mx-auto h-20 w-20 rounded-2xl object-cover" />
           : <div className="mx-auto grid h-20 w-20 place-items-center rounded-2xl text-3xl font-black text-white" style={{ background: store.colour }}>{store.name.slice(0, 1).toUpperCase()}</div>}
         <h1 className="mt-4 text-3xl font-black tracking-tight">{store.name}</h1>
         {store.tagline && <p className="mt-1 text-muted">{store.tagline}</p>}
@@ -46,16 +46,16 @@ export default function StorefrontClient({ store, products, paidRef }: {
       </header>
       <section className="card mx-auto mt-8 grid max-w-xl gap-3 p-4" aria-label="Your details">
         <p className="text-sm font-bold">Your details for ordering</p>
-        <input className="input" placeholder="Your name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-        <input className="input" placeholder="WhatsApp number" inputMode="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-        <input className="input" placeholder="Email (needed to pay online)" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+        <input className="input" aria-label="Your name" autoComplete="name" placeholder="Your name…" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        <input className="input" aria-label="WhatsApp number" autoComplete="tel" placeholder="WhatsApp number…" inputMode="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+        <input className="input" aria-label="Email (needed to pay online)" autoComplete="email" spellCheck={false} placeholder="you@example.com" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
       </section>
       {msg && <p className="mx-auto mt-4 max-w-xl rounded-lg border border-line bg-raised p-3 text-center text-sm" role="status">{msg}</p>}
       <section className="mt-8 grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 lg:grid-cols-3">
         {products.map((p) => (
           <article key={p.id} className="card overflow-hidden">
             {p.imageUrl ? /* eslint-disable-next-line @next/next/no-img-element */
-              <img src={p.imageUrl} alt="" className="aspect-[4/3] w-full object-cover" loading="lazy" />
+              <img src={p.imageUrl} alt={p.name} width={640} height={480} className="aspect-[4/3] w-full object-cover" loading="lazy" decoding="async" />
               : <div className="grid aspect-[4/3] w-full place-items-center text-5xl font-black text-white/90" style={{ background: store.colour }}>{p.name.slice(0, 1).toUpperCase()}</div>}
             <div className="grid gap-2 p-4">
               <h2 className="font-bold leading-snug">{p.name}</h2>

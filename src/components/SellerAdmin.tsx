@@ -21,7 +21,7 @@ export default function SellerAdmin() {
   return (
     <section id="seller-stores" className="card grid gap-2">
       <h2 className="flex flex-wrap items-center gap-2 font-extrabold text-cream">Seller stores
-        {pendingCount > 0 && <span className="rounded-full bg-amber-500 px-2.5 py-0.5 text-xs font-black text-black">{pendingCount} waiting approval</span>}
+        {pendingCount > 0 && <span className="rounded-full bg-pending px-2.5 py-0.5 text-xs font-black text-on-accent">{pendingCount} waiting approval</span>}
       </h2>
       <p className="admin-help">People who applied for their own store. New stores stay hidden until you approve them — check the seller, sample products and payout bank first.</p>
       {note && <p className="text-sm font-semibold text-red-500" role="alert">{note}</p>}

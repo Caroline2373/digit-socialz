@@ -317,11 +317,11 @@ export default function Header() {
               enterKeyHint="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search products"
+              placeholder="Search…"
               aria-label="Search products"
               className="h-12 w-full min-w-0 rounded-lg border border-line bg-raised pl-11 pr-11 text-base text-cream outline-none transition duration-150 placeholder:text-faint focus:border-accent focus:shadow-ring"
             />
-            {query && (<button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-1.5 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full text-muted transition hover:bg-raised hover:text-cream"><XIcon className="h-4 w-4" /></button>)}
+            {query && (<button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-0.5 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-muted transition hover:bg-raised hover:text-cream"><XIcon className="h-4 w-4" /></button>)}
           </form>
           )}
 
@@ -451,11 +451,11 @@ export default function Header() {
               enterKeyHint="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search products"
+              placeholder="Search…"
               aria-label="Search products"
               className="h-12 w-full min-w-0 rounded-full border border-line bg-raised pl-11 pr-11 text-base text-cream outline-none transition duration-150 placeholder:text-faint focus:border-accent focus:shadow-ring"
             />
-            {query && (<button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-1.5 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full text-muted transition hover:bg-raised hover:text-cream"><XIcon className="h-4 w-4" /></button>)}
+            {query && (<button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-0.5 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-muted transition hover:bg-raised hover:text-cream"><XIcon className="h-4 w-4" /></button>)}
           </form>
           <Link href={gate("/shop?filters=1")} className="icon-btn !h-12 !w-12 shrink-0 !rounded-full" aria-label="Filter products">
             <SlidersIcon className="h-5 w-5" />
@@ -545,9 +545,9 @@ export default function Header() {
             <form onSubmit={(e) => { submitSearch(e); closeDrawer(); }} className="relative mt-5" role="search">
               <SearchIcon className="pointer-events-none absolute left-4 top-[15px] h-[18px] w-[18px] text-faint" />
               <input type="search" autoComplete="off" enterKeyHint="search" value={query} onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search products" aria-label="Search products"
+                placeholder="Search…" aria-label="Search products"
                 className="h-12 w-full min-w-0 rounded-full border border-line bg-surface pl-11 pr-11 text-base text-cream outline-none placeholder:text-faint focus:border-accent focus:shadow-ring" />
-            {query && (<button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-1.5 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full text-muted transition hover:bg-raised hover:text-cream"><XIcon className="h-4 w-4" /></button>)}
+            {query && (<button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-0.5 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-muted transition hover:bg-raised hover:text-cream"><XIcon className="h-4 w-4" /></button>)}
             </form>
             )}
             <div className="mt-4"><ThemeToggle /></div>
@@ -731,7 +731,7 @@ export default function Header() {
           </span>
           {tabs.map(({ href, label, icon: Icon, badge, external, more }) => {
             const active = !external && isTabActive({ href, label });
-            const cls = `relative flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 py-2.5 text-[10px] font-bold transition-colors duration-150 ${
+            const cls = `relative flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 py-2.5 text-[11px] font-bold transition-colors duration-150 ${
               active ? "text-accent" : "text-muted"
             }`;
             const inner = (
@@ -739,7 +739,7 @@ export default function Header() {
                 <span className={`relative grid h-8 w-14 place-items-center rounded-full transition-colors duration-150 ${active ? "bg-accent/15" : ""}`}>
                   <Icon className="h-6 w-6" />
                   {badge ? (
-                    <span className="absolute -right-2.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-0.5 text-[9px] font-bold text-on-accent">
+                    <span className="absolute -right-2.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-0.5 text-[10px] font-bold text-on-accent">
                       {badge}
                     </span>
                   ) : null}

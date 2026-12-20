@@ -39,8 +39,9 @@ function OrderTracker({ o }: { o: any }) {
   const activeStep = terminalBad ? 1
     : status === "completed" || status === "partial" ? 2
     : ["processing","cancelling"].includes(status) ? 1 : 0;
-  const barColor = status === "completed" ? "bg-emerald-500"
-    : terminalBad ? "bg-red-500" : status === "partial" ? "bg-amber-500" : "bg-accent";
+  const barColor = status === "completed" ? "bg-success"
+    : terminalBad ? "bg-error" : status === "partial" ? "bg-pending" : "bg-accent";
+  const stepText = status === "completed" ? "text-on-success" : terminalBad ? "text-on-error" : "text-on-accent";
   return (
     <div>
       <div className="flex items-center" aria-label={`Order status: ${status.replace(/_/g, " ")}`}>
@@ -49,8 +50,8 @@ function OrderTracker({ o }: { o: any }) {
             <div className="flex flex-col items-center">
               <span className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold ${
                 i < activeStep || (i === activeStep && (status === "completed" || terminalBad))
-                  ? `${barColor} text-white`
-                  : i === activeStep ? "bg-accent text-white animate-pulse" : "bg-line text-muted"}`}>
+                  ? `${barColor} ${stepText}`
+                  : i === activeStep ? "bg-accent text-on-accent" : "bg-line text-muted"}`}>
                 {i < activeStep || status === "completed" ? "✓" : i + 1}
               </span>
               <span className={`mt-1 text-[11px] font-semibold ${i <= activeStep ? "text-cream" : "text-muted"}`}>{label}</span>
@@ -61,8 +62,8 @@ function OrderTracker({ o }: { o: any }) {
       </div>
       <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-line" role="progressbar"
         aria-valuenow={pct ?? undefined} aria-valuemin={0} aria-valuemax={100}>
-        <div className={`h-full rounded-full transition-all duration-700 ${barColor} ${barPct == null ? "w-[12%] animate-pulse" : ""}`}
-          style={barPct == null ? undefined : { width: `${Math.max(barPct, delivered ? 3 : 0)}%` }} />
+        <div className={`h-full w-full origin-left rounded-full transition-transform duration-700 ease-out ${barColor}`}
+          style={{ transform: `scaleX(${(barPct == null ? 12 : Math.max(barPct, delivered ? 3 : 0)) / 100})` }} />
       </div>
       {!(terminalBad && !pct) && (
         <p className="mt-3 text-sm font-semibold text-cream">

@@ -253,7 +253,7 @@ body::before {
 
   /* Skeleton: opacity pulse only, on raised. Off under
      reduced-motion / low-end via the rules below. */
-  .skeleton { border-radius: 14px; background: var(--raised); user-select: none; animation: skeletonPulse 1.4s ease-in-out infinite; }
+  .skeleton { border-radius: 14px; background: var(--raised); border: 1px solid var(--line); user-select: none; }
 
   /* Avatar: quiet raised disc, thin orange ring, cream initial. */
   .avatar-orb {
@@ -270,7 +270,6 @@ body::before {
 .logo-mark { display: block; flex-shrink: 0; object-fit: contain; }
 
 @keyframes spin { to { transform: rotate(360deg); } }
-@keyframes skeletonPulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 @keyframes pageFadeRise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes fadeInSoft { from { opacity: 0; } to { opacity: 1; } }
 @keyframes staggerIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
@@ -383,6 +382,17 @@ html[data-low-end] .animate-spin { animation: spin .7s linear infinite !importan
 .bg-surface { background-image: var(--card-grad); }
 .bg-raised { background-image: var(--raised-grad); }
 .bg-tile { background-image: linear-gradient(155deg, rgb(var(--c-accent) / .06), rgb(var(--c-tile) / 1) 60%); }
+
+/* Design-polish rails (Vercel checklist pass, 2026-12-20):
+   touch, overscroll, type wrapping, sheet containment. */
+:where(button, a, input, select, textarea, label, summary) { touch-action: manipulation; }
+:where(h1, h2, h3) { text-wrap: balance; }
+:where(p, li) { text-wrap: pretty; }
+:where([role="dialog"], .admin-sheet) { overscroll-behavior: contain; }
+img { -webkit-user-drag: none; }
+@media (max-width: 412px) {
+  .empty-state { padding-inline: 1.25rem; }
+}
 
 /* ===== Admin design system (standalone /ds-control) =====
    One compact, specified layout for every admin area on phones:

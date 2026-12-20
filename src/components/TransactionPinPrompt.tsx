@@ -60,7 +60,7 @@ export default function TransactionPinPrompt({ open, title, guestOk = false, onP
   }
   const digits = (v: string) => v.replace(/\D/g, "").slice(0, 4);
   return (
-    <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/70 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label="Transaction PIN">
+    <div className="fixed inset-0 z-[90] flex items-end justify-center bg-overlay/70 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label="Transaction PIN">
       <div className="card w-full max-w-sm p-5">
         <h2 className="text-lg font-extrabold">
           {state === "set" ? "Set your transaction PIN" : "Enter transaction PIN"}

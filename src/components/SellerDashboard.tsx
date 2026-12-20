@@ -5,13 +5,13 @@ const ngn = (k: number) => "₦" + (k / 100).toLocaleString("en-GB");
 const CATEGORIES = ["Fashion & clothing","Food & drinks","Beauty & skincare","Phones & gadgets",
   "Digital products","Home & living","Services","Health & fitness","Kids & baby","Other"];
 const STATUS_COPY: Record<string, { label: string; note: string; cls: string }> = {
-  pending: { label: "Pending approval", cls: "bg-amber-500/10 text-amber-600",
+  pending: { label: "Pending approval", cls: "bg-pending/10 text-pending",
     note: "Your application is under review. Your store link shows “Opening soon” and products stay hidden until admin approves. You can add draft products meanwhile." },
-  active: { label: "Approved — store open", cls: "bg-emerald-500/10 text-emerald-600",
+  active: { label: "Approved — store open", cls: "bg-success/10 text-success",
     note: "Your store is open. Share your link to start selling." },
-  rejected: { label: "Not approved yet", cls: "bg-red-500/10 text-red-500",
+  rejected: { label: "Not approved yet", cls: "bg-error/10 text-error",
     note: "Fix the details below and resubmit. Your store stays hidden until it is approved." },
-  suspended: { label: "Suspended", cls: "bg-red-500/10 text-red-500",
+  suspended: { label: "Suspended", cls: "bg-error/10 text-error",
     note: "Your store is suspended. Contact support." },
 };
 
