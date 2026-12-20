@@ -192,7 +192,7 @@ export default function CheckoutPage() {
         <p className="mt-2 text-sm text-muted">
           Your bag is empty. Pick a product and plan to get started.
         </p>
-        <Link href="/shop" className="btn-primary mt-6 rounded-[14px] px-6 py-3 bg-accent hover:bg-accent-strong active:scale-[.98]">
+        <Link href="/shop" className="btn-primary mt-6 rounded-lg px-6 py-3 bg-accent hover:bg-accent-strong active:scale-[.98]">
           Browse products
         </Link>
       </div>
@@ -200,7 +200,7 @@ export default function CheckoutPage() {
 
   return (
     <div className="mx-auto max-w-4xl pt-6 sm:pt-8">
-      <h1 className="section-title font-display text-[25px] font-bold tracking-tight text-cream sm:text-[32px]">
+      <h1 className="section-title font-display text-2xl font-bold tracking-tight text-cream sm:text-[32px]">
         Checkout
       </h1>
       <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted sm:text-base">
@@ -208,7 +208,7 @@ export default function CheckoutPage() {
       </p>
 
       {unavailableCount > 0 && (
-        <p role="status" className="mt-4 rounded-[14px] border border-pending/30 bg-pending/10 px-4 py-3 text-sm font-semibold text-cream">
+        <p role="status" className="mt-4 rounded-lg border border-pending/30 bg-pending/10 px-4 py-3 text-sm font-semibold text-cream">
           {unavailableCount} item{unavailableCount === 1 ? " is" : "s are"} no longer available and {unavailableCount === 1 ? "was" : "were"} removed from your total.
         </p>
       )}
@@ -226,7 +226,7 @@ export default function CheckoutPage() {
               autoComplete="name"
               autoCapitalize="words"
               enterKeyHint="next"
-              className="input mt-1.5 rounded-[14px] border-line bg-base text-cream shadow-none placeholder:text-muted focus:border-accent focus:shadow-none"
+              className="input mt-1.5 rounded-lg border-line bg-base text-cream shadow-none placeholder:text-muted focus:border-accent focus:shadow-none"
               placeholder="e.g. Adaeze Okafor"
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -245,7 +245,7 @@ export default function CheckoutPage() {
               autoCapitalize="none"
               spellCheck={false}
               readOnly
-              className="input mt-1.5 cursor-not-allowed rounded-[14px] border-line bg-raised text-muted shadow-none placeholder:text-muted focus:border-line focus:shadow-none"
+              className="input mt-1.5 cursor-not-allowed rounded-lg border-line bg-raised text-muted shadow-none placeholder:text-muted focus:border-line focus:shadow-none"
               placeholder="you@example.com"
               value={form.email}
             />
@@ -262,7 +262,7 @@ export default function CheckoutPage() {
               autoComplete="tel"
               enterKeyHint="done"
               aria-describedby="co-wa-note"
-              className="input mt-1.5 rounded-[14px] border-line bg-base text-cream shadow-none placeholder:text-muted focus:border-accent focus:shadow-none"
+              className="input mt-1.5 rounded-lg border-line bg-base text-cream shadow-none placeholder:text-muted focus:border-accent focus:shadow-none"
               placeholder="0803 123 4567"
               value={form.whatsapp}
               onChange={(e) => setForm({ ...form, whatsapp: e.target.value })}
@@ -275,7 +275,7 @@ export default function CheckoutPage() {
             <legend className="label text-cream">Payment method</legend>
             <div className="mt-2 grid gap-2.5 sm:grid-cols-2">
               <label
-                className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-[14px] border p-4 transition-colors duration-150 active:scale-[.99] ${
+                className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors duration-150 active:scale-[.99] ${
                   paymentMethod === "paystack"
                     ? "border-accent bg-raised"
                     : "border-line bg-base hover:border-accent/60"
@@ -293,13 +293,13 @@ export default function CheckoutPage() {
                   <span className="flex items-center gap-1.5 font-display font-bold text-cream">
                     <LockIcon className="h-4 w-4 text-accent" /> Paystack
                   </span>
-                  <span className="mt-0.5 block text-[13px] leading-relaxed text-muted">
+                  <span className="mt-0.5 block text-xs leading-relaxed text-muted">
                     Card or bank transfer
                   </span>
                 </span>
               </label>
               <label
-                className={`flex min-h-11 items-start gap-3 rounded-[14px] border p-4 transition-colors duration-150 ${
+                className={`flex min-h-11 items-start gap-3 rounded-lg border p-4 transition-colors duration-150 ${
                   wallet.setupPending || wallet.loading
                     ? "cursor-not-allowed border-line bg-base opacity-60"
                     : paymentMethod === "wallet"
@@ -320,7 +320,7 @@ export default function CheckoutPage() {
                   <span className="flex items-center gap-1.5 font-display font-bold text-cream">
                     <WalletIcon className="h-4 w-4 text-accent" /> Wallet
                   </span>
-                  <span className="mt-0.5 block text-[13px] leading-relaxed text-muted">
+                  <span className="mt-0.5 block text-xs leading-relaxed text-muted">
                     {wallet.loading ? (
                       "Loading balance…"
                     ) : wallet.setupPending ? (
@@ -344,7 +344,7 @@ export default function CheckoutPage() {
               (walletInsufficient ? (
                 <p
                   role="status"
-                  className="mt-3 rounded-[14px] border border-pending/40 bg-raised px-4 py-3 text-sm leading-relaxed text-pending"
+                  className="mt-3 rounded-lg border border-pending/40 bg-raised px-4 py-3 text-sm leading-relaxed text-pending"
                 >
                   Your wallet balance ({formatNgn(walletBalance)}) is{" "}
                   <b className="font-bold">{formatNgn(walletShortBy)} short</b>{" "}
@@ -360,7 +360,7 @@ export default function CheckoutPage() {
               ) : (
                 <p
                   role="status"
-                  className="mt-3 rounded-[14px] border border-success/40 bg-raised px-4 py-3 text-sm leading-relaxed text-muted"
+                  className="mt-3 rounded-lg border border-success/40 bg-raised px-4 py-3 text-sm leading-relaxed text-muted"
                 >
                   {formatNgn(total)} will be taken from your wallet, leaving{" "}
                   <b className="money font-bold text-cream">
@@ -373,7 +373,7 @@ export default function CheckoutPage() {
           {error && (
             <p
               role="alert"
-              className="rounded-[14px] border border-error/50 bg-raised px-4 py-3 text-sm font-semibold text-error"
+              className="rounded-lg border border-error/50 bg-raised px-4 py-3 text-sm font-semibold text-error"
             >
               {error}
             </p>
@@ -382,7 +382,7 @@ export default function CheckoutPage() {
             busy={busy}
             busyLabel="Processing…"
             disabled={walletInsufficient}
-            className="btn-primary money w-full rounded-[14px] py-3.5 text-[15px] bg-accent hover:bg-accent-strong active:scale-[.98] disabled:bg-raised"
+            className="btn-primary money w-full rounded-lg py-3.5 text-sm bg-accent hover:bg-accent-strong active:scale-[.98] disabled:bg-raised"
           >
             {paymentMethod === "wallet" ? (
               <WalletIcon className="h-4 w-4" />

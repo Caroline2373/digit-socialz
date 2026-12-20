@@ -31,8 +31,8 @@ export default function Page() {
           <div key={t} className="card p-4"><h2 className="font-black">{t}</h2><p className="mt-1 text-sm leading-6 text-muted">{d}</p></div>))}
       </div>
       <div className="mt-6 flex flex-wrap justify-center gap-3">
-        <Link href="/signup?next=/account/store" className="btn-primary min-h-[52px] px-6">Create account &amp; become a seller</Link>
-        <Link href="/login?next=/account/store" className="btn-secondary min-h-[52px] px-6">Sign in</Link>
+        <Link href="/signup?next=/account/store" className="btn-primary min-h-12 px-6">Create account &amp; become a seller</Link>
+        <Link href="/login?next=/account/store" className="btn-secondary min-h-12 px-6">Sign in</Link>
       </div>
       <p className="mt-3 text-xs text-muted">Every store is reviewed before it opens. Only genuine products you have the right to sell.</p>
     </div>

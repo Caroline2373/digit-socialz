@@ -132,7 +132,7 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
   };
   if (!data && loadError && !loading) return (
     <div className="mx-auto max-w-3xl pb-16 pt-6 sm:pt-8">
-      <h1 className="text-[34px] font-extrabold leading-none tracking-tight text-cream sm:text-3xl">Data &amp; airtime</h1>
+      <h1 className="text-3xl font-extrabold leading-none tracking-tight text-cream sm:text-3xl">Data &amp; airtime</h1>
       <div className="card pro-panel mt-5" role="alert">
         <p className="text-base font-extrabold text-cream">Services could not load</p>
         <p className="mt-1.5 text-sm leading-relaxed text-muted">{loadError} Your wallet has not been charged. Check your connection and try again.</p>
@@ -140,11 +140,11 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
       </div>
     </div>
   );
-  if (!data) return <div className="skeleton-enter pt-6" role="status" aria-label="Loading services"><div className="skeleton h-9 w-56 rounded-[14px]" /><div className="skeleton mt-5 h-48 rounded-[24px]" /></div>;
+  if (!data) return <div className="skeleton-enter pt-6" role="status" aria-label="Loading services"><div className="skeleton h-9 w-56 rounded-lg" /><div className="skeleton mt-5 h-48 rounded-[24px]" /></div>;
   const recipientLabel = service === "electricity" ? "Meter number" : service === "cable" ? "Smartcard / IUC number" : service === "exam" ? "Phone number (for your records)" : "Phone number";
   return (
     <div className="mx-auto max-w-3xl pb-16 pt-6 sm:pt-8">
-      <h1 className="text-[34px] font-extrabold leading-none tracking-tight text-cream sm:text-3xl">Data &amp; airtime</h1>
+      <h1 className="text-3xl font-extrabold leading-none tracking-tight text-cream sm:text-3xl">Data &amp; airtime</h1>
       <p className="mt-2 text-sm leading-relaxed text-muted">Wallet balance: <span className="money font-bold text-cream">{formatKobo(balance)}</span></p>
       {data.demo && <p className="card mt-4 p-4 text-sm font-semibold text-pending">Demo mode — purchases are simulated, no real data or money moves.</p>}
       {!data.purchasesOpen && <p className="card mt-4 p-4 text-sm font-semibold text-pending">Services are opening soon. You can browse plans now; buying switches on once our provider is connected.</p>}
@@ -175,7 +175,7 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
             <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
               {shownPlans.map((p: any) => (
                 <button key={p.id} onClick={() => setPlanId(p.id)} aria-pressed={plan?.id === p.id}
-                  className={`min-h-14 rounded-[14px] border p-3 text-left transition duration-150 active:scale-[.98] ${plan?.id === p.id ? "border-accent bg-raised" : "border-line bg-surface"}`}>
+                  className={`min-h-14 rounded-lg border p-3 text-left transition duration-150 active:scale-[.98] ${plan?.id === p.id ? "border-accent bg-raised" : "border-line bg-surface"}`}>
                   <span className="block text-sm font-bold text-cream">{p.name}</span>
                   <span className="money block text-sm font-extrabold text-accent">{formatKobo(p.priceKobo)}</span>
                 </button>
@@ -197,7 +197,7 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
             value={recipient} onChange={e => { setRecipient(e.target.value.replace(/[^\d]/g, "")); setVerified(""); }}
             placeholder={service === "electricity" ? "Meter number" : service === "cable" ? "Smartcard number" : "0803 123 4567"} />
         </div>
-        {mismatch && <p role="alert" className="mt-3 rounded-[14px] border border-error/40 bg-raised p-3.5 text-sm font-semibold text-error">{mismatch}</p>}
+        {mismatch && <p role="alert" className="mt-3 rounded-lg border border-error/40 bg-raised p-3.5 text-sm font-semibold text-error">{mismatch}</p>}
         {(service === "electricity" || service === "cable") && (
           <div className="mt-4">
             <label className="block text-sm font-bold text-cream" htmlFor="vtu-phone">Phone number</label>
@@ -209,9 +209,9 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
           <button onClick={verify} disabled={!recipient || busy} className="btn-ghost mt-3 min-h-11 px-5 text-sm">Verify number</button>
         )}
         {verified && <p className="mt-3 text-sm font-bold text-success">{verified}</p>}
-        {error && <p role="alert" className="mt-4 rounded-[14px] border border-error/40 bg-raised p-3.5 text-sm font-semibold text-error">{error}</p>}
+        {error && <p role="alert" className="mt-4 rounded-lg border border-error/40 bg-raised p-3.5 text-sm font-semibold text-error">{error}</p>}
         {result && (
-          <div className="mt-4 rounded-[14px] border border-line bg-raised p-4">
+          <div className="mt-4 rounded-lg border border-line bg-raised p-4">
             <p className={`text-sm font-extrabold ${result.status === "successful" ? "text-success" : "text-pending"}`}>
               {result.status === "successful" ? "Done — delivered!" : result.status === "refunded" ? "Not delivered" : "Confirming your order…"}
             </p>
@@ -221,7 +221,7 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
           </div>
         )}
         {priceKobo > 0 && recipient && (
-          <p role="status" className="mt-5 rounded-[14px] border border-line bg-raised px-4 py-3 text-sm leading-relaxed text-muted">
+          <p role="status" className="mt-5 rounded-lg border border-line bg-raised px-4 py-3 text-sm leading-relaxed text-muted">
             You are buying <b className="font-bold text-cream">{plan?.name ?? TABS.find(t => t.id === service)?.label}</b> for <b className="font-bold text-cream">{recipient}</b> — <b className="money font-bold text-cream">{formatKobo(priceKobo)}</b> from your wallet.
           </p>
         )}
@@ -252,10 +252,10 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
             </p>)}
           <ul className="mt-4 space-y-3">
             {data.transactions.map((t: any) => (
-              <li key={t.reference} className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1.5 rounded-[14px] border border-line bg-raised p-4 text-sm">
+              <li key={t.reference} className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1.5 rounded-lg border border-line bg-raised p-4 text-sm">
                 <span className="min-w-0 font-bold text-cream">{t.planName}</span>
                 <span className="text-muted">{t.recipient}</span>
-                <span className={`ml-auto rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold capitalize ${t.status === "successful" ? "border-success/30 text-success" : t.status === "refunded" || t.status === "failed" ? "border-error/30 text-error" : "border-pending/30 text-pending"}`}>{t.status.replace(/_/g, " ")}</span>
+                <span className={`ml-auto rounded-full border px-2.5 py-0.5 text-xs font-extrabold capitalize ${t.status === "successful" ? "border-success/30 text-success" : t.status === "refunded" || t.status === "failed" ? "border-error/30 text-error" : "border-pending/30 text-pending"}`}>{t.status.replace(/_/g, " ")}</span>
                 <span className="money w-full text-muted sm:w-auto">{formatKobo(t.amountKobo)} · {new Date(t.createdAt).toLocaleString("en-GB")}</span>
                 {t.message && (t.status === "pending_review" || t.status === "pending" || t.status === "refunded") &&
                   <span className="w-full text-xs text-muted">{t.message}</span>}

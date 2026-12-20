@@ -240,7 +240,7 @@ export default function ProfileClient({
             type="button"
             disabled={uploading}
             onClick={() => fileRef.current?.click()}
-            className="btn-primary min-h-[52px] flex-1 basis-40 px-5"
+            className="btn-primary min-h-12 flex-1 basis-40 px-5"
           >
             {uploading ? <ImageIcon className="h-5 w-5" /> : <UploadIcon className="h-5 w-5" />}
             {uploading ? "Uploading…" : avatarUrl ? "Change picture" : "Add a picture"}
@@ -250,7 +250,7 @@ export default function ProfileClient({
               type="button"
               disabled={uploading}
               onClick={() => void removePicture()}
-              className="btn-secondary min-h-[52px] px-5"
+              className="btn-secondary min-h-12 px-5"
             >
               <TrashIcon className="h-4 w-4" /> Remove
             </button>
@@ -296,7 +296,7 @@ export default function ProfileClient({
               placeholder="0803 123 4567"
             />
           </div>
-          <button type="submit" disabled={savingProfile} className="btn-primary min-h-[52px] w-full px-5 sm:w-auto sm:min-w-44">
+          <button type="submit" disabled={savingProfile} className="btn-primary min-h-12 w-full px-5 sm:w-auto sm:min-w-44">
             {savingProfile ? "Saving…" : "Save changes"}
           </button>
         </form>
@@ -344,7 +344,7 @@ export default function ProfileClient({
               minLength={8}
             />
           </div>
-          <button type="submit" disabled={savingPassword} className="btn-primary min-h-[52px] w-full px-5 sm:w-auto sm:min-w-44">
+          <button type="submit" disabled={savingPassword} className="btn-primary min-h-12 w-full px-5 sm:w-auto sm:min-w-44">
             {savingPassword ? "Updating…" : "Update password"}
           </button>
         </form>
@@ -386,7 +386,7 @@ export default function ProfileClient({
               <input id="pin-confirm" type="password" inputMode="numeric" autoComplete="off" className="input mt-2 text-center text-lg tracking-[0.4em]"
                 value={pinForm.confirm} onChange={(e) => setPinForm({ ...pinForm, confirm: e.target.value.replace(/\D/g, "").slice(0, 4) })} /></div>
           </div>
-          <button type="submit" disabled={savingPin} className="btn-primary min-h-[52px] w-full px-5 sm:w-auto sm:min-w-44">
+          <button type="submit" disabled={savingPin} className="btn-primary min-h-12 w-full px-5 sm:w-auto sm:min-w-44">
             {savingPin ? "Saving…" : pinSet === false ? "Set PIN" : pinMode === "reset" ? "Reset PIN" : "Change PIN"}
           </button>
         </form>
@@ -396,7 +396,7 @@ export default function ProfileClient({
       <section className="card p-5 sm:p-6" aria-label="Log out">
         <LogoutButton
           redirectTo="/"
-          className="btn-secondary min-h-[52px] w-full px-5 hover:border-error/60 hover:text-error sm:w-auto sm:min-w-44"
+          className="btn-secondary min-h-12 w-full px-5 hover:border-error/60 hover:text-error sm:w-auto sm:min-w-44"
         />
       </section>
     </div>

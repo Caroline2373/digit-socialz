@@ -110,7 +110,7 @@ export default function PurchasesClient({
           >
             {t.label}
             <span
-              className={`money ml-1.5 rounded-full px-1.5 py-px text-[11px] font-extrabold ${
+              className={`money ml-1.5 rounded-full px-1.5 py-px text-xs font-extrabold ${
                 tab === t.key
                   ? "bg-on-accent/20 text-on-accent"
                   : "bg-tile text-muted"
@@ -140,7 +140,7 @@ export default function PurchasesClient({
           {orders.length === 0 ? (
             <Link
               href="/shop"
-              className="btn-primary mt-6 min-h-[52px] px-7 py-3.5"
+              className="btn-primary mt-6 min-h-12 px-7 py-3.5"
             >
               Browse the shop <ArrowRightIcon className="h-4 w-4" />
             </Link>
@@ -151,7 +151,7 @@ export default function PurchasesClient({
                 setTab("all");
                 setShown(PAGE_SIZE);
               }}
-              className="btn-ghost mt-6 min-h-[52px] px-7 py-3.5"
+              className="btn-ghost mt-6 min-h-12 px-7 py-3.5"
             >
               View all purchases
             </button>
@@ -183,7 +183,7 @@ export default function PurchasesClient({
                   <span className="block truncate font-extrabold tracking-tight text-cream">
                     {order.summary || order.id}
                   </span>
-                  <span className="mt-0.5 block truncate text-[13px] text-muted">
+                  <span className="mt-0.5 block truncate text-xs text-muted">
                     <span className="font-mono">{order.id}</span> ·{" "}
                     {formatDate(order.createdAt)}
                   </span>

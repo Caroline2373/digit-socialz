@@ -173,7 +173,7 @@ function Shell({
       <header className="sticky top-0 z-40 -mx-4 flex min-w-0 items-center justify-between gap-3 border-b border-line bg-base px-4 py-3 sm:-mx-6 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
           <LogoLockup className="h-7 w-auto shrink-0" />
-          <span className="shrink-0 rounded-full border border-line px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-muted">
+          <span className="shrink-0 rounded-full border border-line px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-muted">
             Support
           </span>
           {agent && (
@@ -601,7 +601,7 @@ function Desk(props: {
           >
             {label}
             {counts[value] ? (
-              <span className={`grid h-5 min-w-5 place-items-center rounded-full px-1 text-[11px] font-extrabold ${filter === value ? "bg-on-accent text-accent" : "bg-accent text-on-accent"}`}>{counts[value]}</span>
+              <span className={`grid h-5 min-w-5 place-items-center rounded-full px-1 text-xs font-extrabold ${filter === value ? "bg-on-accent text-accent" : "bg-accent text-on-accent"}`}>{counts[value]}</span>
             ) : null}
           </button>
         ))}
@@ -649,7 +649,7 @@ function Desk(props: {
                   >
                     <span className="flex min-w-0 items-center gap-2">
                       {t.unreadForAgent && <span aria-label="Unread" className="h-2.5 w-2.5 shrink-0 rounded-full bg-accent" />}
-                      <span className={`min-w-0 flex-1 truncate text-[15px] text-cream ${t.unreadForAgent ? "font-extrabold" : "font-bold"}`}>{t.customerName}</span>
+                      <span className={`min-w-0 flex-1 truncate text-sm text-cream ${t.unreadForAgent ? "font-extrabold" : "font-bold"}`}>{t.customerName}</span>
                       <span className="shrink-0 text-xs font-semibold text-muted">{relTime(t.lastMessageAt)}</span>
                     </span>
                     <span className="mt-1 block truncate font-semibold text-cream">{t.subject}</span>
@@ -659,13 +659,13 @@ function Desk(props: {
                         : t.customerEmail}
                     </span>
                     <span className="mt-2 flex min-w-0 flex-wrap items-center gap-1.5">
-                      <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-extrabold ${statusCls(t.status)}`}>
+                      <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-extrabold ${statusCls(t.status)}`}>
                         {STATUS_LABEL[t.status] ?? t.status}
                       </span>
                       {t.escalated && (
-                        <span className="inline-flex rounded-full border border-error/40 bg-error/10 px-2 py-0.5 text-[11px] font-extrabold text-error">Escalated</span>
+                        <span className="inline-flex rounded-full border border-error/40 bg-error/10 px-2 py-0.5 text-xs font-extrabold text-error">Escalated</span>
                       )}
-                      <span className="text-[11px] font-semibold text-faint">
+                      <span className="text-xs font-semibold text-faint">
                         {t.ref}{t.assignedAgentId ? ` · ${t.assignedAgentId}` : " · unassigned"}
                       </span>
                     </span>
@@ -695,12 +695,12 @@ function Desk(props: {
                     {thread.ticket.subject}
                   </h2>
                   <span
-                    className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-extrabold capitalize ${statusCls(thread.ticket.status)}`}
+                    className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-extrabold capitalize ${statusCls(thread.ticket.status)}`}
                   >
                     {STATUS_LABEL[thread.ticket.status] ?? thread.ticket.status}
                   </span>
                   {thread.ticket.escalated && (
-                    <span className="inline-flex rounded-full border border-error/40 bg-error/10 px-2 py-0.5 text-[11px] font-extrabold text-error">
+                    <span className="inline-flex rounded-full border border-error/40 bg-error/10 px-2 py-0.5 text-xs font-extrabold text-error">
                       Escalated
                     </span>
                   )}
@@ -774,7 +774,7 @@ function Desk(props: {
                           const data = await act({ action: "status", ticketRef: thread.ticket.ref, status: st }, `Marked ${STATUS_LABEL[st].toLowerCase()}.`);
                           if (data) { await openTicket(thread.ticket.ref); void loadInbox(); }
                         }}
-                        className={`min-h-[48px] rounded-full border px-3.5 py-2 text-[13px] font-bold transition duration-150 disabled:opacity-60 ${thread.ticket.status === st ? "border-accent bg-accent text-on-accent" : "border-line bg-surface text-cream hover:border-accent/60"}`}>
+                        className={`min-h-[48px] rounded-full border px-3.5 py-2 text-xs font-bold transition duration-150 disabled:opacity-60 ${thread.ticket.status === st ? "border-accent bg-accent text-on-accent" : "border-line bg-surface text-cream hover:border-accent/60"}`}>
                         {st === "waiting" ? "Waiting" : STATUS_LABEL[st]}
                       </button>
                     ))}
@@ -821,7 +821,7 @@ function Desk(props: {
                     placeholder="e.g. Your data has now been delivered. Thank you for your patience." />
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button type="button" disabled={busy}
-                      className="btn-primary min-h-[52px] px-5 py-3"
+                      className="btn-primary min-h-12 px-5 py-3"
                       onClick={async () => {
                         const data = await act(
                           { action: "close", ticketRef: thread.ticket.ref, message: closingMessage },
@@ -831,7 +831,7 @@ function Desk(props: {
                       }}>
                       Confirm close
                     </button>
-                    <button type="button" disabled={busy} className="btn-ghost min-h-[52px] px-5 py-3"
+                    <button type="button" disabled={busy} className="btn-ghost min-h-12 px-5 py-3"
                       onClick={() => setShowClose(false)}>Cancel</button>
                   </div>
                 </div>
@@ -875,7 +875,7 @@ function Desk(props: {
                   <div className="flex flex-wrap gap-1.5">
                     {CANNED.map((c, i) => (
                       <button key={c} type="button" onClick={() => setReply((r) => (r.trim() ? `${r.trimEnd()} ${c}` : c))}
-                        className="min-h-[44px] rounded-full border border-line bg-surface px-3 py-2 text-left text-[12px] font-semibold text-cream transition duration-150 hover:border-accent/60">
+                        className="min-h-[44px] rounded-full border border-line bg-surface px-3 py-2 text-left text-xs font-semibold text-cream transition duration-150 hover:border-accent/60">
                         {["Ask for order ID", "Still processing", "Check email / order page", "Escalated to admin", "Resolved"][i]}
                       </button>
                     ))}
@@ -894,7 +894,7 @@ function Desk(props: {
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button
                       type="button"
-                      className="btn-primary min-h-[52px] flex-1 px-5 py-3 sm:flex-none"
+                      className="btn-primary min-h-12 flex-1 px-5 py-3 sm:flex-none"
                       disabled={busy || !reply.trim()}
                       onClick={() => void sendReply(false)}
                     >
@@ -902,7 +902,7 @@ function Desk(props: {
                     </button>
                     <button
                       type="button"
-                      className="btn-ghost min-h-[52px] px-5 py-3"
+                      className="btn-ghost min-h-12 px-5 py-3"
                       disabled={busy || !reply.trim()}
                       onClick={() => void sendReply(true)}
                     >

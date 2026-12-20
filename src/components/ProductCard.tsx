@@ -56,7 +56,7 @@ function ProductCard({
       style={style}
       className={`group flex min-w-0 max-w-full flex-col product-card overflow-hidden rounded-[24px] border border-line p-3 text-cream hover:border-accent/50 sm:p-3.5 ${className}`}
     >
-      <div className="relative min-w-0 max-w-full product-tile overflow-hidden rounded-[14px] border border-line">
+      <div className="relative min-w-0 max-w-full product-tile overflow-hidden rounded-lg border border-line">
         <Link
           href={href}
           tabIndex={-1}
@@ -68,7 +68,7 @@ function ProductCard({
         </Link>
 
         {!locked && !inStock && (
-            <span className="pointer-events-none absolute bottom-2 left-2 inline-flex max-w-[calc(100%-1rem)] items-center truncate rounded-[9px] border border-line bg-surface px-2 py-[3px] text-[11px] font-bold uppercase tracking-wide text-muted">
+            <span className="pointer-events-none absolute bottom-2 left-2 inline-flex max-w-[calc(100%-1rem)] items-center truncate rounded-sm border border-line bg-surface px-2 py-[3px] text-xs font-bold uppercase tracking-wide text-muted">
               Sold out
             </span>
           )}
@@ -95,12 +95,12 @@ function ProductCard({
       </div>
 
       <p
-        className={`mt-3 truncate text-[11px] font-bold uppercase tracking-[.14em] ${muted}`}
+        className={`mt-3 truncate text-xs font-bold uppercase tracking-[.14em] ${muted}`}
       >
         {product.category}
       </p>
       <Link href={href} className="mt-1 block min-w-0">
-        <h3 className="line-clamp-2 min-h-[2.6em] min-w-0 break-words font-display text-[15px] font-bold leading-snug tracking-tight group-hover:text-accent-strong">
+        <h3 className="line-clamp-2 min-h-[2.6em] min-w-0 break-words font-display text-sm font-bold leading-snug tracking-tight group-hover:text-accent-strong">
           {product.name}
         </h3>
       </Link>
@@ -110,9 +110,9 @@ function ProductCard({
       )}
       <div className="mt-auto min-w-0 pt-2.5">
         {locked ? null : price > 0 ? (
-          <p className="money flex min-w-0 max-w-full flex-wrap items-baseline gap-x-1 text-[17px] font-extrabold leading-none">
+          <p className="money flex min-w-0 max-w-full flex-wrap items-baseline gap-x-1 text-base font-extrabold leading-none">
             <span
-              className={`shrink-0 text-[11px] font-semibold uppercase tracking-wide ${muted}`}
+              className={`shrink-0 text-xs font-semibold uppercase tracking-wide ${muted}`}
             >
               From
             </span>
@@ -123,7 +123,7 @@ function ProductCard({
         )}
 
         <p
-          className={`mt-1.5 flex min-w-0 flex-wrap items-center gap-1.5 text-[11px] font-medium ${muted}`}
+          className={`mt-1.5 flex min-w-0 flex-wrap items-center gap-1.5 text-xs font-medium ${muted}`}
         >
           {locked ? (
             "Sign in to see price and stock"

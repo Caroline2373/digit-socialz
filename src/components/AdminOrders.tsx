@@ -28,7 +28,7 @@ export default function AdminOrders({orders,hasMore,ordersLimit}:{orders:Order[]
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap justify-between gap-2"><b className="font-mono text-cream">{o.id}</b><b className="money text-cream">{formatNgn(o.totalNgn)}</b></p>
           <p className="mt-0.5 font-semibold text-cream">{o.items.map(i=>`${i.productName} ${i.variantLabel} ×${i.qty}`).join(", ")}</p>
-          <p className="break-words text-[13px] text-muted">{o.customerName} · {o.email}</p>
+          <p className="break-words text-xs text-muted">{o.customerName} · {o.email}</p>
           <p className="mt-1.5 flex flex-wrap gap-1.5"><span className={`badge ${pill(o.status)}`}>{o.status.replace(/_/g," ")}</span><span className="badge">{o.paymentMethod==="wallet"?"Wallet":"Paystack"}</span><span className="badge">{new Date(o.createdAt).toLocaleString("en-GB")}</span></p>
         </div></li>)}
     </ul>

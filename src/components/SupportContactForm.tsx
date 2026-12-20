@@ -90,7 +90,7 @@ export default function SupportContactForm({
           Check your inbox (and spam folder) too. WhatsApp{" "}
           {WHATSAPP_DISPLAY} is there as a backup.
         </p>
-        <Link href={donePath || `/account/support/${doneRef}`} className="btn-primary mt-4 inline-flex min-h-[52px] px-6 py-3">
+        <Link href={donePath || `/account/support/${doneRef}`} className="btn-primary mt-4 inline-flex min-h-12 px-6 py-3">
           View my ticket
         </Link>
       </div>
@@ -159,7 +159,7 @@ export default function SupportContactForm({
           {["Data / airtime not delivered", "Order / delivery problem", "Wallet / payment problem", "Account stopped working", "Other"].map((topic) => (
             <button key={topic} type="button" onClick={() => setSubject(topic)}
               aria-pressed={subject === topic}
-              className={`min-h-11 rounded-full border px-3.5 py-2 text-[13px] font-bold transition duration-150 ${subject === topic ? "border-accent bg-accent text-on-accent" : "border-line bg-surface text-cream hover:border-accent/60"}`}>
+              className={`min-h-11 rounded-full border px-3.5 py-2 text-xs font-bold transition duration-150 ${subject === topic ? "border-accent bg-accent text-on-accent" : "border-line bg-surface text-cream hover:border-accent/60"}`}>
               {topic}
             </button>
           ))}
@@ -211,7 +211,7 @@ export default function SupportContactForm({
           </a>
         </p>
       )}
-      <button type="submit" className="btn-primary min-h-[52px] w-full px-6 py-3 sm:w-auto" disabled={busy}>
+      <button type="submit" className="btn-primary min-h-12 w-full px-6 py-3 sm:w-auto" disabled={busy}>
         {busy ? "Sending…" : "Send support ticket"}
       </button>
     </form>

@@ -81,7 +81,7 @@ export default async function AccountPage() {
             <h1 className="break-words text-2xl font-extrabold leading-tight tracking-tight text-cream">
               {customer.name || "My account"}
             </h1>
-            <p className="mt-0.5 break-all text-[13px] leading-snug text-muted">{customer.email}</p>
+            <p className="mt-0.5 break-all text-xs leading-snug text-muted">{customer.email}</p>
             {isDemoAuth() && (
               <p className="mt-0.5 text-xs text-muted">
                 Demo mode: accounts are stored in memory only.
@@ -92,13 +92,13 @@ export default async function AccountPage() {
         <div className="mt-4 grid grid-cols-2 gap-2.5">
           <Link
             href="/account/profile"
-            className="btn-primary inline-flex min-h-[52px] items-center justify-center px-4 py-3 text-sm"
+            className="btn-primary inline-flex min-h-12 items-center justify-center px-4 py-3 text-sm"
           >
             Edit profile
           </Link>
           <LogoutButton
             redirectTo="/"
-            className="inline-flex min-h-[52px] items-center justify-center gap-1.5 rounded-full border border-line bg-raised px-4 py-3 text-sm font-bold text-muted transition-colors duration-150 hover:border-accent/60 hover:text-cream disabled:text-faint"
+            className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-full border border-line bg-raised px-4 py-3 text-sm font-bold text-muted transition-colors duration-150 hover:border-accent/60 hover:text-cream disabled:text-faint"
           />
         </div>
       </section>
@@ -116,7 +116,7 @@ export default async function AccountPage() {
           </span>
           <span className="min-w-0 flex-1">
             <span className="block font-extrabold tracking-tight text-cream">Boost</span>
-            <span className="mt-0.5 block text-[13px] text-muted">Followers, likes &amp; views</span>
+            <span className="mt-0.5 block text-xs text-muted">Followers, likes &amp; views</span>
           </span>
           <ArrowRightIcon className="h-4 w-4 shrink-0 text-faint" />
         </Link>
@@ -126,11 +126,11 @@ export default async function AccountPage() {
           border), matching the wallet page balance card. */}
       <section className="hero-card wallet-card mt-5 min-w-0 max-w-full text-cream">
         <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
-          <p className="flex min-w-0 items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.18em] text-muted">
+          <p className="flex min-w-0 items-center gap-2 text-xs font-extrabold uppercase tracking-[.18em] text-muted">
             <WalletIcon className="h-4 w-4 text-accent" /> Wallet balance</p>
           <Link
             href="/account/wallet"
-            className="inline-flex min-h-11 min-w-0 shrink-0 items-center gap-1 text-[13px] font-bold text-muted transition-colors duration-150 hover:text-accent"
+            className="inline-flex min-h-11 min-w-0 shrink-0 items-center gap-1 text-xs font-bold text-muted transition-colors duration-150 hover:text-accent"
           >
             History <ArrowRightIcon className="h-3.5 w-3.5" />
           </Link>
@@ -143,7 +143,7 @@ export default async function AccountPage() {
           )}
         </p>
         {!wallet || wallet.setupPending ? (
-          <p className="mt-2 min-w-0 text-[13px] leading-relaxed text-muted">
+          <p className="mt-2 min-w-0 text-xs leading-relaxed text-muted">
             Wallet top-ups are on the way — Paystack checkout works as normal.
           </p>
         ) : null}
@@ -174,7 +174,7 @@ export default async function AccountPage() {
         </span>
         <span className="min-w-0 flex-1">
           <span className="block font-extrabold tracking-tight text-cream">My purchases</span>
-          <span className="mt-0.5 block text-[13px] text-muted">
+          <span className="mt-0.5 block text-xs text-muted">
             {orders.length === 0
               ? "No orders yet"
               : `${orders.length} order${orders.length === 1 ? "" : "s"}`}
@@ -192,14 +192,14 @@ export default async function AccountPage() {
               <span className="grid h-6 min-w-6 place-items-center rounded-full bg-accent px-1.5 text-xs font-extrabold text-on-accent">{unreadSupport}</span>
             )}
           </h2>
-          <Link href="/account/support" className="inline-flex min-h-11 shrink-0 items-center text-[13px] font-bold text-accent">View all</Link>
+          <Link href="/account/support" className="inline-flex min-h-11 shrink-0 items-center text-xs font-bold text-accent">View all</Link>
         </div>
         {support.tickets.length === 0 ? (
           <div className="card mt-4 flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
             <p className="min-w-0 flex-1 text-sm leading-relaxed text-muted">
               No tickets yet.
             </p>
-            <Link href="/contact" className="btn-primary min-h-[52px] shrink-0 px-5">Raise a ticket</Link>
+            <Link href="/contact" className="btn-primary min-h-12 shrink-0 px-5">Raise a ticket</Link>
           </div>
         ) : (
           <ul className="mt-4 space-y-2.5">
@@ -208,12 +208,12 @@ export default async function AccountPage() {
                 <Link href={`/account/support/${t.ref}`} className={`card flex min-h-[64px] min-w-0 items-center gap-3 p-4 hover:border-accent/60 ${t.unreadForCustomer ? "border-accent/60" : ""}`}>
                   {t.unreadForCustomer && <span aria-label="Unread reply" className="h-2.5 w-2.5 shrink-0 rounded-full bg-accent" />}
                   <span className="min-w-0 flex-1">
-                    <span className={`block truncate text-[15px] text-cream ${t.unreadForCustomer ? "font-extrabold" : "font-bold"}`}>{t.subject}</span>
+                    <span className={`block truncate text-sm text-cream ${t.unreadForCustomer ? "font-extrabold" : "font-bold"}`}>{t.subject}</span>
                     <span className="mt-0.5 block truncate text-sm text-muted">
                       {t.lastPublicMessage ? `${t.lastPublicMessage.senderType === "customer" ? "You: " : "Support: "}${t.lastPublicMessage.body}` : t.ref}
                     </span>
                   </span>
-                  <span className="shrink-0 rounded-full border border-accent/40 bg-accent/10 px-2 py-0.5 text-[11px] font-extrabold capitalize text-accent">{t.status === "waiting" ? "Replied" : t.status}</span>
+                  <span className="shrink-0 rounded-full border border-accent/40 bg-accent/10 px-2 py-0.5 text-xs font-extrabold capitalize text-accent">{t.status === "waiting" ? "Replied" : t.status}</span>
                 </Link>
               </li>
             ))}

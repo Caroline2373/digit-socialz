@@ -34,7 +34,6 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
     <div className="relative min-h-[100dvh] w-full min-w-0 max-w-full overflow-hidden text-cream">
       {/* Sleek auth accent: one subtle orange radial glow + faint
           concentric rings, top-right only. Static, no blur. */}
-      <div aria-hidden="true" className="pointer-events-none absolute -right-44 -top-44 h-[26rem] w-[26rem] rounded-full" style={{ backgroundImage: "radial-gradient(circle, rgb(var(--c-accent) / .20) 0%, rgb(var(--c-accent) / .06) 42%, transparent 68%)" }} />
       <div aria-hidden="true" className="pointer-events-none absolute -right-32 -top-32 h-80 w-80 rounded-full border border-cream/5" />
       <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-full border border-cream/5" />
       <div className="relative mx-auto flex min-h-[100dvh] w-full min-w-0 max-w-xl flex-col px-4 py-6 sm:px-8">
@@ -78,7 +77,7 @@ export function AuthStepIndicator({
 }) {
   return (
     <div className="mt-6 text-center">
-      <p className="text-[12px] font-bold uppercase tracking-[.18em] text-muted">
+      <p className="text-xs font-bold uppercase tracking-[.18em] text-muted">
         Step {step} of {total}
         {label ? <span className="text-cream"> · {label}</span> : null}
       </p>
@@ -111,9 +110,9 @@ const inputCls = (hasError: boolean) =>
   `h-[52px] w-full rounded-lg border bg-base px-4 text-base text-cream placeholder-faint outline-none transition-colors duration-150 focus:border-accent focus:shadow-ring ${
     hasError ? "border-error/60 focus:border-error" : "border-line-strong"
   }`;
-const labelCls = "mb-2 block text-[13px] font-bold text-cream";
+const labelCls = "mb-2 block text-xs font-bold text-cream";
 const helpCls = "mt-2 text-xs leading-relaxed text-muted";
-const errorCls = "mt-2 text-[13px] font-semibold leading-relaxed text-error";
+const errorCls = "mt-2 text-xs font-semibold leading-relaxed text-error";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^(\+?234|0)?\d{10}$/;
@@ -619,7 +618,7 @@ export default function AuthForm({
  stays ≥320px at a 360px viewport — wide enough for the
  Turnstile widget's 300px minimum without clipping. */}
       <div className="-mx-4 border-y border-line bg-surface px-4 py-7 shadow-pop sm:mx-0 sm:rounded-[24px] sm:border sm:p-8">
-        <h1 className="font-display text-[32px] font-extrabold leading-[1.05] tracking-tight text-cream sm:text-[38px]">
+        <h1 className="font-display text-[32px] font-extrabold leading-[1.05] tracking-tight text-cream sm:text-3xl">
           {isSignup ? (
             <>
               Create your <span className="text-accent">account.</span>
@@ -631,7 +630,7 @@ export default function AuthForm({
           )}
         </h1>
         {isSignup && (
-          <p className="mt-3 text-[15px] leading-relaxed text-muted">
+          <p className="mt-3 text-sm leading-relaxed text-muted">
             No email confirmation step — you are in straight away.
           </p>
         )}
@@ -647,14 +646,14 @@ export default function AuthForm({
         {notice && (
           <p
             role="status"
-            className="mt-5 flex items-start gap-2 rounded-[14px] border border-accent/30 bg-accent/10 px-4 py-3 text-sm font-semibold text-cream"
+            className="mt-5 flex items-start gap-2 rounded-lg border border-accent/30 bg-accent/10 px-4 py-3 text-sm font-semibold text-cream"
           >
             <LockIcon className="mt-0.5 h-4 w-4 shrink-0 text-accent" />{" "}
             {notice}
           </p>
         )}
         {demo && (
-          <p className="mt-5 rounded-[14px] border border-line bg-raised px-4 py-3 text-sm text-muted">
+          <p className="mt-5 rounded-lg border border-line bg-raised px-4 py-3 text-sm text-muted">
             Demo mode: accounts are stored in memory only and reset when the
             server restarts.
           </p>
@@ -662,7 +661,7 @@ export default function AuthForm({
         {verificationUnavailable && (
           <p
             role="alert"
-            className="mt-5 rounded-[14px] border border-error/30 bg-error/10 px-4 py-3 text-sm font-semibold leading-relaxed text-error"
+            className="mt-5 rounded-lg border border-error/30 bg-error/10 px-4 py-3 text-sm font-semibold leading-relaxed text-error"
           >
             Account sign-up is temporarily unavailable. Please try again later
             or message support on WhatsApp.
@@ -761,7 +760,7 @@ export default function AuthForm({
                     : "border-line-strong focus-within:border-accent"
                 }`}
               >
-                <span className="grid shrink-0 place-items-center border-r border-line bg-raised px-4 text-[15px] font-bold text-cream/85">
+                <span className="grid shrink-0 place-items-center border-r border-line bg-raised px-4 text-sm font-bold text-cream/85">
                   +234
                 </span>
                 <input
@@ -801,14 +800,14 @@ export default function AuthForm({
             <div className="mb-2 flex items-center justify-between gap-3">
               <label
                 htmlFor="auth-password"
-                className="text-[13px] font-bold text-cream"
+                className="text-xs font-bold text-cream"
               >
                 Password
               </label>
               {!isSignup && (
                 <Link
                   href={`/forgot-password?next=${encodeURIComponent(next)}`}
-                  className="inline-flex min-h-11 items-center text-[13px] font-bold text-muted underline decoration-faint underline-offset-4 hover:text-accent"
+                  className="inline-flex min-h-11 items-center text-xs font-bold text-muted underline decoration-faint underline-offset-4 hover:text-accent"
                 >
                   Forgot password?
                 </Link>
@@ -841,7 +840,7 @@ export default function AuthForm({
                 onClick={() => setShowPassword((v) => !v)}
                 aria-label={showPassword ? "Hide password" : "Show password"}
                 aria-pressed={showPassword}
-                className="absolute inset-y-0 right-2 my-auto flex h-11 min-h-11 items-center justify-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[11px] font-extrabold tracking-wider text-muted transition-colors duration-150 hover:border-accent/60 hover:text-accent"
+                className="absolute inset-y-0 right-2 my-auto flex h-11 min-h-11 items-center justify-center gap-1.5 rounded-full border border-line bg-surface px-3 text-xs font-extrabold tracking-wider text-muted transition-colors duration-150 hover:border-accent/60 hover:text-accent"
               >
                 {showPassword ? (
                   <EyeOffIcon className="h-4 w-4" />
@@ -898,7 +897,7 @@ export default function AuthForm({
 
           {isSignup && step === 2 && (
             <div>
-              <p className="text-[13px] font-bold text-cream">Transaction PIN</p>
+              <p className="text-xs font-bold text-cream">Transaction PIN</p>
               <p className={helpCls}>Choose a 4-digit PIN. You will enter it every time you pay for anything. Never share it.</p>
               <div className="mt-2 grid grid-cols-2 gap-3">
                 <input id="auth-pin" aria-label="4-digit transaction PIN" type="password" inputMode="numeric"
@@ -936,7 +935,7 @@ export default function AuthForm({
             <div ref={summaryRef}>
               <p
                 role="alert"
-                className="rounded-[14px] border border-error/30 bg-error/10 px-4 py-3 text-sm font-semibold leading-relaxed text-error"
+                className="rounded-lg border border-error/30 bg-error/10 px-4 py-3 text-sm font-semibold leading-relaxed text-error"
               >
                 {summary}
                 {isSignup && formError?.status === 409 && (
@@ -1024,7 +1023,7 @@ export default function AuthForm({
           )}
         </form>
 
-        <p className="mt-6 border-t border-line pt-5 text-center text-[15px] text-muted">
+        <p className="mt-6 border-t border-line pt-5 text-center text-sm text-muted">
           {isSignup ? (
             <>
               Already have an account?{" "}

@@ -5,7 +5,7 @@ export default function AdminToggle({ checked, onChange, label, help, disabled }
   return (
     <div className="admin-toggle-row">
       <span className="min-w-0 flex-1">
-        <span className="block text-[13px] font-bold text-cream">{label}</span>
+        <span className="block text-xs font-bold text-cream">{label}</span>
         {help && <span className="admin-help block">{help}</span>}
       </span>
       <span className={`admin-toggle-state ${checked ? "is-on" : ""}`}>{checked ? "ON" : "OFF"}</span>

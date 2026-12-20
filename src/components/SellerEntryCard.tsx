@@ -56,14 +56,14 @@ export default function SellerEntryCard({
         >
           {title}
         </h2>
-        <span className="shrink-0 rounded-full border border-accent/40 bg-accent/10 px-2.5 py-1 text-[11px] font-extrabold text-accent">
+        <span className="shrink-0 rounded-full border border-accent/40 bg-accent/10 px-2.5 py-1 text-xs font-extrabold text-accent">
           {badge}
         </span>
       </div>
       <p className="mt-2.5 text-sm leading-relaxed text-muted">{body}</p>
       <Link
         href="/account/store"
-        className="btn-primary mt-4 inline-flex min-h-[52px] w-full items-center justify-center gap-2 px-5 py-3 sm:w-auto sm:min-w-52"
+        className="btn-primary mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 px-5 py-3 sm:w-auto sm:min-w-52"
       >
         {cta} <ArrowRightIcon className="h-4 w-4" />
       </Link>

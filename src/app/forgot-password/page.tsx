@@ -47,20 +47,20 @@ function ForgotPasswordInner() {
 
   return (
     <AuthShell>
-      <div className="-mx-4 border-y border-line bg-surface px-4 py-7 shadow-pop sm:mx-0 sm:rounded-[20px] sm:border sm:p-8">
-        <p className="text-[11px] font-black uppercase tracking-[.22em] text-accent">
+      <div className="-mx-4 border-y border-line bg-surface px-4 py-7 shadow-pop sm:mx-0 sm:rounded-xl sm:border sm:p-8">
+        <p className="text-xs font-black uppercase tracking-[.22em] text-accent">
           Forgot password
         </p>
-        <h1 className="mt-2.5 text-[26px] font-extrabold leading-[1.12] tracking-tight text-cream sm:text-[30px]">
+        <h1 className="mt-2.5 text-2xl font-extrabold leading-[1.12] tracking-tight text-cream sm:text-3xl">
           Reset your <span className="text-accent">password.</span>
         </h1>
-        <p className="mt-3 text-[15px] leading-relaxed text-muted">
+        <p className="mt-3 text-sm leading-relaxed text-muted">
           Enter your account email and we will send you a secure link to set a
           new password.
         </p>
 
         {sent ? (
-          <div className="mt-8 rounded-[14px] border border-line bg-raised p-6 text-center">
+          <div className="mt-8 rounded-lg border border-line bg-raised p-6 text-center">
             <span className="mx-auto grid h-14 w-14 place-items-center rounded-full border border-success/30 bg-success/10 text-success">
               <MailIcon className="h-6 w-6" />
             </span>
@@ -94,7 +94,7 @@ function ForgotPasswordInner() {
             <div>
               <label
                 htmlFor="fp-email"
-                className="mb-2 block text-[13px] font-bold text-cream"
+                className="mb-2 block text-xs font-bold text-cream"
               >
                 Email address
               </label>
@@ -117,7 +117,7 @@ function ForgotPasswordInner() {
             {error && (
               <p
                 role="alert"
-                className="rounded-[14px] border border-error/30 bg-error/10 px-4 py-3 text-sm font-semibold text-error"
+                className="rounded-lg border border-error/30 bg-error/10 px-4 py-3 text-sm font-semibold text-error"
               >
                 {error}
               </p>

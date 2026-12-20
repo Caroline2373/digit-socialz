@@ -257,7 +257,7 @@ export default function ThemeToggle({
               onPointerLeave={() => setPressing(false)}
               onPointerCancel={() => setPressing(false)}
               onBlur={() => setPressing(false)}
-              className={`theme-option relative z-10 flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-full px-1 text-[13px] active:scale-[.96] ${
+              className={`theme-option relative z-10 flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-full px-1 text-xs active:scale-[.96] ${
                 selected
                   ? "font-bold text-on-accent"
                   : "font-semibold text-muted hover:text-cream"

@@ -78,7 +78,7 @@ export default function SupportLauncher() {
   }
 
   const row =
-    "flex min-h-[52px] w-full min-w-0 items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3.5 text-left text-sm font-semibold text-cream transition duration-150 hover:border-accent/60 active:scale-[.99]";
+    "flex min-h-12 w-full min-w-0 items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3.5 text-left text-sm font-semibold text-cream transition duration-150 hover:border-accent/60 active:scale-[.99]";
 
   return (
     <>
@@ -89,12 +89,12 @@ export default function SupportLauncher() {
         aria-haspopup="dialog"
         aria-hidden={hidden}
         tabIndex={hidden ? -1 : undefined}
-        className={`fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom))] right-3 z-40 flex h-12 min-w-12 items-center justify-center gap-2 rounded-[16px] bg-accent px-3 text-on-accent shadow-pop transition duration-200 hover:bg-accent-strong active:scale-95 md:bottom-6 md:right-6 md:h-[52px] md:min-w-[52px] md:px-3.5 ${hidden ? "pointer-events-none translate-y-3 opacity-0" : "translate-y-0 opacity-100"}`}
+        className={`fixed bottom-[calc(88px+env(safe-area-inset-bottom))] right-3 z-40 flex h-12 min-w-12 items-center justify-center gap-2 rounded-lg bg-accent px-3 text-on-accent  transition duration-200 hover:bg-accent-strong active:scale-95 md:bottom-6 md:right-6 md:h-[52px] md:min-w-[52px] md:px-3.5 ${hidden ? "pointer-events-none translate-y-3 opacity-0" : "translate-y-0 opacity-100"}`}
       >
         <span className="relative shrink-0">
           <HeadsetIcon className="h-6 w-6" />
           {unread > 0 && (
-            <span className="absolute -right-2 -top-2 grid h-5 min-w-5 place-items-center rounded-full border-2 border-base bg-error px-0.5 text-[11px] font-extrabold text-on-error">{unread}</span>
+            <span className="absolute -right-2 -top-2 grid h-5 min-w-5 place-items-center rounded-full border-2 border-base bg-error px-0.5 text-xs font-extrabold text-on-error">{unread}</span>
           )}
         </span>
         <span className="hidden text-sm font-bold sm:inline">Support</span>
@@ -112,7 +112,7 @@ export default function SupportLauncher() {
                 </span>
               )}
             </span>
-            {unread > 0 && <span className="grid h-6 min-w-6 shrink-0 place-items-center rounded-[18px] bg-accent px-1 text-xs font-extrabold text-on-accent">{unread}</span>}
+            {unread > 0 && <span className="grid h-6 min-w-6 shrink-0 place-items-center rounded-xl bg-accent px-1 text-xs font-extrabold text-on-accent">{unread}</span>}
             <ChevronRightIcon className="h-4 w-4 shrink-0 text-faint" />
           </Link>
           <Link href="/contact" onClick={() => setOpen(false)} className={row}>

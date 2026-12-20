@@ -23,14 +23,14 @@ export default async function MySupportPage() {
   const unread = tickets.filter((t) => t.unreadForCustomer).length;
   return (
     <div className="mx-auto w-full min-w-0 max-w-3xl pb-16 pt-6 sm:pt-8 md:pb-6">
-      <h1 className="flex items-center gap-2 text-[26px] font-extrabold tracking-tight text-cream">
+      <h1 className="flex items-center gap-2 text-2xl font-extrabold tracking-tight text-cream">
         <HeadsetIcon className="h-6 w-6 text-accent" /> My support
         {unread > 0 && (
           <span className="grid h-6 min-w-6 place-items-center rounded-full bg-accent px-1.5 text-xs font-extrabold text-on-accent">{unread}</span>
         )}
       </h1>
       <p className="mt-1 text-sm text-muted">Your tickets and support replies, in one place.</p>
-      <Link href="/contact" className="btn-primary mt-4 flex min-h-[52px] w-full items-center justify-center px-6 py-3 sm:w-auto">
+      <Link href="/contact" className="btn-primary mt-4 flex min-h-12 w-full items-center justify-center px-6 py-3 sm:w-auto">
         Raise a new ticket
       </Link>
       {tickets.length === 0 ? (
@@ -46,8 +46,8 @@ export default async function MySupportPage() {
                 <span className="min-w-0 flex-1">
                   <span className="flex min-w-0 flex-wrap items-center gap-2">
                     {t.unreadForCustomer && <span aria-label="Unread reply" className="h-2.5 w-2.5 shrink-0 rounded-full bg-accent" />}
-                    <span className={`min-w-0 truncate text-[15px] text-cream ${t.unreadForCustomer ? "font-extrabold" : "font-bold"}`}>{t.subject}</span>
-                    <span className="shrink-0 rounded-full border border-accent/40 bg-accent/10 px-2 py-0.5 text-[11px] font-extrabold text-accent">
+                    <span className={`min-w-0 truncate text-sm text-cream ${t.unreadForCustomer ? "font-extrabold" : "font-bold"}`}>{t.subject}</span>
+                    <span className="shrink-0 rounded-full border border-accent/40 bg-accent/10 px-2 py-0.5 text-xs font-extrabold text-accent">
                       {STATUS_LABEL[t.status] ?? t.status}
                     </span>
                   </span>

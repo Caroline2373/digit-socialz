@@ -62,7 +62,7 @@ export default function ProductBuyBox({
                 setSelected(v.id);
                 setAdded(false);
               }}
-              className={`rounded-[14px] border p-3.5 text-left transition-colors duration-150 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50 ${
+              className={`rounded-lg border p-3.5 text-left transition-colors duration-150 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50 ${
                 active
                   ? "border-accent bg-raised"
                   : "border-line bg-base hover:border-accent/60"
@@ -75,7 +75,7 @@ export default function ProductBuyBox({
                 {formatNgn(v.priceNgn)}
               </span>
               <span
-                className={`mt-1 block text-[11px] font-semibold ${out ? "text-error" : "text-success"}`}
+                className={`mt-1 block text-xs font-semibold ${out ? "text-error" : "text-success"}`}
               >
                 {out ? "Sold out" : `${stock[v.id]} in stock`}
               </span>
@@ -106,7 +106,7 @@ export default function ProductBuyBox({
       <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
         <button
           disabled={!available}
-          className="btn-primary rounded-[14px] py-3.5 text-[15px] bg-accent hover:bg-accent-strong active:scale-[.98] disabled:bg-raised"
+          className="btn-primary rounded-lg py-3.5 text-sm bg-accent hover:bg-accent-strong active:scale-[.98] disabled:bg-raised"
           onClick={() => {
             add(variant.id);
             router.push("/checkout");
@@ -118,7 +118,7 @@ export default function ProductBuyBox({
           disabled={!available}
           success={added}
           successLabel="Added to bag"
-          className="btn-secondary btn-ghost rounded-[14px] border-line bg-raised py-3.5 text-[15px] font-bold text-cream shadow-none hover:border-accent/60 active:scale-[.98] disabled:opacity-50"
+          className="btn-secondary btn-ghost rounded-lg border-line bg-raised py-3.5 text-sm font-bold text-cream shadow-none hover:border-accent/60 active:scale-[.98] disabled:opacity-50"
           onClick={() => {
             add(variant.id);
             setAdded(true);

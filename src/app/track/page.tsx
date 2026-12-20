@@ -142,7 +142,7 @@ export default function TrackPage() {
         <AsyncButton
           busy={busy}
           busyLabel="Searching…"
-          className="btn-primary w-full py-3.5 text-[15px]"
+          className="btn-primary w-full py-3.5 text-sm"
         >
           Find my order
         </AsyncButton>

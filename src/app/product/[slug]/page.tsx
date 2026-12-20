@@ -75,7 +75,7 @@ export default async function ProductPage({
 
   return (
     <div className="pt-5 sm:pt-7">
-      <nav className="text-[13px] text-muted" aria-label="Breadcrumb">
+      <nav className="text-xs text-muted" aria-label="Breadcrumb">
         <Link
           href="/shop"
           className="inline-flex min-h-11 items-center font-semibold hover:text-accent-strong"
@@ -96,20 +96,20 @@ export default async function ProductPage({
       <div className="mt-4 grid gap-5 lg:grid-cols-2 lg:gap-8">
         <div>
           <div
-            className="relative grid aspect-[16/9] w-full place-items-center overflow-hidden rounded-[20px] border border-line bg-raised sm:aspect-[4/3]"
+            className="relative grid aspect-[16/9] w-full place-items-center overflow-hidden rounded-xl border border-line bg-raised sm:aspect-[4/3]"
           >
             <ProductLogo name={product.name} logoUrl={product.logoUrl} size="xl" />
             {product.badge && (
-              <span className="badge absolute left-4 top-4 rounded-full border border-line bg-base/80 px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-cream">
+              <span className="badge absolute left-4 top-4 rounded-full border border-line bg-base/80 px-3 py-1 text-xs font-bold uppercase tracking-wide text-cream">
                 {product.badge}
               </span>
             )}
             {totalStock > 0 ? (
-              <span className="badge absolute bottom-4 left-4 inline-flex items-center gap-1 rounded-full border border-success/40 bg-base/80 px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-success">
+              <span className="badge absolute bottom-4 left-4 inline-flex items-center gap-1 rounded-full border border-success/40 bg-base/80 px-3 py-1 text-xs font-bold uppercase tracking-wide text-success">
                 {totalStock} in stock
               </span>
             ) : (
-              <span className="badge absolute bottom-4 left-4 rounded-full border border-line bg-base/80 px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-muted">
+              <span className="badge absolute bottom-4 left-4 rounded-full border border-line bg-base/80 px-3 py-1 text-xs font-bold uppercase tracking-wide text-muted">
                 Sold out
               </span>
             )}
@@ -117,7 +117,7 @@ export default async function ProductPage({
         </div>
 
         <div>
-          <h1 className="font-display text-[27px] font-bold leading-tight tracking-tight text-cream sm:text-[32px]">
+          <h1 className="font-display text-2xl font-bold leading-tight tracking-tight text-cream sm:text-[32px]">
             {product.name}
           </h1>
           <p className="mt-2 leading-relaxed text-muted">
@@ -134,7 +134,7 @@ export default async function ProductPage({
       </div>
 
       <section className="mt-10 grid gap-3.5 lg:grid-cols-2">
-        <div className="card rounded-[20px] border-line bg-surface p-6 shadow-none">
+        <div className="card rounded-xl border-line bg-surface p-6 shadow-none">
           <h2 className="section-title font-display text-lg font-bold tracking-tight text-cream">
             About this product
           </h2>
@@ -157,7 +157,7 @@ export default async function ProductPage({
             </>
           )}
         </div>
-        <div className="card rounded-[20px] border-line bg-surface p-6 shadow-none">
+        <div className="card rounded-xl border-line bg-surface p-6 shadow-none">
           <h2 className="section-title font-display text-lg font-bold tracking-tight text-cream">
             Delivery &amp; warranty
           </h2>
@@ -185,7 +185,7 @@ export default async function ProductPage({
 
       {fallback.length > 0 && (
         <section className="mt-12">
-          <h2 className="section-title font-display text-[22px] font-bold tracking-tight text-cream">
+          <h2 className="section-title font-display text-2xl font-bold tracking-tight text-cream">
             You may also like
           </h2>
           <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">

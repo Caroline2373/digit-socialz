@@ -99,11 +99,11 @@ const CATEGORY_ICONS: Record<string, typeof SparklesIcon> = {
   Streaming: EyeIcon,
 };
 
-const orangeBtn = "btn-primary max-w-full px-6 text-center text-[15px]";
+const orangeBtn = "btn-primary max-w-full px-6 text-center text-sm";
 const inverseBtn =
-  "btn-inverse max-w-full px-6 text-center text-[15px] transition-opacity duration-150 hover:opacity-90";
+  "btn-inverse max-w-full px-6 text-center text-sm transition-opacity duration-150 hover:opacity-90";
 const ghostBtn =
-  "inline-flex min-h-12 max-w-full items-center justify-center gap-2 rounded-lg border border-line bg-raised px-6 text-center text-[15px] font-bold text-cream transition-colors duration-150 hover:border-accent/60 active:scale-[.98]";
+  "inline-flex min-h-12 max-w-full items-center justify-center gap-2 rounded-lg border border-line bg-raised px-6 text-center text-sm font-bold text-cream transition-colors duration-150 hover:border-accent/60 active:scale-[.98]";
 
 /** Home skeleton (hero/search + shelves) shown while catalogue,
  *  stock and session load. In-page Suspense rather than a root
@@ -123,7 +123,7 @@ function HomeSkeleton() {
       </div>
       <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="space-y-3 rounded-[20px] border border-line bg-surface p-3">
+          <div key={i} className="space-y-3 rounded-xl border border-line bg-surface p-3">
             <Skeleton className="aspect-[4/3] w-full sm:aspect-[16/10]" />
             <Skeleton className="h-4 w-3/4" />
             <Skeleton className="h-6 w-20" />
@@ -253,18 +253,18 @@ async function HomeContent() {
       <section className="min-w-0 pt-9 sm:pt-11">
         <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line/70 pb-3">
           <div className="min-w-0">
-            <h2 className="font-display text-[clamp(1.25rem,5vw,1.5rem)] font-bold leading-tight tracking-tight text-cream">
+            <h2 className="font-display text-2xl font-bold leading-tight tracking-tight text-cream">
               {title}
             </h2>
             {sub ? (
-              <p className="mt-1 text-[15px] leading-relaxed text-muted">
+              <p className="mt-1 text-sm leading-relaxed text-muted">
                 {sub}
               </p>
             ) : null}
           </div>
           <Link
             href={shopHref(viewAllHref)}
-            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 text-[15px] font-bold text-accent hover:text-accent-strong"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-bold text-accent hover:text-accent-strong"
           >
             View all <ArrowRightIcon className="h-4 w-4" />
           </Link>
@@ -294,13 +294,13 @@ async function HomeContent() {
         id="faq"
         className="mx-auto min-w-0 max-w-3xl scroll-mt-32 pt-12 sm:pt-14"
       >
-        <h2 className="font-display text-[clamp(1.25rem,5vw,1.5rem)] font-bold leading-tight tracking-tight text-cream">
+        <h2 className="font-display text-2xl font-bold leading-tight tracking-tight text-cream">
           Questions
         </h2>
-        <div className="mt-5 divide-y divide-line rounded-[20px] border border-line bg-surface px-5">
+        <div className="mt-5 divide-y divide-line rounded-xl border border-line bg-surface px-5">
           {FAQS.map((f) => (
             <details key={f.q} className="group">
-              <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-4 py-3.5 text-[15px] font-bold text-cream">
+              <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-4 py-3.5 text-sm font-bold text-cream">
                 {f.q}
                 <span
                   aria-hidden="true"
@@ -309,7 +309,7 @@ async function HomeContent() {
                   +
                 </span>
               </summary>
-              <p className="max-w-2xl pb-4 text-[15px] leading-relaxed text-muted">
+              <p className="max-w-2xl pb-4 text-sm leading-relaxed text-muted">
                 {f.a}
               </p>
             </details>
@@ -350,7 +350,7 @@ async function HomeContent() {
 
         {/* Greeting + search */}
         <section className="pt-5 sm:pt-7">
-          <h1 className="font-display text-[clamp(1.375rem,5.5vw,1.625rem)] font-bold leading-tight tracking-tight text-cream">
+          <h1 className="font-display text-2xl font-bold leading-tight tracking-tight text-cream">
             Welcome back{firstName ? `, ${firstName}` : ""}
           </h1>
           <HeroSearch locked={false} />
@@ -373,7 +373,7 @@ async function HomeContent() {
               : formatKobo(walletBalanceKobo)}
           </p>
           {walletBalanceKobo === null ? (
-            <p className="mt-2 max-w-md text-[15px] leading-relaxed text-muted">
+            <p className="mt-2 max-w-md text-sm leading-relaxed text-muted">
               Top-ups are on the way — Paystack checkout works as normal.
             </p>
           ) : null}
@@ -453,14 +453,14 @@ async function HomeContent() {
         )}
 
         {products.length === 0 && (
-          <div className="mt-10 rounded-[20px] border border-line bg-surface px-6 py-14 text-center">
+          <div className="mt-10 rounded-xl border border-line bg-surface px-6 py-14 text-center">
             <span className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-accent/25 bg-accent/10 text-accent">
               <PackageIcon className="h-5 w-5" />
             </span>
             <p className="mt-4 font-display font-bold text-cream">
               The shelf is empty for a moment
             </p>
-            <p className="mt-1 text-[15px] leading-relaxed text-muted">
+            <p className="mt-1 text-sm leading-relaxed text-muted">
               Restocking is under way — WhatsApp us and we will point you to
               the next drop.
             </p>
@@ -499,8 +499,8 @@ async function HomeContent() {
         <section aria-label="Data and airtime" className="mt-12 pro-panel border border-line bg-surface">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="min-w-0 max-w-xl">
-              <h2 className="font-display text-[clamp(1.25rem,5vw,1.5rem)] font-bold tracking-tight text-cream">Data &amp; airtime</h2>
-              <p className="mt-1.5 text-[15px] leading-relaxed text-muted">MTN, Airtel, Glo and 9mobile data plans, plus airtime — paid from your balance, refunded automatically if delivery fails.</p>
+              <h2 className="font-display text-2xl font-bold tracking-tight text-cream">Data &amp; airtime</h2>
+              <p className="mt-1.5 text-sm leading-relaxed text-muted">MTN, Airtel, Glo and 9mobile data plans, plus airtime — paid from your balance, refunded automatically if delivery fails.</p>
             </div>
             <Link href="/services" className={orangeBtn}>Buy data or airtime <ArrowRightIcon className="h-4 w-4" /></Link>
           </div>
@@ -510,8 +510,8 @@ async function HomeContent() {
           <section aria-label="Boost" className="mt-6 pro-panel border border-accent/40 bg-surface">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="min-w-0 max-w-xl">
-                <h2 className="font-display text-[clamp(1.25rem,5vw,1.5rem)] font-bold tracking-tight text-cream">Boost — followers, likes &amp; views</h2>
-                <p className="mt-1.5 text-[15px] leading-relaxed text-muted">Boost Instagram, TikTok, YouTube, X, Facebook and Telegram from your wallet — public link only, never your password.</p>
+                <h2 className="font-display text-2xl font-bold tracking-tight text-cream">Boost — followers, likes &amp; views</h2>
+                <p className="mt-1.5 text-sm leading-relaxed text-muted">Boost Instagram, TikTok, YouTube, X, Facebook and Telegram from your wallet — public link only, never your password.</p>
               </div>
               <Link href="/boost" className={orangeBtn}>Open Boost <ArrowRightIcon className="h-4 w-4" /></Link>
             </div>
@@ -521,7 +521,7 @@ async function HomeContent() {
         {/* Trust strip */}
         <section
           aria-label="Why Digit Socialz"
-          className="mt-12 grid gap-0 divide-y divide-line rounded-[20px] border border-line bg-surface px-5 py-2 sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:px-2"
+          className="mt-12 grid gap-0 divide-y divide-line rounded-xl border border-line bg-surface px-5 py-2 sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:px-2"
         >
           {[
             {
@@ -545,10 +545,10 @@ async function HomeContent() {
                 <Icon className="h-5 w-5" />
               </span>
               <div className="min-w-0">
-                <h2 className="font-display text-[15px] font-bold text-cream">
+                <h2 className="font-display text-sm font-bold text-cream">
                   {title}
                 </h2>
-                <p className="mt-0.5 text-[15px] leading-relaxed text-muted">
+                <p className="mt-0.5 text-sm leading-relaxed text-muted">
                   {body}
                 </p>
               </div>
@@ -573,7 +573,7 @@ async function HomeContent() {
       <section className="hero-card pro-hero mt-4 max-w-full text-cream shadow-pop sm:mt-6">
         <div className="grid min-w-0 gap-10 lg:grid-cols-[1.12fr_.88fr] lg:gap-12">
           <div className="min-w-0">
-            <h1 className="max-w-2xl font-display text-[clamp(1.875rem,8vw,2.75rem)] font-bold leading-[1.06] tracking-tight text-cream">
+            <h1 className="max-w-2xl font-display text-2xl font-bold leading-[1.06] tracking-tight text-cream">
               The tools you reach for,{" "}
               <span className="text-accent">paid in naira</span> and{" "}
               <span className="text-accent">delivered automatically after payment</span>.
@@ -601,8 +601,8 @@ async function HomeContent() {
           </div>
 
           {/* What happens after you pay */}
-          <aside className="min-w-0 self-start rounded-[20px] border border-line bg-raised p-5 sm:p-6 lg:mt-2">
-            <h2 className="font-display text-[clamp(1.25rem,5vw,1.375rem)] font-bold leading-snug tracking-tight text-cream">
+          <aside className="min-w-0 self-start rounded-xl border border-line bg-raised p-5 sm:p-6 lg:mt-2">
+            <h2 className="font-display text-2xl font-bold leading-snug tracking-tight text-cream">
               Your login lands in two places, and stays there
             </h2>
             <ul className="mt-5 space-y-4">
@@ -628,10 +628,10 @@ async function HomeContent() {
                     <Icon className="h-5 w-5" />
                   </span>
                   <span className="min-w-0">
-                    <span className="block font-display text-[15px] font-bold text-cream">
+                    <span className="block font-display text-sm font-bold text-cream">
                       {title}
                     </span>
-                    <span className="mt-0.5 block text-[15px] leading-relaxed text-muted">
+                    <span className="mt-0.5 block text-sm leading-relaxed text-muted">
                       {body}
                     </span>
                   </span>
@@ -643,29 +643,29 @@ async function HomeContent() {
       </section>
 
       {/* RAISED SECTIONS — themed raised panel, surface cards inside */}
-      <div className="mt-6 max-w-full rounded-[20px] border border-line bg-raised px-4 py-10 text-cream sm:px-6 sm:py-12">
+      <div className="mt-6 max-w-full rounded-xl border border-line bg-raised px-4 py-10 text-cream sm:px-6 sm:py-12">
         <div className="min-w-0 sm:px-2">
           {/* Category cards — real catalogue categories + counts */}
           {categories.length > 0 && (
             <section id="categories" aria-label="Shop by category" className="scroll-mt-24 pb-12 sm:pb-14">
-              <h2 className="font-display text-[clamp(1.375rem,5.5vw,1.625rem)] font-bold leading-tight tracking-tight text-cream">Find your kind of tool</h2>
+              <h2 className="font-display text-2xl font-bold leading-tight tracking-tight text-cream">Find your kind of tool</h2>
               <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {categories.map((c) => {
                   const Icon = CATEGORY_ICONS[c] ?? PackageIcon;
                   const count = products.filter((p) => p.category === c).length;
                   return (
-                    <Link key={c} href={shopHref(`/shop?category=${encodeURIComponent(c)}`)} className="group min-w-0 rounded-[20px] border border-line bg-surface p-5 transition-colors duration-150 hover:border-accent/60 active:scale-[.99]">
+                    <Link key={c} href={shopHref(`/shop?category=${encodeURIComponent(c)}`)} className="group min-w-0 rounded-xl border border-line bg-surface p-5 transition-colors duration-150 hover:border-accent/60 active:scale-[.99]">
                       <span className="icon-tile h-11 w-11"><Icon className="h-5 w-5" /></span>
                       <span className="mt-4 block font-display text-base font-bold text-cream">{c}</span>
-                      <span className="mt-1 block text-[15px] leading-relaxed text-muted">{CATEGORY_BLURBS[c] ?? "Accounts and plans, delivered automatically after payment."}</span>
+                      <span className="mt-1 block text-sm leading-relaxed text-muted">{CATEGORY_BLURBS[c] ?? "Accounts and plans, delivered automatically after payment."}</span>
                       <span className="mt-3 inline-flex items-center gap-1.5 text-sm font-bold text-accent">{count} {count === 1 ? "product" : "products"} <ArrowRightIcon className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" /></span>
                     </Link>
                   );
                 })}
-                <Link href={shopHref("/services")} className="group min-w-0 rounded-[20px] border border-line bg-surface p-5 transition-colors duration-150 hover:border-accent/60 active:scale-[.99]">
+                <Link href={shopHref("/services")} className="group min-w-0 rounded-xl border border-line bg-surface p-5 transition-colors duration-150 hover:border-accent/60 active:scale-[.99]">
                   <span className="icon-tile h-11 w-11"><BoltIcon className="h-5 w-5" /></span>
                   <span className="mt-4 block font-display text-base font-bold text-cream">Data &amp; airtime</span>
-                  <span className="mt-1 block text-[15px] leading-relaxed text-muted">MTN, Airtel, Glo and 9mobile top-ups from your wallet.</span>
+                  <span className="mt-1 block text-sm leading-relaxed text-muted">MTN, Airtel, Glo and 9mobile top-ups from your wallet.</span>
                   <span className="mt-3 inline-flex items-center gap-1.5 text-sm font-bold text-accent">Top up a phone <ArrowRightIcon className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" /></span>
                 </Link>
               </div>
@@ -676,7 +676,7 @@ async function HomeContent() {
           <section id="how-it-works" className="scroll-mt-32">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div className="min-w-0 max-w-xl">
-                <h2 className="font-display text-[clamp(1.375rem,5.5vw,1.625rem)] font-bold leading-tight tracking-tight text-cream">
+                <h2 className="font-display text-2xl font-bold leading-tight tracking-tight text-cream">
                   From payment to login, without chasing anybody
                 </h2>
               </div>
@@ -707,7 +707,7 @@ async function HomeContent() {
               ].map(({ icon: Icon, title, body }) => (
                 <div
                   key={title}
-                  className="min-w-0 rounded-[20px] border border-line bg-surface p-5"
+                  className="min-w-0 rounded-xl border border-line bg-surface p-5"
                 >
                   <span className="icon-tile h-11 w-11">
                     <Icon className="h-5 w-5" />
@@ -715,7 +715,7 @@ async function HomeContent() {
                   <h3 className="mt-4 font-display text-base font-bold text-cream">
                     {title}
                   </h3>
-                  <p className="mt-1 text-[15px] leading-relaxed text-muted">
+                  <p className="mt-1 text-sm leading-relaxed text-muted">
                     {body}
                   </p>
                 </div>
@@ -724,14 +724,14 @@ async function HomeContent() {
           </section>
 
           <section className="mt-3">
-            <div className="flex min-w-0 flex-col rounded-[20px] border border-line bg-inverse p-6 text-on-inverse sm:p-7">
+            <div className="flex min-w-0 flex-col rounded-xl border border-line bg-inverse p-6 text-on-inverse sm:p-7">
               <span className="grid h-11 w-11 place-items-center rounded-full border border-on-inverse/20 text-on-inverse">
                 <WalletIcon className="h-5 w-5" />
               </span>
-              <h3 className="mt-4 font-display text-[clamp(1.375rem,5.5vw,1.5rem)] font-bold leading-snug tracking-tight">
+              <h3 className="mt-4 font-display text-2xl font-bold leading-snug tracking-tight">
                 Keep a balance ready for the next top-up
               </h3>
-              <p className="mt-2 max-w-md text-[15px] leading-relaxed text-on-inverse/75">
+              <p className="mt-2 max-w-md text-sm leading-relaxed text-on-inverse/75">
                 Fund your wallet once through Paystack, then pay for orders
                 from your balance at checkout — handy when a plan is about
                 to expire and you need the replacement fast.
@@ -747,14 +747,14 @@ async function HomeContent() {
 
           {/* Locked shelf preview — names and logos only */}
           {products.length === 0 ? (
-            <div className="mt-10 rounded-[20px] border border-line bg-surface px-6 py-14 text-center">
+            <div className="mt-10 rounded-xl border border-line bg-surface px-6 py-14 text-center">
               <span className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-accent/25 bg-accent/10 text-accent">
                 <PackageIcon className="h-5 w-5" />
               </span>
               <p className="mt-4 font-display font-bold text-cream">
                 The shelf is empty for a moment
               </p>
-              <p className="mx-auto mt-1 max-w-sm text-[15px] leading-relaxed text-muted">
+              <p className="mx-auto mt-1 max-w-sm text-sm leading-relaxed text-muted">
                 Restocking is under way — WhatsApp us and we will point you
                 to the next drop.
               </p>
@@ -780,11 +780,11 @@ async function HomeContent() {
 
           {/* Public VTU: data & airtime are open to every account */}
           <section className="pt-12 sm:pt-14" aria-label="Data and airtime">
-            <div className="min-w-0 rounded-[20px] border border-line bg-surface p-5 sm:p-8">
-              <h2 className="font-display text-[clamp(1.375rem,5.5vw,1.625rem)] font-bold leading-snug tracking-tight text-cream">
+            <div className="min-w-0 rounded-xl border border-line bg-surface p-5 sm:p-8">
+              <h2 className="font-display text-2xl font-bold leading-snug tracking-tight text-cream">
                 Top up data and airtime from the same wallet
               </h2>
-              <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-muted">
+              <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
                 MTN, Airtel, Glo and 9mobile data bundles and airtime, paid
                 from your wallet. If a delivery fails, your wallet is
                 refunded automatically.
@@ -799,7 +799,7 @@ async function HomeContent() {
 
           {/* Guarantees — promises we control, not invented praise */}
           <section className="pt-12 sm:pt-14">
-            <h2 className="font-display text-[clamp(1.25rem,5vw,1.5rem)] font-bold leading-tight tracking-tight text-cream">
+            <h2 className="font-display text-2xl font-bold leading-tight tracking-tight text-cream">
               What you are promised on every order
             </h2>
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -827,7 +827,7 @@ async function HomeContent() {
               ].map(({ icon: Icon, title, body }) => (
                 <div
                   key={title}
-                  className="flex min-w-0 gap-3.5 rounded-[20px] border border-line bg-surface p-5"
+                  className="flex min-w-0 gap-3.5 rounded-xl border border-line bg-surface p-5"
                 >
                   <span className="icon-tile h-11 w-11">
                     <Icon className="h-5 w-5" />
@@ -836,7 +836,7 @@ async function HomeContent() {
                     <h3 className="font-display text-base font-bold text-cream">
                       {title}
                     </h3>
-                    <p className="mt-1 text-[15px] leading-relaxed text-muted">
+                    <p className="mt-1 text-sm leading-relaxed text-muted">
                       {body}
                     </p>
                   </div>
@@ -848,12 +848,12 @@ async function HomeContent() {
           {faqSection()}
 
           {/* Closing */}
-          <section className="mt-12 flex min-w-0 flex-col items-start justify-between gap-6 rounded-[20px] border border-line bg-surface p-6 sm:p-8 lg:flex-row lg:items-center">
+          <section className="mt-12 flex min-w-0 flex-col items-start justify-between gap-6 rounded-xl border border-line bg-surface p-6 sm:p-8 lg:flex-row lg:items-center">
             <div className="min-w-0 max-w-xl">
-              <h2 className="font-display text-[clamp(1.375rem,5.5vw,1.625rem)] font-bold leading-snug tracking-tight text-cream">
+              <h2 className="font-display text-2xl font-bold leading-snug tracking-tight text-cream">
                 Still paying dollar prices for tools you use every day?
               </h2>
-              <p className="mt-2 text-[15px] leading-relaxed text-muted">
+              <p className="mt-2 text-sm leading-relaxed text-muted">
                 Open a free account, check the naira price on the shelf, and
                 let the shop deliver while you get on with your day.
               </p>

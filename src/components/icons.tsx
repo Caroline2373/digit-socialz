@@ -2,13 +2,13 @@
  * Inline SVG icon set — one consistent outline style throughout:
  * 1.8px stroke, round caps and joins. No emoji in the UI.
  */
-type P = { className?: string };
+type P = { className?: string; filled?: boolean };
 const base = (path: React.ReactNode) =>
-  function Icon({ className = "h-5 w-5" }: P) {
+  function Icon({ className = "h-5 w-5", filled = false }: P) {
     return (
       <svg
         viewBox="0 0 24 24"
-        fill="none"
+        fill={filled ? "currentColor" : "none"}
         stroke="currentColor"
         strokeWidth="1.8"
         strokeLinecap="round"

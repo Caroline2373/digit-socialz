@@ -50,7 +50,7 @@ export default function AdminTelegramPanel() {
         <p className="mt-4 text-sm text-muted">Checking setup…</p>
       ) : (
         <>
-          <ul className="mt-3 space-y-1.5 text-[13px] leading-relaxed text-muted">
+          <ul className="mt-3 space-y-1.5 text-xs leading-relaxed text-muted">
             <li>{status.configured ? "✓" : "○"} Bot token saved in Cloudflare
               {status.configured ? "" : <> — add <code className="font-mono font-bold text-cream">ADMIN_TELEGRAM_BOT_TOKEN</code> as a Secret, plus <code className="font-mono font-bold text-cream">ADMIN_TELEGRAM_BOT_USERNAME</code> and <code className="font-mono font-bold text-cream">ADMIN_TELEGRAM_WEBHOOK_SECRET</code></>}</li>
             <li>{status.ready ? "✓" : "○"} Database ready

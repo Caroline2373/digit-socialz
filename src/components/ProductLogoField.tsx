@@ -201,7 +201,7 @@ export default function ProductLogoField({
       <div className="mt-3 flex min-w-0 max-w-full flex-wrap items-center gap-4">
         <ProductLogo name={name || "Product"} logoUrl={shown} size="lg" className="max-w-full" />
         <div className="min-w-0 flex-1">
-          <p className="min-w-0 break-words text-[13px] leading-relaxed text-muted">
+          <p className="min-w-0 break-words text-xs leading-relaxed text-muted">
             {shown
               ? "Shown on product cards, the product page, bag, checkout and orders."
               : "No logo yet — shoppers see a round orange letter badge instead."}{" "}
@@ -233,9 +233,9 @@ export default function ProductLogoField({
               </button>
             )}
           </div>
-          {note && <p className="mt-2 text-[13px] font-medium text-success">{note}</p>}
+          {note && <p className="mt-2 text-xs font-medium text-success">{note}</p>}
           {error && (
-            <p role="alert" className="mt-2 text-[13px] font-medium text-error">
+            <p role="alert" className="mt-2 text-xs font-medium text-error">
               {error}
             </p>
           )}

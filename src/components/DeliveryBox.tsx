@@ -78,7 +78,7 @@ export default function DeliveryBox({
         aria-label={`${title} login details`}
         onClick={(e) => e.currentTarget.select()}
         onFocus={(e) => e.currentTarget.select()}
-        className="mt-3 w-full resize-none rounded-lg border border-line bg-base px-3.5 py-3 font-mono text-base leading-relaxed text-cream outline-none transition-colors duration-150 focus:border-accent sm:text-[13px]"
+        className="mt-3 w-full resize-none rounded-lg border border-line bg-base px-3.5 py-3 font-mono text-base leading-relaxed text-cream outline-none transition-colors duration-150 focus:border-accent sm:text-xs"
       />
       <p className="mt-2 text-xs text-muted">
         Tap the box to select all, or use Copy. Keep these details private.

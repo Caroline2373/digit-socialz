@@ -21,12 +21,12 @@ export default function LegalPage({
   return (
     <div className="mx-auto max-w-3xl pb-4 pt-8 sm:pt-12">
       {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
-      <h1 className={eyebrow ? "mt-2 text-[25px] font-extrabold leading-tight tracking-tight text-cream sm:text-[32px]" : "text-[25px] font-extrabold leading-tight tracking-tight text-cream sm:text-[32px]"}>
+      <h1 className={eyebrow ? "mt-2 text-2xl font-extrabold leading-tight tracking-tight text-cream sm:text-[32px]" : "text-2xl font-extrabold leading-tight tracking-tight text-cream sm:text-[32px]"}>
         {title}
       </h1>
-      <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-muted">{intro}</p>
+      <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted">{intro}</p>
       {updated ? (
-        <p className="mt-4 inline-flex items-center rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-muted">
+        <p className="mt-4 inline-flex items-center rounded-full border border-line bg-surface px-3 py-1 text-xs font-bold uppercase tracking-wide text-muted">
           Last updated: <time dateTime="2026-12-20">{updated}</time>
         </p>
       ) : null}
@@ -102,7 +102,7 @@ export function LegalSection({
       {/* Inline links are accent-coloured, but button links must keep
           their own text colour (e.g. .btn-primary is on-accent on an
           accent background) — exclude every .btn-* variant here. */}
-      <div className="mt-2.5 space-y-3 text-[15px] leading-[1.75] text-muted [&_a:not(.btn-primary,.btn-accent,.btn-secondary,.btn-ghost,.btn-white,.btn-inverse)]:font-semibold [&_a:not(.btn-primary,.btn-accent,.btn-secondary,.btn-ghost,.btn-white,.btn-inverse)]:text-accent [&_a:not(.btn-primary,.btn-accent,.btn-secondary,.btn-ghost,.btn-white,.btn-inverse)]:underline-offset-4 [&_a:not(.btn-primary,.btn-accent,.btn-secondary,.btn-ghost,.btn-white,.btn-inverse):hover]:underline [&_strong]:font-bold [&_strong]:text-cream">
+      <div className="mt-2.5 space-y-3 text-sm leading-[1.75] text-muted [&_a:not(.btn-primary,.btn-accent,.btn-secondary,.btn-ghost,.btn-white,.btn-inverse)]:font-semibold [&_a:not(.btn-primary,.btn-accent,.btn-secondary,.btn-ghost,.btn-white,.btn-inverse)]:text-accent [&_a:not(.btn-primary,.btn-accent,.btn-secondary,.btn-ghost,.btn-white,.btn-inverse)]:underline-offset-4 [&_a:not(.btn-primary,.btn-accent,.btn-secondary,.btn-ghost,.btn-white,.btn-inverse):hover]:underline [&_strong]:font-bold [&_strong]:text-cream">
         {children}
       </div>
     </section>

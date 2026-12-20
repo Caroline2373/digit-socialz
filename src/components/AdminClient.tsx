@@ -80,7 +80,7 @@ export function AdminLogin({
     <div className="mx-auto w-full min-w-0 max-w-md py-10 sm:py-16">
       <div className="mb-6 flex items-center justify-center gap-3">
         <LogoLockup className="h-8 w-auto" />
-        <span className="rounded-full border border-line px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-muted">
+        <span className="rounded-full border border-line px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-muted">
           Admin
         </span>
       </div>

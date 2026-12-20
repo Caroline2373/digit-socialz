@@ -64,7 +64,7 @@ export default function HeroSearch({
           Search
         </button>
       </div>
-      <p className="mt-2.5 min-w-0 break-words pl-2 text-[13px] font-medium text-muted">
+      <p className="mt-2.5 min-w-0 break-words pl-2 text-xs font-medium text-muted">
         {locked
           ? "Prices and stock open up after a free sign-in — your search will be waiting for you."
           : "Live stock and naira prices, straight from the shelf."}

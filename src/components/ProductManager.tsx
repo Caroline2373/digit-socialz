@@ -249,12 +249,12 @@ export default function ProductManager({
                 <p className="font-bold text-cream">
                   {p.name}{" "}
                   {!p.active && (
-                    <span className="badge status-error inline-flex items-center rounded-full border border-error/30 bg-error/10 px-2 py-0.5 text-[11px] font-bold text-error">
+                    <span className="badge status-error inline-flex items-center rounded-full border border-error/30 bg-error/10 px-2 py-0.5 text-xs font-bold text-error">
                       HIDDEN
                     </span>
                   )}{" "}
                   {p.featured && (
-                    <span className="badge status-pending inline-flex items-center rounded-full border border-pending/30 bg-pending/10 px-2 py-0.5 text-[11px] font-bold text-pending">
+                    <span className="badge status-pending inline-flex items-center rounded-full border border-pending/30 bg-pending/10 px-2 py-0.5 text-xs font-bold text-pending">
                       FEATURED
                     </span>
                   )}

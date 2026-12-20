@@ -240,10 +240,10 @@ export default function ShopClient({
     <div className="pt-5 sm:pt-7">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-[25px] font-bold tracking-tight text-cream sm:text-[32px]">
+          <h1 className="font-display text-2xl font-bold tracking-tight text-cream sm:text-[32px]">
             Shop
           </h1>
-          <p className="mt-1 text-[13px] font-medium text-muted">
+          <p className="mt-1 text-xs font-medium text-muted">
             {inStockCount} of {products.length} in stock
           </p>
         </div>
@@ -301,7 +301,7 @@ export default function ShopClient({
         >
           <SlidersIcon className="h-[18px] w-[18px]" />
           <span className="hidden min-[480px]:inline">Filters</span>
-          {(inStockOnly || sort !== "featured") && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-bold text-on-accent">{(inStockOnly ? 1 : 0) + (sort !== "featured" ? 1 : 0)}</span>}
+          {(inStockOnly || sort !== "featured") && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-xs font-bold text-on-accent">{(inStockOnly ? 1 : 0) + (sort !== "featured" ? 1 : 0)}</span>}
         </button>
       </div>
 
@@ -339,7 +339,7 @@ export default function ShopClient({
                 className={`h-4 w-4 ${active ? "text-accent-strong" : "text-accent"}`}
               />
               {c === "All" ? "All products" : c}
-              <span className="money text-[11px] font-bold opacity-70">{c === "All" ? products.length : products.filter((p) => p.category === c).length}</span>
+              <span className="money text-xs font-bold opacity-70">{c === "All" ? products.length : products.filter((p) => p.category === c).length}</span>
             </button>
           );
         })}
@@ -355,7 +355,7 @@ export default function ShopClient({
           Saved
           {savedCount > 0 && (
             <span
-              className={`money rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none ${
+              className={`money rounded-full px-1.5 py-0.5 text-xs font-bold leading-none ${
                 savedOnly
                   ? "bg-on-inverse/15 text-on-inverse"
                   : "bg-tile text-muted"
@@ -367,7 +367,7 @@ export default function ShopClient({
         </button>
       </div>
 
-      <p className="mt-4 text-[13px] font-medium text-muted" aria-live="polite">
+      <p className="mt-4 text-xs font-medium text-muted" aria-live="polite">
         {results.length} product{results.length === 1 ? "" : "s"}
         {savedOnly ? " saved" : ""}
         {cat !== "All" && !savedOnly ? ` in ${cat}` : ""}

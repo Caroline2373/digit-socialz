@@ -11,7 +11,7 @@ export default function ServicesLoading() {
         <Skeleton className="h-11 w-24 rounded-full" />
         <Skeleton className="h-11 w-24 rounded-full" />
       </div>
-      <div className="mt-4 space-y-4 rounded-[20px] border border-line bg-surface p-5 sm:p-6">
+      <div className="mt-4 space-y-4 rounded-xl border border-line bg-surface p-5 sm:p-6">
         <Skeleton className="h-4 w-64 max-w-full" />
         <div className="flex flex-wrap gap-2">
           {[0, 1, 2, 3].map((i) => (
@@ -20,7 +20,7 @@ export default function ServicesLoading() {
         </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {[0, 1, 2, 3, 4, 5].map((i) => (
-            <Skeleton key={i} className="h-20 rounded-[14px]" />
+            <Skeleton key={i} className="h-20 rounded-lg" />
           ))}
         </div>
         <Skeleton className="h-12 rounded-full" />

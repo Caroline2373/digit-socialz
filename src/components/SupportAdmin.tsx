@@ -167,7 +167,7 @@ export default function SupportAdmin() {
       <h2 className="font-extrabold text-cream">Customer support</h2>
       <p className="admin-help">Your support agents, their workload, every customer ticket and chat. Agents only see their own + unassigned tickets — never delivery details, wallet money or revenue.</p>
       <details className="admin-fold"><summary>How support routing works</summary><div className="admin-fold-body">
-      <p className="text-[13px] leading-relaxed text-muted">Agents sign in at the standalone support page with their Support ID. Once an agent links Telegram, signing in on a new device also needs a 6-digit code the bot sends them — no authenticator app. New tickets are shared fairly: least-busy online agent first, so nobody is starved or overloaded. Offline agents get no new tickets. No reply in 15 minutes escalates and reassigns. Every action is logged with their Support ID.</p>
+      <p className="text-xs leading-relaxed text-muted">Agents sign in at the standalone support page with their Support ID. Once an agent links Telegram, signing in on a new device also needs a 6-digit code the bot sends them — no authenticator app. New tickets are shared fairly: least-busy online agent first, so nobody is starved or overloaded. Offline agents get no new tickets. No reply in 15 minutes escalates and reassigns. Every action is logged with their Support ID.</p>
       </div></details>
 
       <div className="admin-panel bg-raised">
@@ -324,7 +324,7 @@ export default function SupportAdmin() {
                 </span>
               </span>
               <span
-                className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-extrabold ${
+                className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-extrabold ${
                   a.active
                     ? "border-success/30 bg-success/10 text-success"
                     : "border-error/40 bg-error/10 text-error"
@@ -332,7 +332,7 @@ export default function SupportAdmin() {
               >
                 {a.active ? "Active" : "Deactivated"}
               </span>
-              <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-extrabold ${a.online === false ? "border-pending/40 bg-pending/10 text-pending" : "border-success/30 bg-success/10 text-success"}`}>
+              <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-extrabold ${a.online === false ? "border-pending/40 bg-pending/10 text-pending" : "border-success/30 bg-success/10 text-success"}`}>
                 {a.online === false ? "Offline" : "Online"}{a.telegramLinked ? " · Telegram linked" : " · Telegram not linked"}
               </span>
               {(() => { const w = workload.find((x) => x.agentId === a.id); return w ? (
@@ -421,11 +421,11 @@ export default function SupportAdmin() {
               className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-line p-3.5 text-sm"
             >
               <span className="font-mono font-bold text-cream">{t.ref}</span>
-              <span className="inline-flex rounded-full border border-line bg-raised px-2 py-0.5 text-[11px] font-extrabold capitalize text-cream">
+              <span className="inline-flex rounded-full border border-line bg-raised px-2 py-0.5 text-xs font-extrabold capitalize text-cream">
                 {t.status}
               </span>
               {t.escalated && (
-                <span className="inline-flex rounded-full border border-error/40 bg-error/10 px-2 py-0.5 text-[11px] font-extrabold text-error">
+                <span className="inline-flex rounded-full border border-error/40 bg-error/10 px-2 py-0.5 text-xs font-extrabold text-error">
                   Escalated
                 </span>
               )}

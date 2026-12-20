@@ -282,9 +282,7 @@ export default function Header() {
     { href: "/shop", label: "Shop", icon: GridIcon },
     { href: "/cart", label: "Bag", icon: BagIcon, badge: count },
     { href: "/account/wallet", label: "Wallet", icon: WalletIcon },
-    email && boostEnabled
-      ? { href: "/boost", label: "More", icon: MoreIcon, more: true, badge: supportUnread }
-      : { href: "/account/purchases", label: "Purchases", icon: ReceiptIcon },
+    { href: "/boost", label: "More", icon: MoreIcon, more: true },
   ];
 
   return (
@@ -396,7 +394,7 @@ export default function Header() {
                 aria-label={`My profile, ${email}`}
                 className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-line bg-raised text-sm font-semibold text-cream transition duration-150 hover:border-accent/60 md:inline-flex md:w-auto md:gap-2 md:pl-1.5 md:pr-3.5"
               >
-                <Avatar name={name} email={email} avatarUrl={avatarUrl} className="h-7 w-7 text-[11px]" />
+                <Avatar name={name} email={email} avatarUrl={avatarUrl} className="h-7 w-7 text-xs" />
                 <span className="hidden max-w-[130px] truncate md:inline">
                   {name || email}
                 </span>
@@ -422,7 +420,7 @@ export default function Header() {
             <Link href="/account/support" className="icon-btn hidden md:grid" aria-label={supportUnread > 0 ? `Support replies, ${supportUnread} unread` : "Support replies"}>
               <BellIcon className="h-5 w-5" />
               {supportUnread > 0 && (
-                <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-bold text-on-accent">{supportUnread}</span>
+                <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-xs font-bold text-on-accent">{supportUnread}</span>
               )}
             </Link>
             <button type="button" className="icon-btn hidden sm:grid" aria-label="More options" onClick={() => setMoreOpen(true)}>
@@ -435,7 +433,7 @@ export default function Header() {
             >
               <BagIcon className="h-5 w-5" />
               {count > 0 && (
-                <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-bold text-on-accent">
+                <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-xs font-bold text-on-accent">
                   {count}
                 </span>
               )}
@@ -543,7 +541,7 @@ export default function Header() {
                   href={gate(href)}
                   onClick={() => { noteNavClick(href); closeDrawer(); }}
                   aria-current={isActive(href) ? "page" : undefined}
-                  className={`relative flex items-center gap-3 rounded-lg px-3.5 py-3 text-[15px] font-semibold transition duration-150 ${
+                  className={`relative flex items-center gap-3 rounded-lg px-3.5 py-3 text-sm font-semibold transition duration-150 ${
                     isActive(href)
                       ? "border border-line bg-surface text-cream"
                       : "border border-transparent text-muted hover:bg-surface hover:text-cream"
@@ -554,7 +552,7 @@ export default function Header() {
                   />
                   <span className="min-w-0 flex-1 truncate">{label}</span>
                   {href === "/cart" && count > 0 && (
-                    <span className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-bold text-on-accent">
+                    <span className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-xs font-bold text-on-accent">
                       {count}
                     </span>
                   )}
@@ -571,12 +569,12 @@ export default function Header() {
               <Link
                 href="/account/support"
                 onClick={closeDrawer}
-                className="flex items-center gap-3 rounded-lg border border-transparent px-3.5 py-3 text-[15px] font-semibold text-muted transition duration-150 hover:bg-surface hover:text-cream"
+                className="flex items-center gap-3 rounded-lg border border-transparent px-3.5 py-3 text-sm font-semibold text-muted transition duration-150 hover:bg-surface hover:text-cream"
               >
                 <HeadsetIcon className="h-5 w-5 text-faint" />
                 <span className="min-w-0 flex-1 truncate">My support tickets</span>
                 {supportUnread > 0 && (
-                  <span className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-bold text-on-accent">{supportUnread}</span>
+                  <span className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-xs font-bold text-on-accent">{supportUnread}</span>
                 )}
                 <ChevronRightIcon className="h-4 w-4 text-faint" />
               </Link>
@@ -584,7 +582,7 @@ export default function Header() {
               <Link
                 href="/contact"
                 onClick={closeDrawer}
-                className="flex items-center gap-3 rounded-lg border border-transparent px-3.5 py-3 text-[15px] font-semibold text-muted transition duration-150 hover:bg-surface hover:text-cream"
+                className="flex items-center gap-3 rounded-lg border border-transparent px-3.5 py-3 text-sm font-semibold text-muted transition duration-150 hover:bg-surface hover:text-cream"
               >
                 <HeadsetIcon className="h-5 w-5 text-faint" />
                 <span className="min-w-0 flex-1 truncate">Support — raise a ticket</span>
@@ -594,7 +592,7 @@ export default function Header() {
                 href={whatsappLink("Hi Digit Socialz! I need support.")}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center gap-3 rounded-lg border border-transparent px-3.5 py-3 text-[15px] font-semibold text-muted transition duration-150 hover:bg-surface hover:text-cream"
+                className="flex items-center gap-3 rounded-lg border border-transparent px-3.5 py-3 text-sm font-semibold text-muted transition duration-150 hover:bg-surface hover:text-cream"
               >
                 <ChatIcon className="h-5 w-5 text-faint" />
                 <span className="min-w-0 flex-1 truncate">Chat on WhatsApp</span>
@@ -672,7 +670,7 @@ export default function Header() {
           <Link href="/account/support" onClick={() => setMoreOpen(false)} className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3.5 text-sm font-semibold text-cream">
             <HeadsetIcon className="h-5 w-5 text-accent" />
             <span className="min-w-0 flex-1">My support tickets</span>
-            {supportUnread > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-bold text-on-accent">{supportUnread}</span>}
+            {supportUnread > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-xs font-bold text-on-accent">{supportUnread}</span>}
           </Link>
           <Link href="/contact" onClick={() => setMoreOpen(false)} className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3.5 text-sm font-semibold text-cream">
             <HeadsetIcon className="h-5 w-5 text-accent" /> Support — raise a ticket
@@ -687,66 +685,29 @@ export default function Header() {
       {/* Mobile bottom tab bar — signed-in app shell only; the
           guest first page is a portfolio landing without it. */}
       {!guestLanding && (
-      <nav
-        aria-label="Mobile"
-        className="pro-bottom-nav fixed inset-x-0 bottom-0 z-40 chrome-surface md:hidden"
-      >
-        <div className="relative grid w-full min-w-0 grid-cols-5">
-          {/* Sliding active indicator: transform only, 260ms.
-              Hidden (opacity 0) on routes with no active tab. */}
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute left-0 top-0 flex w-1/5 justify-center transition-[transform,opacity] duration-[260ms] ease-out"
-            style={{
-              transform: `translateX(${Math.max(0, tabs.findIndex((t) => !t.external && isTabActive(t))) * 100}%)`,
-              opacity: tabs.some((t) => !t.external && isTabActive(t)) ? 1 : 0,
-            }}
-          >
-            <span className="h-[3px] w-9 rounded-full bg-accent" />
+      <nav aria-label="Mobile" className="ds-bottom-nav md:hidden">
+        <div className="ds-bottom-nav-inner">
+          <span aria-hidden="true" className="ds-nav-indicator-wrap" style={{ transform: `translateX(${Math.max(0, tabs.findIndex((t) => !t.external && isTabActive(t))) * 100}%)`, opacity: tabs.some((t) => !t.external && isTabActive(t)) ? 1 : 0 }}>
+            <span className="ds-nav-indicator" />
           </span>
           {tabs.map(({ href, label, icon: Icon, badge, external, more }) => {
             const active = !external && isTabActive({ href, label });
-            const cls = `relative flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-0.5 px-0 py-2.5 text-[10px] font-bold tracking-tight transition-colors duration-150 min-[360px]:text-[11px] ${
-              active ? "text-accent" : "text-muted"
-            }`;
-            const inner = (
-              <>
-                <span className={`relative grid h-8 w-12 place-items-center rounded-full min-[360px]:w-14 transition-colors duration-150 ${active ? "bg-accent/15" : ""}`}>
-                  <Icon className="h-6 w-6" />
-                  {badge ? (
-                    <span className="absolute -right-2.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-0.5 text-[10px] font-bold text-on-accent">
-                      {badge}
-                    </span>
-                  ) : null}
-                </span>
-                <span className="block max-w-full truncate">{label}</span>
-              </>
-            );
+            const cls = `ds-nav-item${active ? " is-active" : ""}`;
+            const inner = (<>
+              <span className="ds-nav-icon">
+                <Icon className="h-6 w-6" filled={active} />
+                {label === "Bag" && badge ? <span className="ds-nav-badge">{badge}</span> : null}
+              </span>
+              <span className="ds-nav-label">{label}</span>
+            </>);
             return more ? (
-              <button key={label} type="button" onClick={() => setMoreOpen(true)} className={cls} aria-haspopup="dialog" aria-label={supportUnread > 0 ? `More — Boost, purchases and support, ${supportUnread} unread replies` : "More — Boost, purchases and more"}>
+              <button key={label} type="button" onClick={() => setMoreOpen(true)} className={cls} aria-haspopup="dialog" aria-label="More">
                 {inner}
               </button>
             ) : external ? (
-              <a
-                key={label}
-                href={href}
-                target="_blank"
-                rel="noreferrer"
-                className={cls}
-              >
-                {inner}
-              </a>
+              <a key={label} href={href} target="_blank" rel="noreferrer" className={cls}>{inner}</a>
             ) : (
-              <Link
-                key={label}
-                href={gate(href)}
-                prefetch={false}
-                onClick={() => { setPendingTab(label); noteNavClick(href); }}
-                className={cls}
-                aria-current={active ? "page" : undefined}
-              >
-                {inner}
-              </Link>
+              <Link key={label} href={gate(href)} prefetch={false} onClick={() => { setPendingTab(label); noteNavClick(href); }} className={cls} aria-current={active ? "page" : undefined}>{inner}</Link>
             );
           })}
         </div>

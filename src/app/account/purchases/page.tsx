@@ -54,7 +54,7 @@ export default async function PurchasesPage() {
             <ReceiptIcon className="h-6 w-6 shrink-0 text-accent" /> My
             purchases
           </h1>
-          <p className="mt-1 text-[13px] leading-relaxed text-muted">
+          <p className="mt-1 text-xs leading-relaxed text-muted">
             Tap an order to re-open its delivery.
           </p>
         </div>

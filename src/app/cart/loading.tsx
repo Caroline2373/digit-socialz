@@ -7,8 +7,8 @@ export default function CartLoading() {
       <Skeleton className="h-9 w-44" />
       <div className="mt-6 space-y-3">
         {Array.from({ length: 2 }).map((_, i) => (
-          <div key={i} className="card rounded-[20px] border-line bg-surface shadow-none flex items-center gap-4 p-4 sm:p-5">
-            <Skeleton className="h-12 w-12 shrink-0 rounded-[14px]" />
+          <div key={i} className="card rounded-xl border-line bg-surface shadow-none flex items-center gap-4 p-4 sm:p-5">
+            <Skeleton className="h-12 w-12 shrink-0 rounded-lg" />
             <div className="min-w-0 flex-1 space-y-2">
               <Skeleton className="h-4 w-3/5" />
               <Skeleton className="h-3 w-2/5" />
@@ -17,7 +17,7 @@ export default function CartLoading() {
           </div>
         ))}
       </div>
-      <Skeleton className="mt-6 h-44 rounded-[20px]" />
+      <Skeleton className="mt-6 h-44 rounded-xl" />
     </SkeletonRegion>
   );
 }

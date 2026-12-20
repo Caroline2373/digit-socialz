@@ -7,18 +7,18 @@ export default function ProductLoading() {
       <Skeleton className="h-4 w-56 max-w-full" />
       <div className="mt-4 grid gap-5 lg:grid-cols-2 lg:gap-8">
         <div>
-          <Skeleton className="aspect-[16/10] w-full rounded-[20px] sm:aspect-[4/3]" />
+          <Skeleton className="aspect-[16/10] w-full rounded-xl sm:aspect-[4/3]" />
           <div className="mt-3 grid grid-cols-3 gap-2.5">
-            <Skeleton className="h-16 rounded-[20px]" />
-            <Skeleton className="h-16 rounded-[20px]" />
-            <Skeleton className="h-16 rounded-[20px]" />
+            <Skeleton className="h-16 rounded-xl" />
+            <Skeleton className="h-16 rounded-xl" />
+            <Skeleton className="h-16 rounded-xl" />
           </div>
         </div>
-        <div className="card rounded-[20px] border-line bg-surface shadow-none h-fit space-y-4 p-5 sm:p-6">
+        <div className="card rounded-xl border-line bg-surface shadow-none h-fit space-y-4 p-5 sm:p-6">
           <Skeleton className="h-4 w-24" />
           <Skeleton className="h-10 w-40" />
-          <Skeleton className="h-12 w-full rounded-[14px]" />
-          <Skeleton className="h-12 w-full rounded-[14px]" />
+          <Skeleton className="h-12 w-full rounded-lg" />
+          <Skeleton className="h-12 w-full rounded-lg" />
           <Skeleton className="h-4 w-3/4" />
         </div>
       </div>

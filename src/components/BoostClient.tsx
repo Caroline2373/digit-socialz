@@ -48,13 +48,13 @@ function OrderTracker({ o }: { o: any }) {
         {steps.map((label, i) => (
           <div key={label} className="flex flex-1 items-center last:flex-none">
             <div className="flex flex-col items-center">
-              <span className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold ${
+              <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
                 i < activeStep || (i === activeStep && (status === "completed" || terminalBad))
                   ? `${barColor} ${stepText}`
                   : i === activeStep ? "bg-accent text-on-accent" : "bg-line text-muted"}`}>
                 {i < activeStep || status === "completed" ? "✓" : i + 1}
               </span>
-              <span className={`mt-1 text-[11px] font-semibold ${i <= activeStep ? "text-cream" : "text-muted"}`}>{label}</span>
+              <span className={`mt-1 text-xs font-semibold ${i <= activeStep ? "text-cream" : "text-muted"}`}>{label}</span>
             </div>
             {i < steps.length - 1 && <div className={`mx-1 mb-5 h-1 flex-1 rounded ${i < activeStep ? barColor : "bg-line"}`} />}
           </div>
@@ -77,15 +77,15 @@ function OrderTracker({ o }: { o: any }) {
       )}
       <div className="mt-4 grid grid-cols-3 gap-2.5 text-center">
         <div className="rounded-xl bg-surface px-2 py-3">
-          <p className="text-[11px] text-muted">Start count</p>
+          <p className="text-xs text-muted">Start count</p>
           <p className="text-sm font-bold text-cream">{o.startCount == null ? "—" : Number(o.startCount).toLocaleString()}</p>
         </div>
         <div className="rounded-xl bg-surface px-2 py-3">
-          <p className="text-[11px] text-muted">Delivered</p>
+          <p className="text-xs text-muted">Delivered</p>
           <p className="text-sm font-bold text-cream">{delivered == null ? "—" : `${delivered.toLocaleString()} / ${qty.toLocaleString()}`}</p>
         </div>
         <div className="rounded-xl bg-surface px-2 py-3">
-          <p className="text-[11px] text-muted">Remaining</p>
+          <p className="text-xs text-muted">Remaining</p>
           <p className="text-sm font-bold text-cream">{status === "completed" ? "0" : remains == null ? "—" : remains.toLocaleString()}</p>
         </div>
       </div>
@@ -382,7 +382,7 @@ export default function BoostClient() {
                         </span>
                         <span className="money shrink-0 text-right text-sm font-extrabold text-accent">
                           {formatKobo(s.pricePer1000Kobo)}
-                          <span className="block text-[11px] font-semibold text-muted">per 1,000</span>
+                          <span className="block text-xs font-semibold text-muted">per 1,000</span>
                         </span>
                       </button>
                     </li>
@@ -584,7 +584,7 @@ export default function BoostClient() {
                   <span className="min-w-0">
                     <span className="block text-base font-extrabold leading-snug text-cream">{o.serviceName}</span>
                     {!expanded && (
-                      <span className="mt-1.5 block text-[13px] leading-relaxed text-muted">
+                      <span className="mt-1.5 block text-xs leading-relaxed text-muted">
                         {o.quantity.toLocaleString()} · <span className="money">{formatKobo(o.amountKobo)}</span>
                         {platformLabel ? ` · ${platformLabel}` : ""}{when ? ` · ${when}` : ""}
                       </span>
@@ -596,19 +596,19 @@ export default function BoostClient() {
                   </span>
                 </button>
                 {expanded && (<>
-                <p className="mt-3 break-all rounded-xl bg-surface px-3.5 py-2.5 text-[13px] leading-relaxed text-muted">{o.link}</p>
+                <p className="mt-3 break-all rounded-xl bg-surface px-3.5 py-2.5 text-xs leading-relaxed text-muted">{o.link}</p>
                 <dl className="mt-4 grid grid-cols-3 gap-2.5 text-center">
                   <div className="rounded-xl bg-surface px-2 py-3">
-                    <dt className="text-[11px] font-semibold uppercase tracking-wide text-muted">Quantity</dt>
+                    <dt className="text-xs font-semibold uppercase tracking-wide text-muted">Quantity</dt>
                     <dd className="mt-0.5 text-sm font-extrabold text-cream">{o.quantity.toLocaleString()}</dd>
                   </div>
                   <div className="rounded-xl bg-surface px-2 py-3">
-                    <dt className="text-[11px] font-semibold uppercase tracking-wide text-muted">Paid</dt>
+                    <dt className="text-xs font-semibold uppercase tracking-wide text-muted">Paid</dt>
                     <dd className="money mt-0.5 text-sm font-extrabold text-cream">{formatKobo(o.amountKobo)}</dd>
                   </div>
                   <div className="rounded-xl bg-surface px-2 py-3">
-                    <dt className="text-[11px] font-semibold uppercase tracking-wide text-muted">Placed</dt>
-                    <dd className="mt-0.5 text-[13px] font-extrabold leading-tight text-cream">{when || "—"}</dd>
+                    <dt className="text-xs font-semibold uppercase tracking-wide text-muted">Placed</dt>
+                    <dd className="mt-0.5 text-xs font-extrabold leading-tight text-cream">{when || "—"}</dd>
                   </div>
                 </dl>
                 {o.refundedKobo > 0 && (
@@ -620,7 +620,7 @@ export default function BoostClient() {
                 <div className="mt-5 rounded-2xl border border-line p-4 sm:p-5">
                   <OrderTracker o={o} />
                 </div>
-                <p className="mt-4 break-all text-[11px] text-muted">Reference: {o.reference}</p>
+                <p className="mt-4 break-all text-xs text-muted">Reference: {o.reference}</p>
                 {(["processing", "pending", "pending_review", "cancelling"].includes(st) ||
                   ["completed", "partial"].includes(st)) && (
                   <div className="mt-4 flex flex-wrap gap-2.5">

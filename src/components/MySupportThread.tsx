@@ -92,10 +92,10 @@ export default function MySupportThread({ ticketRef }: { ticketRef: string }) {
           onChange={(e) => setReply(e.target.value)} placeholder="Type your reply…" maxLength={4000} required />
         {error && <p className="field-error" role="alert">{error}</p>}
         <div className="flex flex-wrap gap-2">
-          <button type="submit" className="btn-primary min-h-[52px] flex-1 px-6 py-3 sm:flex-none" disabled={busy || !reply.trim()}>
+          <button type="submit" className="btn-primary min-h-12 flex-1 px-6 py-3 sm:flex-none" disabled={busy || !reply.trim()}>
             {busy ? "Sending…" : "Send reply"}
           </button>
-          <a href={whatsappLink(`Hi Digit Socialz! About support ticket ${ticket.ref}.`)} target="_blank" rel="noreferrer" className="btn-ghost min-h-[52px] px-5 py-3">WhatsApp</a>
+          <a href={whatsappLink(`Hi Digit Socialz! About support ticket ${ticket.ref}.`)} target="_blank" rel="noreferrer" className="btn-ghost min-h-12 px-5 py-3">WhatsApp</a>
         </div>
       </form>
     </div>

@@ -120,7 +120,7 @@ export default async function OrderPage({
             <ClockIcon className="h-8 w-8" />
           )}
         </span>
-        <h1 className="mt-5 text-[28px] font-extrabold leading-tight tracking-tight text-cream sm:text-3xl">
+        <h1 className="mt-5 text-2xl font-extrabold leading-tight tracking-tight text-cream sm:text-3xl">
           {delivered ? "Payment successful — delivered" : order.status === "refunded" ? "Refunded to your wallet" : "Order received"}
         </h1>
         <p className="mt-2.5 text-sm text-muted">

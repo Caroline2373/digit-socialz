@@ -39,7 +39,7 @@ export default async function ShopPage() {
           aria-label="Loading shop"
         >
           <div className="skeleton h-4 w-32 rounded-full" />
-          <div className="skeleton mt-2 h-9 w-72 max-w-full rounded-[14px]" />
+          <div className="skeleton mt-2 h-9 w-72 max-w-full rounded-lg" />
           <div className="skeleton mt-5 h-12 rounded-full" />
           <div className="mt-4 flex gap-2">
             {[0, 1, 2, 3].map((i) => (
@@ -52,7 +52,7 @@ export default async function ShopPage() {
                 key={i}
                 className="space-y-3 rounded-[24px] border border-line bg-surface p-3"
               >
-                <div className="skeleton aspect-[4/3] w-full rounded-[14px] sm:aspect-[16/10]" />
+                <div className="skeleton aspect-[4/3] w-full rounded-lg sm:aspect-[16/10]" />
                 <div className="skeleton h-4 w-3/4" />
                 <div className="skeleton h-6 w-20" />
                 <div className="skeleton h-11 w-full rounded-full" />

@@ -36,7 +36,7 @@ export default function CartPage() {
         <h1 className="mt-5 font-display text-2xl font-bold tracking-tight text-cream">
           Your bag is empty
         </h1>
-        <Link href="/shop" className="btn-primary mt-6 rounded-[14px] px-6 py-3 bg-accent hover:bg-accent-strong active:scale-[.98]">
+        <Link href="/shop" className="btn-primary mt-6 rounded-lg px-6 py-3 bg-accent hover:bg-accent-strong active:scale-[.98]">
           Browse products <ArrowRightIcon className="h-4 w-4" />
         </Link>
       </div>
@@ -44,7 +44,7 @@ export default function CartPage() {
 
   return (
     <div className="mx-auto max-w-3xl pt-6 sm:pt-8">
-      <h1 className="section-title font-display text-[25px] font-bold tracking-tight text-cream sm:text-[32px]">
+      <h1 className="section-title font-display text-2xl font-bold tracking-tight text-cream sm:text-[32px]">
         Your bag{" "}
         <span className="text-lg font-bold text-muted">
           ({detailed.reduce((s, l) => s + l.qty, 0)} item
@@ -53,7 +53,7 @@ export default function CartPage() {
       </h1>
 
       {unavailableCount > 0 && (
-        <p role="status" className="mt-4 rounded-[14px] border border-pending/30 bg-pending/10 px-4 py-3 text-sm font-semibold text-cream">
+        <p role="status" className="mt-4 rounded-lg border border-pending/30 bg-pending/10 px-4 py-3 text-sm font-semibold text-cream">
           {unavailableCount} item{unavailableCount === 1 ? " is" : "s are"} no longer available and {unavailableCount === 1 ? "was" : "were"} removed from your total.
         </p>
       )}
@@ -73,13 +73,13 @@ export default function CartPage() {
               <p className="truncate font-bold text-cream">
                 {found!.product.name}
               </p>
-              <p className="text-[13px] text-muted">{found!.variant.label}</p>
+              <p className="text-xs text-muted">{found!.variant.label}</p>
               <p className="money mt-0.5 font-extrabold text-cream">
                 {formatNgn(found!.variant.priceNgn * qty)}
-                {qty > 1 && <span className="ml-1.5 text-[13px] font-semibold text-muted">({formatNgn(found!.variant.priceNgn)} each)</span>}
+                {qty > 1 && <span className="ml-1.5 text-xs font-semibold text-muted">({formatNgn(found!.variant.priceNgn)} each)</span>}
               </p>
             </div>
-            <div className="flex items-center gap-1 rounded-[14px] border border-line bg-base p-1">
+            <div className="flex items-center gap-1 rounded-lg border border-line bg-base p-1">
               <button
                 aria-label={`Decrease quantity of ${found!.product.name}`}
                 className="grid h-11 w-11 place-items-center rounded-sm font-bold text-cream hover:bg-raised active:scale-[.98]"
@@ -102,7 +102,7 @@ export default function CartPage() {
               </button>
             </div>
             <button
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] text-muted hover:bg-raised hover:text-error active:scale-[.98]"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted hover:bg-raised hover:text-error active:scale-[.98]"
               onClick={() => remove(variantId)}
               aria-label={`Remove ${found!.product.name}`}
             >
@@ -131,7 +131,7 @@ export default function CartPage() {
         </div>
         <Link
           href="/checkout"
-          className="btn-primary mt-5 w-full rounded-[14px] py-3.5 text-[15px] bg-accent hover:bg-accent-strong active:scale-[.98]"
+          className="btn-primary mt-5 w-full rounded-lg py-3.5 text-sm bg-accent hover:bg-accent-strong active:scale-[.98]"
         >
           Proceed to checkout <ArrowRightIcon className="h-4 w-4" />
         </Link>
