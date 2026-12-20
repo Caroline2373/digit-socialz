@@ -321,7 +321,7 @@ export default function ShopClient({
 
       {/* Category chips + saved, snap-scrolling with icons */}
       <div
-        className="no-scrollbar sticky top-[7.75rem] z-20 -mx-1 mt-4 flex max-w-full snap-x gap-2 overflow-x-auto bg-base px-1 py-2 md:top-[4.25rem]"
+        className="pro-chip-rail no-scrollbar sticky top-[7.75rem] z-20 mt-4 flex max-w-full snap-x gap-2 overflow-x-auto md:top-[4.25rem]"
         role="group"
         aria-label="Filter by category"
       >

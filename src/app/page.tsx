@@ -449,7 +449,7 @@ async function HomeContent() {
         {categories.length > 0 && (
           <nav
             aria-label="Browse by category"
-            className="no-scrollbar mt-7 flex max-w-full snap-x gap-2 overflow-x-auto pb-1"
+            className="pro-chip-rail no-scrollbar mt-7 flex max-w-full snap-x gap-2 overflow-x-auto"
           >
             <Link
               href="/shop"
