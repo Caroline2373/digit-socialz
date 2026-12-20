@@ -15,7 +15,7 @@ export class SmmLinkError extends Error {}
 
 const HOSTS: Record<string, { label: string; hosts: string[]; profileExample: string; postExample: string }> = {
   instagram: { label: "Instagram", hosts: ["instagram.com"], profileExample: "instagram.com/yourname or @yourname", postExample: "instagram.com/p/ABC123 or instagram.com/reel/ABC123" },
-  tiktok: { label: "TikTok", hosts: ["tiktok.com"], profileExample: "tiktok.com/@yourname or @yourname", postExample: "tiktok.com/@yourname/video/1234567890 (vm.tiktok.com share links also work)" },
+  tiktok: { label: "TikTok", hosts: ["tiktok.com"], profileExample: "tiktok.com/@yourname or @yourname", postExample: "tiktok.com/@yourname/video/1234567890" },
   youtube: { label: "YouTube", hosts: ["youtube.com", "youtu.be"], profileExample: "youtube.com/@yourchannel or @yourchannel", postExample: "youtube.com/watch?v=ABC123 or youtu.be/ABC123" },
   x: { label: "X", hosts: ["x.com", "twitter.com"], profileExample: "x.com/yourname or @yourname", postExample: "x.com/yourname/status/1234567890" },
   facebook: { label: "Facebook", hosts: ["facebook.com", "fb.com", "fb.watch"], profileExample: "facebook.com/yourpage", postExample: "facebook.com/yourpage/posts/1234567890 or an fb.watch link" },
@@ -34,9 +34,9 @@ export const smmLinkHint = (platform: string, kind: SmmLinkKind): string => {
   const h = HOSTS[platform];
   if (!h) return "Paste the full public link for this service.";
   return kind === "profile"
-    ? `Profile link needed — e.g. ${h.profileExample}. Account must be public.`
+    ? `Public profile — e.g. ${h.profileExample}.`
     : kind === "post"
-      ? `Post/video link needed — e.g. ${h.postExample}. Open the post, tap Share → Copy link.`
+      ? `Public post/video — e.g. ${h.postExample}. Share → Copy link.`
       : `Public ${h.label} link — e.g. ${h.profileExample}.`;
 };
 

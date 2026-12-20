@@ -316,7 +316,7 @@ export default function BoostClient() {
       </div>
       {err && <p role="alert" className="card mt-4 p-4 text-sm font-semibold text-error">{err}</p>}
       {msg && <p className="card mt-4 p-4 text-sm font-semibold">{msg}</p>}
-      <section className="card mt-4 p-5 sm:p-6">
+      <section className="card mt-4 p-5 text-cream sm:p-6">
         <h2 className="font-extrabold">1. Choose platform</h2>
         <div className="mt-3 flex flex-wrap gap-2">
           {PLATFORMS.map((p) => (
@@ -333,17 +333,17 @@ export default function BoostClient() {
             ))}
           </select>
         )}
-        {svc && <p className="mt-2 text-xs text-muted"><b className="money text-cream">{formatKobo(svc.pricePer1000Kobo)} per 1,000</b> · price is proportional to quantity · Minimum {svc.minQty.toLocaleString()} · Maximum {svc.maxQty.toLocaleString()}{svc.refill ? " · Refill included if count drops within the refill period" : " · No refill on this service"}</p>}
+        {svc && <p className="mt-2 text-xs leading-relaxed text-muted"><b className="money text-cream">{formatKobo(svc.pricePer1000Kobo)} / 1,000</b> · Min {svc.minQty.toLocaleString()} · Max {svc.maxQty.toLocaleString()} · {svc.refill ? "Refill included" : "No refill"}</p>}
         <h2 className="mt-6 font-extrabold">3. Public link and quantity</h2>
         <label className="mt-3 block text-sm font-semibold">Public link or username
           <input value={link} onChange={(e) => { setLink(e.target.value); setLinkTouched(true); }}
             placeholder={linkKind === "post" ? "Paste the post/video link" : "https://… or @username"}
             className="input mt-1" autoCapitalize="none" aria-invalid={Boolean(linkTouched && linkError)} />
         </label>
-        <p className="mt-1 text-xs text-muted">{svc ? smmLinkHint(platform, linkKind) : ""} Never enter your password.</p>
+        <p className="mt-1.5 text-xs leading-relaxed text-muted">{svc ? smmLinkHint(platform, linkKind) : ""} No password.</p>
         {linkTouched && linkError && <p role="alert" className="mt-2 text-sm font-semibold text-error">{linkError}</p>}
-        {linkValid && <p className="mt-2 text-sm font-semibold text-success">✓ Link looks correct for this service.</p>}
-        <label className="mt-3 block text-sm font-semibold">Quantity
+        {linkValid && <p className="mt-2 text-sm font-semibold text-success">✓ Link correct.</p>}
+        <label className="mt-5 block text-sm font-semibold">Quantity
           <input value={qty} onChange={(e) => setQty(e.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder={svc ? String(svc.minQty) : ""}
             className="input mt-1" />
         </label>
@@ -352,12 +352,29 @@ export default function BoostClient() {
         )}
         {svc && qtyValid && (
           priceKobo ? (
-            <p className="mt-4 text-sm">You are buying <b>{quantity.toLocaleString()} × {svc.name}</b> for <b>{link || "your link"}</b> — <b className="money text-accent">{formatKobo(priceKobo)}</b> from your wallet. <span className="text-muted">({formatKobo(svc.pricePer1000Kobo)} per 1,000 × {quantity.toLocaleString()} ÷ 1,000)</span></p>
+            <div className="mt-5 rounded-xl border border-line bg-raised p-4 text-sm text-cream">
+              <div className="flex items-start justify-between gap-4">
+                <span className="min-w-0 font-semibold">{svc.name}</span>
+                <span className="money shrink-0 font-extrabold text-accent">{formatKobo(priceKobo)}</span>
+              </div>
+              <p className="mt-1.5 text-xs text-muted">
+                {quantity.toLocaleString()} × {formatKobo(svc.pricePer1000Kobo)} / 1,000 · from wallet
+              </p>
+            </div>
           ) : (
             <p className="mt-4 text-sm text-muted">{quoteErr || "Getting exact price…"}</p>
           )
         )}
-        <p className="mt-3 text-xs leading-relaxed text-muted">Counts can drop when platforms remove inactive accounts. Refill services are refilled free within their refill period; other services carry no refill. Partial or cancelled orders refund the undelivered part to your wallet automatically.</p>
+        <details className="group mt-4 text-xs leading-relaxed text-muted">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 font-semibold text-cream [&::-webkit-details-marker]:hidden">
+            Refill &amp; refunds
+            <span aria-hidden="true" className="text-muted transition-transform duration-150 group-open:rotate-180">⌄</span>
+          </summary>
+          <p className="pb-1">
+            Counts can drop. Refill services are topped up free within their refill period; others have no refill.
+            Partial or cancelled orders refund the undelivered part to your wallet automatically.
+          </p>
+        </details>
         {priceKobo > 0 && priceKobo > balance && !d.adminPreview ? (
           <Link href={`/account/wallet?return=${encodeURIComponent("/boost")}`} className="btn-primary mt-5 flex min-h-12 w-full items-center justify-center">Top up wallet — you need {formatKobo(priceKobo - balance)} more</Link>
         ) : (
