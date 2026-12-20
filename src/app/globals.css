@@ -666,7 +666,12 @@ header.chrome-surface,header .chrome-surface{border-bottom-color:var(--line-stro
    hero CTAs only (btn-primary/btn-accent). Transform only,
    painted gradient, no blur/filter. Long pause between sweeps. */
 .btn-primary,.btn-accent{position:relative;overflow:hidden;isolation:isolate}
-.btn-primary::after,.btn-accent::after{content:"";position:absolute;top:-20%;bottom:-20%;left:0;width:45%;pointer-events:none;background-image:linear-gradient(100deg,transparent,rgb(255 255 255/.38) 50%,transparent);transform:translateX(-220%) skewX(-18deg);animation:btn-shine 4.6s var(--ease-pro) infinite}
+.btn-primary::after,.btn-accent::after{content:"";position:absolute;z-index:1;top:-30%;bottom:-30%;left:0;width:55%;pointer-events:none;background-image:linear-gradient(100deg,transparent,rgb(255 255 255/.28) 35%,rgb(255 255 255/.75) 50%,rgb(255 255 255/.28) 65%,transparent);transform:translateX(-240%) skewX(-18deg);animation:btn-shine 3s ease-in-out infinite !important;will-change:transform}
 .btn-primary:disabled::after,.btn-accent:disabled::after{display:none}
-@keyframes btn-shine{0%,55%{transform:translateX(-220%) skewX(-18deg)}85%,100%{transform:translateX(320%) skewX(-18deg)}}
-@media (prefers-reduced-motion: reduce){.btn-primary::after,.btn-accent::after{animation:none;display:none}}
+@keyframes btn-shine{0%{transform:translateX(-240%) skewX(-18deg)}45%,100%{transform:translateX(340%) skewX(-18deg)}}
+/* Low-end gate kills animations with !important and most Android
+   phones trip it (<=4 cores/memory) — that silently killed the
+   shine everywhere (2026-12-20). Shine is one cheap transform on
+   a small pseudo-element, so exempt it explicitly. */
+html[data-low-end] .btn-primary::after,html[data-low-end] .btn-accent::after{animation:btn-shine 3s ease-in-out infinite !important}
+@media (prefers-reduced-motion: reduce){.btn-primary::after,.btn-accent::after{animation:none !important;display:none}}
