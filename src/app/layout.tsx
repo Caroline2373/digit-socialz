@@ -4,12 +4,13 @@ import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 // Premium fintech pairing: Plus Jakarta Sans headings, Inter
 // body/UI. Variable fonts (no weight list) = one file per family
 // covering every weight the design uses, instead of four static
-// files each; preload only the body font (headings swap in).
+// files each. Batch 4: both preloaded (headings are above the
+// fold on every page; display:swap still covers slow loads, and
+// the hashed files are cached immutable after first visit).
 const display = Plus_Jakarta_Sans({
   subsets: ["latin"],
   display: "swap",
   variable: "--font-display",
-  preload: false,
 });
 const body = Inter({
   subsets: ["latin"],

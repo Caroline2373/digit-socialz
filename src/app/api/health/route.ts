@@ -181,6 +181,9 @@ export async function GET() {
       // Batch 2 text declutter (audit items 11-17) live.
       batch2Version: 1,
       batch3Version: 1,
+      // Batch 4 lag (audit 22-24): shine kept+synced, paused
+      // off-screen; faster theme fade; save-data prefetch.
+      batch4Version: 1,
       paystackExpectedMode: paystackExpectedMode(),
       paystackModeMismatch: Boolean(paystackModeMismatch()),
       paystackMode: (() => {
@@ -267,7 +270,7 @@ export async function GET() {
       // 1 = design-polish pass 2026-12-20 (fit/search/tap targets,
       // theme-token colours, static balance, transform-only Boost
       // tracker, no looping skeleton/pulse).
-      designVersion: 13,
+      designVersion: 14,
       pinVersion: PIN_VERSION,
       pinReady: await pinReady().catch(() => false),
       // SMM/Boost: booleans only, hidden/off until proven.

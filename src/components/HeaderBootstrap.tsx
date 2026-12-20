@@ -118,15 +118,24 @@ export default function HeaderBootstrap({
     void load();
   }, [load]);
 
-  /* Warm the main signed-in routes during idle time so the first
-     tap on Shop/Bag/Purchases/Wallet/Services is instant. Staggered
-     + idle-only: never competes with the current page on slow
-     phones/data. Guests skip (links gate to login anyway). */
+  /* Batch 4 (audit 24): warm only Shop + Wallet during idle time
+     (was 7-8 routes on metered data). Skipped entirely on
+     Save-Data / 2G; other routes load on tap (router cache then
+     keeps repeat taps instant). Guests skip. */
   const warmedRef = useRef(false);
   useEffect(() => {
     if (!state.email || warmedRef.current) return;
     warmedRef.current = true;
-    const routes = ["/shop", "/services", ...(state.boostEnabled ? ["/boost"] : []), "/account", "/account/purchases", "/account/wallet", "/account/profile", "/cart"];
+    const conn = (navigator as any).connection as
+      | { saveData?: boolean; effectiveType?: string }
+      | undefined;
+    if (
+      conn?.saveData ||
+      conn?.effectiveType === "slow-2g" ||
+      conn?.effectiveType === "2g"
+    )
+      return;
+    const routes = ["/shop", "/account/wallet"];
     let i = 0; let timer = 0; let idle = 0;
     const step = () => {
       if (i >= routes.length) return;

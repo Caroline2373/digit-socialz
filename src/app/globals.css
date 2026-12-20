@@ -61,18 +61,16 @@
   --shadow-glow: 0 6px 18px rgba(194,65,12,.22), 0 2px 6px rgba(194,65,12,.14), inset 0 1px 0 rgba(255,255,255,.30);
   --shadow-glow-hover: 0 8px 24px rgba(194,65,12,.30), 0 3px 8px rgba(194,65,12,.18), inset 0 1px 0 rgba(255,255,255,.35);
 }
-/* 500ms colour crossfade on theme switch (class added briefly by
-   toggle) — deliberately obvious, per owner feedback that 300ms was
-   too subtle. Colour transitions only — no blur, no view-transition
-   snapshots, nothing that ghosts on Chrome Android. The toggle's own
-   thumb/icon keep their bouncy spring timing (rules below win on
-   specificity), so the pill visibly springs while the page crossfades.
-   Reduced-motion / low-end: global rules at the foot of this file kill
-   every transition/animation here, and paint() skips the class. */
-html.theme-fade body, html.theme-fade body *, html.theme-fade body *::before, html.theme-fade body *::after { transition: background-color 500ms cubic-bezier(.22,1,.36,1), border-color 500ms cubic-bezier(.22,1,.36,1), color 500ms cubic-bezier(.22,1,.36,1), fill 500ms cubic-bezier(.22,1,.36,1), stroke 500ms cubic-bezier(.22,1,.36,1), outline-color 500ms cubic-bezier(.22,1,.36,1), box-shadow 500ms cubic-bezier(.22,1,.36,1) !important; }
-html.theme-fade body .theme-thumb { transition: transform 720ms cubic-bezier(.34,1.85,.5,1), background-color 500ms cubic-bezier(.22,1,.36,1), box-shadow 500ms cubic-bezier(.22,1,.36,1) !important; }
-html.theme-fade body .theme-icon { transition: transform 650ms cubic-bezier(.34,1.85,.5,1), opacity 300ms ease, color 500ms cubic-bezier(.22,1,.36,1) !important; }
-html.theme-fade body .theme-option { transition: transform 260ms cubic-bezier(.34,1.85,.5,1), color 500ms cubic-bezier(.22,1,.36,1) !important; }
+/* Batch 4 (audit 23): 220ms colour crossfade on theme switch
+   (was 500ms incl. box-shadow/fill/stroke repainting everything).
+   Background/border/text colour only — shadows snap, icons follow
+   currentColor. Toggle thumb/icon keep a short spring. Reduced-
+   motion / low-end: global rules below kill transitions and
+   paint() skips the class. */
+html.theme-fade body, html.theme-fade body *, html.theme-fade body *::before, html.theme-fade body *::after { transition: background-color 220ms cubic-bezier(.22,1,.36,1), border-color 220ms cubic-bezier(.22,1,.36,1), color 220ms cubic-bezier(.22,1,.36,1) !important; }
+html.theme-fade body .theme-thumb { transition: transform 300ms cubic-bezier(.34,1.5,.5,1), background-color 220ms cubic-bezier(.22,1,.36,1) !important; }
+html.theme-fade body .theme-icon { transition: transform 300ms cubic-bezier(.34,1.5,.5,1), opacity 200ms ease, color 220ms cubic-bezier(.22,1,.36,1) !important; }
+html.theme-fade body .theme-option { transition: transform 220ms cubic-bezier(.34,1.5,.5,1), color 220ms cubic-bezier(.22,1,.36,1) !important; }
 /* Expanding accent ring around the toggle on switch: transform +
    opacity only, one-shot, ends invisible. */
 @keyframes theme-burst {
@@ -80,7 +78,7 @@ html.theme-fade body .theme-option { transition: transform 260ms cubic-bezier(.3
   55% { opacity: .55; }
   to { opacity: 0; transform: scale(1.16); }
 }
-.theme-burst { animation: theme-burst 680ms cubic-bezier(.22,1,.36,1) forwards; }
+.theme-burst { animation: theme-burst 360ms cubic-bezier(.22,1,.36,1) forwards; }
 /* Compact appearance button: new icon spins/pops in, big and obvious. */
 @keyframes theme-icon-pop {
   from { opacity: 0; transform: rotate(-170deg) scale(.35); }
@@ -88,14 +86,14 @@ html.theme-fade body .theme-option { transition: transform 260ms cubic-bezier(.3
   78% { transform: rotate(-10deg) scale(.92); }
   to { opacity: 1; transform: rotate(0deg) scale(1); }
 }
-.theme-icon-pop { animation: theme-icon-pop 680ms cubic-bezier(.34,1.7,.5,1); }
+.theme-icon-pop { animation: theme-icon-pop 360ms cubic-bezier(.34,1.5,.5,1); }
 /* Appearance status label (e.g. "System · Dark") pops in. */
 @keyframes theme-label-in {
   from { opacity: 0; transform: translateY(8px) scale(.82); }
   60% { opacity: 1; transform: translateY(-2px) scale(1.14); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
-.theme-label-in { display: inline-block; animation: theme-label-in 520ms cubic-bezier(.34,1.7,.5,1); }
+.theme-label-in { display: inline-block; animation: theme-label-in 280ms cubic-bezier(.34,1.5,.5,1); }
 .hero-wash { background-image: var(--hero-wash); }
 /* Fluid layout rails (Android overflow fix): nothing may exceed the
    viewport; overflow-x:clip is a safety net only (clip, unlike hidden,
@@ -654,21 +652,14 @@ header.chrome-surface,header .chrome-surface{border-bottom-color:var(--line-stro
 .admin-kpi b{font-size:1.45rem}
 .admin-bottom-nav{margin:.5rem;border:1px solid var(--line-strong);border-radius:20px;box-shadow:0 16px 42px rgb(var(--c-overlay)/.28)}
 @media(max-width:412px){.btn-primary,.btn-accent,.btn-secondary,.btn-ghost,.btn-white,.btn-inverse{padding-inline:1rem}.pro-hero{padding-inline:1.15rem!important}.pro-wallet,.pro-panel{padding:1.25rem!important}}
-/* Liquid-glass category rail (2026-12-20): translucent themed
-   surface + top-light gradient + border + shadow, fully rounded.
-   No backdrop-filter/blur (Chrome Android glitch rule) — the
-   translucency is painted, not filtered. Chips scroll inside;
-   chips clip inside the rounded rail. */
-.pro-chip-rail{border:1px solid rgb(var(--c-line-strong)/.85);border-radius:22px;padding:.45rem;box-shadow:var(--shadow-card),0 14px 34px rgb(var(--c-overlay)/.18),inset 0 1px 0 rgb(var(--c-text)/.07);background-image:linear-gradient(165deg,rgb(var(--c-text)/.07),rgb(var(--c-text)/.015) 45%,rgb(var(--c-accent)/.045)),linear-gradient(180deg,rgb(var(--c-surface)/.88),rgb(var(--c-base)/.82))}
-.pro-chip-rail .chip{border-radius:16px;box-shadow:inset 0 1px 0 rgb(var(--c-text)/.06),0 2px 8px rgb(var(--c-overlay)/.16)}
 /* Orange primary-button shine sweep (2026-12-20, owner video):
    slow light pass across sign-in/up, pay, top-up, Boost pay and
    hero CTAs only (btn-primary/btn-accent). Transform only,
    painted gradient, no blur/filter. Video timing: 3s shared cycle, ~1.2s crossing, synced via --shine-delay. */
 .btn-primary,.btn-accent{position:relative;overflow:hidden;isolation:isolate}
-.btn-primary::after,.btn-accent::after{content:"";position:absolute;z-index:1;top:-30%;bottom:-30%;left:0;width:55%;pointer-events:none;background-image:linear-gradient(100deg,transparent,rgb(255 255 255/.28) 35%,rgb(255 255 255/.75) 50%,rgb(255 255 255/.28) 65%,transparent);transform:translateX(-240%) skewX(-18deg);animation:btn-shine 3s ease-in-out var(--shine-delay,0s) infinite !important;will-change:transform}
+.btn-primary::after,.btn-accent::after{content:"";position:absolute;z-index:1;top:-30%;bottom:-30%;left:0;width:50%;pointer-events:none;background-image:linear-gradient(100deg,transparent,rgb(255 255 255/.28) 35%,rgb(255 255 255/.75) 50%,rgb(255 255 255/.28) 65%,transparent);transform:translateX(-220%) skewX(-18deg);animation:btn-shine 3s ease-in-out var(--shine-delay,0s) infinite !important}
 .btn-primary:disabled::after,.btn-accent:disabled::after{display:none}
-@keyframes btn-shine{0%{transform:translateX(-260%) skewX(-18deg)}40%,100%{transform:translateX(360%) skewX(-18deg)}}
+@keyframes btn-shine{0%{transform:translateX(-220%) skewX(-18deg)}40%,100%{transform:translateX(320%) skewX(-18deg)}}
 /* Low-end gate kills animations with !important and most Android
    phones trip it (<=4 cores/memory) — that silently killed the
    shine everywhere (2026-12-20). Shine is one cheap transform on
@@ -684,13 +675,13 @@ html[data-low-end] .btn-primary::after,html[data-low-end] .btn-accent::after{ani
    Same 3s cycle/delay as buttons so logo+buttons sweep together. */
 .logo-shine-wrap{position:relative;display:inline-flex;max-width:100%;vertical-align:middle}
 .logo-shine{position:absolute;inset:0;overflow:hidden;pointer-events:none;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center;-webkit-mask-size:100% 100%;mask-size:100% 100%}
-.logo-shine::after{content:"";position:absolute;top:-30%;bottom:-30%;left:0;width:42%;background-image:linear-gradient(100deg,transparent,rgb(255 255 255/.22) 35%,rgb(255 255 255/.55) 50%,rgb(255 255 255/.22) 65%,transparent);transform:translateX(-260%) skewX(-18deg);animation:logo-shine 3s ease-in-out var(--shine-delay,0s) infinite !important;will-change:transform}
+.logo-shine::after{content:"";position:absolute;top:-30%;bottom:-30%;left:0;width:50%;background-image:linear-gradient(100deg,transparent,rgb(255 255 255/.22) 35%,rgb(255 255 255/.55) 50%,rgb(255 255 255/.22) 65%,transparent);transform:translateX(-220%) skewX(-18deg);animation:logo-shine 3s ease-in-out var(--shine-delay,0s) infinite !important}
 .logo-shine-lockup{-webkit-mask-image:url("/logo-lockup-exact-small-v1.svg");mask-image:url("/logo-lockup-exact-small-v1.svg")}
 .logo-shine-lockup-mark{clip-path:inset(0 66% 0 0);-webkit-mask-image:url("/logo-lockup-exact-small-v1.svg");mask-image:url("/logo-lockup-exact-small-v1.svg")}
 .logo-shine-lockup-mark::after{background-image:linear-gradient(100deg,transparent,rgb(255 255 255/.35) 35%,rgb(255 255 255/.8) 50%,rgb(255 255 255/.35) 65%,transparent)}
 .logo-shine-mark{-webkit-mask-image:url("/logo-mark-exact-v1.svg");mask-image:url("/logo-mark-exact-v1.svg")}
 .logo-shine-mark::after{background-image:linear-gradient(100deg,transparent,rgb(255 255 255/.35) 35%,rgb(255 255 255/.8) 50%,rgb(255 255 255/.35) 65%,transparent)}
-@keyframes logo-shine{0%{transform:translateX(-260%) skewX(-18deg)}40%,100%{transform:translateX(360%) skewX(-18deg)}}
+@keyframes logo-shine{0%{transform:translateX(-220%) skewX(-18deg)}40%,100%{transform:translateX(320%) skewX(-18deg)}}
 /* Same low-end exemption as btn-shine: one cheap transform. */
 html[data-low-end] .logo-shine::after{animation:logo-shine 3s ease-in-out var(--shine-delay,0s) infinite !important}
 @media (prefers-reduced-motion: reduce){.logo-shine{display:none}.logo-shine::after{animation:none !important}}
@@ -698,86 +689,44 @@ html[data-low-end] .logo-shine::after{animation:logo-shine 3s ease-in-out var(--
 /* Lively surfaces (2026-12-20): lift cards/quick actions/chips off pure-black bg */
 .icon-tile{background-image:linear-gradient(150deg,rgb(var(--c-accent)/.28),rgb(var(--c-accent)/.10) 55%,rgb(var(--c-tile)/1));border:1px solid rgb(var(--c-accent)/.38);color:var(--accent);box-shadow:inset 0 1px 0 rgb(255 255 255/.14),0 6px 16px rgb(var(--c-overlay)/.22)}
 .pro-quick a,.pro-quick button{border-color:rgb(var(--c-line-strong)/.9);background-image:linear-gradient(165deg,rgb(var(--c-text)/.06),transparent 45%),var(--raised-grad);box-shadow:var(--shadow-card),0 12px 28px rgb(var(--c-overlay)/.20),inset 0 1px 0 rgb(var(--c-text)/.07)}
-.pro-chip-rail{background-image:linear-gradient(165deg,rgb(var(--c-accent)/.10),rgb(var(--c-text)/.04) 45%,transparent),var(--raised-grad);border-color:rgb(var(--c-line-strong)/.95)}
-.pro-chip-rail .chip{background-image:linear-gradient(165deg,rgb(var(--c-text)/.07),transparent 50%),var(--card-grad);border:1px solid rgb(var(--c-line-strong)/.85)}
 .card,.surface,.raised,.card-raised,.hero-card,.stat-tile,.empty-state,.product-card{border-color:rgb(var(--c-line-strong)/.75)}
 
-/* Shine sync + pill chips (2026-12-20 owner feedback v8):
-   identical sweep geometry for logo+buttons (same 50% band, same
-   keyframe travel) so bands are at the same position at the same
-   time; ShineSync pins startTime to one absolute clock phase. */
-.btn-primary::after,.btn-accent::after,.logo-shine::after{width:50%}
-@keyframes btn-shine{0%{transform:translateX(-220%) skewX(-18deg)}40%,100%{transform:translateX(320%) skewX(-18deg)}}
-@keyframes logo-shine{0%{transform:translateX(-220%) skewX(-18deg)}40%,100%{transform:translateX(320%) skewX(-18deg)}}
-/* Category rail: fully-rounded pill ends, smaller pill chips,
-   brighter lively colour (owner: too big, dull, corners rough). */
-.pro-chip-rail{border-radius:999px;padding:.32rem;gap:.4rem;border-color:rgb(var(--c-accent)/.35);background-image:linear-gradient(165deg,rgb(var(--c-accent)/.16),rgb(var(--c-text)/.05) 45%,rgb(var(--c-accent)/.06)),var(--raised-grad);box-shadow:var(--shadow-card),0 12px 30px rgb(var(--c-overlay)/.20),inset 0 1px 0 rgb(255 255 255/.10)}
-.pro-chip-rail .chip{min-height:38px;height:38px;border-radius:999px;padding:.42rem .85rem;font-size:.82rem;font-weight:650;gap:.42rem;color:rgb(var(--c-text));border:1px solid rgb(var(--c-accent)/.32);background-image:linear-gradient(165deg,rgb(var(--c-accent)/.14),rgb(var(--c-text)/.04) 55%),var(--raised-grad);box-shadow:inset 0 1px 0 rgb(255 255 255/.10),0 3px 10px rgb(var(--c-overlay)/.18)}
+/* Shine geometry is identical for logo+buttons (same 50% band,
+   same keyframe travel, defined once above) so bands sit at the
+   same position at the same time; ShineSync pins startTime to
+   one absolute clock phase and pauses off-screen shine
+   (data-shine-off, Batch 4) — visible shine is unchanged. */
+.btn-primary[data-shine-off]::after,.btn-accent[data-shine-off]::after,.logo-shine[data-shine-off]::after{animation-play-state:paused !important}
+/* Category rail (consolidated Batch 4; final values of the
+   liquid-glass -> lively -> pill -> 44px rounds, unchanged look):
+   fully-rounded pill rail, bright pill chips, 44px touch targets.
+   Painted translucency only — no backdrop-filter/blur. */
+.pro-chip-rail{border:1px solid rgb(var(--c-accent)/.35);border-radius:999px;padding:.32rem;gap:.4rem;background-image:linear-gradient(165deg,rgb(var(--c-accent)/.16),rgb(var(--c-text)/.05) 45%,rgb(var(--c-accent)/.06)),var(--raised-grad);box-shadow:var(--shadow-card),0 12px 30px rgb(var(--c-overlay)/.20),inset 0 1px 0 rgb(255 255 255/.10)}
+.pro-chip-rail .chip{min-height:44px;height:44px;border-radius:999px;padding:.5rem .85rem;font-size:.82rem;font-weight:650;gap:.42rem;color:rgb(var(--c-text));border:1px solid rgb(var(--c-accent)/.32);background-image:linear-gradient(165deg,rgb(var(--c-accent)/.14),rgb(var(--c-text)/.04) 55%),var(--raised-grad);box-shadow:inset 0 1px 0 rgb(255 255 255/.10),0 3px 10px rgb(var(--c-overlay)/.18)}
 .pro-chip-rail .chip svg{width:15px;height:15px;flex:none}
 .pro-chip-rail .chip.bg-inverse{background-image:var(--accent-grad);border-color:transparent;color:var(--on-accent);box-shadow:0 6px 18px rgb(var(--c-accent)/.35),inset 0 1px 0 rgb(255 255 255/.35)}
 .pro-chip-rail .chip.bg-inverse svg{color:var(--on-accent)}
 
-/* Premium wallet card v9: fintech panel, orange accent, neat grid */
-.wallet-card{position:relative;overflow:hidden;border-radius:28px!important;border:1px solid rgb(var(--c-accent)/.45)!important;padding:1.35rem!important;background-image:radial-gradient(120% 140% at 100% 0%,rgb(var(--c-accent)/.34),transparent 52%),radial-gradient(90% 120% at 0% 110%,rgb(var(--c-accent)/.16),transparent 55%),linear-gradient(155deg,rgb(var(--c-text)/.08),transparent 42%),var(--raised-grad)!important;box-shadow:0 22px 52px rgb(var(--c-overlay)/.34),inset 0 1px 0 rgb(255 255 255/.14)!important}
-.wallet-card::before{content:"";position:absolute;inset:0 0 auto 0;height:4px;background:var(--accent-grad)}
-.wallet-card::after{content:"";position:absolute;right:-52px;top:-52px;width:150px;height:150px;border-radius:50%;border:22px solid rgb(var(--c-accent)/.13);pointer-events:none}
-.wallet-card>*{position:relative;z-index:1}
-.wallet-label{display:inline-flex;align-items:center;gap:.5rem;font-size:11px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
-.wallet-label svg{color:var(--accent)}
-.wallet-balance{font-variant-numeric:tabular-nums slashed-zero;font-size:clamp(2.15rem,10vw,3.1rem);line-height:1;font-weight:850;letter-spacing:-.035em;color:var(--text)}
-.wallet-sub{font-size:.9rem;color:var(--muted)}
-.wallet-actions{display:grid;gap:.65rem;margin-top:1.25rem}
-.wallet-actions-3{grid-template-columns:repeat(3,minmax(0,1fr))}
-.wallet-actions-2{grid-template-columns:repeat(2,minmax(0,1fr))}
-.wallet-actions>*{min-height:52px!important;width:100%;min-width:0;padding-inline:.5rem!important;font-size:.9rem!important;white-space:nowrap}
-.wallet-secondary{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;border-radius:16px;border:1px solid rgb(var(--c-line-strong)/.95);background-image:linear-gradient(165deg,rgb(var(--c-text)/.07),transparent),linear-gradient(180deg,rgb(var(--c-surface)/.72),rgb(var(--c-base)/.55));color:var(--text);font-weight:750;box-shadow:inset 0 1px 0 rgb(255 255 255/.08)}
-@media(max-width:360px){.wallet-card{padding:1.1rem!important}.wallet-actions{gap:.5rem}.wallet-actions>*{font-size:.82rem!important}}
-
-/* Premium wallet v10 — top fintech card */
-.wallet-card{border-radius:32px!important;padding:1.5rem!important;background-image:radial-gradient(90% 120% at 105% -10%,rgb(var(--c-accent)/.55),transparent 50%),radial-gradient(70% 90% at -10% 110%,rgb(var(--c-accent)/.28),transparent 55%),repeating-linear-gradient(115deg,rgb(255 255 255/.035) 0 1px,transparent 1px 14px),linear-gradient(150deg,rgb(var(--c-text)/.12),transparent 45%),var(--raised-grad)!important;box-shadow:0 28px 64px rgb(var(--c-overlay)/.42),inset 0 1px 0 rgb(255 255 255/.18),inset 0 -1px 0 rgb(var(--c-accent)/.25)!important}
-.wallet-card::before{height:5px}
-.wallet-card::after{right:-70px;top:-70px;width:190px;height:190px;border-width:28px;border-color:rgb(var(--c-accent)/.16)}
-.wallet-chip{display:inline-flex;align-items:center;gap:.45rem;padding:.42rem .7rem;border-radius:999px;border:1px solid rgb(var(--c-accent)/.45);background:linear-gradient(135deg,rgb(var(--c-accent)/.28),rgb(var(--c-accent)/.08));font-size:10px;font-weight:900;letter-spacing:.16em;text-transform:uppercase;color:var(--text)}
-.wallet-chip i{width:18px;height:13px;border-radius:3px;background:linear-gradient(135deg,#ffd08a,#f97316);box-shadow:inset 0 0 0 1px rgb(0 0 0/.25)}
-.wallet-balance{font-size:clamp(2.6rem,12vw,3.6rem);letter-spacing:-.045em;text-shadow:0 2px 18px rgb(var(--c-accent)/.18)}
-.wallet-actions-3{grid-template-columns:1fr 1fr}.wallet-actions-3>*:first-child{grid-column:1/-1;min-height:58px!important;font-size:1rem!important}
-.wallet-actions-2>*:first-child{min-height:58px!important}
-.wallet-secondary{border-radius:18px;background-image:linear-gradient(160deg,rgb(var(--c-text)/.10),transparent),linear-gradient(180deg,rgb(var(--c-surface)/.85),rgb(var(--c-base)/.65))}
-@media(max-width:360px){.wallet-card{padding:1.15rem!important;border-radius:26px!important}}
-
-/* Wallet v11 — clean minimal premium (owner rejected v9/v10).
-   Why they failed: warm-brown surfaces + strong orange radials
-   turned muddy; fake gold chip, diagonal texture, ring and top
-   bar were decoration pretending to be a bank card. v11 removes
-   all of it: neutral charcoal (dark) / white (light), one hairline
-   border, orange used once (primary action + tiny label dot),
-   typography and spacing do the work. No gradients on the card. */
-.wallet-card{border-radius:24px!important;padding:1.5rem!important;border:1px solid rgb(var(--c-text)/.10)!important;background-image:none!important;background-color:#141414!important;box-shadow:0 1px 2px rgb(0 0 0/.35)!important}
+/* Wallet card v11 compact (consolidated Batch 4; final computed
+   values of the v9 -> v10 -> v11 -> compact rounds, unchanged
+   look): neutral charcoal (dark) / white (light), hairline
+   border, no gradients/chip/texture, orange only on the primary
+   action. Dead v9/v10 overrides and unused wallet-chip/-sub/
+   actions-3 rules removed. */
+.wallet-card{position:relative;overflow:hidden;border-radius:24px!important;padding:1.1rem 1.2rem!important;border:1px solid rgb(var(--c-text)/.10)!important;background-image:none!important;background-color:#141414!important;box-shadow:0 1px 2px rgb(0 0 0/.35)!important}
 :root[data-theme="light"] .wallet-card{background-color:#ffffff!important;border-color:rgb(var(--c-text)/.10)!important;box-shadow:0 1px 2px rgb(28 20 16/.06),0 12px 32px rgb(28 20 16/.06)!important}
 .wallet-card::before,.wallet-card::after{content:none!important;display:none!important}
-.wallet-label{font-size:12px;font-weight:600;letter-spacing:.02em;text-transform:none;color:var(--muted)}
+.wallet-card>*{position:relative;z-index:1}
+.wallet-label{display:inline-flex;align-items:center;gap:.5rem;font-size:12px;font-weight:600;letter-spacing:.02em;text-transform:none;color:var(--muted)}
 .wallet-label svg{display:none}
-.wallet-balance{font-size:clamp(2.35rem,10vw,3rem);font-weight:800;letter-spacing:-.04em;text-shadow:none;margin-top:.35rem}
-.wallet-card .wallet-sub,.wallet-card p.text-muted{color:var(--muted)}
-.wallet-actions{margin-top:1.5rem;gap:.6rem}
-.wallet-actions>*{min-height:50px!important;border-radius:14px!important;font-size:.94rem!important;font-weight:700}
-.wallet-actions-3{grid-template-columns:1fr 1fr}
-.wallet-actions-3>*:first-child{grid-column:1/-1;min-height:52px!important}
-.wallet-secondary{background-image:none!important;background-color:transparent!important;border:1px solid rgb(var(--c-text)/.14)!important;box-shadow:none!important;color:var(--text)}
-.wallet-secondary:hover{border-color:rgb(var(--c-accent)/.65)!important;color:var(--accent)}
-@media(max-width:360px){.wallet-card{padding:1.2rem!important;border-radius:20px!important}}
 .wallet-card>div:first-child>p{font-size:12px!important;font-weight:600!important;letter-spacing:.02em!important;text-transform:none!important;color:var(--muted)!important}
 .wallet-card>div:first-child>p svg{display:none}
-/* Wallet v11 compact: owner — card too tall. */
-.wallet-card{padding:1.1rem 1.2rem!important}
-.wallet-balance{font-size:clamp(2rem,8.5vw,2.5rem);margin-top:.2rem}
-.wallet-card p.text-muted{margin-top:.3rem!important;font-size:.86rem!important;line-height:1.4!important}
-.wallet-actions{margin-top:.9rem;gap:.5rem}
-.wallet-actions>*{min-height:46px!important;font-size:.88rem!important}
-.wallet-actions-3{grid-template-columns:1.15fr .85fr 1.1fr}
-.wallet-actions-3>*:first-child{grid-column:auto;min-height:46px!important}
-@media(max-width:360px){.wallet-card{padding:1rem!important}.wallet-actions>*{font-size:.78rem!important;padding-inline:.3rem!important}}
-
-/* Batch 3 mobile (2026-12-20): category chips are 44px touch
-   targets (were 38px). Pill shape/colour/shine unchanged. */
-.pro-chip-rail .chip{min-height:44px;height:44px;padding-block:.5rem}
+.wallet-balance{font-variant-numeric:tabular-nums slashed-zero;font-size:clamp(2rem,8.5vw,2.5rem);line-height:1;font-weight:800;letter-spacing:-.04em;color:var(--text);text-shadow:none;margin-top:.2rem}
+.wallet-card p.text-muted{color:var(--muted);margin-top:.3rem!important;font-size:.86rem!important;line-height:1.4!important}
+.wallet-actions{display:grid;gap:.5rem;margin-top:.9rem}
+.wallet-actions-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.wallet-actions>*{min-height:46px!important;width:100%;min-width:0;padding-inline:.5rem!important;border-radius:14px!important;font-size:.88rem!important;font-weight:700;white-space:nowrap}
+.wallet-actions-2>*:first-child{min-height:58px!important}
+.wallet-secondary{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;background-image:none!important;background-color:transparent!important;border:1px solid rgb(var(--c-text)/.14)!important;box-shadow:none!important;color:var(--text)}
+.wallet-secondary:hover{border-color:rgb(var(--c-accent)/.65)!important;color:var(--accent)}
+@media(max-width:360px){.wallet-card{padding:1rem!important;border-radius:20px!important}.wallet-actions>*{font-size:.78rem!important;padding-inline:.3rem!important}}

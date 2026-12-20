@@ -740,7 +740,7 @@ export default function Header() {
               <Link
                 key={label}
                 href={gate(href)}
-                prefetch={true}
+                prefetch={false}
                 onClick={() => { setPendingTab(label); noteNavClick(href); }}
                 className={cls}
                 aria-current={active ? "page" : undefined}

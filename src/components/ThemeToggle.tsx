@@ -64,9 +64,9 @@ function paint(pref: ThemePref, theme: Theme) {
     .querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')
     .forEach((m) => { m.content = THEME_COLOR[theme]; });
   if (fadeTimer) clearTimeout(fadeTimer);
-  // globals.css crossfades colours over 500ms; drop the class just
-  // after (thumb spring runs a little longer on its own timing).
-  fadeTimer = setTimeout(() => root.classList.remove("theme-fade"), 540);
+  // Batch 4: globals.css crossfades colours over 220ms (no
+  // box-shadow repaint); drop the class just after.
+  fadeTimer = setTimeout(() => root.classList.remove("theme-fade"), 260);
 }
 
 export function applyThemePref(pref: ThemePref) {
@@ -232,7 +232,7 @@ export default function ThemeToggle({
           style={{
             transform: `translateX(${idx * 100}%) scale(${pressing ? 0.88 : 1})`,
             transition: ready
-              ? "transform 720ms cubic-bezier(.34,1.85,.5,1), background-color 500ms cubic-bezier(.22,1,.36,1), box-shadow 500ms cubic-bezier(.22,1,.36,1)"
+              ? "transform 300ms cubic-bezier(.34,1.5,.5,1), background-color 220ms cubic-bezier(.22,1,.36,1)"
               : "none",
           }}
         />
@@ -264,7 +264,7 @@ export default function ThemeToggle({
               }`}
               style={{
                 transition: ready
-                  ? "transform 260ms cubic-bezier(.34,1.85,.5,1), color 400ms ease"
+                  ? "transform 220ms cubic-bezier(.34,1.5,.5,1), color 220ms ease"
                   : "none",
               }}
             >
@@ -277,7 +277,7 @@ export default function ThemeToggle({
                     : `rotate(${restRotate}deg) scale(.72)`,
                   opacity: selected ? 1 : 0.5,
                   transition: ready
-                    ? "transform 650ms cubic-bezier(.34,1.85,.5,1), opacity 300ms ease"
+                    ? "transform 300ms cubic-bezier(.34,1.5,.5,1), opacity 200ms ease"
                     : "none",
                 }}
               >
@@ -288,7 +288,7 @@ export default function ThemeToggle({
                 style={{
                   transform: selected ? "scale(1.13)" : "scale(.94)",
                   transition: ready
-                    ? "transform 580ms cubic-bezier(.34,1.85,.5,1)"
+                    ? "transform 280ms cubic-bezier(.34,1.5,.5,1)"
                     : "none",
                 }}
               >
