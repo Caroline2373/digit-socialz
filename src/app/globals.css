@@ -13,54 +13,68 @@
    transform/opacity/colour only, off for reduced-motion/low-end. */
 /* Theme variables: dark default, light via [data-theme="light"].
    Pre-paint script in layout sets data-theme from storage/system. */
+/* Exact logo colour system (owner spec 2026-12-20): orange ~10% of screen,
+   amber/teal sparingly. Accessible text derivatives only where exact
+   brand/teal/success/error on light would fail contrast. */
 :root, :root[data-theme="dark"] {
   color-scheme: dark;
-  --c-base: 5 5 5; --c-surface: 25 22 20; --c-raised: 36 31 28;
-  --c-line: 56 48 43; --c-line-strong: 82 68 58;
-  --c-text: 247 242 238; --c-muted: 184 171 163; --c-faint: 157 142 133;
-  --c-accent: 249 115 22; --c-accent-strong: 234 88 12; --c-on-accent: 26 14 4;
-  --c-success: 52 211 153; --c-on-success: 6 37 27; --c-error: 248 113 113; --c-on-error: 42 10 10; --c-pending: 245 181 68;
-  --c-tile: 46 36 29; --c-inverse: 32 32 32; --c-on-inverse: 247 242 238; --c-overlay: 0 0 0;
-  --bg: #050505; --surface: #191614; --raised: #241f1c; --line: #38302b; --line-strong: #52443a;
-  --text: #f7f2ee; --muted: #b8aba3; --faint: #9d8e85; --accent: #f97316; --accent-strong: #ea580c;
-  --on-accent: #1a0e04; --success: #34d399; --error: #f87171; --pending: #f5b544;
-  --hero-wash: linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,0) 55%);
-  --wave-image: url('/wave-lines-dark-v2.svg');
-  --page-top: #050505; --page-mid: #050505; --page-bottom: #050505;
-  --card-grad: linear-gradient(165deg, #26201c 0%, #1b1714 55%, #141110 100%);
-  --raised-grad: linear-gradient(165deg, #322922 0%, #251e1a 60%, #1c1714 100%);
-  --chrome-grad: linear-gradient(180deg, #0c0c0c 0%, #070707 100%);
-  --accent-grad: linear-gradient(135deg, #fb923c 0%, #f97316 55%, #ea580c 100%);
-  --shadow-card: 0 2px 10px rgba(0,0,0,.42), 0 1px 0 rgba(255,255,255,.04) inset;
-  --shadow-lift: 0 6px 20px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.05);
-  --shadow-pop: 0 10px 32px rgba(0,0,0,.5);
-  --shadow-glow: 0 6px 18px rgba(249,115,22,.24), 0 2px 6px rgba(249,115,22,.16), inset 0 1px 0 rgba(255,255,255,.30);
-  --shadow-glow-hover: 0 8px 24px rgba(249,115,22,.32), 0 3px 8px rgba(249,115,22,.20), inset 0 1px 0 rgba(255,255,255,.35);
+  --brand:#FF7A00; --brand-red:#FF3D00; --amber:#FFB020; --teal:#14B8A6;
+  --success:#22C55E; --error:#EF4444;
+  --c-brand:255 122 0; --c-brand-red:255 61 0; --c-amber:255 176 32; --c-teal:20 184 166;
+  --c-base:11 10 9; --c-surface:22 20 18; --c-raised:31 28 25;
+  --c-line:46 41 37; --c-line-strong:74 64 56;
+  --c-text:245 240 234; --c-muted:168 162 158; --c-faint:168 162 158;
+  --c-accent:255 122 0; --c-accent-strong:255 61 0; --c-on-accent:26 21 18;
+  --c-success:34 197 94; --c-on-success:11 10 9; --c-error:239 68 68; --c-on-error:11 10 9; --c-pending:255 176 32;
+  --c-tile:31 28 25; --c-inverse:245 240 234; --c-on-inverse:26 21 18; --c-overlay:0 0 0;
+  --bg:#0B0A09; --surface:#161412; --raised:#1F1C19; --line:#2E2925; --line-strong:#4A4038;
+  --text:#F5F0EA; --muted:#A8A29E; --faint:#A8A29E; --accent:#FF7A00; --accent-strong:#FF3D00;
+  --accent-text:#FF7A00; --link:#14B8A6; --info:#14B8A6;
+  --on-accent:#1A1512; --pending:#FFB020;
+  --hero-wash:linear-gradient(180deg,rgb(var(--c-brand)/.07),transparent 55%);
+  --wave-image:url('/wave-lines-dark-v2.svg');
+  --page-top:#0B0A09; --page-mid:#0B0A09; --page-bottom:#0B0A09;
+  --card-grad:linear-gradient(165deg,#1F1C19 0%,#161412 58%,#161412 100%);
+  --raised-grad:linear-gradient(165deg,#2A2521 0%,#1F1C19 60%,#1F1C19 100%);
+  --chrome-grad:linear-gradient(180deg,#161412 0%,#0B0A09 100%);
+  --accent-grad:linear-gradient(135deg,#FF8A00 0%,#FF3D00 100%);
+  --shadow-card:0 2px 10px rgb(0 0 0/.42),0 1px 0 rgb(255 255 255/.04) inset;
+  --shadow-lift:0 6px 20px rgb(0 0 0/.45),0 0 0 1px rgb(255 255 255/.05);
+  --shadow-pop:0 10px 32px rgb(0 0 0/.5);
+  --shadow-glow:0 6px 18px rgb(var(--c-brand)/.24),0 2px 6px rgb(var(--c-brand-red)/.16),inset 0 1px 0 rgb(255 255 255/.30);
+  --shadow-glow-hover:0 8px 24px rgb(var(--c-brand)/.32),0 3px 8px rgb(var(--c-brand-red)/.20),inset 0 1px 0 rgb(255 255 255/.35);
 }
 :root[data-theme="light"] {
   color-scheme: light;
-  --c-base: 250 246 240; --c-surface: 255 255 255; --c-raised: 243 237 230;
-  --c-line: 231 221 211; --c-line-strong: 211 196 183;
-  --c-text: 28 20 16; --c-muted: 101 86 76; --c-faint: 111 93 80;
-  --c-accent: 194 65 12; --c-accent-strong: 154 52 18; --c-on-accent: 255 255 255;
-  --c-success: 4 120 87; --c-on-success: 255 255 255; --c-error: 185 28 28; --c-on-error: 255 255 255; --c-pending: 180 83 9;
-  --c-tile: 238 231 222; --c-inverse: 28 20 16; --c-on-inverse: 247 242 238; --c-overlay: 28 20 16;
-  --bg: #faf6f0; --surface: #ffffff; --raised: #f3ede6; --line: #e7ddd3; --line-strong: #d3c4b7;
-  --text: #1c1410; --muted: #65564c; --faint: #6f5d50; --accent: #c2410c; --accent-strong: #9a3412;
-  --on-accent: #ffffff; --success: #047857; --error: #b91c1c; --pending: #b45309;
-  --hero-wash: linear-gradient(180deg, rgba(194,65,12,.06), rgba(194,65,12,0) 55%);
-  --wave-image: url('/wave-lines-light-v2.svg');
-  --page-top: #faf7f2; --page-mid: #faf7f2; --page-bottom: #faf7f2;
-  --card-grad: linear-gradient(165deg, #ffffff 0%, #fffaf3 60%, #fdf3e7 100%);
-  --raised-grad: linear-gradient(165deg, #f8f0e4 0%, #f3ede6 60%, #efe4d6 100%);
-  --chrome-grad: linear-gradient(180deg, #fff8ee 0%, #fdf1e0 100%);
-  --accent-grad: linear-gradient(135deg, #ea580c 0%, #c2410c 60%, #9a3412 100%);
-  --shadow-card: 0 2px 10px rgba(120,70,20,.10), 0 1px 0 rgba(255,255,255,.7) inset;
-  --shadow-lift: 0 8px 22px rgba(120,70,20,.14);
-  --shadow-pop: 0 12px 32px rgba(120,70,20,.18);
-  --shadow-glow: 0 6px 18px rgba(194,65,12,.22), 0 2px 6px rgba(194,65,12,.14), inset 0 1px 0 rgba(255,255,255,.30);
-  --shadow-glow-hover: 0 8px 24px rgba(194,65,12,.30), 0 3px 8px rgba(194,65,12,.18), inset 0 1px 0 rgba(255,255,255,.35);
+  --brand:#FF7A00; --brand-red:#FF3D00; --amber:#FFB020; --teal:#14B8A6;
+  --success:#22C55E; --error:#EF4444;
+  --c-brand:255 122 0; --c-brand-red:255 61 0; --c-amber:255 176 32; --c-teal:20 184 166;
+  --c-base:246 241 234; --c-surface:255 255 255; --c-raised:255 255 255;
+  --c-line:224 214 203; --c-line-strong:199 184 168;
+  --c-text:26 21 18; --c-muted:92 82 74; --c-faint:92 82 74;
+  --c-accent:255 122 0; --c-accent-strong:255 61 0; --c-on-accent:26 21 18;
+  --c-success:21 128 61; --c-on-success:255 255 255; --c-error:185 28 28; --c-on-error:255 255 255; --c-pending:146 64 14;
+  --c-tile:246 241 234; --c-inverse:26 21 18; --c-on-inverse:245 240 234; --c-overlay:26 21 18;
+  --bg:#F6F1EA; --surface:#FFFFFF; --raised:#FFFFFF; --line:#E0D6CB; --line-strong:#C7B8A8;
+  --text:#1A1512; --muted:#5C524A; --faint:#5C524A; --accent:#FF7A00; --accent-strong:#FF3D00;
+  --accent-text:#B84A00; --link:#0F766E; --info:#0F766E;
+  --on-accent:#1A1512; --pending:#92400E;
+  --hero-wash:linear-gradient(180deg,rgb(var(--c-brand)/.06),transparent 55%);
+  --wave-image:url('/wave-lines-light-v2.svg');
+  --page-top:#F6F1EA; --page-mid:#F6F1EA; --page-bottom:#F6F1EA;
+  --card-grad:linear-gradient(165deg,#FFFFFF 0%,#FFFFFF 60%,#F6F1EA 100%);
+  --raised-grad:linear-gradient(165deg,#FFFFFF 0%,#F6F1EA 100%);
+  --chrome-grad:linear-gradient(180deg,#FFFFFF 0%,#F6F1EA 100%);
+  --accent-grad:linear-gradient(135deg,#FF8A00 0%,#FF3D00 100%);
+  --shadow-card:0 2px 10px rgb(26 21 18/.08),0 1px 0 rgb(255 255 255/.7) inset;
+  --shadow-lift:0 8px 22px rgb(26 21 18/.12);
+  --shadow-pop:0 12px 32px rgb(26 21 18/.16);
+  --shadow-glow:0 6px 18px rgb(var(--c-brand)/.22),0 2px 6px rgb(var(--c-brand-red)/.14),inset 0 1px 0 rgb(255 255 255/.30);
+  --shadow-glow-hover:0 8px 24px rgb(var(--c-brand)/.30),0 3px 8px rgb(var(--c-brand-red)/.18),inset 0 1px 0 rgb(255 255 255/.35);
 }
+a{color:var(--link)}
+.badge-accent,.instant-pill{color:var(--accent-text)}
+.badge-pending,.status-pending{color:var(--pending)}
 /* Batch 4 (audit 23): 220ms colour crossfade on theme switch
    (was 500ms incl. box-shadow/fill/stroke repainting everything).
    Background/border/text colour only — shadows snap, icons follow
@@ -551,7 +565,7 @@ img { -webkit-user-drag: none; }
 .admin-switch{position:relative;width:3.1rem;height:1.75rem;flex:none;border-radius:999px;border:1px solid var(--line-strong);background:var(--raised);transition:background-color .18s,border-color .18s}
 .admin-switch span{position:absolute;top:.18rem;left:.2rem;width:1.3rem;height:1.3rem;border-radius:999px;background:var(--muted);transition:transform .18s,background-color .18s}
 .admin-switch.is-on{background-image:var(--accent-grad);border-color:transparent}
-.admin-switch.is-on span{transform:translateX(1.32rem);background:#fff}
+.admin-switch.is-on span{transform:translateX(1.32rem);background:var(--surface)}
 .admin-switch:disabled{opacity:.5}
 /* Mobile bottom nav + More sheet */
 .admin-bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:45;display:grid;grid-template-columns:repeat(5,1fr);padding:.35rem .35rem calc(.35rem + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
@@ -713,7 +727,7 @@ html[data-low-end] .logo-shine::after{animation:logo-shine 3s ease-in-out var(--
    border, no gradients/chip/texture, orange only on the primary
    action. Dead v9/v10 overrides and unused wallet-chip/-sub/
    actions-3 rules removed. */
-.wallet-card{position:relative;overflow:hidden;border-radius:24px!important;padding:1.1rem 1.2rem!important;border:1px solid rgb(var(--c-text)/.10)!important;background-image:none!important;background-color:#141414!important;box-shadow:0 1px 2px rgb(0 0 0/.35)!important}
+.wallet-card{position:relative;overflow:hidden;border-radius:24px!important;padding:1.1rem 1.2rem!important;border:1px solid rgb(var(--c-text)/.10)!important;background-image:none!important;background-color:var(--surface)!important;box-shadow:0 1px 2px rgb(0 0 0/.35)!important}
 :root[data-theme="light"] .wallet-card{background-color:#ffffff!important;border-color:rgb(var(--c-text)/.10)!important;box-shadow:0 1px 2px rgb(28 20 16/.06),0 12px 32px rgb(28 20 16/.06)!important}
 .wallet-card::before,.wallet-card::after{content:none!important;display:none!important}
 .wallet-card>*{position:relative;z-index:1}
@@ -734,10 +748,10 @@ html[data-low-end] .logo-shine::after{animation:logo-shine 3s ease-in-out var(--
 /* Wallet ATM card + lively bottom nav (2026-12-20 owner request):
    keep compact clean v11 layout, ATM-style painted background with
    orange mix. Painted gradients only — no blur, no muddy brown. */
-.wallet-card{border-color:rgb(var(--c-accent)/.42)!important;background-color:#101010!important;background-image:radial-gradient(120% 150% at 108% -20%,rgb(var(--c-accent)/.55),rgb(var(--c-accent)/.16) 42%,transparent 68%),radial-gradient(90% 120% at -12% 118%,rgb(var(--c-accent)/.28),transparent 62%),linear-gradient(128deg,#232323 0%,#141414 46%,#0c0c0c 100%)!important;box-shadow:0 18px 42px rgb(0 0 0/.42),inset 0 1px 0 rgb(255 255 255/.10),inset 0 0 0 1px rgb(255 255 255/.03)!important}
-:root[data-theme="light"] .wallet-card{background-color:#fff7f0!important;background-image:radial-gradient(120% 150% at 108% -20%,rgb(var(--c-accent)/.42),rgb(var(--c-accent)/.14) 44%,transparent 68%),radial-gradient(90% 120% at -12% 118%,rgb(var(--c-accent)/.20),transparent 62%),linear-gradient(128deg,#ffffff 0%,#fff6ee 52%,#ffe9d8 100%)!important;box-shadow:0 16px 38px rgb(var(--c-accent)/.16),inset 0 1px 0 rgb(255 255 255/.9)!important}
+.wallet-card{border-color:rgb(var(--c-accent)/.42)!important;background-color:var(--surface)!important;background-image:radial-gradient(120% 150% at 108% -20%,rgb(var(--c-accent)/.55),rgb(var(--c-accent)/.16) 42%,transparent 68%),radial-gradient(90% 120% at -12% 118%,rgb(var(--c-accent)/.28),transparent 62%),linear-gradient(128deg,var(--raised) 0%,var(--surface) 46%,var(--bg) 100%)!important;box-shadow:0 18px 42px rgb(0 0 0/.42),inset 0 1px 0 rgb(255 255 255/.10),inset 0 0 0 1px rgb(255 255 255/.03)!important}
+:root[data-theme="light"] .wallet-card{background-color:var(--surface)!important;background-image:radial-gradient(120% 150% at 108% -20%,rgb(var(--c-accent)/.42),rgb(var(--c-accent)/.14) 44%,transparent 68%),radial-gradient(90% 120% at -12% 118%,rgb(var(--c-accent)/.20),transparent 62%),linear-gradient(128deg,var(--surface) 0%,var(--surface) 52%,var(--bg) 100%)!important;box-shadow:0 16px 38px rgb(var(--c-accent)/.16),inset 0 1px 0 rgb(255 255 255/.9)!important}
 /* Subtle ATM chip, top-right, clear of label/balance/actions */
-.wallet-card::before{content:""!important;display:block!important;position:absolute;top:1.05rem;right:1.2rem;width:38px;height:28px;border-radius:7px;background-image:linear-gradient(90deg,transparent 31%,rgb(0 0 0/.22) 32%,rgb(0 0 0/.22) 34%,transparent 35%,transparent 65%,rgb(0 0 0/.22) 66%,rgb(0 0 0/.22) 68%,transparent 69%),linear-gradient(0deg,transparent 46%,rgb(0 0 0/.22) 47%,rgb(0 0 0/.22) 53%,transparent 54%),linear-gradient(140deg,#ffd9a0,#f5a83d 55%,#d97c16);box-shadow:inset 0 1px 0 rgb(255 255 255/.65),0 2px 8px rgb(0 0 0/.28);opacity:.92;z-index:0}
+.wallet-card::before{content:""!important;display:block!important;position:absolute;top:1.05rem;right:1.2rem;width:38px;height:28px;border-radius:7px;background-image:linear-gradient(90deg,transparent 31%,rgb(0 0 0/.22) 32%,rgb(0 0 0/.22) 34%,transparent 35%,transparent 65%,rgb(0 0 0/.22) 66%,rgb(0 0 0/.22) 68%,transparent 69%),linear-gradient(0deg,transparent 46%,rgb(0 0 0/.22) 47%,rgb(0 0 0/.22) 53%,transparent 54%),linear-gradient(140deg,#FFD9A0,var(--amber) 55%,var(--brand));box-shadow:inset 0 1px 0 rgb(255 255 255/.65),0 2px 8px rgb(0 0 0/.28);opacity:.92;z-index:0}
 /* Orange swoosh arc bottom-right, ATM-card artwork feel */
 .wallet-card::after{content:""!important;display:block!important;position:absolute;right:-64px;bottom:-88px;width:190px;height:190px;border-radius:50%;border:26px solid rgb(var(--c-accent)/.20);box-shadow:0 0 0 14px rgb(var(--c-accent)/.07);z-index:0;pointer-events:none}
 .wallet-card .wallet-secondary{background-color:rgb(var(--c-text)/.05)!important;border-color:rgb(var(--c-text)/.18)!important}

@@ -79,7 +79,7 @@ const effective = (plan: SellerPlan, exp: string | null): SellerPlan =>
 const mapStore = (r: any): SellerStore => ({
   id: r.id, ownerUserId: r.owner_user_id, ownerEmail: r.owner_email, slug: r.slug, name: r.name,
   tagline: r.tagline ?? "", description: r.description ?? "", whatsapp: r.whatsapp ?? "",
-  logoUrl: r.logo_url ?? "", colour: /^#[0-9a-f]{6}$/i.test(r.colour ?? "") ? r.colour : "#f97316",
+  logoUrl: r.logo_url ?? "", colour: /^#[0-9a-f]{6}$/i.test(r.colour ?? "") ? r.colour : "#FF7A00",
   plan: r.plan, effectivePlan: effective(r.plan, r.plan_expires_at), planExpiresAt: r.plan_expires_at,
   // Legacy stores created before approval (active, never reviewed,
   // no application) are treated as pending even before SQL re-run.

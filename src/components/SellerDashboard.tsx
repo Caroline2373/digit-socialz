@@ -104,7 +104,7 @@ export default function SellerDashboard() {
       <div className="card mt-6 grid gap-3 p-5">
         <ApplicationFields form={create} set={setCreate} email={data.prefill?.email} />
         <Terms checked={create.terms} set={(v: boolean) => setCreate({ ...create, terms: v })} />
-        {error && <p className="text-sm font-semibold text-red-500" role="alert">{error}</p>}
+        {error && <p className="text-sm font-semibold text-error" role="alert">{error}</p>}
         <button className="btn-primary w-full" disabled={busy} onClick={() => act({ action: "create", ...create })}>{busy ? "Submitting…" : "Submit application"}</button>
       </div>
     </div>);
@@ -127,7 +127,7 @@ export default function SellerDashboard() {
         {store.status === "rejected" && store.rejectionReason &&
           <p className="mt-1"><strong>Reason:</strong> {store.rejectionReason}</p>}
       </div>
-      {error && <p className="mt-3 text-sm font-semibold text-red-500" role="alert">{error}</p>}
+      {error && <p className="mt-3 text-sm font-semibold text-error" role="alert">{error}</p>}
 
       <section className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[["Products", data.products.length], ["Orders", data.orders.length],
@@ -150,7 +150,7 @@ export default function SellerDashboard() {
         <input className="input" aria-label="Tagline" value={storeForm.tagline ?? ""} onChange={(e) => setStoreForm({ ...storeForm, tagline: e.target.value })} placeholder="Tagline" />
         <input className="input" aria-label="Logo image link" value={storeForm.logoUrl ?? ""} onChange={(e) => setStoreForm({ ...storeForm, logoUrl: e.target.value })} placeholder="Logo image link (https, optional)" />
         <label className="flex items-center gap-3 text-sm font-bold">Store colour
-          <input type="color" className="h-11 w-16" value={storeForm.colour ?? "#f97316"} onChange={(e) => setStoreForm({ ...storeForm, colour: e.target.value })} /></label>
+          <input type="color" className="h-11 w-16" value={storeForm.colour ?? "#FF7A00"} onChange={(e) => setStoreForm({ ...storeForm, colour: e.target.value })} /></label>
         {store.effectivePlan === "premium" && <>
           <input className="input" aria-label="Custom domain" value={storeForm.customDomain ?? ""} onChange={(e) => setStoreForm({ ...storeForm, customDomain: e.target.value })} placeholder="Your domain, e.g. yourshop.com.ng" />
           <p className="text-xs leading-5 text-muted">Premium domain: buy your domain from any registrar, point its DNS to Digit Socialz as support instructs, enter it here, then ask support to activate it. Your subdomain keeps working meanwhile.</p>

@@ -24,7 +24,7 @@ export default function SellerAdmin() {
         {pendingCount > 0 && <span className="rounded-full bg-pending px-2.5 py-0.5 text-xs font-black text-on-accent">{pendingCount} waiting approval</span>}
       </h2>
       <p className="admin-help">People who applied for their own store. New stores stay hidden until you approve them — check the seller, sample products and payout bank first.</p>
-      {note && <p className="text-sm font-semibold text-red-500" role="alert">{note}</p>}
+      {note && <p className="text-sm font-semibold text-error" role="alert">{note}</p>}
       {stores === null && <p className="text-sm text-muted">Loading…</p>}
       {stores?.map((s) => (
         <div key={s.id} className="admin-row grid gap-2 text-sm leading-6">
@@ -39,7 +39,7 @@ export default function SellerAdmin() {
             <p><strong>Payout bank:</strong> {s.bankName || "—"} · {s.bankAccountName || "—"} · {s.bankAccountNumber || "—"}</p>
             <p><strong>WhatsApp orders:</strong> {s.whatsapp || "—"}</p>
             {s.applicationSubmittedAt && <p className="text-muted">Applied {new Date(s.applicationSubmittedAt).toLocaleString("en-GB")}</p>}
-            {s.status === "rejected" && s.rejectionReason && <p className="text-red-500"><strong>Rejection reason:</strong> {s.rejectionReason}</p>}
+            {s.status === "rejected" && s.rejectionReason && <p className="text-error"><strong>Rejection reason:</strong> {s.rejectionReason}</p>}
             {s.products?.length > 0 && <p><strong>Draft products:</strong> {s.products.map((p: any) => `${p.name} (${ngn(p.priceKobo)})`).join(", ")}</p>}
           </div></details>
           <div className="flex flex-wrap gap-2">

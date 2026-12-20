@@ -18,8 +18,8 @@ export default function OpenGraphImage() {
         flexDirection: "column",
         justifyContent: "space-between",
         padding: "64px 72px",
-        background: "#0B0908",
-        color: "#F7F2EE",
+        background: "#0B0A09",
+        color: "#F5F0EA",
         fontFamily: "sans-serif",
       }}
     >
@@ -39,7 +39,7 @@ export default function OpenGraphImage() {
             fontWeight: 700,
             letterSpacing: 4,
             textTransform: "uppercase",
-            color: "#F97316",
+            color: "#FF7A00",
           }}
         >
           <div
@@ -47,7 +47,7 @@ export default function OpenGraphImage() {
               width: 44,
               height: 5,
               borderRadius: 999,
-              background: "#F97316",
+              background: "#FF7A00",
               display: "flex",
             }}
           />
@@ -64,13 +64,13 @@ export default function OpenGraphImage() {
           }}
         >
           <span>Accounts in naira.</span>
-          <span style={{ color: "#F97316" }}>Delivered automatically.</span>
+          <span style={{ color: "#FF7A00" }}>Delivered automatically.</span>
         </div>
         <div
           style={{
             display: "flex",
             fontSize: 28,
-            color: "#B8ABA3",
+            color: "#A8A29E",
             lineHeight: 1.4,
           }}
         >
@@ -93,14 +93,14 @@ export default function OpenGraphImage() {
               gap: 10,
               padding: "12px 22px",
               borderRadius: 999,
-              border: "1px solid #2A2320",
-              background: "#161211",
+              border: "1px solid #2E2925",
+              background: "#161412",
               fontSize: 21,
               fontWeight: 600,
-              color: "#B8ABA3",
+              color: "#A8A29E",
             }}
           >
-            <span style={{ color: "#F97316" }}>•</span>
+            <span style={{ color: "#FF7A00" }}>•</span>
             {label}
           </div>
         ))}

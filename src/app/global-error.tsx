@@ -18,25 +18,25 @@ import { useEffect } from "react";
 const THEME_CSS = `
 :root {
   color-scheme: light dark;
-  --ge-bg: #faf6f0;
-  --ge-surface: #ffffff;
-  --ge-line: #e7ddd3;
-  --ge-text: #1c1410;
-  --ge-muted: #65564c;
-  --ge-accent: #c2410c;
-  --ge-accent-text: #9a3412;
-  --ge-on-accent: #ffffff;
+  --ge-bg: #F6F1EA;
+  --ge-surface: #FFFFFF;
+  --ge-line: #E0D6CB;
+  --ge-text: #1A1512;
+  --ge-muted: #5C524A;
+  --ge-accent: #FF7A00;
+  --ge-accent-text: #B84A00;
+  --ge-on-accent: #FFFFFF;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --ge-bg: #050505;
-    --ge-surface: #161211;
-    --ge-line: #2a2320;
-    --ge-text: #f7f2ee;
-    --ge-muted: #b8aba3;
-    --ge-accent: #f97316;
-    --ge-accent-text: #fdba74;
-    --ge-on-accent: #1a0e04;
+    --ge-bg: #0B0A09;
+    --ge-surface: #161412;
+    --ge-line: #2E2925;
+    --ge-text: #F5F0EA;
+    --ge-muted: #A8A29E;
+    --ge-accent: #FF7A00;
+    --ge-accent-text: #FFB020;
+    --ge-on-accent: #1A1512;
   }
 }
 `;
