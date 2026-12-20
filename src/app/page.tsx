@@ -332,13 +332,16 @@ async function HomeContent() {
      SIGNED IN — app home
      ============================================================ */
   if (!locked) {
+    /* Batch 3: max 4 quick actions in one row at 320px (was 5-6,
+       two rows, Purchases truncating). Purchases/support stay in
+       the bottom nav/More, drawer and support float. */
     const quickActions = [
       { href: "/shop", label: "Shop", icon: GridIcon, external: false },
       { href: "/services", label: "Data", icon: BoltIcon, external: false },
-      ...(boostEnabled ? [{ href: "/boost", label: "Boost", icon: SparklesIcon, external: false }] : []),
-      { href: "/account/wallet", label: "Top up", icon: PlusIcon, external: false },
-      { href: "/account/purchases", label: "Purchases", icon: ReceiptIcon, external: false },
-      { href: "/account/support", label: "Support", icon: HeadsetIcon, external: false },
+      ...(boostEnabled
+        ? [{ href: "/boost", label: "Boost", icon: SparklesIcon, external: false }]
+        : [{ href: "/account/purchases", label: "Purchases", icon: ReceiptIcon, external: false }]),
+      { href: "/account/wallet", label: "Wallet", icon: WalletIcon, external: false },
     ];
 
     return (
@@ -374,22 +377,19 @@ async function HomeContent() {
               Top-ups are on the way — Paystack checkout works as normal.
             </p>
           ) : null}
-          <div className="wallet-actions wallet-actions-3">
+          <div className="wallet-actions wallet-actions-2">
             <Link href="/account/wallet" className={orangeBtn}>
               <PlusIcon className="h-4 w-4" /> Add money
             </Link>
             <Link href="/account/wallet#history" className="wallet-secondary">
               History
             </Link>
-            <Link href="/services" className="wallet-secondary">
-              Data &amp; airtime
-            </Link>
           </div>
         </section>
 
         {/* Circular quick actions */}
         <nav aria-label="Quick actions" className="pro-quick mt-6">
-          <ul className={`grid gap-1.5 sm:gap-4 ${boostEnabled ? "grid-cols-3 sm:grid-cols-6" : "grid-cols-5"}`}>
+          <ul className="grid grid-cols-4 gap-1.5 sm:gap-4">
             {quickActions.map(({ href, label, icon: Icon, external }) => {
               const inner = (
                 <>

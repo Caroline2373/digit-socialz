@@ -777,3 +777,7 @@ html[data-low-end] .logo-shine::after{animation:logo-shine 3s ease-in-out var(--
 .wallet-actions-3{grid-template-columns:1.15fr .85fr 1.1fr}
 .wallet-actions-3>*:first-child{grid-column:auto;min-height:46px!important}
 @media(max-width:360px){.wallet-card{padding:1rem!important}.wallet-actions>*{font-size:.78rem!important;padding-inline:.3rem!important}}
+
+/* Batch 3 mobile (2026-12-20): category chips are 44px touch
+   targets (were 38px). Pill shape/colour/shine unchanged. */
+.pro-chip-rail .chip{min-height:44px;height:44px;padding-block:.5rem}

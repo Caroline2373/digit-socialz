@@ -19,7 +19,7 @@ import { LogoLockup } from "./LogoMark";
  * bottom, clear of the mobile tab bar. The support float is
  * hidden on wallet / checkout / cart so it never covers actions.
  */
-const FLOAT_HIDDEN = ["/account/wallet", "/checkout", "/cart"];
+const FLOAT_HIDDEN = ["/account/wallet", "/checkout", "/cart", "/product", "/boost", "/services"];
 
 export default function Footer() {
   const pathname = usePathname();

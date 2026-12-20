@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 
@@ -27,6 +27,30 @@ export default function SupportLauncher() {
   // Unread badge comes from the shared header bootstrap — this
   // launcher no longer fires its own support-list fetch.
   const { supportUnread: unread } = useHeaderState();
+  /* Batch 3: scroll-aware float — tucks away while scrolling down
+     past the fold so it never covers CTAs, returns on scroll up.
+     Never hides with unread replies waiting. Transform/opacity
+     only (Chrome Android safe). */
+  const [tucked, setTucked] = useState(false);
+  const lastY = useRef(0);
+  useEffect(() => {
+    lastY.current = window.scrollY;
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        ticking = false;
+        const y = window.scrollY;
+        if (y < 240 || y < lastY.current - 8) setTucked(false);
+        else if (y > lastY.current + 8) setTucked(true);
+        lastY.current = y;
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  const hidden = tucked && unread === 0 && !open;
 
   async function track(e: React.FormEvent) {
     e.preventDefault();
@@ -63,7 +87,9 @@ export default function SupportLauncher() {
         onClick={() => setOpen(true)}
         aria-label={unread > 0 ? `Open support menu, ${unread} unread replies` : "Open support menu"}
         aria-haspopup="dialog"
-        className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] right-4 z-40 flex h-[52px] min-w-[52px] items-center justify-center gap-2 rounded-[18px] bg-accent px-3.5 text-on-accent shadow-pop transition duration-150 hover:bg-accent-strong active:scale-95 md:bottom-6 md:right-6"
+        aria-hidden={hidden}
+        tabIndex={hidden ? -1 : undefined}
+        className={`fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom))] right-3 z-40 flex h-12 min-w-12 items-center justify-center gap-2 rounded-[16px] bg-accent px-3 text-on-accent shadow-pop transition duration-200 hover:bg-accent-strong active:scale-95 md:bottom-6 md:right-6 md:h-[52px] md:min-w-[52px] md:px-3.5 ${hidden ? "pointer-events-none translate-y-3 opacity-0" : "translate-y-0 opacity-100"}`}
       >
         <span className="relative shrink-0">
           <HeadsetIcon className="h-6 w-6" />

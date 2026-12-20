@@ -314,9 +314,10 @@ export default function ShopClient({
         </div>
       )}
 
-      {/* Category chips + saved, snap-scrolling with icons */}
+      {/* Category chips + saved, snap-scrolling with icons.
+          Not sticky on phones: header + rail ate ~174px of viewport. */}
       <div
-        className="pro-chip-rail no-scrollbar sticky top-[7.75rem] z-20 mt-4 flex max-w-full snap-x gap-2 overflow-x-auto md:top-[4.25rem]"
+        className="pro-chip-rail no-scrollbar z-20 mt-4 flex max-w-full snap-x gap-2 overflow-x-auto md:sticky md:top-[4.25rem]"
         role="group"
         aria-label="Filter by category"
       >

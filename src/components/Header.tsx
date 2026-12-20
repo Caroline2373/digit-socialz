@@ -217,7 +217,7 @@ export default function Header() {
 
   const isTabActive = (tab: { href: string; label: string; more?: boolean }) =>
     pendingTab ? pendingTab === tab.label
-    : tab.more ? pathname === "/boost" || pathname === "/account/wallet" || pathname === "/services"
+    : tab.more ? pathname === "/boost" || pathname === "/account/purchases" || pathname.startsWith("/account/orders") || pathname === "/services" || pathname.startsWith("/account/support")
     : isActive(tab.href);
 
   /* Any nav link (tab, drawer, More, desktop): reflect its hash
@@ -274,14 +274,17 @@ export default function Header() {
   /* When Boost is on, the last bottom tab becomes More (Boost is
      first in that sheet, Wallet stays inside it too) so phone
      customers can actually find Boost; off = classic Wallet tab. */
+  /* Batch 3: Wallet always keeps its own tab (Boost on used to
+     push it into More); Purchases sits in More instead, and the
+     support-unread badge belongs on More/support, not Purchases. */
   const tabs: { href: string; label: string; icon: typeof HomeIcon; badge?: number; external?: boolean; more?: boolean }[] = [
     { href: "/", label: "Home", icon: HomeIcon },
     { href: "/shop", label: "Shop", icon: GridIcon },
     { href: "/cart", label: "Bag", icon: BagIcon, badge: count },
-    { href: "/account/purchases", label: "Purchases", icon: ReceiptIcon, badge: supportUnread },
+    { href: "/account/wallet", label: "Wallet", icon: WalletIcon },
     email && boostEnabled
-      ? { href: "/boost", label: "More", icon: MoreIcon, more: true }
-      : { href: "/account/wallet", label: "Wallet", icon: WalletIcon },
+      ? { href: "/boost", label: "More", icon: MoreIcon, more: true, badge: supportUnread }
+      : { href: "/account/purchases", label: "Purchases", icon: ReceiptIcon },
   ];
 
   return (
@@ -294,7 +297,7 @@ export default function Header() {
           <button
             type="button"
             ref={menuBtnRef}
-            className={`icon-btn ${guestLanding ? "!w-10 sm:!w-11" : ""}`}
+            className={`icon-btn ${guestLanding ? "!h-11 !w-11" : ""}`}
             aria-label="Open menu"
             aria-expanded={drawer}
             aria-controls="site-drawer"
@@ -368,7 +371,9 @@ export default function Header() {
           <div className={`ml-auto flex min-w-0 items-center lg:ml-0 ${guestLanding ? "gap-1 sm:gap-2" : "gap-2"}`}>
             {guestLanding ? (
               <>
-                <Link href="/login" className="inline-flex h-11 shrink-0 items-center rounded-lg px-2 text-sm font-bold text-cream transition duration-150 hover:text-accent sm:px-3">
+                {/* Below 360px Log in lives in the drawer (and hero) so the
+                    exact logo + Get started fit 320px without clipping. */}
+                <Link href="/login" className="hidden h-11 shrink-0 items-center rounded-lg px-2 text-sm font-bold text-cream transition duration-150 hover:text-accent min-[360px]:inline-flex sm:px-3">
                   Log in
                 </Link>
                 <Link href="/signup?next=/shop" className="btn-primary !min-h-11 shrink-0 !px-3.5 !py-2.5 sm:!px-5">
@@ -654,7 +659,7 @@ export default function Header() {
             { href: "/track", label: "Track an order", icon: PackageIcon },
             { href: "/account/profile", label: "My profile", icon: UserIcon },
             { href: "/account/store", label: "Become a seller / My store", icon: BagIcon },
-            { href: "/account/purchases", label: "Purchases", icon: ReceiptIcon, badge: supportUnread },
+            { href: "/account/purchases", label: "Purchases", icon: ReceiptIcon },
             { href: "/account/wallet", label: "Wallet", icon: WalletIcon },
             { href: "/cart", label: "My bag", icon: BagIcon },
           ].map(({ href, label, icon: Icon }) => (
@@ -701,12 +706,12 @@ export default function Header() {
           </span>
           {tabs.map(({ href, label, icon: Icon, badge, external, more }) => {
             const active = !external && isTabActive({ href, label });
-            const cls = `relative flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 py-2.5 text-[11px] font-bold transition-colors duration-150 ${
+            const cls = `relative flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-0.5 px-0 py-2.5 text-[10px] font-bold tracking-tight transition-colors duration-150 min-[360px]:text-[11px] ${
               active ? "text-accent" : "text-muted"
             }`;
             const inner = (
               <>
-                <span className={`relative grid h-8 w-14 place-items-center rounded-full transition-colors duration-150 ${active ? "bg-accent/15" : ""}`}>
+                <span className={`relative grid h-8 w-12 place-items-center rounded-full min-[360px]:w-14 transition-colors duration-150 ${active ? "bg-accent/15" : ""}`}>
                   <Icon className="h-6 w-6" />
                   {badge ? (
                     <span className="absolute -right-2.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-0.5 text-[10px] font-bold text-on-accent">
@@ -718,7 +723,7 @@ export default function Header() {
               </>
             );
             return more ? (
-              <button key={label} type="button" onClick={() => setMoreOpen(true)} className={cls} aria-haspopup="dialog" aria-label="More — Boost, wallet and more">
+              <button key={label} type="button" onClick={() => setMoreOpen(true)} className={cls} aria-haspopup="dialog" aria-label={supportUnread > 0 ? `More — Boost, purchases and support, ${supportUnread} unread replies` : "More — Boost, purchases and more"}>
                 {inner}
               </button>
             ) : external ? (

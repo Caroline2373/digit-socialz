@@ -75,7 +75,7 @@ export default function SiteChrome({
 
   return (
     <>
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-accent focus:px-4 focus:py-2.5 focus:text-sm focus:font-bold focus:text-on-accent">Skip to content</a>
+      {/* Skip link lives once in app/layout.tsx (Batch 3 dedupe). */}
       <Header />
       <main
         id="main"
