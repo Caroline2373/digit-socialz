@@ -739,9 +739,27 @@ export async function evaluateSmmStability(onlyServiceId?: string): Promise<{ au
  * orders per sweep so one run stays fast.
  */
 let smmSweepRunning = false;
+let smmAutoEnableRunning = false;
 export async function sweepSmmStability(force = false): Promise<{ cancelled: number; autoOff: number; skipped?: boolean }> {
   if (smmSweepRunning) return { cancelled: 0, autoOff: 0, skipped: true };
   const { settings } = await getSmmSettings();
+  // Owner instruction 2026-12-20: turn ALL orderable services on,
+  // with stability protection. Runs exactly once — the first
+  // sweep after this deploy, only after protection is live —
+  // then allOnAt is stamped and manual switches are respected
+  // forever after (bulk-off later is never overridden).
+  if (!settings.stability?.allOnAt && !smmAutoEnableRunning && !smmProviderSyncRequired(settings)) {
+    smmAutoEnableRunning = true;
+    try {
+      const r = await adminEnableAllSmmServices();
+      await notifyAdminTelegramAlert({ title: "🚀 Boost: all orderable services ON",
+        lines: [`${r.on}/${r.orderable} orderable services on (${r.changed} switched on now).`,
+          `${r.skippedNonOrderable} non-Default hidden · ${r.skippedAutoOff} auto-off kept off.`,
+          "🛡️ Stability protection is watching: weak services auto-off, stuck orders auto-refund."] }).catch(() => {});
+      return { cancelled: r.sweepCancelled, autoOff: r.sweepAutoOff };
+    } catch { /* pricing not safe etc: fall through to normal sweep, retry later */ }
+    finally { smmAutoEnableRunning = false; }
+  }
   const last = settings.stability?.lastSweepAt ? new Date(settings.stability.lastSweepAt).getTime() : 0;
   if (!force && Date.now() - last < 15 * 60_000) return { cancelled: 0, autoOff: 0, skipped: true };
   smmSweepRunning = true;

@@ -12,7 +12,7 @@ import { isDemoPayments } from "@/lib/payments";
 import { listProducts } from "@/lib/store";
 import { sellerStoresStatus, SELLER_STORE_VERSION } from "@/lib/seller-stores";
 import { ADMIN_BOT_VERSION, adminTelegramConfigured, adminTelegramStatus } from "@/lib/admin-telegram-core";
-import { smmStatus, SMM_VERSION } from "@/lib/smm";
+import { smmStatus, SMM_VERSION, listSmmServices, smmServiceOrderable } from "@/lib/smm";
 import { pinReady, PIN_VERSION } from "@/lib/transaction-pin";
 
 export const dynamic = "force-dynamic";
@@ -255,7 +255,13 @@ export async function GET() {
       pinReady: await pinReady().catch(() => false),
       // SMM/Boost: booleans only, hidden/off until proven.
       smmVersion: SMM_VERSION,
-      ...(await smmStatus().then((s) => ({ smmConfigured: s.configured, smmReady: s.ready, smmEnabled: s.enabled })).catch(() => ({ smmConfigured: false, smmReady: false, smmEnabled: false }))),
+      ...(await smmStatus().then(async (s) => {
+        const services = await listSmmServices().catch(() => []);
+        return { smmConfigured: s.configured, smmReady: s.ready, smmEnabled: s.enabled,
+          smmServicesOn: services.filter((x) => x.active).length,
+          smmOrderableTotal: services.filter((x) => smmServiceOrderable(x)).length,
+          smmAutoOffCount: Object.keys(s.settings.stability?.autoOff ?? {}).length };
+      }).catch(() => ({ smmConfigured: false, smmReady: false, smmEnabled: false }))),
       ...(await adminTelegramStatus()
         .then((s) => ({ adminTelegramReady: s.ready, adminTelegramErrorCode: s.errorCode }))
         .catch(() => ({ adminTelegramReady: false, adminTelegramErrorCode: "unknown" }))),
