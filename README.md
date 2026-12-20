@@ -5,8 +5,11 @@ accounts and other digital products priced in naira, with **fully automated
 delivery**: customer pays → payment is verified → one stock item is allocated
 atomically → account details are **delivered to the customer's email and
 shown on their order page**. Built with Next.js (App Router, TypeScript) +
-Tailwind CSS, hosted on **Netlify** (switched from Vercel on
-2026-12-14 after Vercel/GitHub account-linking problems).
+Tailwind CSS, hosted on **Cloudflare Workers** (free) at
+https://digitsocialz.com.ng since 2026-12-16. Netlify is kept only as
+a backup — commits carry `[skip netlify]` (see `CLOUDFLARE.md`).
+Operations (backups, support, email, SEO, SQL inventory):
+`docs/OPS-RUNBOOK.md`.
 
 **Confirmed store details**
 - Store name: **Digit Socialz**
@@ -16,22 +19,22 @@ Tailwind CSS, hosted on **Netlify** (switched from Vercel on
 - Payments: **Paystack** (owner already has an account)
 - Products & prices: **entered and changed anytime by the admin** in
   `/ds-control` — nothing is hardcoded
-- Hosting: **Netlify** (import the GitHub repo
-  `Caroline2373/digit-socialz`; sign up to Netlify with GitHub)
+- Hosting: **Cloudflare Workers** via `@opennextjs/cloudflare`
+  (GitHub repo `Caroline2373/digit-socialz`, push to `main` deploys;
+  Netlify backup only)
 
-> **Current status: production code complete, not deployed.**
-> The Supabase data layer is implemented: set `SUPABASE_URL` +
-> `SUPABASE_SERVICE_ROLE_KEY` (after running `supabase/schema.sql`)
-> and the store switches from the in-memory demo to permanent
-> Supabase storage automatically — no code change. Until then it
-> runs with placeholder seed products/prices and data resets on
-> restart. **Public-deploy safety:** on Netlify (production) with no
-> env vars set, admin login is disabled until `ADMIN_PASSWORD` is
-> set, and checkout is closed ("payments not configured yet") until
-> `PAYSTACK_SECRET_KEY` is set — demo auto-delivery never runs
-> publicly unless `ALLOW_DEMO_MODE=true` is set explicitly (private
-> test deploys only). Remaining launch work is accounts/keys only:
-> Netlify import, Supabase project, Paystack keys, email sender.
+> **Current status (2026-12-20): live on Cloudflare, not yet
+> launched for real sales.** Paystack is still in **test mode** and
+> the catalogue still holds placeholder products. Live and proven:
+> shop/wallet/transaction PIN, data + airtime (MTN data via Vtyield,
+> other networks/airtime via ClubKonnect), support tickets with
+> Telegram support/admin bots, seller stores on subdomains, and the
+> Boost panel (ReallySimpleSocial). Electricity/cable/exam PINs are
+> off until tested. Remaining launch work is owner dashboard steps
+> only — see "Owner-only dashboard actions" in
+> `docs/OPS-RUNBOOK.md` (provider float, real catalogue/stock,
+> Paystack live keys + webhook last). `GET /api/health` reports the
+> live version markers and schema probes.
 
 ---
 
@@ -253,9 +256,9 @@ env vars and redeploy.
 
 Delivery is **email + order page**. The order page always works; the
 email needs a sender setup. Both providers below are implemented in
-`src/lib/notify.ts` — pick one by setting its env vars in Netlify
-(**Site configuration → Environment variables**), then **redeploy**
-(Deploys → Trigger deploy; env changes only apply to new deploys).
+`src/lib/notify.ts` — pick one by setting its env vars in Cloudflare
+(**Workers & Pages → digit-socialz → Settings → Variables and
+Secrets**), then redeploy.
 If both keys are set, **Brevo wins**. With neither set, emails are
 only logged to the server console (demo mode — customers get no
 email, order page still works).
@@ -302,7 +305,13 @@ best deliverability and a branded sender. (If you switch from Brevo
 to Resend later, also remove `BREVO_API_KEY` from Netlify so Resend
 is actually used, then redeploy.)
 
-## Deploy to Netlify (the host)
+## Deploy (Cloudflare is the host; Netlify is backup only)
+
+Production deploys: push to GitHub `main` with `[skip netlify]` in
+the commit message — Cloudflare builds (`opennextjs-cloudflare`)
+and deploys automatically. Full runbook: `CLOUDFLARE.md`. The
+Netlify steps below are kept for the backup host only; do not use
+Netlify for routine deploys (free credits).
 
 The repo is `Caroline2373/digit-socialz` on GitHub and already
 contains `netlify.toml` (build command `npm run build`, Node 22;
@@ -346,24 +355,25 @@ are in place.
 ## Launch checklist
 
 - [x] Store name: **Digit Socialz**
-- [x] WhatsApp support number: **09017020999** (support only)
+- [x] WhatsApp support number: 09017020999 (support only, ticket-first)
 - [x] Delivery channel: **email + order page only**
 - [x] Products/prices admin-managed in `/ds-control` (not hardcoded)
-- [x] Paystack + GitHub accounts exist; hosting switched to Netlify (2026-12-14)
-- [x] Supabase data layer implemented in code (auto-switches on env vars)
-- [ ] Supabase project created + `supabase/schema.sql` run + 2 env vars in Netlify + redeploy
-- [ ] Enter real products/plans/prices in `/ds-control` + load real stock
-- [ ] Paystack test keys in Netlify → test purchase → live keys + webhook (Netlify domain)
-- [x] Email providers implemented in code: Brevo + Resend
-      (auto-selected by env vars; Brevo wins if both set)
-- [ ] Email sender live: Brevo single-sender verified +
-      `BREVO_API_KEY` + `EMAIL_FROM` in Netlify + redeploy
-      (no domain needed), or Resend + verified domain
-      (`RESEND_API_KEY`, `EMAIL_FROM`) — see "Email delivery"
-- [ ] Strong `ADMIN_PASSWORD` set in Netlify (admin is disabled until then)
-- [ ] Import `Caroline2373/digit-socialz` into Netlify + first deploy
-- [ ] Domain name (optional at first; free `*.netlify.app` works)
-- [ ] Warranty/replacement policy wording per product
+- [x] Live on Cloudflare at digitsocialz.com.ng (2026-12-16);
+      Netlify backup only, `[skip netlify]` on commits
+- [x] Supabase live (schema + wallet/VTU/support/seller/SMM/PIN SQL);
+      health probes confirm each file — see `docs/OPS-RUNBOOK.md`
+- [x] Paystack **test** keys live; mode guard blocks test/live mix-ups
+- [x] Brevo sender verified + `BREVO_API_KEY`/`EMAIL_FROM` in
+      Cloudflare; email failure alerts to admin Telegram (Batch 5)
+- [x] Admin password + TOTP two-factor; admin/support Telegram bots
+- [x] Data + airtime proven with real deliveries; Boost test-delivered
+- [ ] Provider float topped up (ReallySimpleSocial, Vtyield, ClubKonnect)
+- [ ] Delete test/placeholder products; enter real catalogue/prices/stock
+- [ ] Brevo domain sender + DKIM/DMARC; Supabase backup confirmed +
+      first manual export/restore drill (`docs/OPS-RUNBOOK.md`)
+- [ ] Domain auto-renewal confirmed; Paystack profile/payout confirmed
+- [ ] **Launch only:** Paystack live keys + live webhook +
+      `PAYSTACK_EXPECTED_MODE=live` together, then a small real test
 
 ## Customer accounts (Supabase Auth)
 
@@ -435,10 +445,14 @@ pages show a "Demo mode" note in this state. Never rely on demo
 accounts on the public site — connect Supabase first.
 
 
-## VTU services (data, airtime, electricity, cable, exam PINs)
+## VTU services (data + airtime live; electricity/cable/exam off)
 
-`/services` (sign-in required) sells data, airtime, electricity
-tokens, cable TV and exam PINs from the customer wallet, via
+`/services` (sign-in required) sells **data and airtime only** from
+the customer wallet (MTN data via Vtyield; other networks and
+airtime via ClubKonnect). Electricity, cable TV and exam PIN code
+exists but was cut off on 2026-12-17 — hidden and blocked before
+any wallet debit until tested and re-enabled in admin. Original
+ClubKonnect setup notes: via
 ClubKonnect (Nellobyte). Setup: run `supabase/vtu.sql` once,
 create a free ClubKonnect account, generate the Developer API
 key, add host secrets `CLUBKONNECT_USER_ID` + `CLUBKONNECT_API_KEY`,

@@ -1,9 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-export const metadata: Metadata = {
+import { pageMetadata } from "@/lib/page-metadata";
+// Batch 5 (audit 25): own canonical/OG via pageMetadata — before
+// this, /sell inherited the homepage canonical from the root
+// layout, which undermined indexing of this page.
+export const metadata: Metadata = pageMetadata({
   title: "Create your free online store",
   description: "Create your own online store free on Digit Socialz: your store link, your products and prices, orders straight to your WhatsApp.",
-};
+  path: "/sell",
+});
 export default function Page() {
   return (
     <div className="mx-auto max-w-3xl py-12 text-center">

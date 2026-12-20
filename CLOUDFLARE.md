@@ -1,5 +1,14 @@
 # Digit Socialz on Cloudflare — runbook
 
+> **Current state (2026-12-20):** live at https://digitsocialz.com.ng
+> (root + www, wildcard seller subdomains). Paystack still **test
+> mode**. Deploy = push to GitHub `main` with `[skip netlify]`;
+> Cloudflare auto-deploys. Verify `/api/health` version markers
+> (`batch1Version`…`batch5Version`) after each deploy. Day-to-day
+> operations, backups, support/email/SEO runbooks and the SQL-file
+> inventory live in `docs/OPS-RUNBOOK.md`. The setup steps below are
+> kept as the rebuild-from-scratch record.
+
 Why: Netlify free plan = 300 credits/month, 15 credits per production
 deploy (17 deploys burned 255). Cloudflare Workers free plan has no
 deploy credits (500 builds/month on Pages-style builds, unlimited
@@ -89,6 +98,12 @@ the rest as plain text. Also add the `NEXT_PUBLIC_*` ones as
 | `ADMIN_TELEGRAM_WEBHOOK_SECRET` | **secret** | random secret you invent; server registers it with Telegram on Connect (derived from token if unset) |
 | `VTYIELD_API_KEY` | **secret** | MTN data provider live key (vtyield.com → API Keys); MTN plans sync via admin Fetch Vtyield MTN plans |
 | `CLUBKONNECT_API_KEY` | **secret** | VTU provider API key; purchases stay closed until both set + supabase/vtu.sql run + float funded. Leave ClubKonnect IP whitelist OFF (Workers IPs are dynamic) |
+| `SMM_API_URL` | plain | Boost provider API base (`https://reallysimplesocial.com/api/v2`) |
+| `SMM_API_KEY` | **secret** | Boost provider key; rotate in provider + here together |
+| `SMM_ENABLED` | plain | `true` = Boost on (admin can still switch services) |
+| `PAYSTACK_EXPECTED_MODE` | plain | leave unset in test; set `live` together with live keys at launch (mode guard) |
+| `ADMIN_SESSION_VERSION` | plain | optional; bump to revoke all admin sessions immediately |
+| `GOOGLE_SITE_VERIFICATION` / `BING_SITE_VERIFICATION` | plain | optional search-engine tokens (DNS TXT preferred; Search Console already verified 2026-12-18) |
 | `ALLOW_DEMO_MODE` | — | **do not set** in production |
 
 Never paste secret values into code, GitHub, or chat. Local preview

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import {
-  cleanEnv, isSupabaseConfigured, sbSelect, supabaseDiagnostics, SupabaseError,
+  cleanEnv, isSupabaseConfigured, sbRpc, sbSelect, supabaseDiagnostics, SupabaseError,
 } from "@/lib/supabase";
 import { turnstileConfigured } from "@/lib/turnstile";
 import { isTotpConfigured } from "@/lib/totp";
@@ -90,17 +90,48 @@ export async function GET() {
   let walletReady: boolean | null = null;
   let vtuReady: boolean | null = null;
   let supportReadyValue: boolean | null = null;
+  // Batch 5 (audit 29): prove the LATEST sql files ran, not just
+  // the base tables. supportLatestReady selects the newest
+  // support.sql columns/tables (force-logout session_version,
+  // routing/escalation, read receipts, Telegram dedupe) — any
+  // missing piece makes PostgREST error, so false means re-run
+  // supabase/support.sql. adminAuditReady probes admin_audit_log.
+  // perfIndexesReady cannot be seen over PostgREST (indexes are
+  // not exposed), so it comes from the optional read-only
+  // ds_health_probes() RPC (supabase/health-probes.sql): null =
+  // that file not run yet (unknown, not false).
+  let supportLatestReady: boolean | null = null;
+  let adminAuditReady: boolean | null = null;
+  let perfIndexesReady: boolean | null = null;
   let productCounts: { total: number; active: number } | null = null;
   if (supabaseConfigured && supabaseOk) {
-    const probe = async (table: string) => {
-      try { await sbSelect(table, { select: "*", limit: "1" }); return true; }
+    const probe = async (table: string, select = "*") => {
+      try { await sbSelect(table, { select, limit: "1" }); return true; }
       catch { return false; }
     };
-    [walletReady, vtuReady, supportReadyValue, productCounts] =
+    const probeSupportLatest = async () => {
+      const parts = await Promise.all([
+        probe("support_agents", "session_version,is_online,telegram_chat_id"),
+        probe("support_tickets", "customer_last_read_at,agent_last_read_at,assigned_at,awaiting_agent_since,escalated_at,escalation_notified_at"),
+        probe("support_telegram_updates", "update_id"),
+        probe("support_telegram_messages", "chat_id"),
+      ]);
+      return parts.every(Boolean);
+    };
+    const probePerfIndexes = async (): Promise<boolean | null> => {
+      try {
+        const r = await sbRpc<{ perf_indexes_ready?: unknown }>("ds_health_probes");
+        return typeof r?.perf_indexes_ready === "boolean" ? r.perf_indexes_ready : null;
+      } catch { return null; }
+    };
+    [walletReady, vtuReady, supportReadyValue, supportLatestReady, adminAuditReady, perfIndexesReady, productCounts] =
       await Promise.all([
         probe("wallets"),
         probe("vtu_plans"),
         supportReady(),
+        probeSupportLatest(),
+        probe("admin_audit_log", "id"),
+        probePerfIndexes(),
         listProducts({ includeInactive: true })
           .then((ps) => ({
             total: ps.length,
@@ -184,6 +215,10 @@ export async function GET() {
       // Batch 4 lag (audit 22-24): shine kept+synced, paused
       // off-screen; faster theme fade; save-data prefetch.
       batch4Version: 1,
+      // Batch 5 SEO/ops (audit 25-29): /sell+/track canonicals,
+      // fixed sitemap dates, ticket-first email + failure alerts,
+      // docs/runbooks, SQL health probes below.
+      batch5Version: 1,
       paystackExpectedMode: paystackExpectedMode(),
       paystackModeMismatch: Boolean(paystackModeMismatch()),
       paystackMode: (() => {
@@ -214,6 +249,9 @@ export async function GET() {
       vtyieldConfigured: vtyieldConfigured(),
       vtuReady,
       supportReady: supportReadyValue,
+      supportLatestReady,
+      adminAuditReady,
+      perfIndexesReady,
       // Boolean only — bot token/webhook secret never reported.
       telegramConfigured: telegramConfigured(),
       // Deploy marker: 2 = exact Nellobyte routes (orders/airtime etc),
@@ -266,7 +304,7 @@ export async function GET() {
       // Admin Telegram bot (separate from support bot): booleans only.
       adminTelegramConfigured: adminTelegramConfigured(),
       adminBotVersion: ADMIN_BOT_VERSION,
-      seoVersion: 1,
+      seoVersion: 2,
       // 1 = design-polish pass 2026-12-20 (fit/search/tap targets,
       // theme-token colours, static balance, transform-only Boost
       // tracker, no looping skeleton/pulse).

@@ -1,5 +1,7 @@
 import type { Delivery, Order } from "./types";
-import { SITE_NAME, WHATSAPP_DISPLAY, whatsappLink } from "./data";
+import { SITE_NAME, WHATSAPP_DISPLAY } from "./data";
+import { SITE_URL } from "./site";
+import { notifyAdminTelegramAlert } from "./admin-telegram-core";
 
 /**
  * Delivery notifications — EMAIL + ORDER PAGE ONLY.
@@ -34,7 +36,51 @@ function parseSender(raw: string | undefined): { name: string; email: string } {
   return { name: SITE_NAME, email: value };
 }
 
+/**
+ * Batch 5 (audit 27): email failures used to be console-log only,
+ * so a broken sender/quota could silently stop delivery mail.
+ * Production failures now alert the admin on Telegram (independent
+ * of the email provider) and via ADMIN_ALERT_EMAIL, throttled to
+ * one alert per kind+provider per 10 minutes per instance so an
+ * outage does not flood. Never includes delivery secrets, bodies
+ * or full customer addresses. Fail-open: alerting never throws
+ * into the order/support flow.
+ */
+const g = globalThis as any;
+const emailAlertAt: Map<string, number> = (g.__emailAlertAt ??= new Map());
+async function alertEmailFailure(kind: string, provider: string, detail: string) {
+  try {
+    if (process.env.NODE_ENV !== "production") return;
+    const key = `${kind}:${provider}`;
+    const now = Date.now();
+    if (now - (emailAlertAt.get(key) ?? 0) < 10 * 60_000) return;
+    emailAlertAt.set(key, now);
+    const lines = [
+      `Email kind: ${kind}`,
+      `Provider: ${provider}`,
+      detail,
+      "Customer still sees their delivery/ticket on the website. Check Brevo sender, quota and EMAIL_FROM in Cloudflare, then resend from admin/support if needed.",
+    ];
+    await Promise.allSettled([
+      notifyAdminTelegramAlert({ title: "⚠️ Email sending failed", lines }),
+      sendAdminAlertEmail(`${SITE_NAME} email failure (${kind} via ${provider})`, lines.join("\n")),
+    ]);
+  } catch { /* alerts never break the underlying flow */ }
+}
+
 export async function sendDeliveryEmail(order: Order, deliveries: Delivery[]) {
+  try {
+    return await sendDeliveryEmailInner(order, deliveries);
+  } catch (e) {
+    // Network/timeout from the provider: report not-sent (callers
+    // check .sent for resend flows) instead of throwing, and alert.
+    console.error("[email] delivery email failed:", e instanceof Error ? e.message : e);
+    await alertEmailFailure("delivery", "unknown", `Order ${order.id}: email request threw an exception (network/timeout).`);
+    return { sent: false, demo: false, provider: "unknown" as const };
+  }
+}
+
+async function sendDeliveryEmailInner(order: Order, deliveries: Delivery[]) {
   const subject = `Your ${SITE_NAME} order ${order.id} — delivered`;
   const body = [
     `Hi ${order.customerName}, thanks for buying from ${SITE_NAME}!`,
@@ -43,7 +89,10 @@ export async function sendDeliveryEmail(order: Order, deliveries: Delivery[]) {
     ...deliveries.map((d, i) => `--- Item ${i + 1} ---\n${d.secret}`),
     "",
     `Keep this email safe — you can also view this delivery anytime on the Track Order page with order ID ${order.id} + this email.`,
-    `Need help? WhatsApp support: ${WHATSAPP_DISPLAY} (${whatsappLink(`Hi Digit Socialz! I need help with order ${order.id}.`)})`,
+    // Ticket-first (audit 27): support tickets are the main
+    // channel; WhatsApp is the backup, never delivery.
+    `Need help? Raise a support ticket: ${SITE_URL}/contact (include order ID ${order.id}). Replies come in your account and by email.`,
+    `WhatsApp backup: ${WHATSAPP_DISPLAY}`,
   ].join("\n");
 
   if (process.env.BREVO_API_KEY) {
@@ -52,6 +101,7 @@ export async function sendDeliveryEmail(order: Order, deliveries: Delivery[]) {
       console.error(
         "[email] Brevo error: EMAIL_FROM is not set — set it to the verified Brevo sender address."
       );
+      await alertEmailFailure("delivery", "brevo", `Order ${order.id}: EMAIL_FROM is not set.`);
       return { sent: false, demo: false, provider: "brevo" as const };
     }
     const res = await fetch("https://api.brevo.com/v3/smtp/email", {
@@ -69,7 +119,10 @@ export async function sendDeliveryEmail(order: Order, deliveries: Delivery[]) {
         textContent: body,
       }),
     });
-    if (!res.ok) console.error("[email] Brevo error", res.status, await res.text());
+    if (!res.ok) {
+      console.error("[email] Brevo error", res.status, await res.text());
+      await alertEmailFailure("delivery", "brevo", `Order ${order.id}: Brevo returned HTTP ${res.status}.`);
+    }
     return { sent: res.ok, demo: false, provider: "brevo" as const };
   }
 
@@ -80,6 +133,7 @@ export async function sendDeliveryEmail(order: Order, deliveries: Delivery[]) {
       console.error(
         `[email] No email provider configured — delivery email for order ${order.id} was NOT sent. Set BREVO_API_KEY + EMAIL_FROM.`
       );
+      await alertEmailFailure("delivery", "none", `Order ${order.id}: no email provider configured.`);
     } else {
       console.log(`[demo-email] To: ${order.email}\nSubject: ${subject}\n${body}`);
     }
@@ -99,7 +153,10 @@ export async function sendDeliveryEmail(order: Order, deliveries: Delivery[]) {
       text: body,
     }),
   });
-  if (!res.ok) console.error("[email] Resend error", res.status, await res.text());
+  if (!res.ok) {
+    console.error("[email] Resend error", res.status, await res.text());
+    await alertEmailFailure("delivery", "resend", `Order ${order.id}: Resend returned HTTP ${res.status}.`);
+  }
   return { sent: res.ok, demo: false, provider: "resend" as const };
 }
 
@@ -171,6 +228,7 @@ export async function sendPlainEmail(input: {
       const sender = parseSender(process.env.EMAIL_FROM);
       if (!sender.email) {
         console.error("[email] Brevo error: EMAIL_FROM is not set.");
+        await alertEmailFailure("plain", "brevo", "EMAIL_FROM is not set.");
         return { sent: false, demo: false };
       }
       const res = await fetch("https://api.brevo.com/v3/smtp/email", {
@@ -188,7 +246,10 @@ export async function sendPlainEmail(input: {
           textContent: body,
         }),
       });
-      if (!res.ok) console.error("[email] Brevo error", res.status);
+      if (!res.ok) {
+        console.error("[email] Brevo error", res.status);
+        await alertEmailFailure("plain", "brevo", `Brevo returned HTTP ${res.status}.`);
+      }
       return { sent: res.ok, demo: false };
     }
     if (process.env.RESEND_API_KEY) {
@@ -206,15 +267,20 @@ export async function sendPlainEmail(input: {
           text: body,
         }),
       });
-      if (!res.ok) console.error("[email] Resend error", res.status);
+      if (!res.ok) {
+        console.error("[email] Resend error", res.status);
+        await alertEmailFailure("plain", "resend", `Resend returned HTTP ${res.status}.`);
+      }
       return { sent: res.ok, demo: false };
     }
   } catch (e) {
     console.error("[email] plain email failed:", e instanceof Error ? e.message : e);
+    await alertEmailFailure("plain", "unknown", "Email request threw an exception (network/timeout).");
     return { sent: false, demo: false };
   }
   if (process.env.NODE_ENV === "production") {
     console.error("[email] No email provider configured — support email was NOT sent.");
+    await alertEmailFailure("plain", "none", "No email provider configured.");
   } else {
     console.log(`[demo-email] To: ${to}\nSubject: ${subject}\n${body}`);
   }

@@ -114,7 +114,7 @@ export async function POST(req: Request) {
         "",
         `View the conversation and reply here: ${url}`,
         "",
-        `Keep that link private — it opens your ticket. For urgent help, WhatsApp support: ${WHATSAPP_DISPLAY}.`,
+        `Keep that link private — it opens your ticket. WhatsApp backup: ${WHATSAPP_DISPLAY}.`,
       ].join("\n"),
     }).catch(() => {});
 
