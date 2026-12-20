@@ -4,7 +4,7 @@ import { isAdmin } from "@/lib/admin-auth";
 import { getWallet, walletOwnerId, InsufficientBalanceError } from "@/lib/wallet";
 import {
   smmStatus, listSmmServices, listSmmOrders, purchaseSmm, quoteSmm, refreshSmmOrder,
-  refillSmmOrder, cancelSmmOrder, publicSmmService, publicSmmOrders, publicSmmOrderAsync, SmmError, smmServiceOrderable, SMM_COMPLETED_RECHECK_MS,
+  refillSmmOrder, cancelSmmOrder, publicSmmService, publicSmmOrders, publicSmmOrderAsync, SmmError, smmServiceOrderable, SMM_COMPLETED_RECHECK_MS, sweepSmmStability,
 } from "@/lib/smm";
 import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
 import { verifyTransactionPin, PinError } from "@/lib/transaction-pin";
@@ -12,6 +12,10 @@ export const dynamic = "force-dynamic";
 const H = { "Cache-Control": "private, no-store" };
 
 export async function GET() {
+  // Stability protection runs on real traffic (throttled to
+  // 15 min inside): stuck orders auto-cancel/refund, weak
+  // services auto-switch off. Never blocks the page on failure.
+  await sweepSmmStability().catch(() => {});
   const st = await smmStatus();
   const customer = await getCurrentCustomer({ allowRefresh: true }).catch(() => null);
   const admin = await isAdmin().catch(() => false);

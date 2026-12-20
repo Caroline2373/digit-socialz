@@ -54,7 +54,7 @@ export default function SmmAdmin() {
     if (confirmKey !== key) { setConfirmKey(key); setMsg(""); return; }
     setConfirmKey("");
     const j = await post({ kind: "bulk_service_active", active, platform }, key);
-    if (j) show(`✅ Done: ${j.changed} changed — ${j.on}/${j.total} on${j.platform ? ` (${j.platform})` : ""}. Boost is still ${d.enabled ? "ON" : "OFF / hidden"} for customers.`, true);
+    if (j) show(`✅ Done: ${j.changed} changed — ${j.on}/${j.total} on${j.platform ? ` (${j.platform})` : ""}${j.skippedNonOrderable ? ` · ${j.skippedNonOrderable} non-Default hidden` : ""}${j.skippedAutoOff ? ` · ${j.skippedAutoOff} auto-off kept off` : ""}. Boost is ${d.enabled ? "ON" : "OFF / hidden"} for customers.`, true);
   }
   const bulkBtn = (active: boolean, platform: string | undefined, label: string, primary = false) => {
     const key = `bulk-${platform ?? "all"}-${active}`;
@@ -76,10 +76,11 @@ export default function SmmAdmin() {
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <h2 className="font-extrabold text-cream">Boost / SMM panel</h2>
         <span className={`badge ${d.enabled ? "badge-accent" : ""}`}>{d.enabled ? "🟢 ON" : "🔴 OFF / hidden"}</span>
-        <span className="badge">{d.syncRequired ? "Sync required" : `${onCount}/${allServices.length} services on`}</span>
+        <span className="badge">{d.syncRequired ? "Sync required" : `${d.stability?.orderableOn ?? onCount}/${d.stability?.orderableTotal ?? allServices.length} orderable services on`}</span>
+        {d.stability?.autoOffCount ? <span className="badge">🛡️ {d.stability.autoOffCount} auto-off (unstable)</span> : null}
         {d.balance ? <span className="badge">Balance {d.balanceDisplay ?? `${d.balance.balance} ${d.balance.currency}`}</span> : null}
       </div>
-      <p className="admin-help">Sell followers, likes and views. Customers pay from wallet; the provider delivers to their public link. Keep OFF until a small test order delivers.</p>
+      <p className="admin-help">Sell followers, likes and views. Customers pay from wallet; the provider delivers to their public link. Stability protection is always on: weak services switch off automatically and stuck orders refund automatically.</p>
       <p className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-bold text-muted">
         <span className="badge">Provider key: {d.configured ? "SET ✓" : "NOT SET"}</span>
         <span className="badge">Customer switch (Env): {d.envEnabled ? "ON ✓" : "OFF"}</span>
@@ -128,12 +129,35 @@ export default function SmmAdmin() {
       {d.syncRequired ? (
         <p className="mt-4 rounded-lg border border-line p-3 text-[13px] font-semibold text-cream">Old catalogue hidden. Sync services to remove it and load the current provider catalogue.</p>
       ) : (<>
+      <div className="mt-4 rounded-lg border border-success/30 bg-success/10 p-3">
+        <p className="text-[13px] font-bold text-cream">🛡️ Stability protection — ON</p>
+        <p className="mt-0.5 text-[13px] text-muted">All orderable services can stay on. A service auto-switches OFF after 2+ failures, repeated partials, or orders stuck 6h+ with no progress (you get a Telegram alert with the reason). Orders stuck 12h+ with no progress auto-cancel and refund the undelivered part. {d.stability?.nonOrderable ?? 0} non-Default services stay hidden — they need extra details our form does not collect.{d.stability?.lastSweepAt ? ` Last check ${new Date(d.stability.lastSweepAt).toLocaleString("en-GB")}.` : ""}</p>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <button disabled={busy === "enable-all"} onClick={async () => {
+              if (confirmKey !== "enable-all") { setConfirmKey("enable-all"); return; }
+              setConfirmKey("");
+              const j = await post({ kind: "enable_all" }, "enable-all");
+              if (j) show(`✅ ${j.on}/${j.orderable} orderable services ON. ${j.skippedNonOrderable} non-Default hidden, ${j.skippedAutoOff} auto-off kept off. Stability check cancelled ${j.sweepCancelled} stuck, switched off ${j.sweepAutoOff} weak.`, true);
+            }} className="btn-primary min-h-11 px-2 text-[13px] leading-tight">
+            {busy === "enable-all" ? "Switching on…" : confirmKey === "enable-all" ? "Tap again to confirm" : `Switch ALL orderable ON (${d.stability?.orderableTotal ?? allServices.length})`}
+          </button>
+          <button disabled={busy === "sweep"} onClick={async () => { const j = await post({ kind: "stability_sweep" }, "sweep"); if (j) show(`🛡️ Stability check done: ${j.cancelled} stuck order(s) cancelled/refunded, ${j.autoOff} weak service(s) switched off.`, true); }}
+            className="btn-ghost min-h-11 px-2 text-[13px] leading-tight">{busy === "sweep" ? "Checking…" : "Run stability check now"}</button>
+        </div>
+        {allServices.filter((x: any) => x.health?.label === "auto-off").length > 0 && (
+          <div className="mt-2 space-y-1">
+            {allServices.filter((x: any) => x.health?.label === "auto-off").slice(0, 10).map((x: any) => (
+              <p key={x.providerServiceId} className="text-[13px] text-cream">🔴 <b>{x.name}</b> — auto-off: {x.health.autoOffReason}. Switch it on manually below to give it another chance.</p>
+            ))}
+          </div>
+        )}
+      </div>
       <h3 className="mt-4 font-extrabold text-cream">Services — {onCount} on / {allServices.length} synced</h3>
       <div className="mt-2 rounded-lg border border-line p-3">
         <p className="text-[13px] font-bold text-cream">Bulk switch</p>
-        <p className="mt-0.5 text-[13px] text-muted">Switching on does not open Boost to customers — Env + Admin enable stay separate.</p>
+        <p className="mt-0.5 text-[13px] text-muted">Bulk on enables orderable services only — non-Default stay hidden and auto-off (unstable) services stay off until you revive one manually.</p>
         <div className="mt-2 grid grid-cols-2 gap-2">
-          {bulkBtn(true, undefined, `Switch all on (${allServices.length})`, true)}
+          {bulkBtn(true, undefined, `Switch all orderable on (${d.stability?.orderableTotal ?? allServices.length})`, true)}
           {bulkBtn(false, undefined, "Switch all off")}
         </div>
         {msgBox}
@@ -158,6 +182,9 @@ export default function SmmAdmin() {
           <div key={x.providerServiceId} className="rounded-lg border border-line p-3">
             <p className="text-[13px] font-bold leading-snug text-cream">{x.active ? "🟢" : "⚪"} {x.name}</p>
             <p className="mt-0.5 text-xs capitalize text-muted">{x.platform} · {x.category} · #{x.providerServiceId} · min {x.minQty.toLocaleString()} · max {x.maxQty.toLocaleString()}{x.refill ? " · refill" : ""}{x.cancel ? " · cancel" : ""}</p>
+            {x.orderable === false
+              ? <p className="mt-0.5 text-[13px] font-semibold text-muted">Hidden from customers — {x.serviceType} type needs extra details.</p>
+              : x.health ? <p className="mt-0.5 text-[13px] text-cream">Health: <b>{x.health.label === "auto-off" ? "🔴 auto-off (unstable)" : x.health.label === "proven" ? "🟢 proven" : x.health.label === "weak" ? "🟠 weak" : x.health.label === "watch" ? "🟡 watch" : "⚪ new"}{x.health.score != null ? ` · ${x.health.score}/100` : ""}</b> · {x.health.completed} completed · {x.health.partial} partial · {x.health.failed} failed · {x.health.stuck} stuck{x.health.autoOffReason ? ` · ${x.health.autoOffReason}` : ""}</p> : null}
             <p className="mt-0.5 text-[13px] text-cream">Cost {x.costPer1000Kobo ? formatKobo(x.costPer1000Kobo) : "sync to set conversion"} · Sell {x.pricePer1000Kobo ? formatKobo(x.pricePer1000Kobo) : "—"} · <b>Profit {x.profitPer1000Kobo ? formatKobo(x.profitPer1000Kobo) : "—"}</b> /1,000</p>
             <div className="mt-2"><AdminToggle label={x.active ? "Service is ON" : "Service is OFF"} checked={Boolean(x.active)} disabled={busy === x.providerServiceId}
               onChange={async (v) => { const j = await post({ kind: "service_active", id: x.providerServiceId, active: v }, x.providerServiceId); if (j) show(`${x.name} switched ${v ? "on" : "off"}.`, true); }} /></div>

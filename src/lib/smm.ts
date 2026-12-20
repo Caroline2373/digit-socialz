@@ -28,7 +28,7 @@ export { InsufficientBalanceError };
  * Partial/cancelled -> refund undelivered share once.
  * Never ask for a social password: public link/username only.
  */
-export const SMM_VERSION = 23;
+export const SMM_VERSION = 24;
 /** A provider can return remains=0 / start_count=0 as a placeholder before
  * delivery starts (likes order showed Completed 10/10 instantly,
  * 2026-12-19). A remains=0 is only trusted as "fully delivered"
@@ -40,7 +40,19 @@ export const SMM_REMAINS_ZERO_MIN_AGE_MS = 120_000;
 export const SMM_COMPLETED_RECHECK_MS = 30 * 60_000;
 /** Customer cancel + no delivery for this long => force-refund undelivered part even if provider never flips status. */
 export const SMM_CANCEL_FORCE_AFTER_MS = 20 * 60_000;
-export const SMM_MIN_MARGIN_PERCENT = 15; // of provider cost; owner default markup is 30%
+export const SMM_MIN_MARGIN_PERCENT = 15;
+/** Stability protection (2026-12-20, owner: all services on, weak
+ * ones off automatically). A processing order with NO progress
+ * (remains unknown or still the full quantity) for this long is
+ * "stuck" for health scoring; at the force-cancel age we attempt
+ * provider cancel and refund the undelivered share. Any order
+ * still processing with remains > 0 past the hard age is also
+ * cancelled/refunded for the remainder, so customer money is
+ * never trapped in a dead service. */
+export const SMM_STUCK_NO_PROGRESS_MS = 6 * 60 * 60_000;
+export const SMM_STUCK_FORCE_CANCEL_MS = 12 * 60 * 60_000;
+export const SMM_PROCESSING_HARD_CANCEL_MS = 72 * 60 * 60_000;
+export const SMM_STABILITY_WINDOW_MS = 14 * 24 * 60 * 60_000; // of provider cost; owner default markup is 30%
 export const SMM_PLATFORMS = [
   { id: "instagram", label: "Instagram", hosts: ["instagram.com"] },
   { id: "tiktok", label: "TikTok", hosts: ["tiktok.com"] },
@@ -54,6 +66,16 @@ export interface SmmSettings {
   enabled: boolean; markupPercent: number; markupFixedKobo: number; pricingVersion?: number;
   fxNgnPerUnit: number; providerCurrency: string; providerHost?: string;
   platforms: Record<string, boolean>;
+  /** Stability protection state, stored in the settings JSON so
+   * no SQL migration is needed. autoOff = quarantined services
+   * (bulk switch-on skips them; a manual per-service switch-on
+   * revives one and health then counts only newer orders). */
+  stability?: {
+    autoOff?: Record<string, { reason: string; at: string; score: number | null }>;
+    revived?: Record<string, string>;
+    lastSweepAt?: string;
+    allOnAt?: string;
+  };
 }
 export const DEFAULT_SMM_SETTINGS: SmmSettings = {
   enabled: false, markupPercent: 30, markupFixedKobo: 0, fxNgnPerUnit: 0, pricingVersion: 3,
@@ -497,7 +519,7 @@ export async function adminSyncSmmServices(): Promise<{ synced: number; deactiva
     providerCurrency: currency,
     providerHost: host,
     fxNgnPerUnit: fx,
-    ...(providerChanged ? { enabled: false } : {}),
+    ...(providerChanged ? { enabled: false, stability: {} } : {}),
   });
   const platforms: Record<string, number> = {};
   for (const r of rows) platforms[r.platform] = (platforms[r.platform] ?? 0) + 1;
@@ -534,6 +556,18 @@ async function assertSmmPricingSafeToEnable(): Promise<void> {
 }
 export async function adminSetSmmServiceActive(id: string, active: boolean): Promise<void> {
   if (active) await assertSmmPricingSafeToEnable();
+  if (active) {
+    // Manual switch-on revives an auto-off (quarantined) service:
+    // clear the quarantine and count only orders from now on, so
+    // old failures do not instantly switch it off again. It must
+    // still prove itself — new failures re-quarantine it.
+    const { settings } = await getSmmSettings();
+    if (settings.stability?.autoOff?.[id]) {
+      const autoOff = { ...settings.stability.autoOff }; delete autoOff[id];
+      await adminSaveSmmSettings({ stability: { ...settings.stability, autoOff,
+        revived: { ...(settings.stability.revived ?? {}), [id]: new Date().toISOString() } } });
+    }
+  }
   if (!isSupabaseConfigured()) {
     const s = demo.services.find((x: SmmService) => x.providerServiceId === id);
     if (s) s.active = active;
@@ -550,14 +584,23 @@ export async function adminSetSmmServiceActive(id: string, active: boolean): Pro
  */
 export async function adminBulkSetSmmServicesActive(
   active: boolean, platform?: string
-): Promise<{ changed: number; total: number; on: number; platform: string | null }> {
+): Promise<{ changed: number; total: number; on: number; platform: string | null; skippedNonOrderable: number; skippedAutoOff: number }> {
   const plat = platform ? String(platform).toLowerCase() : null;
   const known = [...SMM_PLATFORMS.map((p) => p.id as string), "other"];
   if (plat && !known.includes(plat)) throw new SmmError("Unknown platform.");
   if (active) await assertSmmPricingSafeToEnable();
   const all = await listSmmServices();
   const scoped = plat ? all.filter((s) => s.platform === plat) : all;
-  const targets = scoped.filter((s) => s.active !== active);
+  // Switching ON only ever enables orderable (Default) services
+  // that stability protection has not quarantined. Non-Default
+  // types need extra provider params our form does not collect,
+  // and auto-off services stay off until manually revived.
+  const { settings } = await getSmmSettings();
+  const quarantined = settings.stability?.autoOff ?? {};
+  const skippedNonOrderable = active ? scoped.filter((s) => !smmServiceOrderable(s)).length : 0;
+  const skippedAutoOff = active ? scoped.filter((s) => smmServiceOrderable(s) && quarantined[s.providerServiceId]).length : 0;
+  const targets = scoped.filter((s) => s.active !== active
+    && (!active || (smmServiceOrderable(s) && !quarantined[s.providerServiceId])));
   if (!isSupabaseConfigured()) {
     for (const t of targets) {
       const s = demo.services.find((x: SmmService) => x.providerServiceId === t.providerServiceId);
@@ -579,7 +622,177 @@ export async function adminBulkSetSmmServicesActive(
     changed: targets.length,
     total: scopedAfter.length,
     on: scopedAfter.filter((s) => s.active).length,
-    platform: plat,
+    platform: plat, skippedNonOrderable, skippedAutoOff,
+  };
+}
+
+
+/* ---- stability protection: health scoring + auto-off ---- */
+export interface SmmServiceHealth {
+  providerServiceId: string; score: number | null;
+  label: "new" | "proven" | "watch" | "weak" | "auto-off";
+  completed: number; partial: number; failed: number; stuck: number;
+  autoOffReason: string | null; autoOffAt: string | null;
+}
+const smmOrderNoProgress = (o: SmmOrder) => o.remains == null || o.remains >= o.quantity;
+export const smmOrderStuck = (o: SmmOrder, now = Date.now()) =>
+  ["processing", "pending", "cancelling"].includes(o.status)
+  && now - new Date(o.createdAt).getTime() >= SMM_STUCK_NO_PROGRESS_MS
+  && smmOrderNoProgress(o);
+/** Failures that say nothing about the service itself (our float,
+ * a bad link, wallet) never count against its health. */
+const smmFailureCountsAgainstService = (o: SmmOrder) => {
+  const m = String(o.message ?? "").toLowerCase();
+  if (/insufficient|wallet debit|service busy|link could not be verified|network busy/.test(m)) return false;
+  return ["failed", "refunded", "cancelled"].includes(o.status);
+};
+/**
+ * Health per service from real order outcomes (last 14 days,
+ * name-matched so a previous provider's orders with a reused ID
+ * never poison the current catalogue; orders before a manual
+ * revive are ignored). Score = weighted success rate; auto-off
+ * needs a clear pattern, never one unlucky order:
+ *  - 2+ definite failures and failures >= completions, or
+ *  - 2+ partials making up at least half of finished orders, or
+ *  - 2+ stuck (6h+, no progress), or 1 stuck for 24h+, or
+ *  - 3+ bad outcomes (failed+partial+stuck) with score under 40.
+ */
+export function smmServiceHealth(
+  services: SmmService[], orders: SmmOrder[], settings: SmmSettings, now = Date.now()
+): Map<string, SmmServiceHealth & { autoOffDue: string | null }> {
+  const out = new Map<string, SmmServiceHealth & { autoOffDue: string | null }>();
+  const byId = new Map(services.map((x) => [x.providerServiceId, x]));
+  const agg = new Map<string, { completed: number; partial: number; failed: number; stuck: number; oldestStuckMs: number }>();
+  for (const o of orders) {
+    const svc = byId.get(o.providerServiceId);
+    if (!svc || svc.name !== o.serviceName) continue;
+    const age = now - new Date(o.createdAt).getTime();
+    if (!(age >= 0) || age > SMM_STABILITY_WINDOW_MS) continue;
+    const revivedAt = settings.stability?.revived?.[o.providerServiceId];
+    if (revivedAt && new Date(o.createdAt).getTime() <= new Date(revivedAt).getTime()) continue;
+    const a = agg.get(o.providerServiceId) ?? { completed: 0, partial: 0, failed: 0, stuck: 0, oldestStuckMs: 0 };
+    if (o.status === "completed") a.completed++;
+    else if (o.status === "partial") a.partial++;
+    else if (smmFailureCountsAgainstService(o)) a.failed++;
+    else if (smmOrderStuck(o, now)) { a.stuck++; a.oldestStuckMs = Math.max(a.oldestStuckMs, age); }
+    agg.set(o.providerServiceId, a);
+  }
+  for (const svc of services) {
+    const a = agg.get(svc.providerServiceId) ?? { completed: 0, partial: 0, failed: 0, stuck: 0, oldestStuckMs: 0 };
+    const finished = a.completed + a.partial + a.failed;
+    const score = finished + a.stuck === 0 ? null
+      : Math.max(0, Math.min(100, Math.round((100 * (a.completed + 0.5 * a.partial)) / (finished + a.stuck))));
+    let due: string | null = null;
+    if (a.failed >= 2 && a.failed >= a.completed) due = `${a.failed} failed/refunded orders vs ${a.completed} completed`;
+    else if (a.partial >= 2 && a.partial * 2 >= a.completed + a.partial) due = `${a.partial} partial deliveries vs ${a.completed} completed`;
+    else if (a.stuck >= 2) due = `${a.stuck} orders stuck 6h+ with no progress`;
+    else if (a.stuck >= 1 && a.oldestStuckMs >= 24 * 60 * 60_000) due = `order stuck ${Math.floor(a.oldestStuckMs / 3600000)}h with no progress`;
+    else if (a.failed + a.partial + a.stuck >= 3 && score != null && score < 40)
+      due = `${a.failed + a.partial + a.stuck} bad outcomes, health score ${score}/100`;
+    const q = settings.stability?.autoOff?.[svc.providerServiceId];
+    out.set(svc.providerServiceId, {
+      providerServiceId: svc.providerServiceId, score,
+      label: q ? "auto-off" : score == null ? "new" : a.completed > 0 && score >= 80 ? "proven" : score >= 50 ? "watch" : "weak",
+      completed: a.completed, partial: a.partial, failed: a.failed, stuck: a.stuck,
+      autoOffReason: q?.reason ?? null, autoOffAt: q?.at ?? null, autoOffDue: due,
+    });
+  }
+  return out;
+}
+/** Switch off every active service whose health pattern is due,
+ * record the reason, and alert admin. Returns what was switched. */
+export async function evaluateSmmStability(onlyServiceId?: string): Promise<{ autoOff: { id: string; name: string; reason: string }[] }> {
+  const [{ settings }, services, orders] = await Promise.all([
+    getSmmSettings(), listSmmServices(), listSmmOrders(undefined, 500),
+  ]);
+  if (smmProviderSyncRequired(settings)) return { autoOff: [] };
+  const health = smmServiceHealth(services, orders, settings);
+  const due = services.filter((x) => x.active && smmServiceOrderable(x)
+    && (!onlyServiceId || x.providerServiceId === onlyServiceId)
+    && health.get(x.providerServiceId)?.autoOffDue);
+  if (!due.length) return { autoOff: [] };
+  const autoOff = { ...(settings.stability?.autoOff ?? {}) };
+  const switched: { id: string; name: string; reason: string }[] = [];
+  for (const svc of due) {
+    const h = health.get(svc.providerServiceId)!;
+    autoOff[svc.providerServiceId] = { reason: h.autoOffDue!, at: new Date().toISOString(), score: h.score };
+    switched.push({ id: svc.providerServiceId, name: svc.name, reason: h.autoOffDue! });
+  }
+  if (!isSupabaseConfigured()) {
+    for (const x of due) { const t = demo.services.find((y: SmmService) => y.providerServiceId === x.providerServiceId); if (t) t.active = false; }
+  } else {
+    for (let i = 0; i < due.length; i += 100)
+      await sbUpdate("smm_services", { provider_service_id: `in.(${due.slice(i, i + 100).map((x) => x.providerServiceId).join(",")})` },
+        { active: false, updated_at: new Date().toISOString() });
+  }
+  await adminSaveSmmSettings({ stability: { ...settings.stability, autoOff } });
+  for (const x of switched.slice(0, 5))
+    await notifyAdminTelegramAlert({ title: "🛡️ Boost service auto-switched OFF (unstable)",
+      lines: [x.name, `Service #${x.id}`, `Reason: ${x.reason}`,
+        "Customers can no longer buy it. Revive it manually in Admin → Boost if you want to give it another chance."] }).catch(() => {});
+  return { autoOff: switched };
+}
+/**
+ * Stability sweep: auto-cancel/refund trapped orders, then
+ * auto-off weak services. Throttled via settings timestamp
+ * (customer traffic triggers it; admin can force). Max 5 stuck
+ * orders per sweep so one run stays fast.
+ */
+let smmSweepRunning = false;
+export async function sweepSmmStability(force = false): Promise<{ cancelled: number; autoOff: number; skipped?: boolean }> {
+  if (smmSweepRunning) return { cancelled: 0, autoOff: 0, skipped: true };
+  const { settings } = await getSmmSettings();
+  const last = settings.stability?.lastSweepAt ? new Date(settings.stability.lastSweepAt).getTime() : 0;
+  if (!force && Date.now() - last < 15 * 60_000) return { cancelled: 0, autoOff: 0, skipped: true };
+  smmSweepRunning = true;
+  try {
+    await adminSaveSmmSettings({ stability: { ...settings.stability, lastSweepAt: new Date().toISOString() } }).catch(() => {});
+    const orders = await listSmmOrders(undefined, 200);
+    const now = Date.now();
+    const trapped = orders.filter((o) => o.providerOrderId
+      && ["processing", "cancelling"].includes(o.status)
+      && ((now - new Date(o.createdAt).getTime() >= SMM_STUCK_FORCE_CANCEL_MS && smmOrderNoProgress(o))
+        || (now - new Date(o.createdAt).getTime() >= SMM_PROCESSING_HARD_CANCEL_MS && (o.remains ?? o.quantity) > 0))
+    ).slice(0, 5);
+    let cancelled = 0;
+    for (const o of trapped) {
+      try {
+        const pc = await providerCancel(o.providerOrderId!);
+        const refreshed = await refreshSmmOrder(o.reference, undefined, 4000).catch(() => o);
+        if (["processing", "cancelling", "pending"].includes(refreshed.status)) {
+          await forceRefundUndelivered(refreshed, "stability protection: stuck order auto-cancelled",
+            { attempts: pc.attempts, providerStillProcessing: !pc.confirmed });
+          cancelled++;
+        } else if (["cancelled", "refunded", "partial"].includes(refreshed.status)) cancelled++;
+      } catch { /* next sweep retries */ }
+    }
+    const { autoOff } = await evaluateSmmStability();
+    return { cancelled, autoOff: autoOff.length };
+  } finally { smmSweepRunning = false; }
+}
+/**
+ * Owner one-tap: stability sweep first (weak services off, stuck
+ * orders refunded), then switch ON every orderable service that
+ * is not quarantined, and Admin-enable Boost. Non-Default types
+ * stay hidden. Env switch remains the owner's separate control.
+ */
+export async function adminEnableAllSmmServices(): Promise<{
+  changed: number; on: number; total: number; orderable: number;
+  skippedNonOrderable: number; skippedAutoOff: number;
+  sweepCancelled: number; sweepAutoOff: number; enabled: boolean;
+}> {
+  await assertSmmPricingSafeToEnable();
+  const sweep = await sweepSmmStability(true);
+  const bulk = await adminBulkSetSmmServicesActive(true);
+  const { settings } = await getSmmSettings();
+  const next = await adminSaveSmmSettings({ enabled: true,
+    stability: { ...settings.stability, allOnAt: new Date().toISOString() } });
+  const services = await listSmmServices();
+  return {
+    changed: bulk.changed, on: services.filter((x) => x.active).length,
+    total: services.length, orderable: services.filter((x) => smmServiceOrderable(x)).length,
+    skippedNonOrderable: bulk.skippedNonOrderable, skippedAutoOff: bulk.skippedAutoOff,
+    sweepCancelled: sweep.cancelled, sweepAutoOff: sweep.autoOff, enabled: next.enabled,
   };
 }
 
@@ -735,6 +948,7 @@ export async function purchaseSmm(
     });
   }
   await notifyAdminTelegramAlert({ title: "🔴 Boost order failed + refunded", lines: [`${svc.name} ×${qty}`, `Ref: ${reference}`, rawError] });
+  await evaluateSmmStability(svc.providerServiceId).catch(() => {});
   return order;
 }
 
@@ -815,7 +1029,7 @@ async function forceRefundUndelivered(order: SmmOrder, reason: string, opts?: { 
   }).catch(() => {});
   return saved;
 }
-export async function refreshSmmOrder(reference: string, ownerId?: string, timeoutMs = 8000): Promise<SmmOrder> {
+async function refreshSmmOrderInternal(reference: string, ownerId?: string, timeoutMs = 8000): Promise<SmmOrder> {
   const order = await findOrder(reference);
   if (!order) throw new SmmError("Boost order not found.", 404);
   if (ownerId && order.userId !== ownerId) throw new SmmError("Boost order not found.", 404);
@@ -929,6 +1143,15 @@ export async function refreshSmmOrder(reference: string, ownerId?: string, timeo
     return order; // unrecognised provider word: keep completed
   }
   return saveOrder(order);
+}
+/** Refresh + stability: a terminal or long-stuck outcome
+ * re-scores its service immediately, so a weak service is
+ * auto-switched off as soon as the pattern is clear. */
+export async function refreshSmmOrder(reference: string, ownerId?: string, timeoutMs = 8000): Promise<SmmOrder> {
+  const order = await refreshSmmOrderInternal(reference, ownerId, timeoutMs);
+  if (["completed", "partial", "cancelled", "refunded", "failed"].includes(order.status) || smmOrderStuck(order))
+    await evaluateSmmStability(order.providerServiceId).catch(() => {});
+  return order;
 }
 export async function refillSmmOrder(reference: string, ownerId?: string): Promise<SmmOrder> {
   const order = await findOrder(reference);
