@@ -257,10 +257,10 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
               through, your wallet is refunded automatically.
             </p>)}
           <ul className="mt-4 space-y-3">
-            {data.transactions.map((t: any) => (
+            {data.transactions.slice(0, 10).map((t: any) => (
               <li key={t.reference} className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1.5 rounded-lg border border-line bg-raised p-4 text-sm">
                 <span className="min-w-0 font-bold text-cream">{t.planName}</span>
-                <span className="text-muted">{t.recipient}</span>
+                <span className="text-muted">{String(t.recipient).replace(/^(\d{4})\d+(\d{3})$/, "$1•••$2")}</span>
                 <span className={`ml-auto rounded-full border px-2.5 py-0.5 text-xs font-extrabold capitalize ${t.status === "successful" ? "border-success/30 text-success" : t.status === "refunded" || t.status === "failed" ? "border-error/30 text-error" : "border-pending/30 text-pending"}`}>{t.status.replace(/_/g, " ")}</span>
                 <span className="money w-full text-muted sm:w-auto">{formatKobo(t.amountKobo)} · {new Date(t.createdAt).toLocaleString("en-GB")}</span>
                 {t.message && (t.status === "pending_review" || t.status === "pending" || t.status === "refunded") &&

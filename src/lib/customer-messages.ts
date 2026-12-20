@@ -84,7 +84,7 @@ export const CUSTOMER_SUCCESS_MESSAGE = "Delivered successfully.";
 
 /* Anything that looks like raw provider output: codes, "Provider:"
    prefixes, MSISDN jargon, or a long technical sentence. */
-const RAW_RE = /provider:|order_[a-z]+|msisdn|request_?id|wallet_before|http \d{3}|\(\d{3}\)|insufficient|balance|not enough funds/i;
+const RAW_RE = /provider|order_[a-z]+|msisdn|request_?id|wallet_before|http \d{3}|\(\d{3}\)|insufficient|balance|not enough funds|invalid dataplan|route not found|not connected|duplicate reference|unrecognised|not found at|declined|failed \(|processing at|demo/i;
 
 /**
  * Clean a stored message for customer display. Legacy rows saved

@@ -40,7 +40,7 @@ export function useToast(): ToastCtx {
   return ctx;
 }
 
-const VISIBLE_MS = 3600;
+const VISIBLE_MS = 2800;
 const LEAVE_MS = 200;
 
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -64,7 +64,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const toast = useCallback(
     (kind: ToastKind, message: string) => {
       const id = nextId.current++;
-      setItems((prev) => [...prev.slice(-2), { id, kind, message, leaving: false }]);
+      setItems((prev) => [...prev.filter((t) => t.message !== message).slice(-1), { id, kind, message, leaving: false }]);
       const auto = setTimeout(() => dismiss(id), VISIBLE_MS);
       timers.current.set(id, [auto]);
     },
@@ -89,7 +89,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <Ctx.Provider value={value}>
       {children}
       <div
-        className="pointer-events-none fixed inset-x-0 top-0 z-[90] flex flex-col items-center gap-2 px-3.5 pt-[calc(env(safe-area-inset-top)+0.75rem)]"
+        className="pointer-events-none fixed inset-x-0 bottom-[calc(72px+env(safe-area-inset-bottom))] z-[90] flex flex-col items-center gap-2 px-3.5 md:bottom-6"
         aria-live="polite"
       >
         {items.map((t) => (

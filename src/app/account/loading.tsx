@@ -5,7 +5,7 @@ import { Skeleton, SkeletonRegion } from "@/components/Skeleton";
 export default function AccountLoading() {
   return (
     <SkeletonRegion
-      label="Loading your purchases"
+      label="Loading your account"
       className="mx-auto max-w-3xl pt-6 sm:pt-8"
     >
       <div className="flex items-center gap-3.5">

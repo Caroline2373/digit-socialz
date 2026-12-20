@@ -177,6 +177,12 @@ export default function BoostClient() {
       .sort((a: any, b: any) => serviceSort === "price-desc" ? b.s.pricePer1000Kobo - a.s.pricePer1000Kobo : serviceSort === "name" ? String(a.s.name).localeCompare(String(b.s.name)) : serviceSort === "refill" ? Number(b.s.refill)-Number(a.s.refill) || a.s.pricePer1000Kobo-b.s.pricePer1000Kobo : a.score - b.score || a.s.pricePer1000Kobo - b.s.pricePer1000Kobo)
       .map((x: any) => x.s);
   }, [d, serviceQuery, serviceSort]);
+  useEffect(() => {
+    const q = serviceQuery.trim().toLowerCase();
+    const match = PLATFORMS.find((p) => q.startsWith(p.label.toLowerCase()) || q.startsWith(p.id));
+    if (match && match.id !== platform) { setPlatform(match.id); setServiceId(""); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [serviceQuery]);
   const quantity = Math.floor(Number(qty)) || 0;
   // Exact price comes from the server quote only: quantity price is
   // proportional to the fixed sell rate per 1,000, exact to the kobo, and
@@ -387,7 +393,7 @@ export default function BoostClient() {
                           <span className="block text-sm font-bold leading-snug text-cream">{s.name}</span>
                           <span className="mt-1 block text-xs text-muted">
                             {PLATFORMS.find((p) => p.id === s.platform)?.label ?? s.platform}
-                            {" · Min "}{s.minQty.toLocaleString()}{s.refill ? " · Refill" : ""}
+                            {" · Min "}{s.minQty.toLocaleString()}{s.refill ? " · Refill" : " · No refill"}{" · #"}{s.id}
                           </span>
                         </span>
                         <span className="money shrink-0 text-right text-sm font-extrabold text-accent">
@@ -419,7 +425,7 @@ export default function BoostClient() {
             {/* Price first: a long service name used to push the
                 price off the right edge on phones (clipped "₦1…"). */}
             {services.map((s: any) => (
-              <option key={s.id} value={s.id}>{formatKobo(s.pricePer1000Kobo)}/1,000 — {s.name}{s.refill ? " · refill" : ""}</option>
+              <option key={s.id} value={s.id}>{formatKobo(s.pricePer1000Kobo)}/1,000 — {s.name} · {s.category || "General"} · min {s.minQty}{s.refill ? " · refill" : " · no refill"} · #{s.id}</option>
             ))}
           </select>
         )}

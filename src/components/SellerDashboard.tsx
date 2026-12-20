@@ -47,7 +47,7 @@ function ApplicationFields({ form, set, email, slugLocked }: any) {
 }
 function Terms({ checked, set }: any) {
   return (<label className="flex items-start gap-3 text-sm leading-6 text-muted">
-    <input type="checkbox" className="mt-1 h-5 w-5 shrink-0" checked={checked} onChange={(e) => set(e.target.checked)} />
+    <input type="checkbox" className="mt-0.5 h-6 w-6 shrink-0 accent-[#FF7A00]" checked={checked} onChange={(e) => set(e.target.checked)} />
     <span>I accept the seller terms: only genuine products I have the right to sell, no fake documents, accounts or fraud tools. My store opens only after admin approval, and Digit Socialz can suspend stores that break the rules.</span>
   </label>);
 }
@@ -79,6 +79,24 @@ export default function SellerDashboard() {
     })();
   }, [load]);
 
+  const [fieldErrors, setFieldErrors] = useState<string[]>([]);
+  function validateApplication(form: any, terms: boolean) {
+    const errs: string[] = [];
+    if (!String(form.fullName ?? "").trim()) errs.push("Enter your full name.");
+    if (!String(form.phone ?? "").trim()) errs.push("Enter your phone / WhatsApp number.");
+    if (!String(form.name ?? "").trim()) errs.push("Enter your business / store name.");
+    if (!String(form.slug ?? "").trim()) errs.push("Choose a store link name.");
+    if (!String(form.category ?? "").trim()) errs.push("Choose what you sell.");
+    if (String(form.description ?? "").trim().length < 20) errs.push("About your store needs at least 20 characters.");
+    if (!String(form.sampleInfo ?? "").trim()) errs.push("Add sample products with prices.");
+    if (!String(form.whatsapp ?? "").trim()) errs.push("Enter WhatsApp number for orders.");
+    if (!String(form.bankName ?? "").trim()) errs.push("Enter payout bank name.");
+    if (!String(form.bankAccountName ?? "").trim()) errs.push("Enter payout account name.");
+    if (!String(form.bankAccountNumber ?? "").trim() && !form.bankAccountNumberMasked) errs.push("Enter payout account number.");
+    if (!terms) errs.push("Please accept the seller terms.");
+    setFieldErrors(errs);
+    return errs.length === 0;
+  }
   async function act(body: any, url = "/api/seller") {
     setBusy(true); setError("");
     try {
@@ -104,8 +122,9 @@ export default function SellerDashboard() {
       <div className="card mt-6 grid gap-3 p-5">
         <ApplicationFields form={create} set={setCreate} email={data.prefill?.email} />
         <Terms checked={create.terms} set={(v: boolean) => setCreate({ ...create, terms: v })} />
+        {fieldErrors.length > 0 && <ul className="list-disc space-y-1 pl-5 text-sm font-semibold text-error" role="alert">{fieldErrors.map((e) => <li key={e}>{e}</li>)}</ul>}
         {error && <p className="text-sm font-semibold text-error" role="alert">{error}</p>}
-        <button className="btn-primary w-full" disabled={busy} onClick={() => act({ action: "create", ...create })}>{busy ? "Submitting…" : "Submit application"}</button>
+        <button className="btn-primary w-full" disabled={busy} onClick={() => { if (validateApplication(create, create.terms)) act({ action: "create", ...create }); }}>{busy ? "Submitting…" : "Submit application"}</button>
       </div>
     </div>);
 
@@ -141,7 +160,7 @@ export default function SellerDashboard() {
           slugLocked={approved || store.status === "suspended"} />
         {!approved && store.status !== "suspended" && <Terms checked={appTerms} set={setAppTerms} />}
         <button className="btn-primary" disabled={busy}
-          onClick={() => act({ action: "application", ...appForm, terms: appTerms })}>
+          onClick={() => { if (approved || validateApplication(appForm, appTerms)) act({ action: "application", ...appForm, terms: appTerms }); }}>
           {approved ? "Save details" : store.status === "rejected" ? "Resubmit for approval" : "Update application"}</button>
       </section>
 
