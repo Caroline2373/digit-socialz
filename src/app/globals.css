@@ -716,3 +716,19 @@ html[data-low-end] .logo-shine::after{animation:logo-shine 3s ease-in-out var(--
 .pro-chip-rail .chip svg{width:15px;height:15px;flex:none}
 .pro-chip-rail .chip.bg-inverse{background-image:var(--accent-grad);border-color:transparent;color:var(--on-accent);box-shadow:0 6px 18px rgb(var(--c-accent)/.35),inset 0 1px 0 rgb(255 255 255/.35)}
 .pro-chip-rail .chip.bg-inverse svg{color:var(--on-accent)}
+
+/* Premium wallet card v9: fintech panel, orange accent, neat grid */
+.wallet-card{position:relative;overflow:hidden;border-radius:28px!important;border:1px solid rgb(var(--c-accent)/.45)!important;padding:1.35rem!important;background-image:radial-gradient(120% 140% at 100% 0%,rgb(var(--c-accent)/.34),transparent 52%),radial-gradient(90% 120% at 0% 110%,rgb(var(--c-accent)/.16),transparent 55%),linear-gradient(155deg,rgb(var(--c-text)/.08),transparent 42%),var(--raised-grad)!important;box-shadow:0 22px 52px rgb(var(--c-overlay)/.34),inset 0 1px 0 rgb(255 255 255/.14)!important}
+.wallet-card::before{content:"";position:absolute;inset:0 0 auto 0;height:4px;background:var(--accent-grad)}
+.wallet-card::after{content:"";position:absolute;right:-52px;top:-52px;width:150px;height:150px;border-radius:50%;border:22px solid rgb(var(--c-accent)/.13);pointer-events:none}
+.wallet-card>*{position:relative;z-index:1}
+.wallet-label{display:inline-flex;align-items:center;gap:.5rem;font-size:11px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+.wallet-label svg{color:var(--accent)}
+.wallet-balance{font-variant-numeric:tabular-nums slashed-zero;font-size:clamp(2.15rem,10vw,3.1rem);line-height:1;font-weight:850;letter-spacing:-.035em;color:var(--text)}
+.wallet-sub{font-size:.9rem;color:var(--muted)}
+.wallet-actions{display:grid;gap:.65rem;margin-top:1.25rem}
+.wallet-actions-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.wallet-actions-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.wallet-actions>*{min-height:52px!important;width:100%;min-width:0;padding-inline:.5rem!important;font-size:.9rem!important;white-space:nowrap}
+.wallet-secondary{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;border-radius:16px;border:1px solid rgb(var(--c-line-strong)/.95);background-image:linear-gradient(165deg,rgb(var(--c-text)/.07),transparent),linear-gradient(180deg,rgb(var(--c-surface)/.72),rgb(var(--c-base)/.55));color:var(--text);font-weight:750;box-shadow:inset 0 1px 0 rgb(255 255 255/.08)}
+@media(max-width:360px){.wallet-card{padding:1.1rem!important}.wallet-actions{gap:.5rem}.wallet-actions>*{font-size:.82rem!important}}

@@ -176,7 +176,7 @@ export default async function AccountPage() {
 
       {/* Wallet card follows the active theme (surface + line
           border), matching the wallet page balance card. */}
-      <section className="hero-card mt-3 min-w-0 max-w-full rounded-2xl p-5 text-cream shadow-pop sm:p-6">
+      <section className="hero-card wallet-card mt-3 min-w-0 max-w-full text-cream">
         <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
           <p className="flex min-w-0 items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.18em] text-muted">
             <WalletIcon className="h-4 w-4 text-accent" /> Wallet balance
@@ -188,7 +188,7 @@ export default async function AccountPage() {
             History <ArrowRightIcon className="h-3.5 w-3.5" />
           </Link>
         </div>
-        <p className="money mt-1 min-w-0 max-w-full truncate text-[clamp(1.625rem,8vw,2rem)] font-extrabold leading-none tracking-tight text-cream">
+        <p className="wallet-balance money mt-3 min-w-0 max-w-full truncate">
           {!wallet || wallet.setupPending ? (
             "Being set up"
           ) : (
@@ -198,18 +198,18 @@ export default async function AccountPage() {
         <p className="mt-2 min-w-0 text-[13px] leading-relaxed text-muted">
           {!wallet || wallet.setupPending
             ? "Wallet top-ups are on the way — Paystack checkout works as normal."
-            : "Add money once, then pay for orders from your balance at checkout."}
+            : "Ready for checkout, data, airtime and Boost."}
         </p>
-        <div className="mt-5 flex min-w-0 flex-wrap gap-2.5">
+        <div className="wallet-actions wallet-actions-2">
           <Link
             href="/account/wallet#top-up"
-            className="btn-primary min-h-[52px] min-w-0 flex-1 basis-36 px-5 py-3 text-on-accent sm:flex-none sm:min-w-40"
+            className="btn-primary text-on-accent"
           >
             <PlusIcon className="h-5 w-5" /> Add money
           </Link>
           <Link
             href="/shop"
-            className="inline-flex min-h-[52px] min-w-0 flex-1 basis-36 items-center justify-center gap-2 rounded-full border border-line bg-raised px-5 py-3 text-center text-sm font-bold text-cream transition-colors duration-150 hover:border-accent hover:text-accent sm:flex-none sm:min-w-40"
+            className="wallet-secondary"
           >
             Shop products
           </Link>

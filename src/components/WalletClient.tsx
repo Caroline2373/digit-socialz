@@ -402,9 +402,7 @@ export default function WalletClient({
             <WalletIcon className="h-7 w-7 shrink-0 text-accent" /> My wallet
           </h1>
           <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-muted">
-            Add money once and pay for orders from your balance at checkout,
-            without entering card details every time. Your delivery still
-            arrives instantly by email and on your order page.
+            One balance for checkout, data, airtime and Boost.
           </p>
         </div>
         <Link
@@ -468,7 +466,7 @@ export default function WalletClient({
           <section
             id="top-up"
             aria-label="Wallet balance"
-            className="mt-6 min-w-0 max-w-full scroll-mt-36 rounded-2xl border border-line bg-surface p-6 text-cream shadow-card sm:p-7 md:scroll-mt-24"
+            className="wallet-card mt-6 min-w-0 max-w-full scroll-mt-36 text-cream md:scroll-mt-24"
           >
             <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
               <p className="flex min-w-0 items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.18em] text-muted">
@@ -480,7 +478,7 @@ export default function WalletClient({
                 expires
               </span>
             </div>
-            <p className="money mt-3 min-w-0 max-w-full truncate text-[clamp(2rem,10vw,3rem)] font-extrabold leading-none tracking-tight text-cream">
+            <p className="wallet-balance money mt-3 min-w-0 max-w-full truncate">
               <BalanceCountUp balanceKobo={balanceKobo} />
             </p>
             <p className="mt-2.5 min-w-0 max-w-full truncate text-sm text-muted">
@@ -544,7 +542,7 @@ export default function WalletClient({
               </p>
             </div>
 
-            <div className="mt-6 flex min-w-0 flex-wrap gap-2.5">
+            <div className="wallet-actions wallet-actions-2">
               <button
                 type="button"
                 aria-haspopup="dialog"
@@ -552,14 +550,14 @@ export default function WalletClient({
                   setDepositError("");
                   setTopUpOpen(true);
                 }}
-                className="btn-primary min-h-[52px] min-w-0 flex-1 basis-40 px-6 py-3.5 text-[15px] text-on-accent sm:flex-none sm:min-w-48"
+                className="btn-primary text-on-accent"
               >
                 <PlusIcon className="h-5 w-5" /> Add money
               </button>
               {returnTo && returnTo !== "/account/wallet" ? (
                 <Link
                   href={returnTo}
-                  className="inline-flex min-h-[52px] min-w-0 flex-1 basis-40 items-center justify-center gap-2 rounded-full border border-line bg-raised px-6 py-3.5 text-center text-[15px] font-bold text-cream transition-colors duration-150 hover:border-accent hover:text-accent sm:flex-none"
+                  className="wallet-secondary"
                 >
                   {returnTo === "/checkout" ? "Back to checkout" : "Continue"}
                   <ArrowRightIcon className="h-4 w-4" />
@@ -567,7 +565,7 @@ export default function WalletClient({
               ) : (
                 <Link
                   href="/shop"
-                  className="inline-flex min-h-[52px] min-w-0 flex-1 basis-40 items-center justify-center gap-2 rounded-full border border-line bg-raised px-6 py-3.5 text-center text-[15px] font-bold text-cream transition-colors duration-150 hover:border-accent hover:text-accent sm:flex-none"
+                  className="wallet-secondary"
                 >
                   <BoltIcon className="h-4 w-4" /> Order now
                 </Link>

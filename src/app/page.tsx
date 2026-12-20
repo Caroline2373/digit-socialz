@@ -368,22 +368,15 @@ async function HomeContent() {
         {/* Wallet card — real balance on a themed surface card */}
         <section
           aria-label="Wallet"
-          className="hero-card pro-wallet mt-6 min-w-0 text-cream shadow-pop"
+          className="hero-card wallet-card mt-6 min-w-0 text-cream"
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <p className="flex min-w-0 items-center gap-2 text-[11px] font-bold uppercase tracking-[.18em] text-muted">
+            <p className="wallet-label">
               <WalletIcon className="h-4 w-4 shrink-0 text-accent" /> Wallet balance
             </p>
-            <span className="shrink-0 rounded-full border border-line bg-raised px-2.5 py-1 text-[11px] font-bold text-muted">
-              Top up with Paystack
-            </span>
           </div>
           <p
-            className={`money mt-2 max-w-full truncate font-extrabold leading-none tracking-tight text-cream ${
-              walletBalanceKobo === null
-                ? "text-[clamp(1.625rem,7vw,1.875rem)]"
-                : "text-[clamp(1.625rem,8vw,2rem)]"
-            }`}
+            className="wallet-balance money mt-3 max-w-full truncate"
           >
             {walletBalanceKobo === null
               ? "Being set up"
@@ -391,17 +384,17 @@ async function HomeContent() {
           </p>
           <p className="mt-2 max-w-md text-[15px] leading-relaxed text-muted">
             {walletBalanceKobo === null
-              ? "Wallet top-ups are on the way — Paystack checkout works as normal in the meantime."
-              : "Top up ahead of time, then pay from your balance at checkout without re-entering card details."}
+              ? "Top-ups are on the way — Paystack checkout works as normal."
+              : "Ready for checkout, data, airtime and Boost."}
           </p>
-          <div className="mt-5 flex flex-wrap gap-2.5">
+          <div className="wallet-actions wallet-actions-3">
             <Link href="/account/wallet" className={orangeBtn}>
               <PlusIcon className="h-4 w-4" /> Add money
             </Link>
-            <Link href="/account/wallet#history" className={ghostBtn}>
+            <Link href="/account/wallet#history" className="wallet-secondary">
               History
             </Link>
-            <Link href="/services" className={ghostBtn}>
+            <Link href="/services" className="wallet-secondary">
               Data &amp; airtime
             </Link>
           </div>
