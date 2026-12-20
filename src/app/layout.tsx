@@ -19,6 +19,7 @@ const body = Inter({
 import "./globals.css";
 import { cookies } from "next/headers";
 import SiteChrome from "@/components/SiteChrome";
+import ShineSync from "@/components/ShineSync";
 import HeaderBootstrap from "@/components/HeaderBootstrap";
 import { CartProvider } from "@/components/CartProvider";
 import { ToastProvider } from "@/components/Toast";
@@ -138,6 +139,7 @@ export default async function RootLayout({
         >
           Skip to content
         </a>
+        <ShineSync />
         <ToastProvider>
           <CartProvider>
             <HeaderBootstrap authHint={authHint}>

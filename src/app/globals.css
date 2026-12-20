@@ -701,3 +701,18 @@ html[data-low-end] .logo-shine::after{animation:logo-shine 3s ease-in-out var(--
 .pro-chip-rail{background-image:linear-gradient(165deg,rgb(var(--c-accent)/.10),rgb(var(--c-text)/.04) 45%,transparent),var(--raised-grad);border-color:rgb(var(--c-line-strong)/.95)}
 .pro-chip-rail .chip{background-image:linear-gradient(165deg,rgb(var(--c-text)/.07),transparent 50%),var(--card-grad);border:1px solid rgb(var(--c-line-strong)/.85)}
 .card,.surface,.raised,.card-raised,.hero-card,.stat-tile,.empty-state,.product-card{border-color:rgb(var(--c-line-strong)/.75)}
+
+/* Shine sync + pill chips (2026-12-20 owner feedback v8):
+   identical sweep geometry for logo+buttons (same 50% band, same
+   keyframe travel) so bands are at the same position at the same
+   time; ShineSync pins startTime to one absolute clock phase. */
+.btn-primary::after,.btn-accent::after,.logo-shine::after{width:50%}
+@keyframes btn-shine{0%{transform:translateX(-220%) skewX(-18deg)}40%,100%{transform:translateX(320%) skewX(-18deg)}}
+@keyframes logo-shine{0%{transform:translateX(-220%) skewX(-18deg)}40%,100%{transform:translateX(320%) skewX(-18deg)}}
+/* Category rail: fully-rounded pill ends, smaller pill chips,
+   brighter lively colour (owner: too big, dull, corners rough). */
+.pro-chip-rail{border-radius:999px;padding:.32rem;gap:.4rem;border-color:rgb(var(--c-accent)/.35);background-image:linear-gradient(165deg,rgb(var(--c-accent)/.16),rgb(var(--c-text)/.05) 45%,rgb(var(--c-accent)/.06)),var(--raised-grad);box-shadow:var(--shadow-card),0 12px 30px rgb(var(--c-overlay)/.20),inset 0 1px 0 rgb(255 255 255/.10)}
+.pro-chip-rail .chip{min-height:38px;height:38px;border-radius:999px;padding:.42rem .85rem;font-size:.82rem;font-weight:650;gap:.42rem;color:rgb(var(--c-text));border:1px solid rgb(var(--c-accent)/.32);background-image:linear-gradient(165deg,rgb(var(--c-accent)/.14),rgb(var(--c-text)/.04) 55%),var(--raised-grad);box-shadow:inset 0 1px 0 rgb(255 255 255/.10),0 3px 10px rgb(var(--c-overlay)/.18)}
+.pro-chip-rail .chip svg{width:15px;height:15px;flex:none}
+.pro-chip-rail .chip.bg-inverse{background-image:var(--accent-grad);border-color:transparent;color:var(--on-accent);box-shadow:0 6px 18px rgb(var(--c-accent)/.35),inset 0 1px 0 rgb(255 255 255/.35)}
+.pro-chip-rail .chip.bg-inverse svg{color:var(--on-accent)}
