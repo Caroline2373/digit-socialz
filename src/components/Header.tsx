@@ -308,7 +308,7 @@ export default function Header() {
           {!guestLanding && pathname !== "/shop" && (
           <form
             onSubmit={submitSearch}
-            className="relative mx-2 hidden min-w-0 flex-1 md:block"
+            className="relative mx-2 hidden w-[min(320px,28vw)] min-w-[190px] shrink-0 lg:block"
             role="search"
           >
             <SearchIcon className="pointer-events-none absolute left-4 top-[15px] h-[18px] w-[18px] text-faint" />

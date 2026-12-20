@@ -1,5 +1,4 @@
 "use client";
-import MoneyFlowSteps from "./MoneyFlowSteps";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { formatKobo, formatNgn } from "@/lib/data";
@@ -613,7 +612,7 @@ export default function WalletClient({
         onClose={() => setTopUpOpen(false)}
         title="Add money"
       >
-        <MoneyFlowSteps finalLabel="Balance updated" />
+        
         <p className="mt-3 text-xs leading-relaxed text-muted">
           Pay securely with Paystack by card or bank transfer. Your balance
           updates automatically once the payment is confirmed.
@@ -652,13 +651,13 @@ export default function WalletClient({
               id="wallet-amount"
               className="input money mt-1.5 bg-tile text-base"
               type="text"
-              pattern="[0-9]*"
               inputMode="numeric"
               name="wallet-amount"
               autoComplete="off"
               required
               placeholder={`e.g. 5000 (min ${formatNgn(MIN_DEPOSIT)})`}
               value={amount}
+              onPaste={(e)=>{e.preventDefault();setAmount(e.clipboardData.getData("text").replace(/[^\d]/g,"").slice(0,7));setDepositError("");}}
               onChange={(e) => {
                 setAmount(e.target.value.replace(/[^\d]/g, "").slice(0, 7));
                 setDepositError("");

@@ -19,7 +19,7 @@ import { LogoLockup } from "./LogoMark";
  * bottom, clear of the mobile tab bar. The support float is
  * hidden on wallet / checkout / cart so it never covers actions.
  */
-const FLOAT_HIDDEN = ["/account/wallet", "/checkout", "/cart", "/product", "/boost", "/services"];
+const FLOAT_HIDDEN = ["/account/wallet", "/checkout", "/cart", "/product", "/boost", "/services","/track"];
 
 export default function Footer() {
   const pathname = usePathname();
@@ -118,7 +118,7 @@ export default function Footer() {
                 Track an order
               </Link>
             </li>
-            {email ? (
+            {email || authHint || !loaded ? (
               <li>
                 <Link href="/account/support" className={link}>
                   My support

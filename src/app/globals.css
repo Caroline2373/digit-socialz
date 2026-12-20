@@ -171,7 +171,7 @@ body::before {
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background-image: var(--wave-image);
+  background-image:none;
   background-size: cover;
   background-position: center top;
   background-repeat: no-repeat;

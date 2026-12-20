@@ -47,7 +47,7 @@ function ApplicationFields({ form, set, email, slugLocked }: any) {
 }
 function Terms({ checked, set }: any) {
   return (<label className="flex items-start gap-3 text-sm leading-6 text-muted">
-    <input type="checkbox" className="mt-0.5 h-6 w-6 shrink-0 accent-[#FF7A00]" checked={checked} onChange={(e) => set(e.target.checked)} />
+    <input type="checkbox" className="mt-0.5 h-6 w-6 shrink-0 appearance-auto border border-line bg-surface accent-orange-500" checked={checked} onChange={(e) => set(e.target.checked)} />
     <span>I accept the seller terms: only genuine products I have the right to sell, no fake documents, accounts or fraud tools. My store opens only after admin approval, and Digit Socialz can suspend stores that break the rules.</span>
   </label>);
 }

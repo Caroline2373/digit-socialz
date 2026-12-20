@@ -108,7 +108,7 @@ export default function PurchasesClient({
             }}
             className={`chip shrink-0 snap-start ${tab === t.key ? "chip-active" : ""}`}
           >
-            {t.label}
+            {t.label} products
             <span
               className={`money ml-1.5 rounded-full px-1.5 py-px text-xs font-extrabold ${
                 tab === t.key

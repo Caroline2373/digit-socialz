@@ -139,7 +139,7 @@ export default async function ProductPage({
             About this product
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-muted">
-            {product.description}
+            {product.description || product.tagline || "Digital product delivered to your email and order page after payment."}
           </p>
           {product.features.length > 0 && (
             <>
@@ -166,7 +166,7 @@ export default async function ProductPage({
               <BoltIcon className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
               <span>
                 <b className="font-bold text-cream">Automatic delivery</b> —{" "}
-                {product.deliveryNote}
+                {product.deliveryNote || "delivered to your email and order page after payment."}
               </span>
             </li>
             <li className="flex gap-2.5">

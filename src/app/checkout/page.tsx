@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import MoneyFlowSteps from "@/components/MoneyFlowSteps";
 import { useRouter } from "next/navigation";
 import { formatNgn } from "@/lib/data";
 import { useCart } from "@/components/CartProvider";
@@ -402,7 +401,7 @@ export default function CheckoutPage() {
         </form>
 
         <aside className="card rounded-[24px] border-line bg-surface p-5 shadow-none sm:p-6">
-          <MoneyFlowSteps /><h2 className="mt-4 font-display text-sm font-bold text-cream">Order summary</h2>
+          <h2 className="mt-4 font-display text-sm font-bold text-cream">Order summary</h2>
           <div className="mt-4 space-y-3.5">
             {detailed.map(({ variantId, qty, found }) => (
               <div key={variantId} className="flex items-center gap-3 text-sm">
