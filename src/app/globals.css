@@ -15,20 +15,20 @@
    Pre-paint script in layout sets data-theme from storage/system. */
 :root, :root[data-theme="dark"] {
   color-scheme: dark;
-  --c-base: 5 5 5; --c-surface: 18 18 18; --c-raised: 26 26 26;
-  --c-line: 38 38 38; --c-line-strong: 58 58 58;
+  --c-base: 5 5 5; --c-surface: 25 22 20; --c-raised: 36 31 28;
+  --c-line: 56 48 43; --c-line-strong: 82 68 58;
   --c-text: 247 242 238; --c-muted: 184 171 163; --c-faint: 157 142 133;
   --c-accent: 249 115 22; --c-accent-strong: 234 88 12; --c-on-accent: 26 14 4;
   --c-success: 52 211 153; --c-on-success: 6 37 27; --c-error: 248 113 113; --c-on-error: 42 10 10; --c-pending: 245 181 68;
-  --c-tile: 32 32 32; --c-inverse: 32 32 32; --c-on-inverse: 247 242 238; --c-overlay: 0 0 0;
-  --bg: #050505; --surface: #121212; --raised: #1a1a1a; --line: #262626; --line-strong: #3a3a3a;
+  --c-tile: 46 36 29; --c-inverse: 32 32 32; --c-on-inverse: 247 242 238; --c-overlay: 0 0 0;
+  --bg: #050505; --surface: #191614; --raised: #241f1c; --line: #38302b; --line-strong: #52443a;
   --text: #f7f2ee; --muted: #b8aba3; --faint: #9d8e85; --accent: #f97316; --accent-strong: #ea580c;
   --on-accent: #1a0e04; --success: #34d399; --error: #f87171; --pending: #f5b544;
   --hero-wash: linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,0) 55%);
   --wave-image: url('/wave-lines-dark-v2.svg');
   --page-top: #050505; --page-mid: #050505; --page-bottom: #050505;
-  --card-grad: linear-gradient(165deg, #171717 0%, #121212 55%, #0e0e0e 100%);
-  --raised-grad: linear-gradient(165deg, #202020 0%, #1a1a1a 60%, #161616 100%);
+  --card-grad: linear-gradient(165deg, #26201c 0%, #1b1714 55%, #141110 100%);
+  --raised-grad: linear-gradient(165deg, #322922 0%, #251e1a 60%, #1c1714 100%);
   --chrome-grad: linear-gradient(180deg, #0c0c0c 0%, #070707 100%);
   --accent-grad: linear-gradient(135deg, #fb923c 0%, #f97316 55%, #ea580c 100%);
   --shadow-card: 0 2px 10px rgba(0,0,0,.42), 0 1px 0 rgba(255,255,255,.04) inset;
@@ -694,3 +694,10 @@ html[data-low-end] .btn-primary::after,html[data-low-end] .btn-accent::after{ani
 /* Same low-end exemption as btn-shine: one cheap transform. */
 html[data-low-end] .logo-shine::after{animation:logo-shine 3s ease-in-out var(--shine-delay,0s) infinite !important}
 @media (prefers-reduced-motion: reduce){.logo-shine{display:none}.logo-shine::after{animation:none !important}}
+
+/* Lively surfaces (2026-12-20): lift cards/quick actions/chips off pure-black bg */
+.icon-tile{background-image:linear-gradient(150deg,rgb(var(--c-accent)/.28),rgb(var(--c-accent)/.10) 55%,rgb(var(--c-tile)/1));border:1px solid rgb(var(--c-accent)/.38);color:var(--accent);box-shadow:inset 0 1px 0 rgb(255 255 255/.14),0 6px 16px rgb(var(--c-overlay)/.22)}
+.pro-quick a,.pro-quick button{border-color:rgb(var(--c-line-strong)/.9);background-image:linear-gradient(165deg,rgb(var(--c-text)/.06),transparent 45%),var(--raised-grad);box-shadow:var(--shadow-card),0 12px 28px rgb(var(--c-overlay)/.20),inset 0 1px 0 rgb(var(--c-text)/.07)}
+.pro-chip-rail{background-image:linear-gradient(165deg,rgb(var(--c-accent)/.10),rgb(var(--c-text)/.04) 45%,transparent),var(--raised-grad);border-color:rgb(var(--c-line-strong)/.95)}
+.pro-chip-rail .chip{background-image:linear-gradient(165deg,rgb(var(--c-text)/.07),transparent 50%),var(--card-grad);border:1px solid rgb(var(--c-line-strong)/.85)}
+.card,.surface,.raised,.card-raised,.hero-card,.stat-tile,.empty-state,.product-card{border-color:rgb(var(--c-line-strong)/.75)}
