@@ -110,6 +110,7 @@ export default function BoostClient() {
   const [placed, setPlaced] = useState<any>(null);
   const [pinOpen, setPinOpen] = useState(false);
   const [orderAction, setOrderAction] = useState<{ reference: string; kind: string } | null>(null);
+  const [serviceQuery, setServiceQuery] = useState("");
   const [historyQuery, setHistoryQuery] = useState("");
   const [historyStatus, setHistoryStatus] = useState("all");
   const [historyPlatform, setHistoryPlatform] = useState("all");
@@ -146,6 +147,27 @@ export default function BoostClient() {
   }, [hasInFlight]);
   const services = useMemo(() => (d?.services ?? []).filter((s: any) => s.platform === platform), [d, platform]);
   const svc = services.find((s: any) => s.id === serviceId) ?? services[0];
+  // Service search across every platform, so customers type
+  // "TikTok likes" instead of scrolling the long dropdown.
+  // Every word must match name/category/platform; exact phrase
+  // and name-start matches rank first, then cheapest per 1,000.
+  const serviceSearch = useMemo(() => {
+    const q = serviceQuery.trim().toLowerCase();
+    if (!q) return [];
+    const tokens = q.split(/\s+/).filter(Boolean);
+    const label = (id: string) => PLATFORMS.find((p) => p.id === id)?.label ?? id;
+    return (d?.services ?? [])
+      .map((s: any) => {
+        const hay = `${label(s.platform)} ${s.name} ${s.category ?? ""}`.toLowerCase();
+        if (!tokens.every((t) => hay.includes(t))) return null;
+        const name = String(s.name).toLowerCase();
+        const score = (hay.includes(q) ? 0 : 2) + (name.startsWith(tokens[tokens.length - 1]) ? 0 : 1);
+        return { s, score };
+      })
+      .filter(Boolean)
+      .sort((a: any, b: any) => a.score - b.score || a.s.pricePer1000Kobo - b.s.pricePer1000Kobo)
+      .map((x: any) => x.s);
+  }, [d, serviceQuery]);
   const quantity = Math.floor(Number(qty)) || 0;
   // Exact price comes from the server quote only: quantity price is
   // proportional to the fixed sell rate per 1,000, exact to the kobo, and
@@ -318,7 +340,62 @@ export default function BoostClient() {
       {err && <p role="alert" className="card mt-4 p-4 text-sm font-semibold text-error">{err}</p>}
       {msg && <p className="card mt-4 p-4 text-sm font-semibold">{msg}</p>}
       <section className="card pro-panel mt-4 text-cream">
-        <h2 className="font-extrabold">Platform</h2>
+        <label className="block text-sm font-extrabold" htmlFor="boost-service-search">Search service</label>
+        <div className="relative mt-3">
+          <span aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted">⌕</span>
+          <input id="boost-service-search" value={serviceQuery}
+            onChange={(e) => setServiceQuery(e.target.value)}
+            placeholder="e.g. TikTok likes, Instagram followers"
+            className="input w-full pl-11 pr-12" type="search" autoCapitalize="none"
+            aria-label="Search Boost services" />
+          {serviceQuery && (
+            <button type="button" aria-label="Clear service search" onClick={() => setServiceQuery("")}
+              className="absolute right-1.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-lg font-bold text-muted">
+              ×
+            </button>
+          )}
+        </div>
+        {serviceQuery.trim() && (
+          serviceSearch.length === 0 ? (
+            <p className="mt-3 rounded-xl border border-line bg-raised p-4 text-sm text-muted">
+              No service matches “{serviceQuery.trim()}”. Try fewer words, like “likes” or “followers”.
+            </p>
+          ) : (
+            <div className="mt-3 overflow-hidden rounded-2xl border border-line">
+              <p className="bg-raised px-4 py-2.5 text-xs font-bold uppercase tracking-wide text-muted">
+                {serviceSearch.length} service{serviceSearch.length === 1 ? "" : "s"} found — tap one
+              </p>
+              <ul className="max-h-80 divide-y divide-line overflow-y-auto overscroll-contain">
+                {serviceSearch.slice(0, 30).map((s: any) => {
+                  const selected = svc?.id === s.id && platform === s.platform;
+                  return (
+                    <li key={s.id}>
+                      <button type="button" aria-pressed={selected}
+                        onClick={() => { setPlatform(s.platform); setServiceId(s.id); setServiceQuery(""); }}
+                        className={`flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left ${selected ? "bg-accent/15" : "bg-surface"}`}>
+                        <span className="min-w-0">
+                          <span className="block text-sm font-bold leading-snug text-cream">{s.name}</span>
+                          <span className="mt-1 block text-xs text-muted">
+                            {PLATFORMS.find((p) => p.id === s.platform)?.label ?? s.platform}
+                            {" · Min "}{s.minQty.toLocaleString()}{s.refill ? " · Refill" : ""}
+                          </span>
+                        </span>
+                        <span className="money shrink-0 text-right text-sm font-extrabold text-accent">
+                          {formatKobo(s.pricePer1000Kobo)}
+                          <span className="block text-[11px] font-semibold text-muted">per 1,000</span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              {serviceSearch.length > 30 && (
+                <p className="bg-raised px-4 py-2.5 text-xs text-muted">Showing first 30 — add a word to narrow it down.</p>
+              )}
+            </div>
+          )
+        )}
+        <h2 className="mt-6 font-extrabold">Platform</h2>
         <div className="mt-3 flex flex-wrap gap-2">
           {PLATFORMS.map((p) => (
             <button key={p.id} onClick={() => { setPlatform(p.id); setServiceId(""); }}
@@ -328,9 +405,11 @@ export default function BoostClient() {
         <h2 className="mt-6 font-extrabold">Service</h2>
         {services.length === 0 ? <p className="mt-2 text-sm text-muted">No services switched on for this platform yet.</p> : (
           <select aria-label="Service" value={svc?.id ?? ""} onChange={(e) => setServiceId(e.target.value)}
-            className="input mt-3">
+            className="input mt-3 w-full text-ellipsis">
+            {/* Price first: a long service name used to push the
+                price off the right edge on phones (clipped "₦1…"). */}
             {services.map((s: any) => (
-              <option key={s.id} value={s.id}>{s.name} — {formatKobo(s.pricePer1000Kobo)} per 1,000{s.refill ? " · refill" : ""}</option>
+              <option key={s.id} value={s.id}>{formatKobo(s.pricePer1000Kobo)}/1,000 — {s.name}{s.refill ? " · refill" : ""}</option>
             ))}
           </select>
         )}

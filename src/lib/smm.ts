@@ -28,7 +28,7 @@ export { InsufficientBalanceError };
  * Partial/cancelled -> refund undelivered share once.
  * Never ask for a social password: public link/username only.
  */
-export const SMM_VERSION = 25; // 25 = Batch 1 pre-debit provider-float check + payload-bound idempotency
+export const SMM_VERSION = 26; // 26 = service search across platforms + price-first dropdown (no clipped price)
 /** A provider can return remains=0 / start_count=0 as a placeholder before
  * delivery starts (likes order showed Completed 10/10 instantly,
  * 2026-12-19). A remains=0 is only trusted as "fully delivered"
