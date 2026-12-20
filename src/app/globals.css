@@ -900,3 +900,7 @@ footer.pro-footer{content-visibility:auto;contain-intrinsic-size:auto 640px}
 label.relative>input.input,label.relative>input.pro-search{padding-left:48px!important;padding-right:48px!important}
 input[type="search"].input{color:var(--text)}
 main{scroll-padding-bottom:calc(120px + env(safe-area-inset-bottom))}
+
+/* Claude QA F */
+html{scroll-padding-top:96px}
+footer{content-visibility:visible!important}

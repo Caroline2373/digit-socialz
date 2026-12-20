@@ -114,7 +114,7 @@ export default function ShopClient({
     const next = wasSaved
       ? savedSlugs.filter((s) => s !== product.slug)
       : [...savedSlugs, product.slug];
-    setSavedSlugs(next);
+    setSavedSlugs(next); if (next.length === 0) setSavedOnly(false);
     try {
       localStorage.setItem(WISHLIST_KEY, JSON.stringify(next));
     } catch {

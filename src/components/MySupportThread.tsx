@@ -31,7 +31,12 @@ export default function MySupportThread({ ticketRef }: { ticketRef: string }) {
   }, [ticketRef]);
 
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => { endRef.current?.scrollIntoView({ block: "nearest" }); }, [messages.length]);
+  const firstLoad = useRef(true);
+  useEffect(() => {
+    if (firstLoad.current) { firstLoad.current = false; return; }
+    const nearBottom = window.innerHeight + window.scrollY > document.body.scrollHeight - 320;
+    if (nearBottom) endRef.current?.scrollIntoView({ block: "nearest" });
+  }, [messages.length]);
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
@@ -87,7 +92,7 @@ export default function MySupportThread({ ticketRef }: { ticketRef: string }) {
       </ul>
       <div ref={endRef} />
       <form onSubmit={send} className="card space-y-3 p-4 sm:p-5">
-        <label className="block text-sm font-bold text-cream" htmlFor="my-ticket-reply">Reply to support</label>
+        <label className="block text-sm font-bold text-cream" htmlFor="my-ticket-reply">{ticket.status === "resolved" ? "Reply to reopen" : "Reply to support"}</label>
         <textarea id="my-ticket-reply" className="input min-h-24" value={reply}
           onChange={(e) => setReply(e.target.value)} placeholder="Type your reply…" maxLength={4000} required />
         {error && <p className="field-error" role="alert">{error}</p>}

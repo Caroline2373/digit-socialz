@@ -3,6 +3,10 @@ import PurchasesClient from "@/components/PurchasesClient";
 import { getCurrentCustomer, hasRefreshCookie } from "@/lib/customer-auth";
 import { listOrdersForCustomer } from "@/lib/store";
 import { walletOwnerId } from "@/lib/wallet";
+import { listVtuTxns } from "@/lib/vtu";
+import { listSmmOrders } from "@/lib/smm";
+import { formatKobo } from "@/lib/data";
+import Link from "next/link";
 import type { Order } from "@/lib/types";
 import { ReceiptIcon } from "@/components/icons";
 
@@ -46,6 +50,15 @@ export default async function PurchasesPage() {
       return { orders: [] as Order[], loadError: true };
     });
 
+  const ownerId = walletOwnerId(customer);
+  const [vtu, boost] = await Promise.all([
+    listVtuTxns(ownerId ?? undefined, 20).then((r) => r.txns).catch(() => []),
+    listSmmOrders(ownerId ?? undefined, 20).catch(() => []),
+  ]);
+  const serviceRows = [
+    ...vtu.map((t) => ({ key: t.reference, type: "Data & airtime", href: "/services", title: t.planName, status: t.status, amountKobo: t.amountKobo, createdAt: t.createdAt, reference: t.reference })),
+    ...boost.map((o) => ({ key: o.reference, type: "Boost", href: "/boost", title: o.serviceName, status: o.status, amountKobo: o.amountKobo, createdAt: o.createdAt, reference: o.reference })),
+  ].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt)).slice(0, 20);
   return (
     <div className="mx-auto w-full min-w-0 max-w-3xl pb-32 pt-6 sm:pt-8 md:pb-10">
       <div className="flex items-end justify-between gap-3">
@@ -55,7 +68,7 @@ export default async function PurchasesPage() {
             purchases
           </h1>
           <p className="mt-1 text-xs leading-relaxed text-muted">
-            Tap an order to re-open its delivery.
+            Product orders, Data & airtime and Boost purchases in one place.
           </p>
         </div>
       </div>
@@ -80,6 +93,26 @@ export default async function PurchasesPage() {
           />
         )}
       </div>
+      <section className="mt-8" aria-label="Service purchases">
+        <h2 className="text-lg font-extrabold text-cream">Service purchases</h2>
+        <p className="mt-1 text-xs text-muted">Data, airtime and Boost orders also appear here so wallet deductions are easy to trace.</p>
+        {serviceRows.length === 0 ? (
+          <p className="card mt-4 p-5 text-sm text-muted">No service purchases yet.</p>
+        ) : (
+          <ul className="mt-4 space-y-3">
+            {serviceRows.map((r) => (
+              <li key={r.key}>
+                <Link href={r.href} className="card flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 p-4">
+                  <span className="rounded-full border border-line px-2.5 py-1 text-xs font-bold text-muted">{r.type}</span>
+                  <span className="min-w-0 flex-1 truncate font-bold text-cream">{r.title}</span>
+                  <span className="money font-extrabold text-cream">{formatKobo(r.amountKobo)}</span>
+                  <span className="w-full text-xs capitalize text-muted">{r.status.replace(/_/g, " ")} · {new Date(r.createdAt).toLocaleString("en-GB")} · Ref {r.reference}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }
