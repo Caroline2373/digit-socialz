@@ -884,3 +884,11 @@ html,body{max-width:100%;overflow-x:clip}
 .trust-row{display:flex;flex-wrap:wrap;gap:8px}
 .trust-row a{display:inline-flex;align-items:center;min-height:48px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background-color:var(--raised);color:var(--text);font-size:14px;font-weight:600}
 @media(max-width:412px){.money-flow{gap:4px}.money-flow li{gap:4px;padding:8px 4px}.money-flow li span{width:20px;height:20px;flex-basis:20px}}
+
+/* ===== Claude plan P2: motion, accessibility, speed, admin ===== */
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+:where(a,button,input,select,textarea,summary):focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.admin-shell :where(table){display:block;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.admin-shell :where(input,select,textarea,button){max-width:100%}
+footer.pro-footer{content-visibility:auto;contain-intrinsic-size:auto 640px}
+@media(max-width:412px){.admin-shell{padding-inline:16px}.admin-shell .card{padding:16px}}
