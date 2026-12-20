@@ -203,7 +203,7 @@ export default function SellerDashboard() {
 
       <section className="card mt-6 grid gap-3 p-5">
         <h2 className="text-lg font-black">Plans</h2>
-        <p className="text-sm leading-6 text-muted">Free: 10 products, “Powered by Digit Socialz” footer. Pro ₦3,000/month: unlimited products, no footer, analytics. Premium ₦7,500/month: everything in Pro, your own domain, priority support. If a plan expires your store drops to Free — nothing is deleted.{!approved ? " Plans open after admin approves your store." : ""}</p>
+        <p className="text-sm leading-6 text-muted">Free: 10 products, “Powered by Digit Socialz” footer. Pro ₦3,000/month: unlimited products, no footer, analytics. Premium ₦7,500/month: everything in Pro, your own domain. If a plan expires your store drops to Free — nothing is deleted.{!approved ? " Plans open after admin approves your store." : ""}</p>
         <div className="grid gap-2 sm:grid-cols-2">
           {(["pro", "premium"] as const).map((plan) => (
             <div key={plan} className="grid gap-2 rounded-lg border border-line p-3">

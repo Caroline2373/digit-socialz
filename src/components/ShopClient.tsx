@@ -240,16 +240,11 @@ export default function ShopClient({
     <div className="pt-5 sm:pt-7">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="eyebrow text-[11px] font-bold uppercase tracking-[.2em] text-accent">
-            Digit Socialz shop
-          </p>
-          <h1 className="mt-1 font-display text-[25px] font-bold tracking-tight text-cream sm:text-[32px]">
-            Browse products
+          <h1 className="font-display text-[25px] font-bold tracking-tight text-cream sm:text-[32px]">
+            Shop
           </h1>
-          <p className="mt-1.5 flex items-center gap-1.5 text-[13px] font-medium text-muted">
-            <BoltIcon className="h-3.5 w-3.5 text-success" />
-            {inStockCount} of {products.length} products in stock · delivered
-            automatically after payment
+          <p className="mt-1 text-[13px] font-medium text-muted">
+            {inStockCount} of {products.length} in stock
           </p>
         </div>
         <Link

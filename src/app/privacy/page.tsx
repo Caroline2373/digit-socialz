@@ -6,7 +6,7 @@ import { WHATSAPP_DISPLAY, whatsappLink } from "@/lib/data";
 export const metadata: Metadata = pageMetadata({
   title: "Privacy Policy",
   description:
-    "How Digit Socialz collects, uses and protects your account, order and payment information when you buy premium digital accounts with instant email delivery.",
+    "How Digit Socialz collects, uses and protects your account, order and payment information when you buy premium digital accounts with email delivery automatically after payment.",
   path: "/privacy",
 });
 
@@ -60,7 +60,7 @@ export default function PrivacyPage() {
         <LegalList
           items={[
             "To create and secure your account, and to keep your purchases and delivered logins available to you.",
-            "To process your order, confirm payment with Paystack and deliver your account details instantly to your email address and your order page.",
+            "To process your order, confirm payment with Paystack and deliver your account details to your email address automatically after payment and your order page.",
             "To provide support and honour the replacement warranty — for example, finding your order when you message us with your order ID.",
             "To prevent fraud and abuse, such as payment disputes, repeated failed payments or misuse of delivered accounts.",
             "To send essential service emails, such as order delivery, support-ticket updates, transaction-PIN change alerts and password-reset messages. We do not send marketing email unless you ask us to.",

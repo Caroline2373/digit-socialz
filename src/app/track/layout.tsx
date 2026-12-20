@@ -5,7 +5,7 @@ import { pageMetadata } from "@/lib/page-metadata";
 export const metadata: Metadata = pageMetadata({
   title: "Track Your Order",
   description:
-    "Re-open your Digit Socialz delivery with your order ID and email address. Account details are delivered instantly to your email and order page after payment.",
+    "Re-open your Digit Socialz delivery with your order ID and email address. Account details are delivered to your email and order page automatically after payment.",
   path: "/track",
 });
 

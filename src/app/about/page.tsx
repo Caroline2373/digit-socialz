@@ -7,14 +7,13 @@ import { WHATSAPP_DISPLAY, whatsappLink } from "@/lib/data";
 export const metadata: Metadata = pageMetadata({
   title: "About",
   description:
-    "Digit Socialz sells premium AI, editing, design and streaming accounts at naira prices, with instant delivery to your email and a replacement warranty.",
+    "Digit Socialz sells premium AI, editing, design and streaming accounts at naira prices, with delivery to your email automatically after payment and a replacement warranty.",
   path: "/about",
 });
 
 export default function AboutPage() {
   return (
     <LegalPage
-      eyebrow="Company"
       title="About Digit Socialz"
       intro="Digit Socialz is a shop for the subscriptions people actually use — AI assistants, video-editing and design software, and streaming. Everything is priced in naira, paid through Paystack, and handed over automatically the moment payment is confirmed."
     >
@@ -48,7 +47,7 @@ export default function AboutPage() {
               Paystack. We never see or store your card details.
             </>,
             <>
-              <strong>Get it instantly.</strong> As soon as payment is
+              <strong>Automatic delivery.</strong> After payment is
               confirmed, your account details are delivered to your email
               address and your order page, ready to copy — and they stay
               available in My purchases whenever you need them again.
@@ -68,8 +67,7 @@ export default function AboutPage() {
           Browsing products, prices and checkout are for registered members.
           That is deliberate: your account ties each order to your email, so
           deliveries, warranty claims and re-opening a past purchase all work
-          without you having to keep screenshots or chat receipts. Registration
-          is free and takes about a minute.
+          without you having to keep screenshots or chat receipts. Registration is free.
         </p>
       </LegalSection>
 
@@ -99,7 +97,7 @@ export default function AboutPage() {
           endorsed by or sponsored by the companies behind the products we sell,
           and all product names and brands belong to their respective owners.
           What we promise is what is written on each product page: the access
-          described, delivered instantly, backed by our replacement warranty.
+          described, delivered automatically after payment, backed by our replacement warranty.
         </p>
         <p>
           Ready to look around? <Link href="/signup">Register free</Link> or{" "}

@@ -51,7 +51,7 @@ export default function OpenGraphImage() {
               display: "flex",
             }}
           />
-          Automated delivery · Open 24/7
+          Automated delivery after payment
         </div>
         <div
           style={{

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import type { Product } from "@/lib/types";
 import { formatNgn } from "@/lib/data";
 import { useCart } from "./CartProvider";
-import { BagIcon, BoltIcon, LockIcon, ShieldIcon } from "./icons";
+import { BagIcon, BoltIcon } from "./icons";
 import AsyncButton from "./AsyncButton";
 import { useToast } from "./Toast";
 
@@ -38,9 +38,6 @@ export default function ProductBuyBox({
   const variant =
     product.variants.find((v) => v.id === selected) ?? product.variants[0];
   const available = (stock[variant.id] ?? 0) > 0;
-  const save = variant.compareAtNgn
-    ? Math.round((1 - variant.priceNgn / variant.compareAtNgn) * 100)
-    : 0;
 
   return (
     <div className="card rounded-[24px] border-line bg-surface p-5 shadow-none sm:p-6">
@@ -94,16 +91,6 @@ export default function ProductBuyBox({
         >
           {formatNgn(variant.priceNgn)}
         </p>
-        {variant.compareAtNgn && (
-          <p className="money pb-1.5 text-sm font-medium text-muted line-through">
-            {formatNgn(variant.compareAtNgn)}
-          </p>
-        )}
-        {save > 0 && (
-          <span className="badge mb-1.5 rounded-full border border-pending/40 bg-raised px-2.5 py-1 text-xs font-bold text-pending">
-            Save {save}%
-          </span>
-        )}
       </div>
       <p
         className={`mt-2 inline-flex items-center gap-1.5 text-sm font-semibold ${available ? "text-success" : "text-error"}`}
@@ -112,7 +99,7 @@ export default function ProductBuyBox({
           className={`h-1.5 w-1.5 rounded-full ${available ? "bg-success" : "bg-error"}`}
         />
         {available
-          ? "In stock — delivered to your email instantly"
+          ? "In stock"
           : "Sold out — check back soon or ask on WhatsApp"}
       </p>
 
@@ -142,20 +129,6 @@ export default function ProductBuyBox({
         </AsyncButton>
       </div>
 
-      <ul className="mt-5 space-y-2.5 border-t border-line pt-4 text-sm text-muted">
-        <li className="flex gap-2">
-          <BoltIcon className="mt-0.5 h-4 w-4 shrink-0 text-accent" />{" "}
-          {product.deliveryNote}
-        </li>
-        <li className="flex gap-2">
-          <ShieldIcon className="mt-0.5 h-4 w-4 shrink-0 text-accent" />{" "}
-          {product.warrantyDays}-day replacement warranty
-        </li>
-        <li className="flex gap-2">
-          <LockIcon className="mt-0.5 h-4 w-4 shrink-0 text-accent" /> Secure
-          payment via Paystack (card / transfer)
-        </li>
-      </ul>
     </div>
   );
 }

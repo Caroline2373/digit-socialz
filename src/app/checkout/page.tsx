@@ -2,14 +2,14 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { WHATSAPP_DISPLAY, formatNgn, whatsappLink } from "@/lib/data";
+import { formatNgn } from "@/lib/data";
 import { useCart } from "@/components/CartProvider";
 import { useCatalog } from "@/components/useCatalog";
 import ProductLogo from "@/components/ProductLogo";
 import AsyncButton from "@/components/AsyncButton";
 import { fetchWithTimeout } from "@/components/fetchWithTimeout";
 import TransactionPinPrompt from "@/components/TransactionPinPrompt";
-import { BagIcon, BoltIcon, LockIcon, ShieldIcon, WalletIcon } from "@/components/icons";
+import { BagIcon, LockIcon, WalletIcon } from "@/components/icons";
 
 type PaymentMethod = "paystack" | "wallet";
 interface WalletState {
@@ -22,7 +22,6 @@ export default function CheckoutPage() {
   const { lines, clear } = useCart();
   const router = useRouter();
   const [form, setForm] = useState({ name: "", email: "", whatsapp: "" });
-  const [accountEmail, setAccountEmail] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [pinOpen, setPinOpen] = useState(false);
   const [error, setError] = useState("");
@@ -55,7 +54,6 @@ export default function CheckoutPage() {
       .then((j) => {
         if (!live) return;
         if (j?.user?.email) {
-          setAccountEmail(j.user.email);
           setForm((f) => ({
             ...f,
             email: f.email || j.user.email,
@@ -206,8 +204,7 @@ export default function CheckoutPage() {
         Checkout
       </h1>
       <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted sm:text-base">
-        Pay securely — your account is delivered to your email instantly after
-        payment, and shown on your order page.
+        Delivery goes to your email and order page automatically after payment.
       </p>
 
       {unavailableCount > 0 && (
@@ -215,32 +212,10 @@ export default function CheckoutPage() {
           {unavailableCount} item{unavailableCount === 1 ? " is" : "s are"} no longer available and {unavailableCount === 1 ? "was" : "were"} removed from your total.
         </p>
       )}
-      <ol className="mt-5 flex flex-wrap gap-2" aria-label="Checkout steps">
-        {["Review order", "Choose payment", "Confirm"].map((step, i) => (
-          <li key={step} className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-3.5 text-[13px] font-bold ${i === 1 ? "border-accent/60 bg-accent/10 text-cream" : "border-line bg-surface text-muted"}`}>
-            <span className="grid h-5 w-5 place-items-center rounded-full bg-accent text-[11px] font-extrabold text-on-accent">{i + 1}</span>{step}
-          </li>
-        ))}
-      </ol>
       <TransactionPinPrompt open={pinOpen} title={`Pay ${formatNgn(total)}`}
         onClose={() => setPinOpen(false)} onPin={(pin) => { setPinOpen(false); doPay(pin); }} />
       <div className="mt-6 grid items-start gap-4 lg:grid-cols-[1fr_360px]">
         <form onSubmit={pay} className="card space-y-5 rounded-[24px] border-line bg-surface p-5 shadow-none sm:p-6">
-          <p
-            role="status"
-            className="rounded-[14px] border border-line bg-raised px-4 py-3 text-sm text-muted"
-          >
-            {accountEmail ? (
-              <>
-                Signed in as{" "}
-                <b className="font-bold text-cream">{accountEmail}</b> —
-                delivery goes to this email and the order appears in My
-                purchases.
-              </>
-            ) : (
-              "Loading your account…"
-            )}
-          </p>
           <div>
             <label className="label text-cream" htmlFor="co-name">
               Full name
@@ -273,14 +248,7 @@ export default function CheckoutPage() {
               className="input mt-1.5 cursor-not-allowed rounded-[14px] border-line bg-raised text-muted shadow-none placeholder:text-muted focus:border-line focus:shadow-none"
               placeholder="you@example.com"
               value={form.email}
-              aria-describedby="co-email-note"
             />
-            <p
-              id="co-email-note"
-              className="mt-1.5 text-xs font-semibold text-success"
-            >
-              Your delivery is sent to your account email.
-            </p>
           </div>
           <div>
             <label className="label text-cream" htmlFor="co-wa">
@@ -300,7 +268,7 @@ export default function CheckoutPage() {
               onChange={(e) => setForm({ ...form, whatsapp: e.target.value })}
             />
             <p id="co-wa-note" className="mt-1.5 text-xs text-muted">
-              For support only — delivery goes to your email and order page.
+              For support only.
             </p>
           </div>
           <fieldset>
@@ -363,7 +331,7 @@ export default function CheckoutPage() {
                         <b className="money font-bold text-cream">
                           {formatNgn(walletBalance ?? 0)}
                         </b>{" "}
-                        · one-tap payment
+
                       </>
                     )}
                   </span>
@@ -398,7 +366,7 @@ export default function CheckoutPage() {
                   <b className="money font-bold text-cream">
                     {formatNgn(walletBalance - total)}
                   </b>
-                  . Delivery is instant, as always.
+
                 </p>
               ))}
           </fieldset>
@@ -428,9 +396,6 @@ export default function CheckoutPage() {
               : `Pay ${formatNgn(total)} securely`}
           </AsyncButton>
           <p className="text-center text-xs leading-relaxed text-muted">
-            {paymentMethod === "wallet"
-              ? "Paid instantly from your wallet balance. "
-              : "Card & bank transfer via Paystack. "}
             By paying you agree to the warranty terms on the product page.
           </p>
         </form>
@@ -459,24 +424,6 @@ export default function CheckoutPage() {
             <span>Total</span>
             <span className="money">{formatNgn(total)}</span>
           </div>
-          <ul className="mt-4 space-y-2 border-t border-line pt-4 text-xs leading-relaxed text-muted">
-            <li className="flex gap-2">
-              <BoltIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />{" "}
-              Delivered to your email instantly + shown on your order page
-            </li>
-            <li className="flex gap-2">
-              <ShieldIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />{" "}
-              Replacement warranty included
-            </li>
-            <li className="flex gap-2">
-              <LockIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />
-              <span>
-                Need help?{" "}
-                <Link className="font-bold text-accent hover:text-accent-strong" href="/contact">Raise a support ticket</Link>
-                {" "}or WhatsApp {WHATSAPP_DISPLAY}
-              </span>
-            </li>
-          </ul>
         </aside>
       </div>
     </div>

@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 export const metadata = pageMetadata({
   title: "Register Free",
   description:
-    "Create a free Digit Socialz account to view premium AI, editing, design and streaming accounts at naira prices, with instant delivery and replacement warranty.",
+    "Create a free Digit Socialz account to view premium AI, editing, design and streaming accounts at naira prices, with delivery automatically after payment and replacement warranty.",
   path: "/signup",
 });
 

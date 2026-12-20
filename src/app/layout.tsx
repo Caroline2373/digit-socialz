@@ -50,7 +50,7 @@ export const metadata: Metadata = {
     "ChatGPT Plus in naira",
     "Canva Pro in naira",
     "streaming accounts in naira",
-    "instant delivery accounts",
+    "automated delivery accounts",
     "digital products in naira",
     "buy data in naira",
     "buy airtime in naira",

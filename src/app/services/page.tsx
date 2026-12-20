@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const metadata = pageMetadata({
   title: "Data & Airtime",
   description:
-    "Buy data and airtime from your Digit Socialz wallet, delivered in seconds.",
+    "Buy data and airtime from your Digit Socialz wallet.",
   path: "/services",
   index: false,
 });

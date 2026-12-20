@@ -3,10 +3,10 @@ import Link from "next/link";
 import type { Product } from "@/lib/types";
 import { formatNgn, minPrice } from "@/lib/data";
 import ProductLogo from "./ProductLogo";
-import { BoltIcon, HeartIcon, LockIcon } from "./icons";
+import { HeartIcon } from "./icons";
 
 /**
- * Shelf card: logo tile with an "Instant" badge when in stock,
+ * Shelf card: logo tile with a "Sold out" badge when out of stock,
  * category, two-line name, bold tabular price, stock line and one
  * Buy action. An optional heart (shop grid) saves to the wishlist;
  * the parent owns that state and its localStorage persistence.
@@ -67,16 +67,11 @@ function ProductCard({
           <ProductLogo name={product.name} logoUrl={product.logoUrl} size="md" />
         </Link>
 
-        {!locked &&
-          (inStock ? (
-            <span className="pointer-events-none absolute bottom-2 left-2 inline-flex max-w-[calc(100%-1rem)] items-center gap-1 truncate rounded-[9px] border border-success/40 bg-surface px-2 py-[3px] text-[11px] font-bold uppercase tracking-wide text-success">
-              <BoltIcon className="h-3 w-3" /> Instant
-            </span>
-          ) : (
+        {!locked && !inStock && (
             <span className="pointer-events-none absolute bottom-2 left-2 inline-flex max-w-[calc(100%-1rem)] items-center truncate rounded-[9px] border border-line bg-surface px-2 py-[3px] text-[11px] font-bold uppercase tracking-wide text-muted">
               Sold out
             </span>
-          ))}
+          )}
 
         {onToggleSave && !locked && (
           <button
@@ -111,15 +106,10 @@ function ProductCard({
       </Link>
 
       {!locked && product.variants[0] && (
-        <p className="mt-1 truncate text-xs font-medium text-muted">{product.variants[0].label} · {product.warrantyDays}-day warranty</p>
+        <p className="mt-1 truncate text-xs font-medium text-muted">{product.variants[0].label}</p>
       )}
       <div className="mt-auto min-w-0 pt-2.5">
-        {locked ? (
-          <p className="flex min-w-0 flex-wrap items-center gap-1.5 text-sm font-bold">
-            <LockIcon className="h-4 w-4 shrink-0 text-accent" />
-            Members&apos; price
-          </p>
-        ) : price > 0 ? (
+        {locked ? null : price > 0 ? (
           <p className="money flex min-w-0 max-w-full flex-wrap items-baseline gap-x-1 text-[17px] font-extrabold leading-none">
             <span
               className={`shrink-0 text-[11px] font-semibold uppercase tracking-wide ${muted}`}

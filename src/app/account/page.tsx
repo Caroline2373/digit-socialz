@@ -8,7 +8,6 @@ import {
   hasRefreshCookie,
   isDemoAuth,
 } from "@/lib/customer-auth";
-import { formatNgn } from "@/lib/data";
 import Avatar from "@/components/Avatar";
 import { listOrdersForCustomer } from "@/lib/store";
 import { getWallet, walletOwnerId } from "@/lib/wallet";
@@ -19,8 +18,6 @@ import { smmStatus } from "@/lib/smm";
 import type { Order } from "@/lib/types";
 import {
   ArrowRightIcon,
-  BoltIcon,
-  CheckIcon,
   PlusIcon,
   ReceiptIcon,
   SlidersIcon,
@@ -73,9 +70,6 @@ export default async function AccountPage() {
   const { orders } = ordersResult;
   const unreadSupport = support.tickets.filter((t) => t.unreadForCustomer).length;
 
-  const delivered = orders.filter((o) => o.status === "delivered");
-  const totalSpent = delivered.reduce((s, o) => s + o.totalNgn, 0);
-
   return (
     <div className="mx-auto w-full min-w-0 max-w-3xl pb-32 pt-6 sm:pt-8 md:pb-10">
       {/* Profile header: avatar + name/email full width, actions in
@@ -122,61 +116,15 @@ export default async function AccountPage() {
           </span>
           <span className="min-w-0 flex-1">
             <span className="block font-extrabold tracking-tight text-cream">Boost</span>
-            <span className="mt-0.5 block text-[13px] text-muted">Followers, likes &amp; views for your social accounts, paid from your wallet.</span>
+            <span className="mt-0.5 block text-[13px] text-muted">Followers, likes &amp; views</span>
           </span>
           <ArrowRightIcon className="h-4 w-4 shrink-0 text-faint" />
         </Link>
       )}
 
-      {/* Stat tiles */}
-      <section
-        aria-label="Account summary"
-        className="mt-5 grid grid-cols-3 gap-2.5 sm:gap-3"
-      >
-        {[
-          {
-            icon: ReceiptIcon,
-            big: String(orders.length),
-            small: "Orders",
-            money: false,
-            tile: "border-accent/30 bg-accent/10 text-accent",
-          },
-          {
-            icon: CheckIcon,
-            big: String(delivered.length),
-            small: "Delivered",
-            money: false,
-            tile: "border-success/30 bg-success/10 text-success",
-          },
-          {
-            icon: BoltIcon,
-            big: formatNgn(totalSpent),
-            small: "Total spent",
-            money: true,
-            tile: "border-accent/30 bg-accent/10 text-accent",
-          },
-        ].map(({ icon: Icon, big, small, money, tile }) => (
-          <div key={small} className="card min-w-0 p-3.5 sm:p-4">
-            <span
-              className={`grid h-8 w-8 place-items-center rounded-lg border ${tile}`}
-            >
-              <Icon className="h-4 w-4" />
-            </span>
-            <p
-              className={`mt-2.5 truncate text-lg font-extrabold leading-none tabular-nums text-cream sm:text-xl ${money ? "money" : ""}`}
-            >
-              {big}
-            </p>
-            <p className="mt-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">
-              {small}
-            </p>
-          </div>
-        ))}
-      </section>
-
       {/* Wallet card follows the active theme (surface + line
           border), matching the wallet page balance card. */}
-      <section className="hero-card wallet-card mt-3 min-w-0 max-w-full text-cream">
+      <section className="hero-card wallet-card mt-5 min-w-0 max-w-full text-cream">
         <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
           <p className="flex min-w-0 items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.18em] text-muted">
             <WalletIcon className="h-4 w-4 text-accent" /> Wallet balance</p>
@@ -194,11 +142,11 @@ export default async function AccountPage() {
             <BalanceCountUp balanceKobo={wallet.balanceKobo} />
           )}
         </p>
-        <p className="mt-2 min-w-0 text-[13px] leading-relaxed text-muted">
-          {!wallet || wallet.setupPending
-            ? "Wallet top-ups are on the way — Paystack checkout works as normal."
-            : "Ready for checkout, data, airtime and Boost."}
-        </p>
+        {!wallet || wallet.setupPending ? (
+          <p className="mt-2 min-w-0 text-[13px] leading-relaxed text-muted">
+            Wallet top-ups are on the way — Paystack checkout works as normal.
+          </p>
+        ) : null}
         <div className="wallet-actions wallet-actions-2">
           <Link
             href="/account/wallet#top-up"
@@ -228,8 +176,8 @@ export default async function AccountPage() {
           <span className="block font-extrabold tracking-tight text-cream">My purchases</span>
           <span className="mt-0.5 block text-[13px] text-muted">
             {orders.length === 0
-              ? "Your orders and delivered logins will live here."
-              : `${orders.length} order${orders.length === 1 ? "" : "s"} · tap to view deliveries`}
+              ? "No orders yet"
+              : `${orders.length} order${orders.length === 1 ? "" : "s"}`}
           </span>
         </span>
         <ArrowRightIcon className="h-4 w-4 shrink-0 text-faint" />
@@ -249,7 +197,7 @@ export default async function AccountPage() {
         {support.tickets.length === 0 ? (
           <div className="card mt-4 flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
             <p className="min-w-0 flex-1 text-sm leading-relaxed text-muted">
-              Problem with an order or data purchase? Raise a ticket and the reply will appear here.
+              No tickets yet.
             </p>
             <Link href="/contact" className="btn-primary min-h-[52px] shrink-0 px-5">Raise a ticket</Link>
           </div>
@@ -283,11 +231,7 @@ export default async function AccountPage() {
         </h2>
         <div className="card mt-4 p-4 sm:p-5">
           <p className="nav-group-label !px-0">Appearance</p>
-          <p className="mt-1.5 text-sm leading-relaxed text-muted">
-            Choose light, dark, or follow your phone. Your choice is
-            remembered on this device.
-          </p>
-          <div className="mt-4">
+          <div className="mt-3">
             <ThemeToggle />
           </div>
         </div>

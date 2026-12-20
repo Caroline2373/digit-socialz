@@ -4,7 +4,7 @@ import { getCurrentCustomer, hasRefreshCookie } from "@/lib/customer-auth";
 import { listOrdersForCustomer } from "@/lib/store";
 import { walletOwnerId } from "@/lib/wallet";
 import type { Order } from "@/lib/types";
-import { BoltIcon, ReceiptIcon } from "@/components/icons";
+import { ReceiptIcon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
@@ -55,13 +55,9 @@ export default async function PurchasesPage() {
             purchases
           </h1>
           <p className="mt-1 text-[13px] leading-relaxed text-muted">
-            Every order on your account lives here. Tap one to re-open its
-            delivery.
+            Tap an order to re-open its delivery.
           </p>
         </div>
-        <p className="hidden shrink-0 items-center gap-1 text-[12px] font-bold text-success sm:inline-flex">
-          <BoltIcon className="h-3.5 w-3.5" /> Instant delivery
-        </p>
       </div>
 
       <div className="mt-5">

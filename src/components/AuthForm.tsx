@@ -5,9 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRightIcon,
-  BoltIcon,
   EyeIcon,
-  HeadsetIcon,
   LockIcon,
 } from "./icons";
 import { whatsappLink } from "@/lib/data";
@@ -58,21 +56,6 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
         <div className="flex min-w-0 flex-1 flex-col justify-center py-6">
           <div className="min-w-0">{children}</div>
         </div>
-        <p className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 pb-2 text-[11px] font-semibold text-muted">
-          <span className="inline-flex items-center gap-1.5">
-            <BoltIcon className="h-3.5 w-3.5 text-accent" /> Instant delivery
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <LockIcon className="h-3.5 w-3.5 text-accent" /> Secure Paystack
-          </span>
-          <Link
-            href="/contact"
-            className="inline-flex min-h-11 items-center gap-1.5 transition-colors duration-150 hover:text-cream"
-          >
-            <HeadsetIcon className="h-3.5 w-3.5 text-accent" /> Support ticket
-            any time
-          </Link>
-        </p>
       </div>
     </div>
   );
@@ -636,10 +619,7 @@ export default function AuthForm({
  stays ≥320px at a 360px viewport — wide enough for the
  Turnstile widget's 300px minimum without clipping. */}
       <div className="-mx-4 border-y border-line bg-surface px-4 py-7 shadow-pop sm:mx-0 sm:rounded-[24px] sm:border sm:p-8">
-        <p className="text-[11px] font-extrabold uppercase tracking-[.22em] text-accent">
-          {isSignup ? "Create account" : "Log in"}
-        </p>
-        <h1 className="mt-2.5 font-display text-[32px] font-extrabold leading-[1.05] tracking-tight text-cream sm:text-[38px]">
+        <h1 className="font-display text-[32px] font-extrabold leading-[1.05] tracking-tight text-cream sm:text-[38px]">
           {isSignup ? (
             <>
               Create your <span className="text-accent">account.</span>
@@ -650,11 +630,11 @@ export default function AuthForm({
             </>
           )}
         </h1>
-        <p className="mt-3 text-[15px] leading-relaxed text-muted">
-          {isSignup
-            ? "Set up once for instant delivery, your order history and help whenever you need it. No email confirmation step — you are in straight away."
-            : "Pick up where you left off: browse the shop, check out securely and re-open your delivered logins."}
-        </p>
+        {isSignup && (
+          <p className="mt-3 text-[15px] leading-relaxed text-muted">
+            No email confirmation step — you are in straight away.
+          </p>
+        )}
 
         {isSignup && (
           <AuthStepIndicator

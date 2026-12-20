@@ -318,14 +318,14 @@ export default function BoostClient() {
       {err && <p role="alert" className="card mt-4 p-4 text-sm font-semibold text-error">{err}</p>}
       {msg && <p className="card mt-4 p-4 text-sm font-semibold">{msg}</p>}
       <section className="card pro-panel mt-4 text-cream">
-        <h2 className="font-extrabold">1. Choose platform</h2>
+        <h2 className="font-extrabold">Platform</h2>
         <div className="mt-3 flex flex-wrap gap-2">
           {PLATFORMS.map((p) => (
             <button key={p.id} onClick={() => { setPlatform(p.id); setServiceId(""); }}
               className={platform === p.id ? "btn-primary min-h-11 px-4 text-sm" : "btn-ghost min-h-11 px-4 text-sm"}>{p.label}</button>
           ))}
         </div>
-        <h2 className="mt-6 font-extrabold">2. Choose service</h2>
+        <h2 className="mt-6 font-extrabold">Service</h2>
         {services.length === 0 ? <p className="mt-2 text-sm text-muted">No services switched on for this platform yet.</p> : (
           <select aria-label="Service" value={svc?.id ?? ""} onChange={(e) => setServiceId(e.target.value)}
             className="input mt-3">
@@ -335,7 +335,7 @@ export default function BoostClient() {
           </select>
         )}
         {svc && <p className="mt-2 text-xs leading-relaxed text-muted"><b className="money text-cream">{formatKobo(svc.pricePer1000Kobo)} / 1,000</b> · Min {svc.minQty.toLocaleString()} · Max {svc.maxQty.toLocaleString()} · {svc.refill ? "Refill included" : "No refill"}</p>}
-        <h2 className="mt-6 font-extrabold">3. Public link and quantity</h2>
+        <h2 className="mt-6 font-extrabold">Link and quantity</h2>
         <label className="mt-3 block text-sm font-semibold">Public link or username
           <input value={link} onChange={(e) => { setLink(e.target.value); setLinkTouched(true); }}
             placeholder={linkKind === "post" ? "Paste the post/video link" : "https://… or @username"}

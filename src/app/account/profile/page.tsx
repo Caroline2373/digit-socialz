@@ -16,12 +16,7 @@ export default async function ProfilePage() {
   const sellerStore = await getStoreForOwner(customer.id).catch(() => null);
   return (
     <div className="mx-auto w-full min-w-0 max-w-3xl pb-32 pt-6 sm:pt-8 md:pb-10">
-      <p className="eyebrow">Your account</p>
-      <h1 className="page-title mt-1.5">My profile</h1>
-      <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-muted">
-        Your picture, name and password — private to your account, and shown
-        across the store once saved.
-      </p>
+      <h1 className="page-title">My profile</h1>
       <div className="mt-6">
         <SellerEntryCard store={sellerStore} id="profile-seller-title" />
       </div>

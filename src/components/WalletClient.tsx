@@ -93,12 +93,10 @@ const formatDate = (iso: string) =>
 type Banner = { kind: "success" | "pending" | "error"; message: string } | null;
 
 export default function WalletClient({
-  email,
   initialReference,
   depositSuccess,
   returnTo,
 }: {
-  email: string;
   initialReference?: string;
   depositSuccess?: boolean;
   returnTo?: string;
@@ -369,41 +367,13 @@ export default function WalletClient({
   const setupPending = wallet?.setupPending === true;
   const balanceKobo = wallet?.balanceKobo ?? 0;
   const transactions = wallet?.transactions ?? [];
-  // Money in / out is worked out from the successful rows in the
-  // history loaded so far — pending and failed rows never count,
-  // and older pages join the totals once loaded. The card labels
-  // it as loaded-history figures, never as lifetime totals.
-  const moneyInKobo = transactions.reduce(
-    (sum, t) =>
-      t.status === "successful" && t.amountKobo > 0
-        ? sum + t.amountKobo
-        : sum,
-    0,
-  );
-  const moneyOutKobo = transactions.reduce(
-    (sum, t) =>
-      t.status === "successful" && t.amountKobo < 0
-        ? sum - t.amountKobo
-        : sum,
-    0,
-  );
-  const moneyMovedKobo = moneyInKobo + moneyOutKobo;
-  const moneyInPct =
-    moneyMovedKobo > 0 ? (moneyInKobo / moneyMovedKobo) * 100 : 0;
-
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-[11px] font-extrabold uppercase tracking-[.18em] text-accent">
-            Digit Socialz wallet
-          </p>
-          <h1 className="mt-1.5 flex items-center gap-2.5 font-display text-[34px] font-extrabold leading-none tracking-tight text-cream sm:text-[40px]">
+          <h1 className="flex items-center gap-2.5 font-display text-[34px] font-extrabold leading-none tracking-tight text-cream sm:text-[40px]">
             <WalletIcon className="h-7 w-7 shrink-0 text-accent" /> My wallet
           </h1>
-          <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-muted">
-            One balance for checkout, data, airtime and Boost.
-          </p>
         </div>
         <Link
           href="/account"
@@ -472,74 +442,15 @@ export default function WalletClient({
               <p className="flex min-w-0 items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.18em] text-muted">
                 <WalletIcon className="h-4 w-4 text-accent" /> Available
                 balance</p>
-              <span className="inline-flex min-w-0 shrink-0 items-center gap-1.5 rounded-full border border-line bg-raised px-2.5 py-1 text-[11px] font-bold text-muted">
-                <ShieldIcon className="h-3.5 w-3.5 text-accent" /> Never
-                expires
-              </span>
             </div>
             <p className="wallet-balance money mt-3 min-w-0 max-w-full truncate">
               <BalanceCountUp balanceKobo={balanceKobo} />
             </p>
-            <p className="mt-2.5 min-w-0 max-w-full truncate text-sm text-muted">
-              {email}
-              {wallet?.demo ? " · Demo wallet (resets on restart)" : ""}
-            </p>
-
-            {/* Money in / out, from successful rows in the loaded
-                history only — labelled as such below the bar. */}
-            <div className="mt-6 min-w-0 border-t border-line pt-5">
-              <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                <p className="flex min-w-0 flex-wrap items-center gap-2 text-[13px] font-bold text-cream">
-                  <span
-                    aria-hidden="true"
-                    className="h-2.5 w-2.5 shrink-0 rounded-full bg-success"
-                  />
-                  Money in
-                  <span className="money min-w-0 truncate font-extrabold">
-                    {formatKobo(moneyInKobo)}
-                  </span>
-                </p>
-                <p className="flex min-w-0 flex-wrap items-center gap-2 text-[13px] font-bold text-cream">
-                  Money out
-                  <span className="money min-w-0 truncate font-extrabold">
-                    {formatKobo(moneyOutKobo)}
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className="h-2.5 w-2.5 shrink-0 rounded-full bg-accent"
-                  />
-                </p>
-              </div>
-              <div
-                role="img"
-                aria-label={
-                  moneyMovedKobo > 0
-                    ? `Money in ${formatKobo(moneyInKobo)}, money out ${formatKobo(moneyOutKobo)}, from successful transactions in the loaded history`
-                    : "No successful money movement in the loaded history yet"
-                }
-                className="mt-2.5 flex h-2.5 w-full min-w-0 max-w-full overflow-hidden rounded-full bg-tile"
-              >
-                {moneyMovedKobo > 0 ? (
-                  <>
-                    <span
-                      aria-hidden="true"
-                      className="h-full bg-success"
-                      style={{ width: `${moneyInPct}%` }}
-                    />
-                    <span
-                      aria-hidden="true"
-                      className="h-full bg-accent"
-                      style={{ width: `${100 - moneyInPct}%` }}
-                    />
-                  </>
-                ) : null}
-              </div>
-              <p className="mt-2 min-w-0 text-xs leading-relaxed text-muted">
-                {moneyMovedKobo > 0
-                  ? `Successful transactions in the history loaded below${wallet?.hasMore ? " — load older activity to include more" : ""}. Pending and failed rows are not counted.`
-                  : "No successful money movement in the history loaded below yet. Pending and failed rows are not counted."}
+            {wallet?.demo ? (
+              <p className="mt-2.5 text-sm text-muted">
+                Demo wallet (resets on restart)
               </p>
-            </div>
+            ) : null}
 
             <div className="wallet-actions wallet-actions-2">
               <button
@@ -788,7 +699,7 @@ export default function WalletClient({
           </AsyncButton>
           <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs leading-relaxed text-muted">
             <ShieldIcon className="h-3.5 w-3.5 shrink-0 text-accent" />
-            Wallet money can only be spent in this store and never expires.
+            Wallet money can only be spent in this store.
           </p>
         </form>
       </BottomSheet>

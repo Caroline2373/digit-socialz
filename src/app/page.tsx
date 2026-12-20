@@ -17,8 +17,6 @@ import { getWalletBalanceKobo, walletOwnerId } from "@/lib/wallet";
 import type { Product } from "@/lib/types";
 import ProductCard from "@/components/ProductCard";
 import HeroSearch from "@/components/HeroSearch";
-import PromoCarousel from "@/components/PromoCarousel";
-import ProductLogo from "@/components/ProductLogo";
 import { smmStatus } from "@/lib/smm";
 import {
   ArrowRightIcon,
@@ -26,7 +24,6 @@ import {
   EyeIcon,
   GridIcon,
   HeadsetIcon,
-  LockIcon,
   MailIcon,
   PackageIcon,
   PlusIcon,
@@ -57,7 +54,7 @@ export const dynamic = "force-dynamic"; // catalog + stock must be live (admin e
 const FAQS = [
   {
     q: "How soon will I get my login after paying?",
-    a: "Straight away. Our system sends your details to your account email and saves them on your order page the moment Paystack confirms your payment — morning, afternoon or 2 a.m. We deliver by email and order page only, never by WhatsApp.",
+    a: "Automatically after payment is confirmed. Your details are sent to your account email and saved on your order page. We deliver by email and order page only, never by WhatsApp.",
   },
   {
     q: "Why do I need an account before I can see prices?",
@@ -107,8 +104,6 @@ const inverseBtn =
   "btn-inverse max-w-full px-6 text-center text-[15px] transition-opacity duration-150 hover:opacity-90";
 const ghostBtn =
   "inline-flex min-h-12 max-w-full items-center justify-center gap-2 rounded-lg border border-line bg-raised px-6 text-center text-[15px] font-bold text-cream transition-colors duration-150 hover:border-accent/60 active:scale-[.98]";
-const ghostInverseBtn =
-  "inline-flex min-h-12 max-w-full items-center justify-center gap-2 rounded-lg border border-on-inverse/30 px-6 text-center text-[15px] font-bold text-on-inverse transition-colors duration-150 hover:border-accent/70 active:scale-[.98]";
 
 /** Home skeleton (hero/search + shelves) shown while catalogue,
  *  stock and session load. In-page Suspense rather than a root
@@ -261,9 +256,11 @@ async function HomeContent() {
             <h2 className="font-display text-[clamp(1.25rem,5vw,1.5rem)] font-bold leading-tight tracking-tight text-cream">
               {title}
             </h2>
-            <p className="mt-1 text-[15px] leading-relaxed text-muted">
-              {sub}
-            </p>
+            {sub ? (
+              <p className="mt-1 text-[15px] leading-relaxed text-muted">
+                {sub}
+              </p>
+            ) : null}
           </div>
           <Link
             href={shopHref(viewAllHref)}
@@ -298,11 +295,8 @@ async function HomeContent() {
         className="mx-auto min-w-0 max-w-3xl scroll-mt-32 pt-12 sm:pt-14"
       >
         <h2 className="font-display text-[clamp(1.25rem,5vw,1.5rem)] font-bold leading-tight tracking-tight text-cream">
-          Questions, answered plainly
+          Questions
         </h2>
-        <p className="mt-2 text-[15px] leading-relaxed text-muted">
-          The questions buyers actually send us, answered plainly.
-        </p>
         <div className="mt-5 divide-y divide-line rounded-[20px] border border-line bg-surface px-5">
           {FAQS.map((f) => (
             <details key={f.q} className="group">
@@ -353,15 +347,9 @@ async function HomeContent() {
 
         {/* Greeting + search */}
         <section className="pt-5 sm:pt-7">
-          <p className="eyebrow text-[11px] font-bold uppercase tracking-[.2em] text-accent">
-            Digit Socialz
-          </p>
-          <h1 className="mt-1 font-display text-[clamp(1.375rem,5.5vw,1.625rem)] font-bold leading-tight tracking-tight text-cream">
+          <h1 className="font-display text-[clamp(1.375rem,5.5vw,1.625rem)] font-bold leading-tight tracking-tight text-cream">
             Welcome back{firstName ? `, ${firstName}` : ""}
           </h1>
-          <p className="mt-1.5 text-[15px] leading-relaxed text-muted">
-            Your shelf, wallet and deliveries — all in one place.
-          </p>
           <HeroSearch locked={false} />
         </section>
 
@@ -381,11 +369,11 @@ async function HomeContent() {
               ? "Being set up"
               : formatKobo(walletBalanceKobo)}
           </p>
-          <p className="mt-2 max-w-md text-[15px] leading-relaxed text-muted">
-            {walletBalanceKobo === null
-              ? "Top-ups are on the way — Paystack checkout works as normal."
-              : "Ready for checkout, data, airtime and Boost."}
-          </p>
+          {walletBalanceKobo === null ? (
+            <p className="mt-2 max-w-md text-[15px] leading-relaxed text-muted">
+              Top-ups are on the way — Paystack checkout works as normal.
+            </p>
+          ) : null}
           <div className="wallet-actions wallet-actions-3">
             <Link href="/account/wallet" className={orangeBtn}>
               <PlusIcon className="h-4 w-4" /> Add money
@@ -464,8 +452,6 @@ async function HomeContent() {
           </nav>
         )}
 
-        <PromoCarousel locked={false} />
-
         {products.length === 0 && (
           <div className="mt-10 rounded-[20px] border border-line bg-surface px-6 py-14 text-center">
             <span className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-accent/25 bg-accent/10 text-accent">
@@ -493,19 +479,19 @@ async function HomeContent() {
 
         {productSection(
           "Featured on the shelf",
-          "Start with these plans.",
+          "",
           featured,
           "/shop",
         )}
         {productSection(
           "New on the shelf",
-          "The latest additions to the catalogue.",
+          "",
           newest,
           "/shop",
         )}
         {productSection(
           "Under ₦5,000",
-          "Plans that start below five thousand naira.",
+          "",
           under5k,
           "/shop?sort=price-asc",
         )}
@@ -513,8 +499,7 @@ async function HomeContent() {
         <section aria-label="Data and airtime" className="mt-12 pro-panel border border-line bg-surface">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="min-w-0 max-w-xl">
-              <p className="section-label">Data &amp; airtime</p>
-              <h2 className="mt-1.5 font-display text-[clamp(1.25rem,5vw,1.5rem)] font-bold tracking-tight text-cream">Top up a phone from your wallet</h2>
+              <h2 className="font-display text-[clamp(1.25rem,5vw,1.5rem)] font-bold tracking-tight text-cream">Data &amp; airtime</h2>
               <p className="mt-1.5 text-[15px] leading-relaxed text-muted">MTN, Airtel, Glo and 9mobile data plans, plus airtime — paid from your balance, refunded automatically if delivery fails.</p>
             </div>
             <Link href="/services" className={orangeBtn}>Buy data or airtime <ArrowRightIcon className="h-4 w-4" /></Link>
@@ -525,8 +510,7 @@ async function HomeContent() {
           <section aria-label="Boost" className="mt-6 pro-panel border border-accent/40 bg-surface">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="min-w-0 max-w-xl">
-                <p className="section-label">Boost</p>
-                <h2 className="mt-1.5 font-display text-[clamp(1.25rem,5vw,1.5rem)] font-bold tracking-tight text-cream">Followers, likes &amp; views</h2>
+                <h2 className="font-display text-[clamp(1.25rem,5vw,1.5rem)] font-bold tracking-tight text-cream">Boost — followers, likes &amp; views</h2>
                 <p className="mt-1.5 text-[15px] leading-relaxed text-muted">Boost Instagram, TikTok, YouTube, X, Facebook and Telegram from your wallet — public link only, never your password.</p>
               </div>
               <Link href="/boost" className={orangeBtn}>Open Boost <ArrowRightIcon className="h-4 w-4" /></Link>
@@ -542,8 +526,8 @@ async function HomeContent() {
           {[
             {
               icon: BoltIcon,
-              title: "Instant delivery",
-              body: "Sent to your email and order page the moment payment is confirmed.",
+              title: "Automatic delivery",
+              body: "Sent to your email and order page automatically after payment is confirmed.",
             },
             {
               icon: ShieldIcon,
@@ -552,8 +536,8 @@ async function HomeContent() {
             },
             {
               icon: HeadsetIcon,
-              title: "Support tickets, real people",
-              body: "Raise a ticket on the site and a real person replies there and by email — WhatsApp is a backup. Replacement warranty on every plan.",
+              title: "Support by ticket",
+              body: "Raise a ticket on the site and replies come there and by email — WhatsApp is a backup.",
             },
           ].map(({ icon: Icon, title, body }) => (
             <div key={title} className="flex gap-3.5 py-4 sm:px-4">
@@ -574,37 +558,6 @@ async function HomeContent() {
 
         {faqSection()}
 
-        {/* Closing panel */}
-        <section className="pt-12 sm:pt-14">
-          <div className="min-w-0 pro-panel border border-line bg-raised">
-            <div className="flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-center">
-              <div className="min-w-0 max-w-xl">
-                <h2 className="font-display text-[clamp(1.375rem,5.5vw,1.625rem)] font-bold leading-snug tracking-tight text-cream">
-                  Need another tool for the week?
-                </h2>
-                <p className="mt-2 text-[15px] leading-relaxed text-muted">
-                  Check the shelf, pay from your wallet or with Paystack, and
-                  let the shop deliver while you get on with your day.
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2.5">
-                <Link href="/shop" className={orangeBtn}>
-                  Browse products <ArrowRightIcon className="h-4 w-4" />
-                </Link>
-                <a
-                  href={whatsappLink(
-                    "Hello Digit Socialz, I want to ask about a product.",
-                  )}
-                  target="_blank"
-                  rel="noreferrer"
-                  className={ghostBtn}
-                >
-                  Ask on WhatsApp
-                </a>
-              </div>
-            </div>
-          </div>
-        </section>
       </div>
     );
   }
@@ -620,21 +573,15 @@ async function HomeContent() {
       <section className="hero-card pro-hero mt-4 max-w-full text-cream shadow-pop sm:mt-6">
         <div className="grid min-w-0 gap-10 lg:grid-cols-[1.12fr_.88fr] lg:gap-12">
           <div className="min-w-0">
-            <p className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-full border border-accent/40 bg-accent/10 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[.18em] text-accent">
-              <BoltIcon className="h-3.5 w-3.5" /> Premium accounts · Paid in
-              naira
-            </p>
-            <h1 className="mt-4 max-w-2xl font-display text-[clamp(1.875rem,8vw,2.75rem)] font-bold leading-[1.06] tracking-tight text-cream">
+            <h1 className="max-w-2xl font-display text-[clamp(1.875rem,8vw,2.75rem)] font-bold leading-[1.06] tracking-tight text-cream">
               The tools you reach for,{" "}
               <span className="text-accent">paid in naira</span> and{" "}
-              <span className="text-accent">delivered instantly</span>.
+              <span className="text-accent">delivered automatically after payment</span>.
             </h1>
             <p className="mt-4 max-w-xl text-base leading-relaxed text-muted">
               AI, editing, design and streaming accounts without the
-              dollar-card headache. Pay by card or bank transfer through
-              Paystack, and your login arrives by email and on your order
-              page — automatically, day or night, with a replacement
-              warranty on every plan.
+              dollar-card headache. Pay through Paystack and your login
+              arrives by email and on your order page.
             </p>
 
             <div className="mt-6 flex flex-wrap gap-2.5">
@@ -647,42 +594,15 @@ async function HomeContent() {
             </div>
 
             <p className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-semibold text-muted">
-              <span className="inline-flex items-center gap-1.5"><BoltIcon className="h-4 w-4 text-accent" /> Instant delivery</span>
+              <span className="inline-flex items-center gap-1.5"><BoltIcon className="h-4 w-4 text-accent" /> Automatic delivery</span>
               <span className="inline-flex items-center gap-1.5"><ShieldIcon className="h-4 w-4 text-accent" /> Secure Paystack payment</span>
-              <span className="inline-flex items-center gap-1.5"><HeadsetIcon className="h-4 w-4 text-accent" /> Support tickets, real people</span>
+              <span className="inline-flex items-center gap-1.5"><HeadsetIcon className="h-4 w-4 text-accent" /> Support by ticket</span>
             </p>
           </div>
 
-          {/* Genuine numbers only, from the live catalogue */}
-          <dl className="mt-7 grid max-w-full grid-cols-3 divide-x divide-line rounded-[20px] border border-line bg-raised px-2 py-4 lg:col-span-2">
-            {[
-              { n: String(products.length), l: "Products on the shelf" },
-              { n: String(categories.length), l: "Categories to browse" },
-              { n: "4", l: "Networks for data & airtime" },
-            ].map((x) => (
-              <div key={x.l} className="flex min-w-0 flex-col px-3 text-center sm:px-5">
-                <dt className="order-2 mt-1 block text-xs leading-snug text-muted">{x.l}</dt>
-                <dd className="order-1 font-display text-2xl font-bold tracking-tight text-cream">{x.n}</dd>
-              </div>
-            ))}
-          </dl>
-          {shelfPreview.length > 0 && (
-            <ul aria-label="Product preview" className="mt-3 flex max-w-full gap-2 overflow-x-auto pb-1 no-scrollbar lg:col-span-2">
-              {shelfPreview.map((p) => (
-                <li key={p.slug} className="flex shrink-0 items-center gap-2.5 rounded-full border border-line bg-raised py-1.5 pl-1.5 pr-4">
-                  <ProductLogo name={p.name} logoUrl={(p as Product & {logoUrl?: string|null}).logoUrl} size="sm" className="!h-8 !w-8" />
-                  <span className="max-w-[10rem] truncate text-sm font-semibold text-cream">{p.name}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-
           {/* What happens after you pay */}
           <aside className="min-w-0 self-start rounded-[20px] border border-line bg-raised p-5 sm:p-6 lg:mt-2">
-            <p className="text-[11px] font-bold uppercase tracking-[.18em] text-accent">
-              After you pay
-            </p>
-            <h2 className="mt-2 font-display text-[clamp(1.25rem,5vw,1.375rem)] font-bold leading-snug tracking-tight text-cream">
+            <h2 className="font-display text-[clamp(1.25rem,5vw,1.375rem)] font-bold leading-snug tracking-tight text-cream">
               Your login lands in two places, and stays there
             </h2>
             <ul className="mt-5 space-y-4">
@@ -690,7 +610,7 @@ async function HomeContent() {
                 {
                   icon: MailIcon,
                   title: "Your email inbox",
-                  body: "Delivery is sent to the email on your account the moment payment is confirmed.",
+                  body: "Delivery is sent to the email on your account automatically after payment is confirmed.",
                 },
                 {
                   icon: ReceiptIcon,
@@ -718,19 +638,6 @@ async function HomeContent() {
                 </li>
               ))}
             </ul>
-            <div className="mt-6 flex items-start gap-3 border-t border-line pt-5">
-              <LockIcon className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-              <p className="min-w-0 text-[15px] leading-relaxed text-muted">
-                Prices and stock open after a free sign-in, so every delivery
-                is tied to an account you control.{" "}
-                <Link
-                  href="/signup?next=/shop"
-                  className="font-bold text-accent hover:text-accent-strong"
-                >
-                  Create your account
-                </Link>
-              </p>
-            </div>
           </aside>
         </div>
       </section>
@@ -741,8 +648,7 @@ async function HomeContent() {
           {/* Category cards — real catalogue categories + counts */}
           {categories.length > 0 && (
             <section id="categories" aria-label="Shop by category" className="scroll-mt-24 pb-12 sm:pb-14">
-              <p className="text-[11px] font-bold uppercase tracking-[.2em] text-accent">Shop by category</p>
-              <h2 className="mt-2 font-display text-[clamp(1.375rem,5.5vw,1.625rem)] font-bold leading-tight tracking-tight text-cream">Find your kind of tool</h2>
+              <h2 className="font-display text-[clamp(1.375rem,5.5vw,1.625rem)] font-bold leading-tight tracking-tight text-cream">Find your kind of tool</h2>
               <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {categories.map((c) => {
                   const Icon = CATEGORY_ICONS[c] ?? PackageIcon;
@@ -770,48 +676,35 @@ async function HomeContent() {
           <section id="how-it-works" className="scroll-mt-32">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div className="min-w-0 max-w-xl">
-                <p className="text-[11px] font-bold uppercase tracking-[.2em] text-accent">
-                  How it works
-                </p>
-                <h2 className="mt-2 font-display text-[clamp(1.375rem,5.5vw,1.625rem)] font-bold leading-tight tracking-tight text-cream">
+                <h2 className="font-display text-[clamp(1.375rem,5.5vw,1.625rem)] font-bold leading-tight tracking-tight text-cream">
                   From payment to login, without chasing anybody
                 </h2>
-                <p className="mt-2 text-[15px] leading-relaxed text-muted sm:text-base">
-                  No “send proof of payment” dance and nobody to chase. The shop itself hands over your details.
-                </p>
               </div>
-              <Link href="/signup?next=/shop" className={inverseBtn}>
-                Start shopping <ArrowRightIcon className="h-4 w-4" />
-              </Link>
             </div>
 
             <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {[
                 {
                   icon: GridIcon,
-                  step: "Step one",
                   title: "Browse and choose a plan",
                   body: "Create a free account, open the shelf, compare durations and warranty, and add the plan you want to your bag.",
                 },
                 {
                   icon: ReceiptIcon,
-                  step: "Step two",
                   title: "You pay in naira",
                   body: "Choose a product and duration, then pay by card or bank transfer through Paystack — or from your wallet balance.",
                 },
                 {
                   icon: BoltIcon,
-                  step: "Step three",
                   title: "The shop delivers itself",
                   body: "As soon as payment is confirmed, stock is allocated to you automatically — at any hour, including weekends.",
                 },
                 {
                   icon: MailIcon,
-                  step: "Step four",
                   title: "Your details stay saved",
                   body: "The login lands in your email and on your order page, and remains under My purchases whenever you need it again.",
                 },
-              ].map(({ icon: Icon, step, title, body }) => (
+              ].map(({ icon: Icon, title, body }) => (
                 <div
                   key={title}
                   className="min-w-0 rounded-[20px] border border-line bg-surface p-5"
@@ -819,10 +712,7 @@ async function HomeContent() {
                   <span className="icon-tile h-11 w-11">
                     <Icon className="h-5 w-5" />
                   </span>
-                  <p className="mt-4 text-[11px] font-bold uppercase tracking-[.16em] text-faint">
-                    {step}
-                  </p>
-                  <h3 className="mt-1 font-display text-base font-bold text-cream">
+                  <h3 className="mt-4 font-display text-base font-bold text-cream">
                     {title}
                   </h3>
                   <p className="mt-1 text-[15px] leading-relaxed text-muted">
@@ -833,16 +723,12 @@ async function HomeContent() {
             </div>
           </section>
 
-          {/* Inverse contrast card + illustrative orders */}
-          <section className="mt-3 grid gap-3 lg:grid-cols-2">
+          <section className="mt-3">
             <div className="flex min-w-0 flex-col rounded-[20px] border border-line bg-inverse p-6 text-on-inverse sm:p-7">
               <span className="grid h-11 w-11 place-items-center rounded-full border border-on-inverse/20 text-on-inverse">
                 <WalletIcon className="h-5 w-5" />
               </span>
-              <p className="mt-4 text-[11px] font-bold uppercase tracking-[.18em] text-on-inverse/75">
-                Digit Socialz wallet
-              </p>
-              <h3 className="mt-2 font-display text-[clamp(1.375rem,5.5vw,1.5rem)] font-bold leading-snug tracking-tight">
+              <h3 className="mt-4 font-display text-[clamp(1.375rem,5.5vw,1.5rem)] font-bold leading-snug tracking-tight">
                 Keep a balance ready for the next top-up
               </h3>
               <p className="mt-2 max-w-md text-[15px] leading-relaxed text-on-inverse/75">
@@ -854,75 +740,9 @@ async function HomeContent() {
                 <Link href="/signup?next=/account/wallet" className={orangeBtn}>
                   Create account
                 </Link>
-                <Link
-                  href="/login?next=/account/wallet"
-                  className={ghostInverseBtn}
-                >
-                  Log in
-                </Link>
               </div>
             </div>
 
-            <div className="min-w-0 rounded-[20px] border border-line bg-surface p-6 sm:p-7">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <h3 className="font-display text-[clamp(1.25rem,5vw,1.375rem)] font-bold tracking-tight text-cream">
-                    Orders, at a glance
-                  </h3>
-                  <p className="mt-1 max-w-sm text-[15px] leading-relaxed text-muted">
-                    A preview of the statuses you will see — your real orders
-                    appear here after sign-in.
-                  </p>
-                </div>
-                <span className="shrink-0 rounded-full border border-line bg-raised px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-muted">
-                  Illustrative
-                </span>
-              </div>
-              <ul className="mt-4 divide-y divide-line">
-                {[
-                  {
-                    icon: SparklesIcon,
-                    title: "AI tools plan",
-                    sub: "Login saved to your purchases",
-                    status: "Delivered",
-                    pill: "border-success/40 bg-success/10 text-success",
-                  },
-                  {
-                    icon: BoltIcon,
-                    title: "Video editing plan",
-                    sub: "Payment confirmed",
-                    status: "Paid",
-                    pill: "border-success/30 bg-success/5 text-success",
-                  },
-                  {
-                    icon: EyeIcon,
-                    title: "Streaming plan",
-                    sub: "Waiting for payment confirmation",
-                    status: "Pending payment",
-                    pill: "border-pending/40 bg-pending/10 text-pending",
-                  },
-                ].map(({ icon: Icon, title, sub, status, pill }) => (
-                  <li key={title} className="flex min-w-0 items-center gap-3.5 py-3.5">
-                    <span className="icon-tile h-11 w-11">
-                      <Icon className="h-5 w-5" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-display text-[15px] font-bold text-cream">
-                        {title}
-                      </span>
-                      <span className="block truncate text-sm text-muted">
-                        {sub}
-                      </span>
-                    </span>
-                    <span
-                      className={`min-w-0 max-w-[42%] shrink truncate rounded-full border px-2.5 py-1 text-[11px] font-bold ${pill}`}
-                    >
-                      {status}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
           </section>
 
           {/* Locked shelf preview — names and logos only */}
@@ -958,55 +778,20 @@ async function HomeContent() {
             )
           )}
 
-          {products.length > 0 && (
-            <section className="mt-6 flex min-w-0 flex-col items-start gap-4 rounded-[20px] border border-line bg-surface p-5 sm:flex-row sm:items-center sm:p-6">
-              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-accent/40 bg-tile text-accent">
-                <LockIcon className="h-5 w-5" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <h2 className="font-display text-lg font-bold text-cream">
-                  Sign in to see prices
-                </h2>
-                <p className="mt-0.5 text-[15px] leading-relaxed text-muted">
-                  Registration is free, and your account doubles as the
-                  drawer where every delivered login is kept.
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2.5">
-                <Link href="/signup?next=/shop" className={inverseBtn}>
-                  Create free account
-                </Link>
-                <Link
-                  href="/login?next=/shop"
-                  className={ghostBtn}
-                >
-                  Log in
-                </Link>
-              </div>
-            </section>
-          )}
-
           {/* Public VTU: data & airtime are open to every account */}
           <section className="pt-12 sm:pt-14" aria-label="Data and airtime">
             <div className="min-w-0 rounded-[20px] border border-line bg-surface p-5 sm:p-8">
-              <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[.16em] text-accent">
-                <BoltIcon className="h-3.5 w-3.5" /> Data &amp; airtime
-              </p>
-              <h2 className="mt-2 font-display text-[clamp(1.375rem,5.5vw,1.625rem)] font-bold leading-snug tracking-tight text-cream">
+              <h2 className="font-display text-[clamp(1.375rem,5.5vw,1.625rem)] font-bold leading-snug tracking-tight text-cream">
                 Top up data and airtime from the same wallet
               </h2>
               <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-muted">
                 MTN, Airtel, Glo and 9mobile data bundles and airtime, paid
-                from your Digit Socialz wallet and delivered in seconds.
-                If a delivery ever fails, your wallet is refunded
-                automatically.
+                from your wallet. If a delivery fails, your wallet is
+                refunded automatically.
               </p>
               <div className="mt-5 flex flex-wrap gap-2.5">
                 <Link href="/signup?next=/services" className={orangeBtn}>
                   Buy data &amp; airtime <ArrowRightIcon className="h-4 w-4" />
-                </Link>
-                <Link href="/login?next=/services" className={ghostBtn}>
-                  Log in
                 </Link>
               </div>
             </div>
@@ -1017,10 +802,6 @@ async function HomeContent() {
             <h2 className="font-display text-[clamp(1.25rem,5vw,1.5rem)] font-bold leading-tight tracking-tight text-cream">
               What you are promised on every order
             </h2>
-            <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-muted">
-              We would rather make promises we control than display praise we
-              cannot prove. These apply to every product in the shop.
-            </p>
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
               {[
                 {
@@ -1030,8 +811,8 @@ async function HomeContent() {
                 },
                 {
                   icon: BoltIcon,
-                  title: "Delivery that does not sleep",
-                  body: "Fulfilment is automated, so a 2 a.m. payment gets the same instant delivery as a midday one. No waiting for office hours.",
+                  title: "Automatic delivery",
+                  body: "Delivery is automated after payment is confirmed — no waiting for office hours.",
                 },
                 {
                   icon: ReceiptIcon,
@@ -1040,8 +821,8 @@ async function HomeContent() {
                 },
                 {
                   icon: HeadsetIcon,
-                  title: "A person on your ticket",
-                  body: "Support is a real conversation on your ticket, in your account and by email — with WhatsApp as a backup. Bring your order ID and we can see exactly what you bought.",
+                  title: "Support by ticket",
+                  body: "Raise a ticket in your account and replies come there and by email — with WhatsApp as a backup. Include your order ID.",
                 },
               ].map(({ icon: Icon, title, body }) => (
                 <div

@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 export const metadata = {
   title: "Checkout",
   description:
-    "Pay securely with Paystack and get instant delivery to your email and order page.",
+    "Pay securely with Paystack and get delivery to your email automatically after payment and order page.",
   robots: { index: false, follow: false },
 };
 

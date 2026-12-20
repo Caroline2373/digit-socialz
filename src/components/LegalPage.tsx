@@ -8,29 +8,34 @@ export default function LegalPage({
   title,
   intro,
   updated = "20 December 2026",
+  supportCta = true,
   children,
 }: {
-  eyebrow: string;
+  eyebrow?: string;
   title: string;
   intro: string;
   updated?: string;
+  supportCta?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <div className="mx-auto max-w-3xl pb-4 pt-8 sm:pt-12">
-      <p className="eyebrow">{eyebrow}</p>
-      <h1 className="mt-2 text-[25px] font-extrabold leading-tight tracking-tight text-cream sm:text-[32px]">
+      {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
+      <h1 className={eyebrow ? "mt-2 text-[25px] font-extrabold leading-tight tracking-tight text-cream sm:text-[32px]" : "text-[25px] font-extrabold leading-tight tracking-tight text-cream sm:text-[32px]"}>
         {title}
       </h1>
       <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-muted">{intro}</p>
-      <p className="mt-4 inline-flex items-center rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-muted">
-        Last updated: <time dateTime="2026-12-20">{updated}</time>
-      </p>
+      {updated ? (
+        <p className="mt-4 inline-flex items-center rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-muted">
+          Last updated: <time dateTime="2026-12-20">{updated}</time>
+        </p>
+      ) : null}
 
       <div className="card mt-8 space-y-8 px-5 py-7 sm:px-8 sm:py-9">
         {children}
       </div>
 
+      {supportCta && (
       <div className="mt-4 flex flex-col items-start gap-4 rounded-2xl border border-line bg-raised px-5 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-8">
         <div>
           <p className="text-sm font-extrabold text-cream">
@@ -56,6 +61,7 @@ export default function LegalPage({
           </a>
         </div>
       </div>
+      )}
 
       <nav
         aria-label="Legal and company pages"

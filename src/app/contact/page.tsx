@@ -11,7 +11,7 @@ import { turnstileConfigured, turnstileSiteKey } from "@/lib/turnstile";
 export const metadata: Metadata = pageMetadata({
   title: "Contact & Support",
   description:
-    "Raise a Digit Socialz support ticket and get replies in your account and by email, track your order, or find answers about instant delivery, Paystack payment and warranty. WhatsApp is a backup.",
+    "Raise a Digit Socialz support ticket. Replies come in your account and by email. WhatsApp is a backup.",
   path: "/contact",
 });
 
@@ -19,15 +19,12 @@ export default async function ContactPage() {
   const customer = await getCurrentCustomer().catch(() => null);
   return (
     <LegalPage
-      eyebrow="Company"
       title="Contact & support"
-      intro="Send a support ticket below — that is the fastest way to reach us, and replies land in your account and your email. Whether you have a question before buying, need a replacement under warranty, or paid and cannot find your delivery, include your order ID and we will help. WhatsApp is a backup."
+      updated=""
+      supportCta={false}
+      intro="Raise a ticket below and replies will come in your account and by email. Include your order ID if you have one. WhatsApp is a backup."
     >
       <LegalSection heading="Send a support ticket">
-        <p>
-          Fill this in and our support team will reply in your account under
-          My support, and by email. Signed in? Your details are already filled in.
-        </p>
         <div className="pt-2">
           <SupportContactForm
             turnstileSiteKey={turnstileConfigured() ? turnstileSiteKey() : ""}
@@ -40,10 +37,8 @@ export default async function ContactPage() {
 
       <LegalSection heading="WhatsApp support">
         <p>
-          Chat with us on WhatsApp at <strong>{WHATSAPP_DISPLAY}</strong>.
-          Delivery itself is automatic by email and order page, around the clock
-          — support replies come from a person, so please include everything we
-          need in your first message:
+          WhatsApp: <strong>{WHATSAPP_DISPLAY}</strong>. Include in your
+          first message:
         </p>
         <LegalList
           items={[
@@ -71,28 +66,20 @@ export default async function ContactPage() {
 
       <LegalSection heading="Track or re-open your order">
         <p>
-          Paid already? Your account details are delivered to your account email
-          and your order page, and they stay available in{" "}
-          <Link href="/account/purchases">My purchases</Link> whenever you sign in. You
-          can also re-open a delivery without signing in, using your order ID
-          and email:
+          Deliveries stay in <Link href="/account/purchases">My purchases</Link>,
+          or re-open one with your order ID and email:
         </p>
         <p className="pt-1">
           <Link href="/track" className="btn-ghost px-6 py-3.5 text-[15px]">
             <PackageIcon className="h-4 w-4" /> Track your order
           </Link>
         </p>
-        <p>
-          If the delivery email has not arrived, check your spam or promotions
-          folder first — then message us on WhatsApp with your order ID and
-          payment reference.
-        </p>
+        <p>Check spam or promotions if the delivery email is missing.</p>
       </LegalSection>
 
       <LegalSection heading="Common questions">
         <p>
-          Delivery speed, how payment works, whether you need an account, and
-          what happens if an account stops working are all answered in the{" "}
+          Common answers are in the{" "}
           <Link href="/#faq">frequently asked questions</Link> on our home page.
           For the details, see our{" "}
           <Link href="/refund-policy">refund and warranty policy</Link>,{" "}
@@ -101,23 +88,6 @@ export default async function ContactPage() {
         </p>
       </LegalSection>
 
-      <LegalSection heading="Before you buy">
-        <p>
-          Not sure which plan fits, or whether a product is a personal
-          activation or shared access? Ask us on{" "}
-          <a
-            href={whatsappLink(
-              "Hi Digit Socialz! I have a question before buying.",
-            )}
-            target="_blank"
-            rel="noreferrer"
-          >
-            WhatsApp ({WHATSAPP_DISPLAY})
-          </a>{" "}
-          before you pay — each product page also states exactly what you
-          receive, its duration and its warranty period.
-        </p>
-      </LegalSection>
     </LegalPage>
   );
 }

@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SITE_NAME, WHATSAPP_DISPLAY, whatsappLink } from "@/lib/data";
-import { BoltIcon, ShieldIcon } from "./icons";
 import dynamic from "next/dynamic";
 
 // Lazy: the support float + sheet load after first paint,
@@ -41,8 +40,6 @@ export default function Footer() {
   const list = "mt-2 space-y-0.5 text-sm text-muted";
   const link =
     "inline-flex min-h-11 items-center transition-colors duration-150 hover:text-accent";
-  const badge =
-    "inline-flex items-center gap-1 rounded-full border border-line bg-raised px-2.5 py-1 text-[11px] font-bold text-muted";
 
   return (
     <footer className="pro-footer mt-16 w-full max-w-full min-w-0 border-t border-line chrome-surface text-cream">
@@ -52,19 +49,8 @@ export default function Footer() {
             <LogoLockup className="h-9 w-auto" />
           </p>
           <p className="mt-3.5 max-w-xs text-sm leading-relaxed text-muted">
-            A shelf for AI, editing, design and streaming accounts, plus data and airtime. Pay
-            in naira; your login is delivered automatically and kept in your
-            account.
-          </p>
-          <p className="mt-4 flex flex-wrap gap-2">
-            <span className={badge}>
-              <BoltIcon className="h-3 w-3 text-accent" /> Automatic
-              delivery
-            </span>
-            <span className={badge}>
-              <ShieldIcon className="h-3 w-3 text-accent" /> Warranty
-              included
-            </span>
+            AI, editing, design and streaming accounts, plus data and
+            airtime — paid in naira.
           </p>
         </div>
 
@@ -173,11 +159,6 @@ export default function Footer() {
               </Link>
             </li>
             <li>
-              <Link href="/contact" className={link}>
-                Contact
-              </Link>
-            </li>
-            <li>
               <Link href="/privacy" className={link}>
                 Privacy policy
               </Link>
@@ -213,9 +194,6 @@ export default function Footer() {
                 WhatsApp: {WHATSAPP_DISPLAY}
               </a>
             </li>
-            <li className="flex min-h-11 items-center">Delivery by email + order page</li>
-            <li className="flex min-h-11 items-center">Replacement warranty included</li>
-            <li className="flex min-h-11 items-center">Secure payment via Paystack</li>
           </ul>
         </div>
       </div>

@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic"; // admin edits must show immediately
 export const metadata = pageMetadata({
   title: "The Shelf — Accounts in Naira",
   description:
-    "Browse premium AI tools, CapCut Pro, design and streaming accounts at naira prices. Members see live prices and stock, pay with Paystack and get instant delivery.",
+    "Browse premium AI tools, CapCut Pro, design and streaming accounts at naira prices. Members see live prices and stock, pay with Paystack and get delivery automatically after payment.",
   path: "/shop",
   index: false,
 });

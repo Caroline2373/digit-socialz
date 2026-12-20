@@ -1,29 +1,22 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import Avatar from "./Avatar";
 import LogoutButton from "./LogoutButton";
-import ThemeToggle from "./ThemeToggle";
 import { fetchWithTimeout } from "./fetchWithTimeout";
 import { useHeaderState } from "./HeaderBootstrap";
 import { useToast } from "./Toast";
 import {
-  ChevronRightIcon,
-  HeadsetIcon,
   ImageIcon,
   LockIcon,
-  ReceiptIcon,
   ShieldIcon,
   TrashIcon,
   UploadIcon,
   UserIcon,
-  WalletIcon,
 } from "./icons";
 
 /**
- * Private profile editor: picture, name/phone, password, appearance,
- * account links and log out. All saves go to /api/account/profile*
+ * Private profile editor: picture, name/phone, password, PIN and log out. All saves go to /api/account/profile*
  * (session account only); header state refreshes after each save so
  * the avatar/name update everywhere without a reload.
  */
@@ -221,12 +214,6 @@ export default function ProfileClient({
     }
   };
 
-  const links = [
-    { href: "/account/purchases", label: "My purchases", sub: "Orders and delivered logins", icon: ReceiptIcon },
-    { href: "/account/wallet", label: "My wallet", sub: "Balance, top-ups and history", icon: WalletIcon },
-    { href: "/account/support", label: "My support", sub: "Tickets and replies", icon: HeadsetIcon },
-  ];
-
   return (
     <div className="space-y-5">
       {/* Picture + identity */}
@@ -238,9 +225,6 @@ export default function ProfileClient({
               {name || "Your profile"}
             </p>
             <p className="truncate text-sm text-muted">{email}</p>
-            <p className="mt-1 text-[13px] leading-relaxed text-muted">
-              This picture and name show in the header, menu and your account.
-            </p>
           </div>
         </div>
         <input
@@ -297,7 +281,7 @@ export default function ProfileClient({
             <label htmlFor="profile-email" className="label">Email address</label>
             <input id="profile-email" className="input mt-2 opacity-70" value={email} readOnly autoComplete="email" />
             <p className="field-hint mt-2">
-              Your email is your account login and where deliveries are sent, so it cannot be changed here. Raise a support ticket if you need it changed.
+              To change your email, raise a support ticket.
             </p>
           </div>
           <div>
@@ -324,9 +308,6 @@ export default function ProfileClient({
           <span className="icon-tile h-9 w-9"><LockIcon className="h-[18px] w-[18px]" /></span>
           Update password
         </h2>
-        <p className="mt-2 text-sm leading-relaxed text-muted">
-          Enter your current password first, then choose a new one (at least 8 characters).
-        </p>
         <form onSubmit={savePassword} className="mt-5 space-y-4">
           <div>
             <label htmlFor="profile-current-password" className="label">Current password</label>
@@ -377,8 +358,8 @@ export default function ProfileClient({
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-muted">
           {pinSet === false
-            ? "Set your 4-digit PIN now. You will enter it every time you pay for anything."
-            : "Your 4-digit PIN confirms every payment. Change it with your current PIN, or reset it with your account password if you forgot it. Nobody at Digit Socialz can see your PIN."}
+            ? "Set your 4-digit PIN. You will enter it for every payment."
+            : "Your 4-digit PIN confirms every payment."}
         </p>
         <form onSubmit={savePin} className="mt-5 space-y-4">
           {pinSet && (
@@ -411,46 +392,11 @@ export default function ProfileClient({
         </form>
       </section>
 
-      {/* Account links */}
-      <section className="card overflow-hidden" aria-label="Account links">
-        {links.map(({ href, label, sub, icon: Icon }, i) => (
-          <Link
-            key={href}
-            href={href}
-            className={`flex min-h-[64px] min-w-0 items-center gap-3.5 p-4 transition-colors duration-150 hover:bg-raised/60 sm:px-5 ${i > 0 ? "border-t border-line" : ""}`}
-          >
-            <span className="icon-tile h-10 w-10"><Icon className="h-5 w-5" /></span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-[15px] font-bold text-cream">{label}</span>
-              <span className="block truncate text-[13px] text-muted">{sub}</span>
-            </span>
-            <ChevronRightIcon className="h-4 w-4 shrink-0 text-faint" />
-          </Link>
-        ))}
-      </section>
-
-      {/* Appearance */}
-      <section className="card p-5 sm:p-6" aria-labelledby="profile-appearance-title">
-        <h2 id="profile-appearance-title" className="font-display text-lg font-extrabold tracking-tight text-cream">
-          Appearance
-        </h2>
-        <p className="mt-1.5 text-sm leading-relaxed text-muted">
-          Choose light, dark, or follow your phone.
-        </p>
-        <div className="mt-4">
-          <ThemeToggle />
-        </div>
-      </section>
-
       {/* Log out */}
       <section className="card p-5 sm:p-6" aria-label="Log out">
-        <p className="flex items-center gap-2 text-sm font-semibold text-muted">
-          <ShieldIcon className="h-4 w-4 shrink-0 text-accent" />
-          Done for now? Log out on shared phones to keep your purchases private.
-        </p>
         <LogoutButton
           redirectTo="/"
-          className="btn-secondary mt-4 min-h-[52px] w-full px-5 hover:border-error/60 hover:text-error sm:w-auto sm:min-w-44"
+          className="btn-secondary min-h-[52px] w-full px-5 hover:border-error/60 hover:text-error sm:w-auto sm:min-w-44"
         />
       </section>
     </div>

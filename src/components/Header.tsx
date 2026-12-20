@@ -304,7 +304,7 @@ export default function Header() {
           </button>
           <Logo compact={guestLanding} />
 
-          {!guestLanding && (
+          {!guestLanding && pathname !== "/shop" && (
           <form
             onSubmit={submitSearch}
             className="relative mx-2 hidden min-w-0 flex-1 md:block"
@@ -441,7 +441,7 @@ export default function Header() {
         </div>
 
         {/* Mobile search — app chrome, never on the guest landing */}
-        {!guestLanding && (
+        {!guestLanding && pathname !== "/shop" && (
         <div className="flex min-w-0 gap-2 px-3 pb-3 md:hidden">
           <form onSubmit={submitSearch} className="relative min-w-0 flex-1" role="search">
             <SearchIcon className="pointer-events-none absolute left-4 top-[15px] h-[18px] w-[18px] text-faint" />
@@ -526,30 +526,6 @@ export default function Header() {
               </button>
             </div>
 
-            <div className="mt-6 rounded-xl border border-line bg-surface p-5">
-              <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[.16em] text-accent">
-                <BoltIcon className="h-3.5 w-3.5" /> Automatic delivery
-              </p>
-              <p className="mt-2 font-display text-xl font-bold leading-tight tracking-tight text-cream">
-                Naira prices.
-                <br />
-                Logins without the wait.
-              </p>
-              <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
-                Pay by card or transfer; your details arrive by email and stay
-                in your purchases.
-              </p>
-            </div>
-
-            {!guestLanding && (
-            <form onSubmit={(e) => { submitSearch(e); closeDrawer(); }} className="relative mt-5" role="search">
-              <SearchIcon className="pointer-events-none absolute left-4 top-[15px] h-[18px] w-[18px] text-faint" />
-              <input type="search" autoComplete="off" enterKeyHint="search" value={query} onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search…" aria-label="Search products"
-                className="h-12 w-full min-w-0 pro-search border bg-surface pl-11 pr-11 text-base text-cream outline-none placeholder:text-faint focus:border-accent focus:shadow-ring" />
-            {query && (<button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-0.5 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-muted transition hover:bg-raised hover:text-cream"><XIcon className="h-4 w-4" /></button>)}
-            </form>
-            )}
             <div className="mt-4"><ThemeToggle /></div>
             <nav className="mt-6" aria-label="Drawer">
               {drawerGroups.map((group) => (
@@ -665,18 +641,13 @@ export default function Header() {
                   <LogoutIcon className="h-4 w-4" /> Log out
                 </button>
               )}
-              <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-[11px] font-medium text-muted">
-                <ShieldIcon className="h-3.5 w-3.5 text-accent" />
-                Secure Paystack checkout · Replacement warranty
-              </p>
             </div>
           </aside>
         </div>
       )}
 
       <BottomSheet open={moreOpen} onClose={() => setMoreOpen(false)} title="More">
-        <p className="section-label">Your store</p>
-        <div className="mt-3 grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-2 gap-2.5">
           {[
             ...(email && boostEnabled ? [{ href: "/boost", label: "Boost", icon: BoltIcon }] : []),
             { href: "/services", label: "Data & airtime", icon: BoltIcon },
@@ -692,8 +663,7 @@ export default function Header() {
             </Link>
           ))}
         </div>
-        <p className="section-label mt-6">Help &amp; settings</p>
-        <div className="mt-3 space-y-2.5">
+        <div className="mt-2.5 space-y-2.5">
           <Link href="/account/support" onClick={() => setMoreOpen(false)} className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3.5 text-sm font-semibold text-cream">
             <HeadsetIcon className="h-5 w-5 text-accent" />
             <span className="min-w-0 flex-1">My support tickets</span>

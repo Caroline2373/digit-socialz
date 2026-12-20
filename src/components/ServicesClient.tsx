@@ -8,12 +8,12 @@ import TransactionPinPrompt from "./TransactionPinPrompt";
 import { networkMismatchMessage } from "@/lib/customer-messages";
 
 type Service = "data" | "airtime" | "electricity" | "cable" | "exam";
-const TABS: { id: Service; label: string; hint: string }[] = [
-  { id: "data", label: "Data", hint: "Instant bundles, all networks" },
-  { id: "airtime", label: "Airtime", hint: "Top up any line in seconds" },
-  { id: "electricity", label: "Electricity", hint: "Prepaid token, delivered instantly" },
-  { id: "cable", label: "Cable TV", hint: "DStv, GOtv and StarTimes" },
-  { id: "exam", label: "Exam PINs", hint: "WAEC, NECO and NABTEB" },
+const TABS: { id: Service; label: string }[] = [
+  { id: "data", label: "Data" },
+  { id: "airtime", label: "Airtime" },
+  { id: "electricity", label: "Electricity" },
+  { id: "cable", label: "Cable TV" },
+  { id: "exam", label: "Exam PINs" },
 ];
 export default function ServicesClient({ initialData = null }: { initialData?: any }) {
   const [data, setData] = useState<any>(initialData);
@@ -132,8 +132,7 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
   };
   if (!data && loadError && !loading) return (
     <div className="mx-auto max-w-3xl pb-16 pt-6 sm:pt-8">
-      <p className="eyebrow">Services</p>
-      <h1 className="mt-1.5 text-[34px] font-extrabold leading-none tracking-tight text-cream sm:text-3xl">Data &amp; airtime</h1>
+      <h1 className="text-[34px] font-extrabold leading-none tracking-tight text-cream sm:text-3xl">Data &amp; airtime</h1>
       <div className="card pro-panel mt-5" role="alert">
         <p className="text-base font-extrabold text-cream">Services could not load</p>
         <p className="mt-1.5 text-sm leading-relaxed text-muted">{loadError} Your wallet has not been charged. Check your connection and try again.</p>
@@ -145,9 +144,8 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
   const recipientLabel = service === "electricity" ? "Meter number" : service === "cable" ? "Smartcard / IUC number" : service === "exam" ? "Phone number (for your records)" : "Phone number";
   return (
     <div className="mx-auto max-w-3xl pb-16 pt-6 sm:pt-8">
-      <p className="eyebrow">Services</p>
-      <h1 className="mt-1.5 text-[34px] font-extrabold leading-none tracking-tight text-cream sm:text-3xl">Data &amp; airtime</h1>
-      <p className="mt-2 text-sm leading-relaxed text-muted">Pay from your wallet, delivered in seconds. Wallet balance: <span className="money font-bold text-cream">{formatKobo(balance)}</span></p>
+      <h1 className="text-[34px] font-extrabold leading-none tracking-tight text-cream sm:text-3xl">Data &amp; airtime</h1>
+      <p className="mt-2 text-sm leading-relaxed text-muted">Wallet balance: <span className="money font-bold text-cream">{formatKobo(balance)}</span></p>
       {data.demo && <p className="card mt-4 p-4 text-sm font-semibold text-pending">Demo mode — purchases are simulated, no real data or money moves.</p>}
       {!data.purchasesOpen && <p className="card mt-4 p-4 text-sm font-semibold text-pending">Services are opening soon. You can browse plans now; buying switches on once our provider is connected.</p>}
       {data.setupPending && <p className="card mt-4 p-4 text-sm font-semibold text-pending">Services are being set up right now — please check back shortly.</p>}
@@ -164,8 +162,7 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
         ))}
       </div>
       <section className="card pro-panel mt-4">
-        <p className="text-sm font-semibold text-muted">{TABS.find(t => t.id === service)?.hint}</p>
-        <label className="mt-4 block text-sm font-bold text-cream" htmlFor="vtu-provider"><span className="mr-2 inline-grid h-5 w-5 place-items-center rounded-full bg-accent text-[11px] font-extrabold text-on-accent">1</span>{service === "electricity" ? "Provider" : service === "cable" || service === "exam" ? "Service" : "Network"}</label>
+        <label className="block text-sm font-bold text-cream" htmlFor="vtu-provider">{service === "electricity" ? "Provider" : service === "cable" || service === "exam" ? "Service" : "Network"}</label>
         <div className="mt-2 flex flex-wrap gap-2">
           {providers.map((p: any) => (
             <button key={p.id} onClick={() => { setProvider(p.id); setPlanId(""); setVerified(""); }} aria-pressed={provider === p.id}
@@ -174,7 +171,7 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
         </div>
         {(service === "data" || service === "cable" || service === "exam") && (
           <>
-            <p className="mt-5 text-sm font-bold text-cream"><span className="mr-2 inline-grid h-5 w-5 place-items-center rounded-full bg-accent text-[11px] font-extrabold text-on-accent">2</span>Choose a plan</p>
+            <p className="mt-5 text-sm font-bold text-cream">Choose a plan</p>
             <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
               {shownPlans.map((p: any) => (
                 <button key={p.id} onClick={() => setPlanId(p.id)} aria-pressed={plan?.id === p.id}
@@ -189,13 +186,13 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
         )}
         {(service === "airtime" || service === "electricity") && (
           <div className="mt-5">
-            <label className="block text-sm font-bold text-cream" htmlFor="vtu-amount"><span className="mr-2 inline-grid h-5 w-5 place-items-center rounded-full bg-accent text-[11px] font-extrabold text-on-accent">2</span>Amount (₦)</label>
+            <label className="block text-sm font-bold text-cream" htmlFor="vtu-amount">Amount (₦)</label>
             <input id="vtu-amount" className="input mt-2" type="text" inputMode="numeric" autoComplete="off"
               value={amount} onChange={e => setAmount(e.target.value.replace(/[^\d]/g, ""))} placeholder={service === "airtime" ? "e.g. 500" : "e.g. 5000"} />
           </div>
         )}
         <div className="mt-5">
-          <label className="block text-sm font-bold text-cream" htmlFor="vtu-recipient"><span className="mr-2 inline-grid h-5 w-5 place-items-center rounded-full bg-accent text-[11px] font-extrabold text-on-accent">3</span>{recipientLabel}</label>
+          <label className="block text-sm font-bold text-cream" htmlFor="vtu-recipient">{recipientLabel}</label>
           <input id="vtu-recipient" className="input mt-2" type="text" inputMode="numeric" autoComplete="off"
             value={recipient} onChange={e => { setRecipient(e.target.value.replace(/[^\d]/g, "")); setVerified(""); }}
             placeholder={service === "electricity" ? "Meter number" : service === "cable" ? "Smartcard number" : "0803 123 4567"} />

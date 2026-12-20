@@ -10,8 +10,6 @@ import ProductLogo from "@/components/ProductLogo";
 import {
   BoltIcon,
   CheckIcon,
-  LockIcon,
-  PackageIcon,
   ShieldIcon,
 } from "@/components/icons";
 
@@ -29,7 +27,7 @@ export async function generateMetadata({
   const product = await loadProduct(slug).catch(() => undefined);
   if (!product)
     return { title: "Product", robots: { index: false, follow: true } };
-  const description = `${product.tagline} Instant delivery to your email and order page after secure Paystack payment, with replacement warranty. Sign in to see prices and buy.`;
+  const description = `${product.tagline} Delivered automatically to your email and order page after payment, with replacement warranty.`;
   return {
     title: product.name,
     description,
@@ -101,20 +99,14 @@ export default async function ProductPage({
             className="relative grid aspect-[16/9] w-full place-items-center overflow-hidden rounded-[20px] border border-line bg-raised sm:aspect-[4/3]"
           >
             <ProductLogo name={product.name} logoUrl={product.logoUrl} size="xl" />
-            {product.featured && (
-              <span className="badge absolute left-4 top-4 rounded-full border border-accent/40 bg-base/80 px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-accent">
-                Popular
-              </span>
-            )}
-            {product.badge && !product.featured && (
+            {product.badge && (
               <span className="badge absolute left-4 top-4 rounded-full border border-line bg-base/80 px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-cream">
                 {product.badge}
               </span>
             )}
             {totalStock > 0 ? (
               <span className="badge absolute bottom-4 left-4 inline-flex items-center gap-1 rounded-full border border-success/40 bg-base/80 px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-success">
-                <BoltIcon className="h-3 w-3" /> Instant delivery · {totalStock}{" "}
-                in stock
+                {totalStock} in stock
               </span>
             ) : (
               <span className="badge absolute bottom-4 left-4 rounded-full border border-line bg-base/80 px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-muted">
@@ -125,8 +117,7 @@ export default async function ProductPage({
         </div>
 
         <div>
-          <p className="eyebrow text-[11px] font-bold uppercase tracking-[.2em] text-accent">{product.category}</p>
-          <h1 className="mt-1.5 font-display text-[27px] font-bold leading-tight tracking-tight text-cream sm:text-[32px]">
+          <h1 className="font-display text-[27px] font-bold leading-tight tracking-tight text-cream sm:text-[32px]">
             {product.name}
           </h1>
           <p className="mt-2 leading-relaxed text-muted">
@@ -174,9 +165,8 @@ export default async function ProductPage({
             <li className="flex gap-2.5">
               <BoltIcon className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
               <span>
-                <b className="font-bold text-cream">Instant delivery</b> —{" "}
-                {product.deliveryNote} Also shown on your order page and in My
-                purchases. Delivery is by email + order page only.
+                <b className="font-bold text-cream">Automatic delivery</b> —{" "}
+                {product.deliveryNote}
               </span>
             </li>
             <li className="flex gap-2.5">
@@ -185,24 +175,8 @@ export default async function ProductPage({
                 <b className="font-bold text-cream">
                   {product.warrantyDays}-day replacement warranty
                 </b>{" "}
-                — if it stops working within the warranty period, we replace it
-                free. Raise a support ticket with your order ID and we will
-                sort it out — WhatsApp ({WHATSAPP_DISPLAY}) is a backup.
-              </span>
-            </li>
-            <li className="flex gap-2.5">
-              <LockIcon className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-              <span>
-                <b className="font-bold text-cream">Secure checkout</b> — card
-                or bank transfer through Paystack.
-              </span>
-            </li>
-            <li className="flex gap-2.5">
-              <PackageIcon className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-              <span>
-                <b className="font-bold text-cream">Track anytime</b> — view
-                your delivery again from My purchases, or on the Track Order
-                page with your order ID + email.
+                — if it stops working within the warranty period, raise a
+                support ticket with your order ID for a free replacement.
               </span>
             </li>
           </ul>

@@ -4,7 +4,7 @@ import { formatNgn } from "@/lib/data";
 import { useCart } from "@/components/CartProvider";
 import { useCatalog } from "@/components/useCatalog";
 import ProductLogo from "@/components/ProductLogo";
-import { ArrowRightIcon, BagIcon, BoltIcon, XIcon } from "@/components/icons";
+import { ArrowRightIcon, BagIcon, XIcon } from "@/components/icons";
 
 export default function CartPage() {
   const { lines, setQty, remove } = useCart();
@@ -36,10 +36,6 @@ export default function CartPage() {
         <h1 className="mt-5 font-display text-2xl font-bold tracking-tight text-cream">
           Your bag is empty
         </h1>
-        <p className="mt-2 text-sm leading-relaxed text-muted">
-          Browse the catalogue and pick a plan — delivery is instant after
-          payment.
-        </p>
         <Link href="/shop" className="btn-primary mt-6 rounded-[14px] px-6 py-3 bg-accent hover:bg-accent-strong active:scale-[.98]">
           Browse products <ArrowRightIcon className="h-4 w-4" />
         </Link>
@@ -77,10 +73,7 @@ export default function CartPage() {
               <p className="truncate font-bold text-cream">
                 {found!.product.name}
               </p>
-              <p className="flex flex-wrap items-center gap-1 text-[13px] text-muted">
-                {found!.variant.label} ·{" "}
-                <BoltIcon className="h-3 w-3 text-success" /> Instant delivery
-              </p>
+              <p className="text-[13px] text-muted">{found!.variant.label}</p>
               <p className="money mt-0.5 font-extrabold text-cream">
                 {formatNgn(found!.variant.priceNgn * qty)}
                 {qty > 1 && <span className="ml-1.5 text-[13px] font-semibold text-muted">({formatNgn(found!.variant.priceNgn)} each)</span>}
@@ -129,7 +122,7 @@ export default function CartPage() {
         <div className="mt-2 flex justify-between gap-3 text-sm text-muted">
           <span>Delivery</span>
           <span className="inline-flex items-center gap-1 text-right font-bold text-success">
-            <BoltIcon className="h-3.5 w-3.5" /> Free · instant to your email
+            Free · by email automatically after payment
           </span>
         </div>
         <div className="mt-4 flex justify-between border-t border-line pt-4 text-lg font-extrabold text-cream">

@@ -75,18 +75,16 @@ export default function SupportLauncher() {
       </button>
 
       <BottomSheet open={open} onClose={() => setOpen(false)} title="Support">
-        <p className="text-sm leading-relaxed text-muted">
-          Raise a complaint here on the website. Replies appear in your
-          account under My support, and by email.
-        </p>
-        <div className="mt-4 space-y-2.5">
+        <div className="space-y-2.5">
           <Link href="/account/support" onClick={() => setOpen(false)} className={row}>
             <HeadsetIcon className="h-5 w-5 shrink-0 text-accent" />
             <span className="min-w-0 flex-1">
               My support tickets
-              <span className="block text-xs font-medium text-muted">
-                {unread > 0 ? `${unread} unread ${unread === 1 ? "reply" : "replies"} waiting` : "See replies and answer support"}
-              </span>
+              {unread > 0 && (
+                <span className="block text-xs font-medium text-muted">
+                  {unread} unread {unread === 1 ? "reply" : "replies"}
+                </span>
+              )}
             </span>
             {unread > 0 && <span className="grid h-6 min-w-6 shrink-0 place-items-center rounded-[18px] bg-accent px-1 text-xs font-extrabold text-on-accent">{unread}</span>}
             <ChevronRightIcon className="h-4 w-4 shrink-0 text-faint" />
@@ -95,9 +93,6 @@ export default function SupportLauncher() {
             <HeadsetIcon className="h-5 w-5 shrink-0 text-accent" />
             <span className="min-w-0 flex-1">
               Raise a support ticket
-              <span className="block text-xs font-medium text-muted">
-                Fastest way to reach the support team
-              </span>
             </span>
             <ChevronRightIcon className="h-4 w-4 shrink-0 text-faint" />
           </Link>

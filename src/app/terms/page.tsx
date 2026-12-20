@@ -7,7 +7,7 @@ import { WHATSAPP_DISPLAY, whatsappLink } from "@/lib/data";
 export const metadata: Metadata = pageMetadata({
   title: "Terms of Service",
   description:
-    "The terms that apply when you buy premium digital accounts from Digit Socialz: accounts, Paystack payment, instant email delivery, warranty and fair use.",
+    "The terms that apply when you buy premium digital accounts from Digit Socialz: accounts, Paystack payment, email delivery after payment, warranty and fair use.",
   path: "/terms",
 });
 
