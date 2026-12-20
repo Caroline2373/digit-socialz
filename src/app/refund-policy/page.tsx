@@ -43,18 +43,10 @@ export default function RefundPolicyPage() {
         <LegalList
           items={[
             <>
-              Message our WhatsApp support on{" "}
-              <a
-                href={whatsappLink(
-                  "Hi Digit Socialz! I need a replacement under warranty.",
-                )}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {WHATSAPP_DISPLAY}
-              </a>{" "}
-              as soon as you notice the problem, while you are still within the
-              warranty period.
+              Raise a support ticket from your account (My support) or the{" "}
+              <Link href="/contact">contact page</Link> as soon as you notice
+              the problem, while you are still within the warranty period.
+              WhatsApp ({WHATSAPP_DISPLAY}) is a backup if you cannot sign in.
             </>,
             "Include your order ID and the email address on your account — you can find the order ID in My purchases, your delivery email or the Track Order page.",
             "Tell us briefly what happened (for example, the error message you see). A screenshot helps, but never send your Digit Socialz password or your card details.",
@@ -78,9 +70,9 @@ export default function RefundPolicyPage() {
 
       <LegalSection heading="When a refund applies">
         <p>
-          Because delivery is instant and account details cannot be
+          Because delivery is automatic and account details cannot be
           &ldquo;returned&rdquo; once issued, replacement is our first remedy. A
-          refund to your original payment method applies where:
+          refund applies where:
         </p>
         <LegalList
           items={[
@@ -100,12 +92,38 @@ export default function RefundPolicyPage() {
 
       <LegalSection heading="How refunds are paid">
         <p>
-          Approved refunds are returned through Paystack to the card or bank
-          account you paid with. Once we approve a refund, the time it takes to
-          appear depends on Paystack and your bank. If you paid by bank
-          transfer, we may ask you to confirm the account details for the refund
-          through WhatsApp support — we will never ask for your card PIN, full
-          card number or bank password.
+          Refunds are credited to your Digit Socialz wallet, where the money
+          is available immediately for products, data, airtime and Boost.
+          This includes automatic refunds when a paid order, data/airtime
+          purchase or Boost order cannot be completed. Wallet balance does
+          not expire. If you would rather have an approved refund sent back
+          to your bank instead, raise a support ticket and we will arrange
+          it manually after verifying the payment — bank refunds take longer
+          and depend on Paystack and your bank. We will never ask for your
+          card PIN, full card number, bank password or transaction PIN.
+        </p>
+      </LegalSection>
+
+      <LegalSection heading="Data, airtime and Boost">
+        <LegalList
+          items={[
+            "If a data or airtime purchase fails at the network, the full amount is refunded to your wallet automatically. Check the number and network carefully before paying — a successful top-up sent to a wrong number cannot be reversed.",
+            "Boost orders that fail, are cancelled, or deliver only part of the quantity are refunded to your wallet for the undelivered part. Delivery speed depends on the service you chose; a processing order is not yet a failed order.",
+            "Boost results depend on the platform and the link you provide. Orders for private accounts, wrong links, or links changed after ordering may not deliver and may not be refundable once the provider has started.",
+          ]}
+        />
+      </LegalSection>
+
+      <LegalSection heading="Seller stores">
+        <p>
+          Products sold by independent sellers on their own Digit Socialz
+          store are the seller&rsquo;s responsibility, including delivery and
+          any warranty the seller promised. If a seller does not deliver,
+          raise a support ticket with your order reference and we will help
+          you reach the seller and review the store. Seller plan payments
+          (Pro/Premium) are for 30 days of store features and are not
+          refundable once the plan has been activated, except where we
+          charged you twice or activated the wrong plan.
         </p>
       </LegalSection>
 

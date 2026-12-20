@@ -4,6 +4,7 @@ import { applyPlanPayment, getStoreForOwner, PLAN_PRICES_KOBO, planPaymentRef, S
 import { debitWallet, InsufficientBalanceError } from "@/lib/wallet";
 import { cleanEnv } from "@/lib/supabase";
 import { verifyTransactionPin, PinError } from "@/lib/transaction-pin";
+import { assertPaystackMode, parsePaystackMetadata, paystackDomainOk } from "@/lib/payments";
 export const dynamic = "force-dynamic";
 
 /** Upgrade via wallet (instant) or Paystack test checkout. Plan
@@ -13,6 +14,7 @@ export async function POST(req: Request) {
   const customer = await getCurrentCustomer({ allowRefresh: true });
   if (!customer) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   const body = await req.json().catch(() => ({}));
+  if (body.action === "confirm") return confirmPlanPayment(customer, body);
   const plan = body.plan === "premium" ? "premium" : body.plan === "pro" ? "pro" : null;
   if (!plan) return NextResponse.json({ error: "Choose Pro or Premium." }, { status: 400 });
   try {
@@ -27,13 +29,14 @@ export async function POST(req: Request) {
     if (body.method === "paystack") {
       const key = cleanEnv(process.env.PAYSTACK_SECRET_KEY);
       if (!key) throw new Error("Card payment is not configured yet. Pay from your wallet instead.");
+      assertPaystackMode();
       const origin = new URL(req.url).origin;
       const res = await fetch("https://api.paystack.co/transaction/initialize", {
         method: "POST", signal: AbortSignal.timeout(15_000),
         headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
         body: JSON.stringify({ email: customer.email, amount: amountKobo, currency: "NGN",
           reference: ref, callback_url: `${origin}/account/store?planRef=${ref}&plan=${plan}`,
-          metadata: { purpose: "seller_plan", store_id: store.id, plan } }),
+          metadata: { purpose: "seller_plan", store_id: store.id, owner_id: customer.id, plan } }),
       });
       const json = await res.json().catch(() => ({}));
       if (!json.status) throw new Error(json.message || "Payment could not start.");
@@ -55,25 +58,39 @@ export async function POST(req: Request) {
   }
 }
 
-/** Confirm a Paystack plan payment after redirect/webhook. */
-export async function GET(req: Request) {
-  const customer = await getCurrentCustomer({ allowRefresh: true });
-  if (!customer) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
-  const url = new URL(req.url);
-  const ref = url.searchParams.get("ref") ?? "";
-  const plan = url.searchParams.get("plan") === "premium" ? "premium" : "pro";
+/** Confirm a Paystack plan payment after redirect (POST only —
+ * Batch 1: a state-changing GET could be replayed/prefetched; the
+ * payment itself is also idempotent in applyPlanPayment).
+ * Owner, store, plan, amount, currency, metadata and Paystack
+ * domain must ALL match before anything activates. */
+async function confirmPlanPayment(customer: { id: string; email: string }, body: any) {
+  const ref = String(body.ref ?? "");
+  const plan = body.plan === "premium" ? "premium" : body.plan === "pro" ? "pro" : null;
   const key = cleanEnv(process.env.PAYSTACK_SECRET_KEY);
-  if (!key || !ref.startsWith("splan_")) return NextResponse.json({ paid: false });
+  if (!key || !plan || !ref.startsWith("splan_")) return NextResponse.json({ paid: false });
   try {
+    assertPaystackMode();
     const store = await getStoreForOwner(customer.id);
-    if (!store) return NextResponse.json({ paid: false });
+    if (!store || store.ownerUserId !== customer.id) return NextResponse.json({ paid: false });
     const res = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(ref)}`,
       { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(15_000) });
     const json = await res.json().catch(() => ({}));
     const d = json.data;
-    if (!json.status || d?.status !== "success" || Number(d.amount) !== PLAN_PRICES_KOBO[plan] || d.currency !== "NGN")
+    const meta = parsePaystackMetadata(d?.metadata);
+    const emailOk = !d?.customer?.email ||
+      String(d.customer.email).toLowerCase() === customer.email.toLowerCase();
+    if (!json.status || d?.status !== "success" || d.reference !== ref
+        || Number(d.amount) !== PLAN_PRICES_KOBO[plan] || d.currency !== "NGN"
+        || !paystackDomainOk(d) || !emailOk
+        || meta.purpose !== "seller_plan" || meta.store_id !== store.id
+        || meta.plan !== plan
+        || (meta.owner_id !== undefined && meta.owner_id !== customer.id))
       return NextResponse.json({ paid: false });
     const updated = await applyPlanPayment(store, plan, "paystack", ref);
     return NextResponse.json({ paid: true, store: updated });
   } catch { return NextResponse.json({ paid: false }); }
+}
+
+export async function GET() {
+  return NextResponse.json({ error: "Use POST to confirm a plan payment." }, { status: 405 });
 }

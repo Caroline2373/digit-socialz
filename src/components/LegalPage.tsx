@@ -7,7 +7,7 @@ export default function LegalPage({
   eyebrow,
   title,
   intro,
-  updated = "15 December 2026",
+  updated = "20 December 2026",
   children,
 }: {
   eyebrow: string;
@@ -24,7 +24,7 @@ export default function LegalPage({
       </h1>
       <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-muted">{intro}</p>
       <p className="mt-4 inline-flex items-center rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-muted">
-        Last updated: <time dateTime="2026-12-15">{updated}</time>
+        Last updated: <time dateTime="2026-12-20">{updated}</time>
       </p>
 
       <div className="card mt-8 space-y-8 px-5 py-7 sm:px-8 sm:py-9">

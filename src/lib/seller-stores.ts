@@ -2,10 +2,11 @@ import { isSupabaseConfigured, sbDelete, sbInsert, sbRpc, sbSelect, sbUpdate, Su
 import { cleanEnv } from "./supabase";
 import { sendAdminAlertEmail, sendPlainEmail } from "./notify";
 import { notifyAdminTelegramAlert } from "./admin-telegram-core";
+import { assertPaystackMode, parsePaystackMetadata, paystackDomainOk } from "./payments";
 
 /** Store Builder: seller stores on name.digitsocialz.com.ng.
  * Server-only. Degrades to setup-pending before seller-stores.sql. */
-export const SELLER_STORE_VERSION = 8; // 1 free stores, 2 payments, 3 plans, 4 admin approval, 5 seller entry, 6 account header, 7 tab highlight, 8 standalone purchases page
+export const SELLER_STORE_VERSION = 9; // 9 = Batch 1: plan replay idempotent, stock decrements, Paystack mode/metadata guards // 1 free stores, 2 payments, 3 plans, 4 admin approval, 5 seller entry, 6 account header, 7 tab highlight, 8 standalone purchases page
 export const FREE_PRODUCT_LIMIT = 10;
 export const PLAN_PRICES_KOBO = { pro: 300_000, premium: 750_000 } as const;
 export const PLATFORM_FEE_PERCENT = 5;
@@ -29,7 +30,7 @@ export interface SellerProduct {
   stock: number | null; imageUrl: string; active: boolean; createdAt: string;
 }
 export interface SellerOrder {
-  id: string; ref: string; storeId: string; productName: string; quantity: number;
+  id: string; ref: string; storeId: string; productId: string | null; productName: string; quantity: number;
   totalKobo: number; platformFeeKobo: number; sellerAmountKobo: number;
   customerName: string; customerEmail: string; customerPhone: string;
   status: string; paymentReference: string; createdAt: string;
@@ -98,7 +99,7 @@ const mapProduct = (r: any): SellerProduct => ({
   imageUrl: r.image_url ?? "", active: Boolean(r.active), createdAt: r.created_at,
 });
 const mapOrder = (r: any): SellerOrder => ({
-  id: r.id, ref: r.ref, storeId: r.store_id, productName: r.product_name, quantity: r.quantity,
+  id: r.id, ref: r.ref, storeId: r.store_id, productId: r.product_id ?? null, productName: r.product_name, quantity: r.quantity,
   totalKobo: Number(r.total_kobo), platformFeeKobo: Number(r.platform_fee_kobo),
   sellerAmountKobo: Number(r.seller_amount_kobo), customerName: r.customer_name ?? "",
   customerEmail: r.customer_email ?? "", customerPhone: r.customer_phone ?? "",
@@ -297,6 +298,45 @@ export async function bumpStoreCounter(storeId: string, kind: "view" | "order") 
 }
 const ref = (p: string) => `${p}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
+
+/** Atomically take seller stock (Batch 1: stock never decremented,
+ * so a 1-unit product could oversell forever). Compare-and-swap on
+ * the stock value just read; a lost race re-reads and retries, so
+ * two buyers can never both take the last unit. Unlimited (null)
+ * stock is untouched. Returns false when stock ran out. */
+async function decrementSellerStock(product: SellerProduct, quantity: number): Promise<boolean> {
+  if (product.stock === null) return true;
+  let seen = product.stock;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    if (seen < quantity) return false;
+    const rows = await guard(() => sbUpdate("seller_products",
+      { id: `eq.${product.id}`, stock: `eq.${seen}` },
+      { stock: seen - quantity, updated_at: new Date().toISOString() }));
+    if (rows[0]) return true;
+    const fresh = await guard(() => sbSelect("seller_products",
+      { select: "stock", id: `eq.${product.id}`, limit: "1" }));
+    if (!fresh[0] || fresh[0].stock === null) return fresh[0]?.stock === null;
+    seen = Number(fresh[0].stock);
+  }
+  return false;
+}
+/** Put stock back when an order that reserved it is cancelled /
+ * payment could not start. Best-effort CAS, never blocks the reply. */
+export async function restoreSellerStock(productId: string | null, quantity: number) {
+  if (!productId || quantity <= 0) return;
+  try {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const rows = await sbSelect("seller_products", { select: "stock", id: `eq.${productId}`, limit: "1" });
+      if (!rows[0] || rows[0].stock === null) return;
+      const seen = Number(rows[0].stock);
+      const updated = await sbUpdate("seller_products",
+        { id: `eq.${productId}`, stock: `eq.${seen}` },
+        { stock: seen + quantity, updated_at: new Date().toISOString() });
+      if (updated[0]) return;
+    }
+  } catch { /* stock restore is best-effort; admin can correct */ }
+}
+
 export async function createSellerOrder(store: SellerStore, input: any) {
   const products = await listSellerProducts(store.id, true);
   const product = products.find((p) => p.id === input.productId);
@@ -309,7 +349,11 @@ export async function createSellerOrder(store: SellerStore, input: any) {
   const fee = Math.round((totalKobo * PLATFORM_FEE_PERCENT) / 100);
   const payOnline = input.payOnline === true && totalKobo > 0;
   const orderRef = ref("sord");
-  const order = await guard(async () => mapOrder((await sbInsert("seller_orders", [{
+  if (!(await decrementSellerStock(product, quantity)))
+    throw new Error("Not enough stock for that quantity.");
+  let order: SellerOrder;
+  try {
+  order = await guard(async () => mapOrder((await sbInsert("seller_orders", [{
     ref: orderRef, store_id: store.id, product_id: product.id, product_name: product.name,
     quantity, unit_price_kobo: product.priceKobo, total_kobo: totalKobo,
     platform_fee_kobo: fee, seller_amount_kobo: totalKobo - fee,
@@ -319,6 +363,7 @@ export async function createSellerOrder(store: SellerStore, input: any) {
     status: payOnline ? "pending_payment" : "manual_pending",
     payment_reference: payOnline ? orderRef : "",
   }]))[0]));
+  } catch (e) { await restoreSellerStock(product.id, quantity); throw e; }
   await bumpStoreCounter(store.id, "order");
   void notifyAdminTelegramAlert({ title: `🏪 Seller order on ${store.name}`,
     lines: [`${quantity} × ${product.name}`, `Total: ₦${(totalKobo / 100).toLocaleString("en-GB")} · Platform fee: ₦${(fee / 100).toLocaleString("en-GB")}`, `Status: ${order.status}`] });
@@ -338,19 +383,21 @@ export async function initializeSellerPayment(store: SellerStore, order: SellerO
   if (!store.paystackSubaccount)
     throw new Error("This store has not finished online-payment setup. Please order on WhatsApp instead.");
   if (!order.customerEmail) throw new Error("Enter your email to pay online.");
+  assertPaystackMode();
   const res = await fetch("https://api.paystack.co/transaction/initialize", {
     method: "POST", signal: AbortSignal.timeout(15_000),
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({ email: order.customerEmail, amount: order.totalKobo, currency: "NGN",
       reference: order.ref, callback_url: callbackUrl, subaccount: store.paystackSubaccount,
       bearer: "subaccount", transaction_charge: order.platformFeeKobo,
-      metadata: { purpose: "seller_order", store_slug: store.slug, order_ref: order.ref } }),
+      metadata: { purpose: "seller_order", store_id: store.id, store_slug: store.slug, order_ref: order.ref } }),
   });
   const json = await res.json().catch(() => ({}));
   if (!json.status) throw new Error(json.message || "Payment could not start. Please order on WhatsApp.");
   return json.data.authorization_url as string;
 }
 export async function confirmSellerPayment(reference: string): Promise<boolean> {
+  try { assertPaystackMode(); } catch { return false; }
   const key = cleanEnv(process.env.PAYSTACK_SECRET_KEY);
   if (!key || !reference.startsWith("sord_")) return false;
   const rows = await guard(() => sbSelect("seller_orders", { ref: `eq.${reference}`, limit: "1" }));
@@ -361,10 +408,19 @@ export async function confirmSellerPayment(reference: string): Promise<boolean> 
     headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(15_000) });
   const json = await res.json().catch(() => ({}));
   const d = json.data;
-  if (!json.status || d?.status !== "success" || Number(d.amount) !== order.totalKobo || d.currency !== "NGN")
+  const meta = parsePaystackMetadata(d?.metadata);
+  if (!json.status || d?.status !== "success" || Number(d.amount) !== order.totalKobo || d.currency !== "NGN"
+      || !paystackDomainOk(d)
+      || (meta.purpose !== undefined && meta.purpose !== "seller_order")
+      || (meta.order_ref !== undefined && meta.order_ref !== reference)
+      || (meta.store_id !== undefined && meta.store_id !== order.storeId))
     return false;
-  await guard(() => sbUpdate("seller_orders", { ref: `eq.${reference}` },
+  // State guard: only a pending_payment order can become paid; a
+  // cancelled/refunded order can never be resurrected by a replay.
+  const updated = await guard(() => sbUpdate("seller_orders",
+    { ref: `eq.${reference}`, status: "eq.pending_payment" },
     { status: "paid", updated_at: new Date().toISOString() }));
+  if (!updated[0]) return order.status === "paid" || order.status === "fulfilled";
   void notifyAdminTelegramAlert({ title: "💰 Seller order paid online",
     lines: [`Order: ${order.ref}`, `Product: ${order.productName}`, `Total: ₦${(order.totalKobo / 100).toLocaleString("en-GB")}`] });
   return true;
@@ -421,15 +477,65 @@ export async function adminSetStoreStatus(id: string, status: "active" | "suspen
 }
 export async function applyPlanPayment(store: SellerStore, plan: "pro" | "premium", method: "wallet" | "paystack", paymentRef: string) {
   const amountKobo = PLAN_PRICES_KOBO[plan];
-  await guard(() => sbInsert("seller_plan_payments", [{
-    ref: paymentRef, store_id: store.id, plan, amount_kobo: amountKobo, method, status: "paid",
-  }]).catch((e) => { if (!/duplicate|unique/i.test(e.message)) throw e; }));
-  const base = store.planExpiresAt && new Date(store.planExpiresAt).getTime() > Date.now() && store.effectivePlan === plan
-    ? new Date(store.planExpiresAt).getTime() : Date.now();
+  // Idempotent by payment reference (Batch 1 replay fix): the same
+  // ₦3,000/₦7,500 payment can only ever extend the plan ONCE, no
+  // matter how many times verify/webhook/redirect replays it. A
+  // reference already recorded for another store/plan/amount is a
+  // hard mismatch, never a free upgrade.
+  const existing = await guard(() => sbSelect("seller_plan_payments",
+    { ref: `eq.${paymentRef}`, limit: "1" }));
+  if (existing[0]) {
+    const row = existing[0];
+    if (row.store_id !== store.id || row.plan !== plan || Number(row.amount_kobo) !== amountKobo)
+      throw new Error("That payment reference does not match this store plan.");
+    if (row.status === "paid") return (await getStoreById(store.id)) ?? store;
+    // A failed/pending row for this ref must not activate anything.
+    throw new Error("That plan payment is not confirmed as paid.");
+  }
+  try {
+    await guard(() => sbInsert("seller_plan_payments", [{
+      ref: paymentRef, store_id: store.id, plan, amount_kobo: amountKobo, method, status: "paid",
+    }]));
+  } catch (e) {
+    if (/duplicate|unique/i.test(e instanceof Error ? e.message : String(e))) {
+      // Lost a race with a concurrent verify of the same payment:
+      // the winner extends the plan; this call changes nothing.
+      return (await getStoreById(store.id)) ?? store;
+    }
+    throw e;
+  }
+  const fresh = (await getStoreById(store.id).catch(() => null)) ?? store;
+  const base = fresh.planExpiresAt && new Date(fresh.planExpiresAt).getTime() > Date.now() && fresh.effectivePlan === plan
+    ? new Date(fresh.planExpiresAt).getTime() : Date.now();
   const expires = new Date(base + 30 * 24 * 3600 * 1000).toISOString();
-  const updated = await updateStore(store, { plan, plan_expires_at: expires, priority_support: plan === "premium" });
+  const updated = await updateStore(fresh, { plan, plan_expires_at: expires, priority_support: plan === "premium" });
   void notifyAdminTelegramAlert({ title: `💰 Seller plan paid: ${store.name}`,
     lines: [`Plan: ${plan}`, `Amount: ₦${(amountKobo / 100).toLocaleString("en-GB")} via ${method}`] });
   return updated;
 }
 export const planPaymentRef = () => ref("splan");
+
+/** Expire stale unpaid seller orders (72h) and restore their
+ * reserved stock, so abandoned checkouts cannot hold stock forever.
+ * Traffic-driven from /api/health, throttled per isolate. */
+let lastSellerSweep = 0;
+export async function expireStaleSellerOrders(): Promise<number> {
+  if (Date.now() - lastSellerSweep < 15 * 60_000) return 0;
+  lastSellerSweep = Date.now();
+  if (!isSupabaseConfigured()) return 0;
+  try {
+    const cutoff = new Date(Date.now() - 72 * 3600_000).toISOString();
+    const rows = await sbSelect("seller_orders", {
+      status: "in.(pending_payment,manual_pending)",
+      created_at: `lt.${cutoff}`, limit: "50",
+    }).catch(() => []);
+    let n = 0;
+    for (const r of rows) {
+      const updated = await sbUpdate("seller_orders",
+        { id: `eq.${r.id}`, status: `eq.${r.status}` },
+        { status: "cancelled", updated_at: new Date().toISOString() }).catch(() => []);
+      if (updated[0]) { n++; await restoreSellerStock(r.product_id ?? null, Number(r.quantity) || 0); }
+    }
+    return n;
+  } catch { return 0; }
+}

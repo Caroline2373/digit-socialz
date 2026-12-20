@@ -54,7 +54,7 @@ async function setPending(action: Record<string, unknown>, mins = 10) {
   await patchAdminTelegramState({ pendingAction: { ...action, nonce }, pendingActionExpiresAt: new Date(Date.now() + mins * 60_000).toISOString() });
   return nonce;
 }
-const SENSITIVE = new Set(["product-delete","variant-delete","stock-remove","order-refund","seller-bank","agent-reset","agent-create","vtu-sync-ck","vtu-sync-vy"]);
+const SENSITIVE = new Set(["product-delete","variant-delete","stock-remove","order-refund","order-fulfil","order-fail","seller-bank","seller-approve","seller-reject","seller-suspend","agent-reset","agent-create","vtu-sync-ck","vtu-sync-vy","boost-on","boost-off"]);
 const isSensitive = (action: string, p: any) =>
   SENSITIVE.has(action) ||
   (action === "variant-field" && ["priceNgn","compareAtNgn"].includes(p?.field)) ||

@@ -334,12 +334,12 @@ function ensureSeeded(): Promise<void> {
     const existing = await sbSelect("products", { select: "slug", limit: "1" });
     if (existing.length === 0) {
       try {
-        await sbInsertIgnore("products", SEED_PRODUCTS.map((p, i) => productRow(p, i)), "slug");
+        await sbInsertIgnore("products", SEED_PRODUCTS.map((p, i) => ({ ...productRow(p, i), active: false, featured: false, badge: null })), "slug");
       } catch (e) {
         if (!isMissingLogoColumn(e)) throw e;
         await sbInsertIgnore(
           "products",
-          SEED_PRODUCTS.map((p, i) => withoutLogo(productRow(p, i))),
+          SEED_PRODUCTS.map((p, i) => withoutLogo({ ...productRow(p, i), active: false, featured: false, badge: null })),
           "slug"
         );
       }
@@ -349,7 +349,7 @@ function ensureSeeded(): Promise<void> {
       });
       const idBySlug = new Map(rows.map((r: any) => [r.slug, r.id]));
       const variants = SEED_PRODUCTS.flatMap((p) =>
-        p.variants.map((v, i) => variantRow(idBySlug.get(p.slug), v, i)));
+        p.variants.map((v, i) => ({ ...variantRow(idBySlug.get(p.slug), v, i), compare_at_kobo: null })));
       await sbInsertIgnore("variants", variants, "sku");
     }
     await sbInsertIgnore("store_meta", [{ key: "catalog_seeded", value: new Date().toISOString() }], "key");
@@ -397,8 +397,9 @@ async function sbOrderRow(filter: Record<string, string>): Promise<any | null> {
 /**
  * Graceful degradation for STOREFRONT CATALOG READS ONLY: if Supabase is
  * configured but unreachable/misconfigured (bad key, schema not run, …),
- * home/shop/product pages must not 500 — serve the seed catalog with
- * zero stock (nothing can be bought) and log the real error. Writes
+ * home/shop/product pages must not 500 — serve an EMPTY catalogue
+ * (Batch 1: placeholder seed products must never resurrect publicly
+ * with fake badges/prices) and log the real error. Writes
  * (admin edits, orders, fulfilment) still hit Supabase directly and
  * fail loudly; nothing silently falls back to the demo store.
  * Failures are negative-cached briefly so a dead DB doesn't add a
@@ -409,10 +410,11 @@ let catalogDownUntil = 0;
 const catalogDown = () => Date.now() < catalogDownUntil;
 function markCatalogDown(where: string, e: unknown) {
   catalogDownUntil = Date.now() + 30_000;
-  console.error(`[store] Supabase catalog read failed (${where}); serving seed catalog with zero stock.`, e);
+  console.error(`[store] Supabase catalog read failed (${where}); serving empty catalogue (no placeholder fallback).`, e);
 }
-const seedCatalog = (includeInactive: boolean): Product[] =>
-  structuredClone(includeInactive ? SEED_PRODUCTS : SEED_PRODUCTS.filter((p) => p.active));
+// Supabase-mode failure fallback is EMPTY in both public and admin
+// reads — placeholders only ever exist in local demo mode.
+const seedCatalog = (_includeInactive: boolean): Product[] => [];
 
 /* Smoothness round 2: short in-isolate caches for DISPLAY reads.
    Catalogue/stock were re-queried from Supabase on every tap
@@ -919,6 +921,33 @@ export async function setOrderStatus(order: Order, status: OrderStatus): Promise
   await sbUpdate("orders", { order_code: `eq.${order.id}` }, {
     status, ...(status === "paid" ? { paid_at: order.paidAt } : {}),
   });
+}
+
+/**
+ * Expire stale unpaid orders (Batch 1): pending_payment older than
+ * 72h can no longer be paid at Paystack, so mark failed instead of
+ * leaving it pending forever. Traffic-driven (health/admin reads),
+ * throttled per isolate. Expiry only closes UNPAID checkouts: a
+ * genuinely paid late transaction still verifies and delivers via
+ * verifyAndFulfill/webhook, so no paid customer loses delivery.
+ */
+let lastPendingSweep = 0;
+export async function expireStalePendingOrders(): Promise<number> {
+  if (Date.now() - lastPendingSweep < 15 * 60_000) return 0;
+  lastPendingSweep = Date.now();
+  const cutoff = new Date(Date.now() - 72 * 3600_000).toISOString();
+  try {
+    if (!isSupabaseMode()) {
+      let n = 0;
+      for (const o of demoDb.orders.values())
+        if (o.status === "pending_payment" && o.createdAt < cutoff) { o.status = "failed"; n++; }
+      return n;
+    }
+    const rows = await sbUpdate("orders",
+      { status: "eq.pending_payment", created_at: `lt.${cutoff}` },
+      { status: "failed" });
+    return Array.isArray(rows) ? rows.length : 0;
+  } catch { return 0; }
 }
 
 /**

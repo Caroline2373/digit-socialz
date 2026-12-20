@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import {
+  addMessage,
   createTicket,
   supportDemoMode,
   SupportError,
@@ -87,6 +88,15 @@ export async function POST(req: Request) {
       message,
     });
 
+    // Guest impersonation guard (Batch 1): a ticket opened without
+    // signing in is flagged to agents as unverified — anyone can
+    // type someone else's email, so agents must verify identity
+    // (order ID + account email reply) before acting on it.
+    if (!userId) {
+      await addMessage({ ticket, senderType: "system", senderName: "System",
+        body: "⚠️ Unverified guest ticket: opened without signing in. The name/email above are NOT proven. Verify identity before sharing order details or making changes.",
+        internal: true }).catch(() => {});
+    }
     const origin = new URL(req.url).origin;
     const url = await ticketUrl(origin, ticket);
     // Telegram to linked agents; failures never block the ticket.

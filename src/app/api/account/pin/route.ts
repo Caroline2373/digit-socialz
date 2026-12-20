@@ -5,8 +5,14 @@ import {
   verifyTransactionPin, PinError,
 } from "@/lib/transaction-pin";
 import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
+import { sendPlainEmail } from "@/lib/notify";
 export const dynamic = "force-dynamic";
 const H = { "Cache-Control": "private, no-store" };
+// PIN change/reset is a money-security event: always email the
+// account owner so a hijacked session cannot silently swap the PIN.
+const notifyPinChanged = (email: string, what: string) =>
+  void sendPlainEmail({ to: email, subject: "Your Digit Socialz transaction PIN was " + what,
+    body: `Hello,\n\nYour Digit Socialz transaction PIN was ${what} just now.\n\nIf this was you, no action is needed. If it was not you, change your account password immediately and contact support on WhatsApp.` }).catch(() => {});
 
 /** GET -> { set, locked, setupPending } (never the PIN/hash). */
 export async function GET() {
@@ -37,12 +43,14 @@ export async function POST(req: Request) {
     if (b.action === "change") {
       await verifyTransactionPin(customer.id, b.currentPin);
       await replaceTransactionPin(customer.id, customer.email, b.pin);
+      notifyPinChanged(customer.email, "changed");
       return NextResponse.json({ ok: true, set: true, message: "Transaction PIN changed." }, { headers: H });
     }
     if (b.action === "reset") {
       if (!(await verifyCustomerPassword(b.password)))
         return NextResponse.json({ error: "Account password is incorrect.", code: "PASSWORD_INCORRECT" }, { status: 401, headers: H });
       await replaceTransactionPin(customer.id, customer.email, b.pin);
+      notifyPinChanged(customer.email, "reset");
       return NextResponse.json({ ok: true, set: true, message: "New transaction PIN set." }, { headers: H });
     }
     return NextResponse.json({ error: "Unknown PIN action." }, { status: 400, headers: H });

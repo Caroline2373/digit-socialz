@@ -507,6 +507,50 @@ export async function debitWallet(input: {
   }
 }
 
+
+/**
+ * Dispute/reversal clawback (Batch 1): freeze value back out of a
+ * wallet after a Paystack chargeback/refund of a deposit (or of an
+ * order that was auto-refunded to wallet). Debits only what is
+ * actually there — never drives the balance negative — and is
+ * idempotent by reference, so dispute + refund webhooks for the same
+ * charge can never claw back twice. Returns the shortfall admin
+ * still needs to recover manually. A zero balance writes no ledger
+ * row, so a later dispute reminder can still claw back if funds
+ * land in the meantime.
+ */
+export async function clawbackWallet(input: {
+  ownerId: string | null; email: string; amountKobo: number;
+  reference: string; description?: string;
+}): Promise<{ clawedKobo: number; shortfallKobo: number; alreadyApplied: boolean }> {
+  const ownerId = requireOwner(input.ownerId);
+  const existing = await getWalletTransactionByReference(input.reference).catch(() => null);
+  if (existing?.status === "successful")
+    return { clawedKobo: Math.abs(existing.amountKobo),
+      shortfallKobo: Math.max(0, input.amountKobo - Math.abs(existing.amountKobo)),
+      alreadyApplied: true };
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const balance = (await getWalletBalanceKobo(ownerId).catch(() => null)) ?? 0;
+    const claw = Math.min(balance, input.amountKobo);
+    if (claw <= 0) return { clawedKobo: 0, shortfallKobo: input.amountKobo, alreadyApplied: false };
+    try {
+      const r = await debitWallet({ ownerId, email: input.email, amountKobo: claw,
+        reference: input.reference, type: "adjustment",
+        description: input.description ?? "Payment reversal adjustment",
+        metadata: { reason: "paystack_reversal" } });
+      return { clawedKobo: claw, shortfallKobo: input.amountKobo - claw,
+        alreadyApplied: r.alreadyApplied };
+    } catch (e) {
+      if (e instanceof WalletConflictError)
+        return { clawedKobo: claw, shortfallKobo: input.amountKobo - claw, alreadyApplied: true };
+      if (e instanceof InsufficientBalanceError) continue; // balance moved; retry smaller
+      throw e;
+    }
+  }
+  const balance = (await getWalletBalanceKobo(ownerId).catch(() => null)) ?? 0;
+  return { clawedKobo: 0, shortfallKobo: input.amountKobo, alreadyApplied: false };
+}
+
 /** Pending -> failed only; successful rows are returned unchanged. */
 export async function markWalletTransactionFailed(
   reference: string, ownerId?: string | null

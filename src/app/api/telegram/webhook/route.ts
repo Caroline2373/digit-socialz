@@ -350,7 +350,7 @@ export async function POST(req: Request) {
         await answer("Looking up…");
         await setActiveTicket(chatId, agent.id, ticket.ref);
         const q = ticket.orderRef || ticket.customerEmail;
-        const result = await supportLookup(q);
+        const result = await supportLookup(q, { allowBrowse: true });
         await logSupportAudit(agent.id, "lookup", ticket.ref, q.slice(0, 80));
         await sendView(chatId, supportLookupView(q, result, ticket.ref));
       } else if (action === "resend") {
@@ -627,7 +627,9 @@ export async function POST(req: Request) {
       const activeRef = await activeTicketRef(chatId);
       const active = activeRef ? await getTicket(activeRef).catch(() => null) : null;
       const scoped = active && agentCanAccessTicket(active, agent.id) ? active.ref : undefined;
-      const result = await supportLookup(text);
+      const browse = Boolean(scoped && active && (text.trim().toLowerCase() === active.customerEmail.toLowerCase()
+        || text.replace(/\D/g, "").slice(-10) === String(active.customerPhone || "").replace(/\D/g, "").slice(-10)));
+      const result = await supportLookup(text, { allowBrowse: browse });
       await logSupportAudit(agent.id, "lookup", scoped || "", text.slice(0, 80));
       await sendView(chatId, supportLookupView(text, result, scoped));
       return NextResponse.json({ ok: true });

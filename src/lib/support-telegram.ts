@@ -245,13 +245,18 @@ export async function supportHistoryView(ticket: SupportTicket): Promise<Support
   };
 }
 
-/** Read-only masked lookup — same shapes the desk returns. */
-export async function supportLookup(query: string) {
+/** Read-only masked lookup — same shapes the desk returns.
+ * Scoped (Batch 1): browsing by customer email/phone is only
+ * allowed inside a ticket the agent can access (allowBrowse);
+ * standalone lookup is exact order ID / service reference only,
+ * so an agent cannot enumerate any customer's history. */
+export async function supportLookup(query: string, opts?: { allowBrowse?: boolean }) {
   const q = query.trim();
   const orders: (ReturnType<typeof safeSupportOrder> & { deliveredItems?: number })[] = [];
   const vtu: ReturnType<typeof safeSupportVtu>[] = [];
   if (!q) return { orders, vtu };
   if (q.includes("@")) {
+    if (!opts?.allowBrowse) return { orders, vtu };
     const email = q.toLowerCase();
     for (const o of await listOrdersByEmail(email, { limit: 10 }).catch(() => []))
       orders.push(safeSupportOrder(o));
@@ -271,7 +276,7 @@ export async function supportLookup(query: string) {
   const phone = q.replace(/\D/g, "").replace(/^234/, "0");
   const exact = txns.find((t: any) => t.reference === q);
   if (exact) vtu.push(safeSupportVtu(exact));
-  else if (phone.length >= 10)
+  else if (phone.length >= 10 && opts?.allowBrowse)
     for (const t of txns
       .filter((t: any) => t.recipient.replace(/\D/g, "").replace(/^234/, "0") === phone)
       .slice(0, 5))

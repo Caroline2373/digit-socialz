@@ -50,7 +50,7 @@ export async function alertProviderFloatLow(input: FloatAlertInput): Promise<voi
       `Time: ${watNow()}`,
       ...(input.reference ? [`Ref: ${input.reference}`] : []),
       ...(input.rawReason ? [`Provider said: ${String(input.rawReason).slice(0, 200)}`] : []),
-      "Please fund the provider now. Customer was refunded and told to try again shortly.",
+      "Please fund the provider now. Customer was not charged (or was refunded) and was told to try again shortly.",
     ];
     const title = "🚨 Provider float low — fund now";
     const [agents] = await Promise.all([

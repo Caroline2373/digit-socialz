@@ -84,13 +84,17 @@ const safeOrder = (o: Order, deliveryCount?: number) => ({
 
 const safeVtu = safeSupportVtu;
 
-async function lookup(qRaw: string) {
+async function lookup(qRaw: string, allowBrowse = false) {
   const q = qRaw.trim();
   if (!q) throw new SupportError("Enter an order ID, service reference or customer email.");
   const orders: ReturnType<typeof safeOrder>[] = [];
   const vtu: ReturnType<typeof safeVtu>[] = [];
 
   if (q.includes("@")) {
+    // Scoped (Batch 1): email/phone browsing only inside an
+    // accessible ticket for that same customer; standalone lookup
+    // is exact order ID / reference only.
+    if (!allowBrowse) return { orders, vtu };
     const email = q.toLowerCase();
     for (const o of await listOrdersByEmail(email, { limit: 10 }))
       orders.push(safeOrder(o));
@@ -111,7 +115,7 @@ async function lookup(qRaw: string) {
   const phone = q.replace(/\D/g, "").replace(/^234/, "0");
   const exact = txns.find((t) => t.reference === q);
   if (exact) vtu.push(safeVtu(exact));
-  else if (phone.length >= 10)
+  else if (phone.length >= 10 && allowBrowse)
     for (const t of txns
       .filter((t) => t.recipient.replace(/\D/g, "").replace(/^234/, "0") === phone)
       .slice(0, 5))
@@ -211,7 +215,17 @@ export async function POST(req: Request) {
   try {
     if (action === "lookup") {
       const q = String(body?.query || "");
-      const result = await lookup(q);
+      let allowBrowse = false;
+      if (ref) {
+        const t = await getTicket(ref).catch(() => null);
+        if (t && agentCanAccessTicket(t, agent.id)) {
+          const qn = q.trim().toLowerCase();
+          allowBrowse = qn === t.customerEmail.toLowerCase()
+            || (qn.replace(/\D/g, "").length >= 10
+              && qn.replace(/\D/g, "").slice(-10) === String(t.customerPhone || "").replace(/\D/g, "").slice(-10));
+        }
+      }
+      const result = await lookup(q, allowBrowse);
       await logSupportAudit(agent.id, "lookup", "", q.slice(0, 80));
       return NextResponse.json({ ok: true, ...result });
     }

@@ -8,9 +8,9 @@ import { clubkonnectConfigured, vtuMockMode, vtyieldConfigured } from "@/lib/vtu
 import { supportReady } from "@/lib/support";
 import { telegramConfigured, telegramMockMode } from "@/lib/telegram";
 import { allowDemoMode, demoModeBlocked } from "@/lib/demo-guard";
-import { isDemoPayments } from "@/lib/payments";
-import { listProducts } from "@/lib/store";
-import { sellerStoresStatus, SELLER_STORE_VERSION } from "@/lib/seller-stores";
+import { isDemoPayments, paystackExpectedMode, paystackModeMismatch } from "@/lib/payments";
+import { expireStalePendingOrders, listProducts } from "@/lib/store";
+import { expireStaleSellerOrders, sellerStoresStatus, SELLER_STORE_VERSION } from "@/lib/seller-stores";
 import { ADMIN_BOT_VERSION, adminTelegramConfigured, adminTelegramStatus } from "@/lib/admin-telegram-core";
 import { smmStatus, SMM_VERSION, listSmmServices, smmServiceOrderable } from "@/lib/smm";
 import { pinReady, PIN_VERSION } from "@/lib/transaction-pin";
@@ -55,6 +55,10 @@ function sanitise(msg: string): string {
 }
 
 export async function GET() {
+  // Traffic-driven housekeeping (throttled inside): expire stale
+  // unpaid checkouts. Never blocks the health reply.
+  void expireStalePendingOrders().catch(() => 0);
+  void expireStaleSellerOrders().catch(() => 0);
   const supabaseConfigured = isSupabaseConfigured();
   let supabaseOk: boolean | null = null; // null = not configured
   let supabaseError: { status?: number; code?: string; message: string } | undefined;
@@ -170,6 +174,12 @@ export async function GET() {
       // Mode only, never the key: live/test from the secret prefix,
       // demo when auto-approve would run, not_configured when
       // production fail-closed blocks payments.
+      // Batch 1 money/security fixes live (seller replay, mode
+      // guard, reversals, bot guards, Boost float, placeholder
+      // fallback, wallet legal copy, PIN atomicity, seller stock).
+      batch1Version: 1,
+      paystackExpectedMode: paystackExpectedMode(),
+      paystackModeMismatch: Boolean(paystackModeMismatch()),
       paystackMode: (() => {
         const key = cleanEnv(process.env.PAYSTACK_SECRET_KEY);
         if (key.startsWith("sk_live_")) return "live";
@@ -190,7 +200,7 @@ export async function GET() {
       emailFromSet: Boolean(cleanEnv(process.env.EMAIL_FROM)),
       emailOk,
       ...(emailSenderVerified !== undefined ? { emailSenderVerified } : {}),
-      ...(emailError ? { emailError } : {}),
+      ...(emailError ? { emailErrorStatus: emailError.status ?? null } : {}),
       siteUrlSet: Boolean(cleanEnv(process.env.NEXT_PUBLIC_SITE_URL)),
       turnstileConfigured: turnstileConfigured(),
       walletReady,

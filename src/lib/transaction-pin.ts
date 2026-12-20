@@ -1,5 +1,5 @@
 import { pbkdf2Hex, randomHex, timingSafeEqualStr } from "./crypto-util";
-import { isSupabaseConfigured, sbSelect, sbUpdate, sbUpsert } from "./supabase";
+import { isSupabaseConfigured, sbRpc, sbSelect, sbUpdate, sbUpsert } from "./supabase";
 
 /**
  * 4-digit transaction PIN — required for EVERY payment (products
@@ -11,7 +11,7 @@ import { isSupabaseConfigured, sbSelect, sbUpdate, sbUpsert } from "./supabase";
  * SQL: supabase/transaction-pin.sql. Until it is run, payments
  * fail closed with PIN_SETUP_PENDING (never silently unguarded).
  */
-export const PIN_VERSION = 1;
+export const PIN_VERSION = 2; // 2 = atomic failed-attempt counting (batch1-security.sql RPC, safe fallback before it runs)
 export class PinError extends Error {
   status: number; code: string;
   constructor(message: string, code: string, status = 403) {
@@ -130,12 +130,34 @@ export async function verifyTransactionPin(userId: string, pin: unknown): Promis
       await patchRow(userId, { failed_attempts: 0, locked_until: null }).catch(() => {});
     return;
   }
-  const fails = (row.failed_attempts || 0) + 1;
-  const locked = fails >= MAX_FAILS;
-  await patchRow(userId, {
-    failed_attempts: locked ? 0 : fails,
-    locked_until: locked ? new Date(Date.now() + LOCK_MS).toISOString() : null,
-  }).catch(() => {});
+  // Atomic increment (Batch 1): parallel wrong guesses each count,
+  // so the 5-try lock cannot be raced. Uses the pin_record_failure
+  // RPC from supabase/batch1-security.sql; before that SQL runs it
+  // falls back to the previous read-modify-write (still locked,
+  // just raceable) instead of breaking payments.
+  let fails = (row.failed_attempts || 0) + 1;
+  let locked = fails >= MAX_FAILS;
+  let recorded = false;
+  if (isSupabaseConfigured()) {
+    try {
+      const r: any = await sbRpc("pin_record_failure", {
+        p_user_id: userId, p_max_fails: MAX_FAILS,
+        p_lock_seconds: Math.round(LOCK_MS / 1000),
+      });
+      const out = Array.isArray(r) ? r[0] : r;
+      if (out && typeof out === "object") {
+        locked = Boolean(out.locked);
+        fails = locked ? MAX_FAILS : Number(out.failed_attempts ?? fails);
+        recorded = true;
+      }
+    } catch { /* RPC not installed yet: fallback below */ }
+  }
+  if (!recorded) {
+    await patchRow(userId, {
+      failed_attempts: locked ? 0 : fails,
+      locked_until: locked ? new Date(Date.now() + LOCK_MS).toISOString() : null,
+    }).catch(() => {});
+  }
   throw new PinError(
     locked
       ? "Too many wrong PIN tries. Payments are locked for 15 minutes. Nothing was charged."

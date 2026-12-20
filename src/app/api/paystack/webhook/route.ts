@@ -5,7 +5,9 @@ import {
   verifyWebhookSignature, WalletDepositMismatchError,
 } from "@/lib/payments";
 import { markWalletTransactionFailed } from "@/lib/wallet";
-import { confirmSellerPayment } from "@/lib/seller-stores";
+import { applyPlanPayment, confirmSellerPayment, getStoreById, PLAN_PRICES_KOBO } from "@/lib/seller-stores";
+import { paystackDomainOk } from "@/lib/payments";
+import { handlePaystackReversal, REVERSAL_EVENTS } from "@/lib/paystack-reversals";
 
 export const dynamic = "force-dynamic";
 
@@ -43,11 +45,28 @@ export async function POST(req: Request) {
     metadata.purpose === "wallet_deposit" || reference.startsWith("wdep_");
 
   try {
-    if (isWalletDeposit && reference) {
+    if (REVERSAL_EVENTS.has(String(event.event ?? ""))) {
+      // Disputes/chargebacks + processed refunds: alert + freeze/
+      // clawback (idempotent). Never acknowledged-and-ignored.
+      await handlePaystackReversal(event);
+    } else if (isWalletDeposit && reference) {
       if (event.event === "charge.success") {
         await confirmWalletDeposit(reference); // idempotent credit
       } else if (event.event === "charge.failed") {
         await markWalletTransactionFailed(reference).catch(() => null);
+      }
+    } else if (event.event === "charge.success" && reference.startsWith("splan_")) {
+      // Seller plan safety net (idempotent): activate even if the
+      // seller never returns from Paystack. Metadata must name the
+      // store + plan; amount/domain must match exactly.
+      const plan = metadata.plan === "premium" ? "premium" : metadata.plan === "pro" ? "pro" : null;
+      const storeId = typeof metadata.store_id === "string" ? metadata.store_id : "";
+      if (plan && storeId && metadata.purpose === "seller_plan"
+          && Number(event.data?.amount) === PLAN_PRICES_KOBO[plan]
+          && String(event.data?.currency ?? "").toUpperCase() === "NGN"
+          && paystackDomainOk(event.data)) {
+        const store = await getStoreById(storeId).catch(() => null);
+        if (store) await applyPlanPayment(store, plan, "paystack", reference);
       }
     } else if (event.event === "charge.success" && reference.startsWith("sord_")) {
       await confirmSellerPayment(reference); // idempotent

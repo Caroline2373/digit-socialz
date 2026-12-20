@@ -1,6 +1,6 @@
 import { formatNgn } from "./data";
 import { addStock, adminStats, createProduct, deleteProduct, fulfillOrder, getOrder, listOrders, listProducts, removeUnsoldStock, setOrderStatus, stockByVariant, updateProduct } from "./store";
-import { creditWallet, formatKobo, getAdminWalletTotals } from "./wallet";
+import { creditWallet, formatKobo, getAdminWalletTotals, getWalletTransactionByReference } from "./wallet";
 import { adminSavePlan, adminSaveSettings, catalogueApply, cataloguePreview, clubkonnectConfigured, getVtuCatalog, listVtuTxns, providerFloatKobo, resolvePendingVtu, vtyieldApply, vtyieldConfigured, vtyieldFloatKobo, vtyieldPreview } from "./vtu";
 import { addMessage, adminUnlinkTelegram, agentWorkloads, assignTicket, createAgent, escalateTicket, forceLogoutAgent, getTicket, listAgents, listMessages, listTickets, resetAgentPassword, setAgentActive, setTicketStatus } from "./support";
 import { adminReviewStore, adminSetStoreStatus, applicationMissing, getStoreById, listAllStores, listSellerOrders, listSellerProducts, maskAccountNumber, updateStore, type SellerStore } from "./seller-stores";
@@ -252,7 +252,7 @@ export async function adminTicketAssignText(ref:string):Promise<BotView>{
 export async function adminSettingsText(alerts:boolean):Promise<BotView>{
   const audit=await settled(listAdminAudit(8),null);
   return{text:[head("Settings & security"),"",`Instant alerts: ${alerts?"ON":"OFF"}`,`Authenticator 2FA: ${isTotpConfigured()?"configured":"not configured"}`,"",
-    "Sensitive bot actions (stock, delete, refund, bank reveal, price changes) ask for confirm + authenticator code when 2FA is on.","",
+    "Sensitive bot actions (stock, delete, fulfil, fail, refund, bank reveal, price changes) ask for confirm + authenticator code when 2FA is on.","",
     "Recent audit:","",...(audit?.length?audit.flatMap(a=>[`• ${a.action}`,`  ${a.details??""} ${a.created_at?when(a.created_at):""}`,""]):["No audit entries / audit not set up.",""])].join("\n"),
   buttons:[[btn(alerts?"🔕 Turn alerts OFF":"🔔 Turn alerts ON","alerts-toggle")],
     [btn("📴 Unlink this Telegram","unlink")],nav()]};
@@ -272,9 +272,20 @@ export async function executeAdminAction(action:string,p:any):Promise<BotView>{
     case "variant-toggle":{const cur=(await listProducts({includeInactive:true})).find(x=>x.slug===p.slug);if(!cur)throw new Error("Product not found.");await updateProduct(p.slug,{variants:cur.variants.map(v=>v.id===p.variantId?{...v,active:!v.active}:v)});await audit("product_updated",`${cur.name} plan toggle ${p.variantId}`);return adminVariantText(p.slug,p.variantId);}
     case "variant-delete":{const cur=(await listProducts({includeInactive:true})).find(x=>x.slug===p.slug);if(!cur)throw new Error("Product not found.");if(cur.variants.length<=1)throw new Error("A product needs at least one plan. Hide the product instead.");await updateProduct(p.slug,{variants:cur.variants.filter(v=>v.id!==p.variantId)});await audit("product_updated",`${cur.name} plan deleted ${p.variantId}`);return adminProductDetailText(p.slug);}
     case "stock-remove":{const n=await removeUnsoldStock(p.variantId,Number(p.count));await audit("stock_removed",`${n} item(s), variant ${p.variantId}`);return{text:`✅ Removed ${n} unsold stock item(s).`,buttons:[[btn("Back to plan",`variant:${p.slug}|${p.variantId}`)],nav("view:stock")]};}
-    case "order-fulfil":{const o=await getOrder(p.id);if(!o)throw new Error("Order not found.");await fulfillOrder(o);await audit("order_fulfilled",o.id);return{text:`✅ Order ${o.id} delivered. Credentials sent by the normal delivery flow, never shown here.`,buttons:[nav("view:orders")]};}
-    case "order-fail":{const o=await getOrder(p.id);if(!o)throw new Error("Order not found.");await setOrderStatus(o,"failed");await audit("order_failed",o.id);return adminOrderDetailText(p.id);}
-    case "order-refund":{const o=await getOrder(p.id);if(!o)throw new Error("Order not found.");if(o.status==="refunded")throw new Error("Already refunded.");if(!o.userId)throw new Error("This legacy order has no customer account, so wallet refund is not possible here.");await creditWallet({ownerId:o.userId,email:o.email,amountKobo:o.totalNgn*100,reference:`admin-refund:${o.id}`,type:"refund",orderCode:o.id,description:`Refund for order ${o.id}`});await setOrderStatus(o,"refunded");await audit("order_refunded_wallet",`${o.id} ${formatNgn(o.totalNgn)}`);return{text:`✅ Refunded ${formatNgn(o.totalNgn)} to the customer's wallet for ${o.id}.`,buttons:[nav("view:orders")]};}
+    case "order-fulfil":{const o=await getOrder(p.id);if(!o)throw new Error("Order not found.");if(o.status!=="paid")throw new Error(`Cannot fulfil a ${o.status.replace(/_/g," ")} order — only a paid, undelivered order can be fulfilled. Nothing changed.`);await fulfillOrder(o);await audit("order_fulfilled",o.id);return{text:`✅ Order ${o.id} delivered. Credentials sent by the normal delivery flow, never shown here.`,buttons:[nav("view:orders")]};}
+    case "order-fail":{const o=await getOrder(p.id);if(!o)throw new Error("Order not found.");if(o.status!=="pending_payment")throw new Error(`Cannot mark a ${o.status.replace(/_/g," ")} order failed — only pending-payment orders. Refund instead if money was taken. Nothing changed.`);await setOrderStatus(o,"failed");await audit("order_failed",o.id);return adminOrderDetailText(p.id);}
+    case "order-refund":{const o=await getOrder(p.id);if(!o)throw new Error("Order not found.");if(o.status==="refunded")throw new Error("Already refunded.");if(!["paid","delivered"].includes(o.status))throw new Error(`Cannot refund a ${o.status.replace(/_/g," ")} order — no confirmed payment to refund. Nothing changed.`);if(!o.userId)throw new Error("This legacy order has no customer account, so wallet refund is not possible here.");
+      // One refund reference per order, shared with the automatic
+      // paid-but-unfulfilled refund: bot + auto-refund can never
+      // credit the same order twice (Batch 1 double-refund fix).
+      const refundRef=`refund_${o.reference}`;
+      const prior=await getWalletTransactionByReference(refundRef).catch(()=>null);
+      if(prior?.status==="successful"){await setOrderStatus(o,"refunded");throw new Error("This order was already refunded to the wallet automatically. No second refund was sent.");}
+      const legacy=await getWalletTransactionByReference(`admin-refund:${o.id}`).catch(()=>null);
+      if(legacy?.status==="successful"){await setOrderStatus(o,"refunded");throw new Error("This order was already refunded from the bot earlier. No second refund was sent.");}
+      const credited=await creditWallet({ownerId:o.userId,email:o.email,amountKobo:o.totalNgn*100,reference:refundRef,type:"refund",orderCode:o.id,description:`Refund for order ${o.id}`});
+      await setOrderStatus(o,"refunded");await audit("order_refunded_wallet",`${o.id} ${formatNgn(o.totalNgn)}`);
+      return{text:credited.alreadyApplied?`ℹ️ Order ${o.id} was already refunded to the wallet — no second refund sent.`:`✅ Refunded ${formatNgn(o.totalNgn)} to the customer's wallet for ${o.id}.`,buttons:[nav("view:orders")]};}
     case "seller-approve":case "seller-reject":case "seller-suspend":case "seller-reactivate":{
       const store=action==="seller-approve"?await adminReviewStore(p.id,"approve"):action==="seller-reject"?await adminReviewStore(p.id,"reject",p.reason||""):await adminSetStoreStatus(p.id,action==="seller-suspend"?"suspended":"active");
       await audit(action,`${store.name} (${store.slug})`);return{text:`✅ ${store.name}: ${action.replace("seller-","")} done.`,buttons:[[btn("View seller",`seller:${store.id}`)],nav("view:sellers")]};}

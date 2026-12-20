@@ -4,6 +4,7 @@ import { fulfillOrder, setOrderStatus, stockByVariant } from "./store";
 import { sendAdminAlertEmail, sendDeliveryEmail, sendPlainEmail } from "./notify";
 import { notifyAdminTelegramAlert } from "./admin-telegram-core";
 import { allowDemoMode } from "./demo-guard";
+import { cleanEnv } from "./supabase";
 import {
   creditWallet, debitWallet, formatKobo, getWalletBalanceKobo, getWalletTransactionByReference,
   InsufficientBalanceError, markWalletTransactionFailed,
@@ -35,6 +36,62 @@ export const paymentsNotConfigured = () => !process.env.PAYSTACK_SECRET_KEY && !
 export const PAYMENTS_NOT_CONFIGURED_MSG =
   "Payments are not configured yet — checkout is not open. Please try again later or contact support on WhatsApp.";
 const PAYSTACK_API = "https://api.paystack.co";
+/* ---- Paystack test/live mode guard (Batch 1, 2026-12-20) ----
+ * Expected mode: PAYSTACK_EXPECTED_MODE (or PAYSTACK_MODE) env when
+ * set to "test"/"live", otherwise the mode of the configured secret
+ * key. Today the store runs test keys with no expected-mode env, so
+ * testing keeps working. At launch, set live keys AND
+ * PAYSTACK_EXPECTED_MODE=live together: from then on a test key left
+ * in place, a mismatched public key, or a verified transaction whose
+ * Paystack `domain` is "test" can never deliver stock, credit a
+ * wallet, activate a seller plan or pay a seller order. */
+export type PaystackMode = "test" | "live";
+export function paystackKeyMode(): PaystackMode | null {
+  const key = cleanEnv(process.env.PAYSTACK_SECRET_KEY);
+  if (key.startsWith("sk_live_")) return "live";
+  if (key.startsWith("sk_test_")) return "test";
+  return null;
+}
+export function paystackExpectedMode(): PaystackMode | null {
+  const raw = cleanEnv(process.env.PAYSTACK_EXPECTED_MODE || process.env.PAYSTACK_MODE).toLowerCase();
+  if (raw === "live" || raw === "test") return raw;
+  return paystackKeyMode();
+}
+/** Non-null = misconfiguration that must block charging/delivering. */
+export function paystackModeMismatch(): string | null {
+  const keyMode = paystackKeyMode();
+  if (!keyMode) return null; // demo / not-configured handled elsewhere
+  const expected = paystackExpectedMode();
+  if (expected && expected !== keyMode)
+    return `Paystack secret key is ${keyMode} mode but ${expected} mode is expected`;
+  const pub = cleanEnv(process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY);
+  if (pub.startsWith("pk_live_") && keyMode !== "live")
+    return "Paystack public key is live but secret key is test";
+  if (pub.startsWith("pk_test_") && keyMode !== "test")
+    return "Paystack public key is test but secret key is live";
+  return null;
+}
+export class PaystackModeError extends Error {}
+/** Fail closed before initialize/verify when keys disagree with the
+ * expected mode. Customer sees a plain retry message; the detail is
+ * logged + alerted for admin (never shown to customers). */
+export function assertPaystackMode(): void {
+  const mismatch = paystackModeMismatch();
+  if (!mismatch) return;
+  console.error(`[paystack] MODE GUARD BLOCKED: ${mismatch}`);
+  void notifyAdminTelegramAlert({ title: "🚨 Paystack test/live mismatch — payments blocked",
+    lines: [mismatch, "Fix the Paystack keys / PAYSTACK_EXPECTED_MODE in Cloudflare. Nothing was charged or delivered."] });
+  throw new PaystackModeError("Card payment is temporarily unavailable. Please try again shortly or pay from your wallet — nothing was charged.");
+}
+/** A verified transaction must belong to the expected domain. Older
+ * verify replies without `domain` pass (key mode already checked). */
+export function paystackDomainOk(data: any): boolean {
+  const domain = String(data?.domain ?? "").toLowerCase();
+  if (domain !== "test" && domain !== "live") return true;
+  const expected = paystackExpectedMode();
+  return !expected || domain === expected;
+}
+
 
 const paystackHeaders = () => ({
   Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`,
@@ -61,6 +118,7 @@ export async function initializePayment(order: Order, callbackUrl: string) {
   if (isDemoPayments()) {
     return { demo: true as const, reference: order.reference, authorizationUrl: null };
   }
+  assertPaystackMode();
   const res = await fetch(`${PAYSTACK_API}/transaction/initialize`, {
     method: "POST",
     headers: paystackHeaders(),
@@ -172,6 +230,7 @@ export async function verifyAndFulfill(order: Order) {
     throw new Error("This order is paid from the wallet — it cannot be verified with Paystack.");
   if (paymentsNotConfigured()) throw new Error(PAYMENTS_NOT_CONFIGURED_MSG);
   if (!isDemoPayments()) {
+    assertPaystackMode();
     const res = await fetch(`${PAYSTACK_API}/transaction/verify/${encodeURIComponent(order.reference)}`, {
       headers: { Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}` },
       cache: "no-store",
@@ -185,6 +244,7 @@ export async function verifyAndFulfill(order: Order) {
     const ok = json?.status && json.data?.status === "success" &&
       json.data.reference === order.reference &&
       String(json.data.currency ?? "").toUpperCase() === "NGN" &&
+      paystackDomainOk(json.data) &&
       Number(json.data.amount) >= order.totalNgn * 100;
     if (!ok) {
       // Inconclusive (Paystack unreachable / unknown reference):
@@ -192,6 +252,12 @@ export async function verifyAndFulfill(order: Order) {
       // must still be able to deliver a genuinely paid order.
       if (!json?.status || !json.data)
         throw new Error("Could not confirm payment with Paystack yet. Please try again in a moment.");
+      if (!paystackDomainOk(json.data)) {
+        console.error(`[paystack] MODE GUARD: order ${order.id} verified in ${json.data.domain} domain, expected ${paystackExpectedMode()} — not delivering.`);
+        void notifyAdminTelegramAlert({ title: "🚨 Paystack mode guard stopped a delivery",
+          lines: [`Order: ${order.id}`, `Transaction domain: ${json.data.domain}`, `Expected: ${paystackExpectedMode()}`, "No stock was delivered. Check Paystack keys/mode."] });
+        throw new PaystackModeError("This payment could not be confirmed for delivery. Please contact support with your order ID — do not pay again.");
+      }
       await setOrderStatus(order, "failed");
       throw new Error("Payment not successful");
     }
@@ -245,6 +311,7 @@ export async function initializeWalletDeposit(input: {
   if (isDemoPayments()) {
     return { demo: true as const, reference: input.reference, authorizationUrl: null };
   }
+  assertPaystackMode();
   const amountKobo = input.amountNgn * 100;
   const res = await fetch(`${PAYSTACK_API}/transaction/initialize`, {
     method: "POST",
@@ -340,6 +407,7 @@ export async function confirmWalletDeposit(
     };
   }
 
+  assertPaystackMode();
   const res = await fetch(
     `${PAYSTACK_API}/transaction/verify/${encodeURIComponent(reference)}`,
     {
@@ -396,6 +464,7 @@ export async function confirmWalletDeposit(
   // status === success: validate everything before crediting.
   const problems: string[] = [];
   if (data.reference !== reference) problems.push("reference mismatch");
+  if (!paystackDomainOk(data)) problems.push(`transaction domain is ${data.domain}, expected ${paystackExpectedMode()}`);
   if (String(data.currency ?? "").toUpperCase() !== "NGN") problems.push("currency is not NGN");
   if (!Number.isInteger(amountKobo) || amountKobo <= 0 || amountKobo !== expectedAmountKobo)
     problems.push(`amount mismatch (paid ${amountKobo}, expected ${expectedAmountKobo})`);

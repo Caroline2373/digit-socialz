@@ -74,7 +74,7 @@ export default function SellerDashboard() {
     const q = new URLSearchParams(window.location.search);
     const ref = q.get("planRef"), plan = q.get("plan");
     (async () => {
-      if (ref && plan) await fetch(`/api/seller/plan?ref=${ref}&plan=${plan}`).catch(() => {});
+      if (ref && plan) await fetch("/api/seller/plan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "confirm", ref, plan }) }).catch(() => {});
       await load();
     })();
   }, [load]);

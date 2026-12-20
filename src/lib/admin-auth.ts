@@ -26,10 +26,15 @@ export const ADMIN_SESSION_MAX_AGE = 60 * 60 * 12; // 12 hours
 const disabledSecret = randomHex(32);
 
 async function sign(expiryMs: number): Promise<string> {
+  // ADMIN_SESSION_VERSION (Batch 1): bump it in Cloudflare to
+  // revoke every existing admin session immediately, without
+  // changing the password. Unset = "1" (existing sessions keep
+  // working until expiry or the first bump).
+  const version = process.env.ADMIN_SESSION_VERSION?.trim() || "1";
   const mac = await hmacHex(
     "SHA-256",
     adminPassword() ?? disabledSecret,
-    `admin-session-v2:${expiryMs}`
+    version === "1" ? `admin-session-v2:${expiryMs}` : `admin-session-v2:${version}:${expiryMs}`
   );
   return `${expiryMs}.${mac}`;
 }

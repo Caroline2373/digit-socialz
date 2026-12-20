@@ -554,7 +554,12 @@ export async function purchaseVtu(customer:{id?:string|null;email:string},input:
  const clientRef=String(input?.idempotencyKey??"").replace(/[^A-Za-z0-9_-]/g,"").slice(0,48);
  const reference=clientRef?`vtu_${clientRef}`:`vtu_${Date.now()}_${randomHex(6)}`;
  const existing=await findTxn(reference).catch(()=>null);
- if(existing){ if(existing.userId!==ownerId) throw new VtuError("Reference conflict. Please try again.",409); return existing; }
+ if(existing){ if(existing.userId!==ownerId) throw new VtuError("Reference conflict. Please try again.",409);
+   // Payload-bound idempotency (Batch 1): same key, different
+   // plan/recipient/amount = conflict, never a silent wrong order.
+   if(existing.service!==service||existing.provider!==provider||existing.recipient!==recipient||existing.amountKobo!==amountKobo||(existing.planId??null)!==(plan?.id??null))
+     throw new VtuError("That reference was already used for a different purchase. Refresh and try again — nothing was charged.",409);
+   return existing; }
  let txn:VtuTxn={id:randomHex(8),reference,userId:ownerId,email:customer.email,service,provider,planId:plan?.id??null,planName,recipient,amountKobo,costKobo,status:"pending",providerReference:isVtyieldPlan(plan)?"vtyield:pending":null,delivery:null,message:null,createdAt:new Date().toISOString()};
  txn=await saveTxn(txn);
  try{

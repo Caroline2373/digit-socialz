@@ -28,7 +28,7 @@ export { InsufficientBalanceError };
  * Partial/cancelled -> refund undelivered share once.
  * Never ask for a social password: public link/username only.
  */
-export const SMM_VERSION = 24;
+export const SMM_VERSION = 25; // 25 = Batch 1 pre-debit provider-float check + payload-bound idempotency
 /** A provider can return remains=0 / start_count=0 as a placeholder before
  * delivery starts (likes order showed Completed 10/10 instantly,
  * 2026-12-19). A remains=0 is only trusted as "fully delivered"
@@ -890,7 +890,38 @@ export async function purchaseSmm(
     if (rows[0]) {
       const existing = ordRow(rows[0]);
       if (existing.userId !== ownerId) throw new SmmError("Duplicate order reference.", 409);
+      // Payload-bound idempotency (Batch 1): the same key replayed
+      // with a different service/link/quantity is a conflict, not
+      // a silent return of an order the customer did not ask for.
+      if (existing.providerServiceId !== svc.providerServiceId
+          || existing.quantity !== qty || existing.link !== link)
+        throw new SmmError("That order reference was already used for a different Boost order. Refresh and try again — nothing was charged.", 409);
       return existing;
+    }
+  }
+  // Pre-debit provider-float check (Batch 1): never take wallet
+  // money for an order the provider balance cannot cover. Float
+  // short OR unverifiable = stop before any debit with the plain
+  // busy message + instant fund-now alert (throttled). All 558
+  // services stay ON; this only blocks orders float cannot fulfil.
+  {
+    const bal = await Promise.race([
+      smmProviderBalance().catch(() => null),
+      new Promise<null>((res) => setTimeout(() => res(null), 8000)),
+    ]);
+    const floatKobo = bal && Number.isFinite(Number(bal.balance))
+      ? Math.floor(Number(bal.balance) * st.settings.fxNgnPerUnit * 100) : null;
+    if (floatKobo === null || floatKobo < costKobo) {
+      void alertProviderFloatLow({
+        service: `${svc.name} ×${qty.toLocaleString()}`,
+        provider: `${st.settings.providerHost || "SMM provider"} (Boost)`,
+        amountNeededKobo: costKobo, customerEmail: customer.email,
+        recipientMasked: maskSmmLink(link),
+        rawReason: floatKobo === null
+          ? "Provider balance could not be verified before debit"
+          : `Provider float ${formatKobo(floatKobo)} below order cost`,
+      });
+      throw new SmmError("Service busy. Please try again shortly — nothing was charged.", 503);
     }
   }
   const reference = `smm_${Date.now()}-${randomHex(4)}`;
