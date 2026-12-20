@@ -471,7 +471,7 @@ export default function WalletClient({
             <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
               <p className="flex min-w-0 items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.18em] text-muted">
                 <WalletIcon className="h-4 w-4 text-accent" /> Available
-                balance</p><span className="wallet-chip"><i aria-hidden="true" /> Digit Socialz</span>
+                balance</p>
               <span className="inline-flex min-w-0 shrink-0 items-center gap-1.5 rounded-full border border-line bg-raised px-2.5 py-1 text-[11px] font-bold text-muted">
                 <ShieldIcon className="h-3.5 w-3.5 text-accent" /> Never
                 expires

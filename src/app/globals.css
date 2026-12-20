@@ -744,3 +744,36 @@ html[data-low-end] .logo-shine::after{animation:logo-shine 3s ease-in-out var(--
 .wallet-actions-2>*:first-child{min-height:58px!important}
 .wallet-secondary{border-radius:18px;background-image:linear-gradient(160deg,rgb(var(--c-text)/.10),transparent),linear-gradient(180deg,rgb(var(--c-surface)/.85),rgb(var(--c-base)/.65))}
 @media(max-width:360px){.wallet-card{padding:1.15rem!important;border-radius:26px!important}}
+
+/* Wallet v11 — clean minimal premium (owner rejected v9/v10).
+   Why they failed: warm-brown surfaces + strong orange radials
+   turned muddy; fake gold chip, diagonal texture, ring and top
+   bar were decoration pretending to be a bank card. v11 removes
+   all of it: neutral charcoal (dark) / white (light), one hairline
+   border, orange used once (primary action + tiny label dot),
+   typography and spacing do the work. No gradients on the card. */
+.wallet-card{border-radius:24px!important;padding:1.5rem!important;border:1px solid rgb(var(--c-text)/.10)!important;background-image:none!important;background-color:#141414!important;box-shadow:0 1px 2px rgb(0 0 0/.35)!important}
+:root[data-theme="light"] .wallet-card{background-color:#ffffff!important;border-color:rgb(var(--c-text)/.10)!important;box-shadow:0 1px 2px rgb(28 20 16/.06),0 12px 32px rgb(28 20 16/.06)!important}
+.wallet-card::before,.wallet-card::after{content:none!important;display:none!important}
+.wallet-label{font-size:12px;font-weight:600;letter-spacing:.02em;text-transform:none;color:var(--muted)}
+.wallet-label svg{display:none}
+.wallet-balance{font-size:clamp(2.35rem,10vw,3rem);font-weight:800;letter-spacing:-.04em;text-shadow:none;margin-top:.35rem}
+.wallet-card .wallet-sub,.wallet-card p.text-muted{color:var(--muted)}
+.wallet-actions{margin-top:1.5rem;gap:.6rem}
+.wallet-actions>*{min-height:50px!important;border-radius:14px!important;font-size:.94rem!important;font-weight:700}
+.wallet-actions-3{grid-template-columns:1fr 1fr}
+.wallet-actions-3>*:first-child{grid-column:1/-1;min-height:52px!important}
+.wallet-secondary{background-image:none!important;background-color:transparent!important;border:1px solid rgb(var(--c-text)/.14)!important;box-shadow:none!important;color:var(--text)}
+.wallet-secondary:hover{border-color:rgb(var(--c-accent)/.65)!important;color:var(--accent)}
+@media(max-width:360px){.wallet-card{padding:1.2rem!important;border-radius:20px!important}}
+.wallet-card>div:first-child>p{font-size:12px!important;font-weight:600!important;letter-spacing:.02em!important;text-transform:none!important;color:var(--muted)!important}
+.wallet-card>div:first-child>p svg{display:none}
+/* Wallet v11 compact: owner — card too tall. */
+.wallet-card{padding:1.1rem 1.2rem!important}
+.wallet-balance{font-size:clamp(2rem,8.5vw,2.5rem);margin-top:.2rem}
+.wallet-card p.text-muted{margin-top:.3rem!important;font-size:.86rem!important;line-height:1.4!important}
+.wallet-actions{margin-top:.9rem;gap:.5rem}
+.wallet-actions>*{min-height:46px!important;font-size:.88rem!important}
+.wallet-actions-3{grid-template-columns:1.15fr .85fr 1.1fr}
+.wallet-actions-3>*:first-child{grid-column:auto;min-height:46px!important}
+@media(max-width:360px){.wallet-card{padding:1rem!important}.wallet-actions>*{font-size:.78rem!important;padding-inline:.3rem!important}}
