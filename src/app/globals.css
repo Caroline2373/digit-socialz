@@ -664,16 +664,16 @@ header.chrome-surface,header .chrome-surface{border-bottom-color:var(--line-stro
 /* Orange primary-button shine sweep (2026-12-20, owner video):
    slow light pass across sign-in/up, pay, top-up, Boost pay and
    hero CTAs only (btn-primary/btn-accent). Transform only,
-   painted gradient, no blur/filter. Long pause between sweeps. */
+   painted gradient, no blur/filter. Video timing: 3s shared cycle, ~1.2s crossing, synced via --shine-delay. */
 .btn-primary,.btn-accent{position:relative;overflow:hidden;isolation:isolate}
-.btn-primary::after,.btn-accent::after{content:"";position:absolute;z-index:1;top:-30%;bottom:-30%;left:0;width:55%;pointer-events:none;background-image:linear-gradient(100deg,transparent,rgb(255 255 255/.28) 35%,rgb(255 255 255/.75) 50%,rgb(255 255 255/.28) 65%,transparent);transform:translateX(-240%) skewX(-18deg);animation:btn-shine 7s ease-in-out infinite !important;will-change:transform}
+.btn-primary::after,.btn-accent::after{content:"";position:absolute;z-index:1;top:-30%;bottom:-30%;left:0;width:55%;pointer-events:none;background-image:linear-gradient(100deg,transparent,rgb(255 255 255/.28) 35%,rgb(255 255 255/.75) 50%,rgb(255 255 255/.28) 65%,transparent);transform:translateX(-240%) skewX(-18deg);animation:btn-shine 3s ease-in-out var(--shine-delay,0s) infinite !important;will-change:transform}
 .btn-primary:disabled::after,.btn-accent:disabled::after{display:none}
-@keyframes btn-shine{0%{transform:translateX(-240%) skewX(-18deg)}35%,100%{transform:translateX(340%) skewX(-18deg)}}
+@keyframes btn-shine{0%{transform:translateX(-260%) skewX(-18deg)}40%,100%{transform:translateX(360%) skewX(-18deg)}}
 /* Low-end gate kills animations with !important and most Android
    phones trip it (<=4 cores/memory) — that silently killed the
    shine everywhere (2026-12-20). Shine is one cheap transform on
    a small pseudo-element, so exempt it explicitly. */
-html[data-low-end] .btn-primary::after,html[data-low-end] .btn-accent::after{animation:btn-shine 7s ease-in-out infinite !important}
+html[data-low-end] .btn-primary::after,html[data-low-end] .btn-accent::after{animation:btn-shine 3s ease-in-out var(--shine-delay,0s) infinite !important}
 @media (prefers-reduced-motion: reduce){.btn-primary::after,.btn-accent::after{animation:none !important;display:none}}
 /* Logo shine sweep (2026-12-20, owner request): light passes over
    the exact artwork only. Overlay is masked with the same logo
@@ -681,16 +681,16 @@ html[data-low-end] .btn-primary::after,html[data-low-end] .btn-accent::after{ani
    the artwork is never altered. Transform only, no blur/filter.
    Whole-lockup pass is soft ("a little in the Socialz"); a second
    brighter pass is clipped to the swoosh mark (left ~33%).
-   8s cycle = slow sweep then long rest, not constant flashing. */
+   Same 3s cycle/delay as buttons so logo+buttons sweep together. */
 .logo-shine-wrap{position:relative;display:inline-flex;max-width:100%;vertical-align:middle}
 .logo-shine{position:absolute;inset:0;overflow:hidden;pointer-events:none;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center;-webkit-mask-size:100% 100%;mask-size:100% 100%}
-.logo-shine::after{content:"";position:absolute;top:-30%;bottom:-30%;left:0;width:42%;background-image:linear-gradient(100deg,transparent,rgb(255 255 255/.22) 35%,rgb(255 255 255/.55) 50%,rgb(255 255 255/.22) 65%,transparent);transform:translateX(-260%) skewX(-18deg);animation:logo-shine 8s ease-in-out infinite !important;will-change:transform}
+.logo-shine::after{content:"";position:absolute;top:-30%;bottom:-30%;left:0;width:42%;background-image:linear-gradient(100deg,transparent,rgb(255 255 255/.22) 35%,rgb(255 255 255/.55) 50%,rgb(255 255 255/.22) 65%,transparent);transform:translateX(-260%) skewX(-18deg);animation:logo-shine 3s ease-in-out var(--shine-delay,0s) infinite !important;will-change:transform}
 .logo-shine-lockup{-webkit-mask-image:url("/logo-lockup-exact-small-v1.svg");mask-image:url("/logo-lockup-exact-small-v1.svg")}
 .logo-shine-lockup-mark{clip-path:inset(0 66% 0 0);-webkit-mask-image:url("/logo-lockup-exact-small-v1.svg");mask-image:url("/logo-lockup-exact-small-v1.svg")}
 .logo-shine-lockup-mark::after{background-image:linear-gradient(100deg,transparent,rgb(255 255 255/.35) 35%,rgb(255 255 255/.8) 50%,rgb(255 255 255/.35) 65%,transparent)}
 .logo-shine-mark{-webkit-mask-image:url("/logo-mark-exact-v1.svg");mask-image:url("/logo-mark-exact-v1.svg")}
 .logo-shine-mark::after{background-image:linear-gradient(100deg,transparent,rgb(255 255 255/.35) 35%,rgb(255 255 255/.8) 50%,rgb(255 255 255/.35) 65%,transparent)}
-@keyframes logo-shine{0%{transform:translateX(-260%) skewX(-18deg)}32%,100%{transform:translateX(360%) skewX(-18deg)}}
+@keyframes logo-shine{0%{transform:translateX(-260%) skewX(-18deg)}40%,100%{transform:translateX(360%) skewX(-18deg)}}
 /* Same low-end exemption as btn-shine: one cheap transform. */
-html[data-low-end] .logo-shine::after{animation:logo-shine 8s ease-in-out infinite !important}
+html[data-low-end] .logo-shine::after{animation:logo-shine 3s ease-in-out var(--shine-delay,0s) infinite !important}
 @media (prefers-reduced-motion: reduce){.logo-shine{display:none}.logo-shine::after{animation:none !important}}
