@@ -43,6 +43,7 @@ export default function Footer() {
 
   return (
     <footer className="pro-footer mt-16 w-full max-w-full min-w-0 border-t border-line chrome-surface text-cream">
+      <div className="mx-auto w-full min-w-0 max-w-7xl px-4 pt-8 sm:px-6"><nav aria-label="Trust and help" className="trust-row"><Link href="/contact">Support</Link><Link href="/track">Track order</Link><Link href="/refund-policy">Refunds</Link><Link href="/terms">Terms</Link></nav></div>
       <div className="mx-auto grid w-full min-w-0 max-w-7xl gap-10 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-5">
         <div className="min-w-0">
           <p aria-label={SITE_NAME} className="flex min-w-0 items-center">

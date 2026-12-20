@@ -1,4 +1,5 @@
 "use client";
+import MoneyFlowSteps from "./MoneyFlowSteps";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { formatKobo } from "@/lib/data";
@@ -340,6 +341,7 @@ export default function BoostClient() {
       {err && <p role="alert" className="card mt-4 p-4 text-sm font-semibold text-error">{err}</p>}
       {msg && <p className="card mt-4 p-4 text-sm font-semibold">{msg}</p>}
       <section className="card pro-panel mt-4 text-cream">
+        <MoneyFlowSteps />
         <label className="block text-sm font-extrabold" htmlFor="boost-service-search">Search service</label>
         <div className="relative mt-3">
           <span aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted">⌕</span>

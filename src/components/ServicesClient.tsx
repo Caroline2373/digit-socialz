@@ -5,6 +5,7 @@ import { formatKobo } from "@/lib/data";
 import DeliveryBox from "./DeliveryBox";
 import { fetchWithTimeout } from "./fetchWithTimeout";
 import TransactionPinPrompt from "./TransactionPinPrompt";
+import MoneyFlowSteps from "./MoneyFlowSteps";
 import { networkMismatchMessage } from "@/lib/customer-messages";
 
 type Service = "data" | "airtime" | "electricity" | "cable" | "exam";
@@ -162,6 +163,7 @@ export default function ServicesClient({ initialData = null }: { initialData?: a
         ))}
       </div>
       <section className="card pro-panel mt-4">
+        <MoneyFlowSteps />
         <label className="block text-sm font-bold text-cream" htmlFor="vtu-provider">{service === "electricity" ? "Provider" : service === "cable" || service === "exam" ? "Service" : "Network"}</label>
         <div className="mt-2 flex flex-wrap gap-2">
           {providers.map((p: any) => (

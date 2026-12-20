@@ -1,4 +1,5 @@
 "use client";
+import MoneyFlowSteps from "./MoneyFlowSteps";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { formatKobo, formatNgn } from "@/lib/data";
@@ -612,7 +613,8 @@ export default function WalletClient({
         onClose={() => setTopUpOpen(false)}
         title="Add money"
       >
-        <p className="-mt-1 text-xs leading-relaxed text-muted">
+        <MoneyFlowSteps finalLabel="Balance updated" />
+        <p className="mt-3 text-xs leading-relaxed text-muted">
           Pay securely with Paystack by card or bank transfer. Your balance
           updates automatically once the payment is confirmed.
         </p>

@@ -865,3 +865,22 @@ textarea.input{height:auto;min-height:48px}
 @media(prefers-reduced-motion:reduce){.ds-nav-indicator-wrap,.ds-nav-icon{transition:none}}
 :root[data-theme="light"] .ds-nav-item.is-active{color:var(--accent-text)}
 :root[data-theme="light"] .ds-nav-indicator{background-color:var(--accent-text)}
+
+/* ===== Claude plan P0: proof, clipping, money clarity, trust ===== */
+html,body{max-width:100%;overflow-x:clip}
+:where(main,section,article,div,li,p,h1,h2,h3,span,a,button){min-width:0}
+:where(p,h1,h2,h3,li,a,button,label){overflow-wrap:break-word}
+:where(img,video,svg){max-width:100%}
+.money,.tabular{font-variant-numeric:tabular-nums slashed-zero}
+.money-flow{display:flex;gap:8px;list-style:none;margin:16px 0 0;padding:0}
+.money-flow li{flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:8px;border:1px solid var(--line);border-radius:12px;background-color:var(--surface);color:var(--muted);font-size:12px;font-weight:600;text-align:center}
+.money-flow li span{display:grid;place-items:center;width:24px;height:24px;flex:0 0 24px;border-radius:999px;border:1px solid var(--line);font-size:12px}
+.money-flow li[data-state="current"]{color:var(--text);border-color:var(--accent)}
+.money-flow li[data-state="current"] span{background-color:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.money-flow li[data-state="done"]{color:var(--success)}
+.receipt-ref{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;overflow-wrap:anywhere}
+.status-pill{display:inline-flex;align-items:center;min-height:24px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;font-size:12px;font-weight:700;text-transform:capitalize}
+.status-success{color:var(--success)} .status-error{color:var(--error)} .status-pending{color:var(--amber)} .status-info{color:var(--teal)}
+.trust-row{display:flex;flex-wrap:wrap;gap:8px}
+.trust-row a{display:inline-flex;align-items:center;min-height:48px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background-color:var(--raised);color:var(--text);font-size:14px;font-weight:600}
+@media(max-width:412px){.money-flow{gap:4px}.money-flow li{gap:4px;padding:8px 4px}.money-flow li span{width:20px;height:20px;flex-basis:20px}}
