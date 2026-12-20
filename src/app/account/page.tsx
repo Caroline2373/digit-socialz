@@ -179,8 +179,7 @@ export default async function AccountPage() {
       <section className="hero-card wallet-card mt-3 min-w-0 max-w-full text-cream">
         <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
           <p className="flex min-w-0 items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.18em] text-muted">
-            <WalletIcon className="h-4 w-4 text-accent" /> Wallet balance
-          </p>
+            <WalletIcon className="h-4 w-4 text-accent" /> Wallet balance</p><span className="wallet-chip"><i aria-hidden="true" /> Digit Socialz</span>
           <Link
             href="/account/wallet"
             className="inline-flex min-h-11 min-w-0 shrink-0 items-center gap-1 text-[13px] font-bold text-muted transition-colors duration-150 hover:text-accent"

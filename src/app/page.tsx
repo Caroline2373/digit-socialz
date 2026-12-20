@@ -372,8 +372,7 @@ async function HomeContent() {
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <p className="wallet-label">
-              <WalletIcon className="h-4 w-4 shrink-0 text-accent" /> Wallet balance
-            </p>
+              <WalletIcon className="h-4 w-4 shrink-0 text-accent" /> Wallet balance</p><span className="wallet-chip"><i aria-hidden="true" /> Digit Socialz</span>
           </div>
           <p
             className="wallet-balance money mt-3 max-w-full truncate"
