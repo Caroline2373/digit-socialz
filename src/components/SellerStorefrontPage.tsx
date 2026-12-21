@@ -1,4 +1,4 @@
-import { bumpStoreCounter, getStoreByDomain, getStoreBySlug, listSellerProducts, publicSellerStore, SellerSetupPendingError } from "@/lib/seller-stores";
+import { bumpStoreCounter, getStoreByDomain, getStoreBySlug, listVisibleSellerProducts, publicSellerStore, SellerSetupPendingError } from "@/lib/seller-stores";
 import StorefrontClient from "./StorefrontClient";
 
 export default async function SellerStorefrontPage({ slug, domain, paidRef }: {
@@ -16,7 +16,7 @@ export default async function SellerStorefrontPage({ slug, domain, paidRef }: {
   // Pending/rejected: products and orders stay hidden until approval.
   if (store.status !== "active")
     return <div className="mx-auto max-w-xl px-4 py-20 text-center"><h1 className="text-2xl font-black">Store opening soon</h1><p className="mt-2 text-muted">{store.name} is under review and will open once approved. Please check back shortly.</p></div>;
-  const products = await listSellerProducts(store.id, true).catch(() => []);
+  const products = await listVisibleSellerProducts(store).catch(() => []);
   bumpStoreCounter(store.id, "view");
   return <StorefrontClient store={publicSellerStore(store) as never} products={products} paidRef={paidRef} />;
 }

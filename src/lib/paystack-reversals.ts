@@ -99,6 +99,18 @@ export async function handlePaystackReversal(event: any): Promise<void> {
         lines.push("Seller plan payment marked failed and store downgraded to Free.");
       } else lines.push("Seller plan payment not found — check manually.");
     }
+  } else if (reference.startsWith("sfee_")) {
+    if (isSupabaseConfigured()) {
+      const rows = await sbSelect("seller_plan_payments", { ref: `eq.${reference}`, limit: "1" }).catch(() => []);
+      if (rows[0]) {
+        await sbUpdate("seller_plan_payments", { ref: `eq.${reference}` },
+          { status: "failed", updated_at: new Date().toISOString() }).catch(() => {});
+        await sbUpdate("seller_stores", { id: `eq.${rows[0].store_id}`, creation_fee_ref: `eq.${reference}` },
+          { creation_fee_paid_at: null, creation_fee_ref: "", creation_fee_method: "",
+            updated_at: new Date().toISOString() }).catch(() => {});
+        lines.push("Store creation fee reversed — fee marked unpaid. Do NOT approve/open until repaid.");
+      } else lines.push("Creation fee payment not found — check manually.");
+    }
   } else if (reference.startsWith("sord_")) {
     if (isSupabaseConfigured()) {
       const rows = await sbSelect("seller_orders",

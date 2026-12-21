@@ -5,7 +5,7 @@ import {
   verifyWebhookSignature, WalletDepositMismatchError,
 } from "@/lib/payments";
 import { markWalletTransactionFailed } from "@/lib/wallet";
-import { applyPlanPayment, confirmSellerPayment, getStoreById, PLAN_PRICES_KOBO } from "@/lib/seller-stores";
+import { applyCreationFee, applyPlanPayment, confirmSellerPayment, CREATION_FEE_KOBO, getStoreById, PLAN_PRICES_KOBO } from "@/lib/seller-stores";
 import { paystackDomainOk } from "@/lib/payments";
 import { handlePaystackReversal, REVERSAL_EVENTS } from "@/lib/paystack-reversals";
 
@@ -67,6 +67,15 @@ export async function POST(req: Request) {
           && paystackDomainOk(event.data)) {
         const store = await getStoreById(storeId).catch(() => null);
         if (store) await applyPlanPayment(store, plan, "paystack", reference);
+      }
+    } else if (event.event === "charge.success" && reference.startsWith("sfee_")) {
+      const storeId = typeof metadata.store_id === "string" ? metadata.store_id : "";
+      if (storeId && metadata.purpose === "seller_creation"
+          && Number(event.data?.amount) === CREATION_FEE_KOBO
+          && String(event.data?.currency ?? "").toUpperCase() === "NGN"
+          && paystackDomainOk(event.data)) {
+        const store = await getStoreById(storeId).catch(() => null);
+        if (store) await applyCreationFee(store, "paystack", reference);
       }
     } else if (event.event === "charge.success" && reference.startsWith("sord_")) {
       await confirmSellerPayment(reference); // idempotent

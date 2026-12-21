@@ -5,29 +5,29 @@ import { pageMetadata } from "@/lib/page-metadata";
 // this, /sell inherited the homepage canonical from the root
 // layout, which undermined indexing of this page.
 export const metadata: Metadata = pageMetadata({
-  title: "Create your free online store",
-  description: "Create your own online store free on Digit Socialz: your store link, your products and prices, orders straight to your WhatsApp.",
+  title: "Create your online store",
+  description: "Create your own online store on Digit Socialz: your store link, your products and prices, orders straight to your WhatsApp.",
   path: "/sell",
 });
 export default function Page() {
   return (
     <div className="mx-auto max-w-3xl py-12 text-center">
-      <h1 className="text-4xl font-black tracking-tight">Your own online store, free</h1>
+      <h1 className="text-4xl font-black tracking-tight">Your own private online store</h1>
       <p className="mx-auto mt-4 max-w-xl leading-7 text-muted">
         Pick your store name and get your own link — <strong className="text-cream">yourname.digitsocialz.com.ng</strong>.
-        Apply with your business and payout details, add draft products, and once admin approves your store, customers order straight to your WhatsApp.
+        Apply with your business and payout details, pay the one-time ₦1,000 store creation fee, add draft products, and once admin approves your store, customers order straight to your WhatsApp. No hidden fees.
         Your store shows only your products, never ours.
       </p>
       <div className="mt-8 grid gap-3 text-left sm:grid-cols-3">
-        {[["Free", "10 products, WhatsApp orders, your own store link."],
-          ["Pro ₦3,000/mo", "Unlimited products, no footer branding, analytics."],
-          ["Premium ₦7,500/mo", "Your own domain, everything in Pro."]].map(([t, d]) => (
+        {[["Free", "5 products, WhatsApp orders, your own store link."],
+          ["Pro ₦3,000/30 days", "20 products, no footer branding, analytics."],
+          ["Max ₦7,500/30 days", "Unlimited products, your own domain, priority support."]].map(([t, d]) => (
           <div key={t} className="card p-5"><h2 className="font-black">{t}</h2><p className="mt-1 text-sm leading-6 text-muted">{d}</p></div>))}
       </div>
       <div className="mx-auto mt-8 grid max-w-xl gap-3 text-left">
         {[["Create your customer account", "Sign up or sign in first — selling starts from your normal Digit Socialz account."],
           ["Tap “Become a seller”", "In your account dashboard, tap Become a seller and submit your business, sample products and payout details."],
-          ["Admin approval, then open", "We review every store. Once approved, your store link opens and customers can order."]].map(([t, d]) => (
+          ["Pay ₦1,000 once, admin approval, then open", "One-time creation fee before approval — no hidden fees. We review every store; once approved, your store link opens."]].map(([t, d]) => (
           <div key={t} className="card p-4"><h2 className="font-black">{t}</h2><p className="mt-1 text-sm leading-6 text-muted">{d}</p></div>))}
       </div>
       <div className="mt-6 flex flex-wrap justify-center gap-3">

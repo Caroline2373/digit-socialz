@@ -6,8 +6,13 @@ import { assertPaystackMode, parsePaystackMetadata, paystackDomainOk } from "./p
 
 /** Store Builder: seller stores on name.digitsocialz.com.ng.
  * Server-only. Degrades to setup-pending before seller-stores.sql. */
-export const SELLER_STORE_VERSION = 9; // 9 = Batch 1: plan replay idempotent, stock decrements, Paystack mode/metadata guards // 1 free stores, 2 payments, 3 plans, 4 admin approval, 5 seller entry, 6 account header, 7 tab highlight, 8 standalone purchases page
-export const FREE_PRODUCT_LIMIT = 10;
+export const SELLER_STORE_VERSION = 10; // 10 = premium rebuild: Free5/Pro20/Max unlimited, creation fee, grace+excess hiding
+export const PLAN_PRODUCT_LIMITS: Record<SellerPlan, number | null> = { free: 5, pro: 20, premium: null };
+export const FREE_PRODUCT_LIMIT = PLAN_PRODUCT_LIMITS.free;
+export const CREATION_FEE_KOBO = 100_000; // ₦1,000 one-time, before approval/opening
+export const PLAN_GRACE_DAYS = 7;
+const CREATION_FEE_LAUNCH = Date.parse("2026-12-21T00:00:00+01:00");
+export const planLabel = (plan: SellerPlan) => plan === "premium" ? "Max" : plan === "pro" ? "Pro" : "Free";
 export const PLAN_PRICES_KOBO = { pro: 300_000, premium: 750_000 } as const;
 export const PLATFORM_FEE_PERCENT = 5;
 export const RESERVED_SLUGS = new Set(["www","admin","support","api","shop","store","stores","seller","sellers","account","login","signup","checkout","cart","wallet","services","ds-control","ds-support","mail","ftp","blog","help","about","contact","terms","privacy","digit","digitsocialz","paystack","webhook","static","assets","cdn","app","dashboard","control","official","system","root","null","undefined"]);
@@ -24,6 +29,8 @@ export interface SellerStore {
   bankName: string; bankAccountName: string; bankAccountNumber: string;
   applicationSubmittedAt: string | null; reviewedAt: string | null; rejectionReason: string;
   paystackSubaccount: string; viewCount: number; orderClickCount: number; createdAt: string;
+  creationFeePaidAt: string | null; creationFeeRef: string; creationFeeMethod: string;
+  creationFeeGrandfathered: boolean; planGraceEndsAt: string | null; inPlanGrace: boolean;
 }
 export interface SellerProduct {
   id: string; storeId: string; name: string; description: string; priceKobo: number;
@@ -41,7 +48,7 @@ export const SELLER_SETUP_MSG = "Store Builder is being set up. Please try again
 export function isSellerSetupError(e: unknown): boolean {
   if (!isSupabaseConfigured()) return true;
   const msg = e instanceof Error ? e.message : String(e);
-  return (/(seller_(stores|products|orders|plan_payments)|full_name|sample_info|bank_account|application_submitted_at|reviewed_at|rejection_reason)/.test(msg) &&
+  return (/(seller_(stores|products|orders|plan_payments)|creation_fee|full_name|sample_info|bank_account|application_submitted_at|reviewed_at|rejection_reason)/.test(msg) &&
     /(does not exist|not find|schema cache|42P01|42703|PGRST20[45]|404|permission denied|42501|column)/i.test(msg));
 }
 async function guard<T>(fn: () => Promise<T>): Promise<T> {
@@ -74,8 +81,9 @@ export const normalizeWhatsapp = (v: unknown) => {
   if (d.startsWith("0") && d.length === 11) d = "234" + d.slice(1);
   return d;
 };
+const graceEnd = (exp: string | null) => exp ? new Date(new Date(exp).getTime() + PLAN_GRACE_DAYS * 86400_000).toISOString() : null;
 const effective = (plan: SellerPlan, exp: string | null): SellerPlan =>
-  plan === "free" || (exp && new Date(exp).getTime() > Date.now()) ? plan : "free";
+  plan === "free" || (exp && new Date(graceEnd(exp)!).getTime() > Date.now()) ? plan : "free";
 const mapStore = (r: any): SellerStore => ({
   id: r.id, ownerUserId: r.owner_user_id, ownerEmail: r.owner_email, slug: r.slug, name: r.name,
   tagline: r.tagline ?? "", description: r.description ?? "", whatsapp: r.whatsapp ?? "",
@@ -92,6 +100,16 @@ const mapStore = (r: any): SellerStore => ({
   rejectionReason: r.rejection_reason ?? "",
   paystackSubaccount: r.paystack_subaccount ?? "", viewCount: Number(r.view_count ?? 0),
   orderClickCount: Number(r.order_click_count ?? 0), createdAt: r.created_at,
+  creationFeePaidAt: r.creation_fee_paid_at ?? null,
+  creationFeeRef: r.creation_fee_ref ?? "", creationFeeMethod: r.creation_fee_method ?? "",
+  // Existing approved stores are grandfathered: no retro charge.
+  creationFeeGrandfathered: Boolean(r.creation_fee_grandfathered) ||
+    (!r.creation_fee_paid_at && (r.status === "active" || r.status === "suspended") &&
+     Date.parse(r.reviewed_at ?? r.created_at ?? "") < CREATION_FEE_LAUNCH),
+  planGraceEndsAt: r.plan !== "free" ? graceEnd(r.plan_expires_at) : null,
+  inPlanGrace: Boolean(r.plan !== "free" && r.plan_expires_at &&
+    new Date(r.plan_expires_at).getTime() <= Date.now() &&
+    new Date(graceEnd(r.plan_expires_at)!).getTime() > Date.now()),
 });
 const mapProduct = (r: any): SellerProduct => ({
   id: r.id, storeId: r.store_id, name: r.name, description: r.description ?? "",
@@ -147,6 +165,8 @@ export function validateApplication(input: SellerApplicationInput, existing?: Se
   return { full_name: fullName, phone, category, description, sample_info: sampleInfo,
     bank_name: bankName, bank_account_name: bankAccountName, bank_account_number: bankAccountNumber };
 }
+export const creationFeeSettled = (store: SellerStore) =>
+  Boolean(store.creationFeePaidAt) || store.creationFeeGrandfathered;
 export function applicationMissing(store: SellerStore): string[] {
   const m: string[] = [];
   if (!store.fullName) m.push("full name");
@@ -156,6 +176,7 @@ export function applicationMissing(store: SellerStore): string[] {
   if (!store.sampleInfo) m.push("sample products");
   if (!store.bankName || !store.bankAccountName || !store.bankAccountNumber) m.push("bank details");
   if (!store.applicationSubmittedAt) m.push("submitted application");
+  if (!creationFeeSettled(store)) m.push("₦1,000 store creation fee");
   return m;
 }
 async function alertNewApplication(store: SellerStore) {
@@ -166,7 +187,7 @@ async function alertNewApplication(store: SellerStore) {
   await sendAdminAlertEmail(`New seller application: ${store.name}`,
     `A seller applied to open a store and is waiting for approval.\n\nStore: ${store.name} (${store.slug}.digitsocialz.com.ng)\nSeller: ${store.fullName} · ${store.ownerEmail} · ${store.phone}\nCategory: ${store.category}\n\nReview it in Admin → Seller stores.`).catch(() => {});
   await sendPlainEmail({ to: store.ownerEmail, subject: "Your Digit Socialz store application is under review",
-    body: `Hello ${store.fullName || store.name},\n\nWe received your application for ${store.name} (${store.slug}.digitsocialz.com.ng). Your store stays hidden until admin approves it. You can add draft products meanwhile from My store. We will email you once a decision is made.` }).catch(() => {});
+    body: `Hello ${store.fullName || store.name},\n\nWe received your application for ${store.name} (${store.slug}.digitsocialz.com.ng). Pay the one-time ₦1,000 store creation fee from My store, then admin reviews your application. Your store stays hidden until the fee is paid and admin approves it. You can add draft products meanwhile. We will email you once a decision is made.` }).catch(() => {});
 }
 
 export async function getStoreBySlug(slug: string): Promise<SellerStore | null> {
@@ -274,20 +295,39 @@ export async function upsertSellerProduct(store: SellerStore, input: any): Promi
     updated_at: new Date().toISOString() };
   return guard(async () => {
     if (input.id) {
+      if (row.active) {
+        const limit = PLAN_PRODUCT_LIMITS[store.effectivePlan];
+        if (limit !== null) {
+          const all = await listSellerProducts(store.id);
+          const current = all.find((x) => x.id === input.id);
+          const activeCount = all.filter((x) => x.active).length;
+          if (current && !current.active && activeCount >= limit)
+            throw new Error(`Your ${planLabel(store.effectivePlan)} plan shows ${limit} live products. Hide another product or upgrade first.`);
+        }
+      }
       const rows = await sbUpdate("seller_products", { id: `eq.${input.id}`, store_id: `eq.${store.id}` }, row);
       if (!rows[0]) throw new Error("Product not found.");
       return mapProduct(rows[0]);
     }
-    if (store.effectivePlan === "free") {
+    const limit = PLAN_PRODUCT_LIMITS[store.effectivePlan];
+    if (limit !== null) {
       const existing = await listSellerProducts(store.id);
-      if (existing.length >= FREE_PRODUCT_LIMIT)
-        throw new Error(`Free stores can list ${FREE_PRODUCT_LIMIT} products. Upgrade to Pro for unlimited products.`);
+      if (existing.length >= limit)
+        throw new Error(`${planLabel(store.effectivePlan)} stores can list ${limit} products. ${store.effectivePlan === "free" ? "Upgrade to Pro for 20 products or Max for unlimited." : "Upgrade to Max for unlimited products."} Nothing was charged.`);
     }
     return mapProduct((await sbInsert("seller_products", [row]))[0]);
   });
 }
 export async function deleteSellerProduct(store: SellerStore, id: string) {
   return guard(() => sbDelete("seller_products", { id: `eq.${id}`, store_id: `eq.${store.id}` }));
+}
+/** Products customers may see: active only, capped at plan limit
+ * (oldest first) so expiry/downgrade hides excess, deletes nothing. */
+export async function listVisibleSellerProducts(store: SellerStore): Promise<SellerProduct[]> {
+  const active = (await listSellerProducts(store.id, true))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const limit = PLAN_PRODUCT_LIMITS[store.effectivePlan];
+  return limit === null ? active : active.slice(0, limit);
 }
 export async function listSellerOrders(storeId: string): Promise<SellerOrder[]> {
   return guard(async () => (await sbSelect("seller_orders",
@@ -338,7 +378,7 @@ export async function restoreSellerStock(productId: string | null, quantity: num
 }
 
 export async function createSellerOrder(store: SellerStore, input: any) {
-  const products = await listSellerProducts(store.id, true);
+  const products = await listVisibleSellerProducts(store);
   const product = products.find((p) => p.id === input.productId);
   if (!product) throw new Error("That product is no longer available.");
   const quantity = Math.min(99, Math.max(1, Math.floor(Number(input.quantity) || 1)));
@@ -514,6 +554,36 @@ export async function applyPlanPayment(store: SellerStore, plan: "pro" | "premiu
   return updated;
 }
 export const planPaymentRef = () => ref("splan");
+export const creationFeeRef = () => ref("sfee");
+/** Record the ₦1,000 creation fee exactly once (idempotent by ref).
+ * Requires supabase/seller-store-premium.sql; before it runs this
+ * throws setup-pending instead of taking money unrecorded. */
+export async function applyCreationFee(store: SellerStore, method: "wallet" | "paystack", paymentRef: string) {
+  if (creationFeeSettled(store)) return store;
+  const existing = await guard(() => sbSelect("seller_plan_payments", { ref: `eq.${paymentRef}`, limit: "1" }));
+  if (existing[0]) {
+    const row = existing[0];
+    if (row.store_id !== store.id || row.plan !== "creation" || Number(row.amount_kobo) !== CREATION_FEE_KOBO)
+      throw new Error("That payment reference does not match this store creation fee.");
+    if (row.status !== "paid") throw new Error("That creation-fee payment is not confirmed as paid.");
+  } else {
+    try {
+      await guard(() => sbInsert("seller_plan_payments", [{
+        ref: paymentRef, store_id: store.id, plan: "creation",
+        amount_kobo: CREATION_FEE_KOBO, method, status: "paid",
+      }]));
+    } catch (e) {
+      if (!/duplicate|unique/i.test(e instanceof Error ? e.message : String(e))) throw e;
+    }
+  }
+  const updated = await updateStore(store, {
+    creation_fee_paid_at: new Date().toISOString(),
+    creation_fee_ref: paymentRef, creation_fee_method: method,
+  });
+  void notifyAdminTelegramAlert({ title: `💰 Store creation fee paid: ${store.name}`,
+    lines: [`Amount: ₦1,000 via ${method}`, "Application can now be approved."] });
+  return updated;
+}
 
 /** Expire stale unpaid seller orders (72h) and restore their
  * reserved stock, so abandoned checkouts cannot hold stock forever.

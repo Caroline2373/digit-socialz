@@ -30,7 +30,7 @@ export default function SellerAdmin() {
         <div key={s.id} className="admin-row grid gap-2 text-sm leading-6">
           <p className="font-bold">{s.name} <span className="font-normal text-muted">({s.slug}.digitsocialz.com.ng)</span>
             {" · "}<span>{LABEL[s.status] ?? s.status}</span></p>
-          <p className="text-muted">{s.ownerEmail} · {s.effectivePlan} · {s.productCount} products · {s.viewCount} views{s.customDomain ? ` · ${s.customDomain}` : ""}</p>
+          <p className="text-muted">{s.ownerEmail} · {s.effectivePlan === "premium" ? "Max" : s.effectivePlan} · {s.productCount} products · creation fee {s.creationFeePaidAt ? "paid" : s.creationFeeGrandfathered ? "grandfathered" : "UNPAID ₦1,000"} · {s.viewCount} views{s.customDomain ? ` · ${s.customDomain}` : ""}</p>
           <details className="admin-fold" style={{marginTop:0}}><summary>Application details — seller, samples, payout bank</summary><div className="admin-fold-body grid gap-1">
             <p><strong>Seller:</strong> {s.fullName || "—"} · {s.phone || "—"}</p>
             <p><strong>Category:</strong> {s.category || "—"}</p>

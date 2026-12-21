@@ -22,7 +22,11 @@ export async function GET() {
     const [products, orders] = await Promise.all([
       listSellerProducts(store.id), listSellerOrders(store.id)]);
     // Owner never receives their full bank account number back.
-    return NextResponse.json({ store: ownerSellerStore(store), products, orders: orders.map(({ platformFeeKobo: _f, sellerAmountKobo: _s, ...o }) => o), prefill });
+    const paidOrders = orders.filter((o) => o.status === "paid" || o.status === "fulfilled");
+    const earnings = { grossKobo: paidOrders.reduce((a, o) => a + o.totalKobo, 0),
+      paidOrders: paidOrders.length,
+      pendingOrders: orders.filter((o) => o.status === "manual_pending" || o.status === "pending_payment").length };
+    return NextResponse.json({ store: ownerSellerStore(store), products, earnings, orders: orders.map(({ platformFeeKobo: _f, sellerAmountKobo: _s, ...o }) => o), prefill });
   } catch (e) { return err(e); }
 }
 
@@ -82,8 +86,12 @@ export async function POST(req: Request) {
       if (store.status !== "active") throw new Error("Orders open after your store is approved.");
       const { sbUpdate } = await import("@/lib/supabase");
       if (!["fulfilled", "cancelled", "manual_pending"].includes(body.status)) throw new Error("Invalid status.");
-      await sbUpdate("seller_orders", { id: `eq.${body.id}`, store_id: `eq.${store.id}` },
+      const rows = await sbUpdate("seller_orders", { id: `eq.${body.id}`, store_id: `eq.${store.id}`, ...(body.status === "cancelled" ? { status: "neq.cancelled" } : {}) },
         { status: body.status, updated_at: new Date().toISOString() });
+      if (body.status === "cancelled" && rows[0]) {
+        const { restoreSellerStock } = await import("@/lib/seller-stores");
+        await restoreSellerStock(rows[0].product_id ?? null, Number(rows[0].quantity) || 0);
+      }
       return NextResponse.json({ ok: true });
     }
     throw new Error("Unknown action.");

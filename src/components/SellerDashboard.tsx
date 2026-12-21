@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useState } from "react";
 import TransactionPinPrompt from "./TransactionPinPrompt";
 const ngn = (k: number) => "₦" + (k / 100).toLocaleString("en-GB");
+const PLAN_LIMIT: Record<string, number | null> = { free: 5, pro: 20, premium: null };
+const PLAN_NAME: Record<string, string> = { free: "Free", pro: "Pro", premium: "Max" };
 const CATEGORIES = ["Fashion & clothing","Food & drinks","Beauty & skincare","Phones & gadgets",
   "Digital products","Home & living","Services","Health & fitness","Kids & baby","Other"];
 const STATUS_COPY: Record<string, { label: string; note: string; cls: string }> = {
@@ -62,6 +64,7 @@ export default function SellerDashboard() {
   const [storeForm, setStoreForm] = useState<any>({});
   const [product, setProduct] = useState<any>({ name: "", description: "", priceNgn: "", stock: "", imageUrl: "" });
   const [planPin, setPlanPin] = useState<any>(null);
+  const [feePin, setFeePin] = useState<any>(null);
 
   const load = useCallback(async () => {
     const res = await fetch("/api/seller"); const d = await res.json();
@@ -72,8 +75,9 @@ export default function SellerDashboard() {
   }, []);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
-    const ref = q.get("planRef"), plan = q.get("plan");
+    const ref = q.get("planRef"), plan = q.get("plan"), creationRef = q.get("creationRef");
     (async () => {
+      if (creationRef) await fetch("/api/seller/creation-fee", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "confirm", ref: creationRef }) }).catch(() => {});
       if (ref && plan) await fetch("/api/seller/plan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "confirm", ref, plan }) }).catch(() => {});
       await load();
     })();
@@ -117,14 +121,14 @@ export default function SellerDashboard() {
     </div>);
   if (!data.store) return (
     <div className="mx-auto max-w-xl py-10">
-      <h1 className="text-3xl font-black tracking-tight">Apply to open your free store</h1>
-      <p className="mt-2 leading-6 text-muted">Your own store link, your products, orders straight to your WhatsApp. Admin reviews every application before the store opens — free stores list up to 10 products.</p>
+      <h1 className="text-3xl font-black tracking-tight">Apply to open your store</h1>
+      <p className="mt-2 leading-6 text-muted">Your own store link, your products, orders straight to your WhatsApp. One-time store creation fee: ₦1,000, paid after you submit and before approval/opening — no hidden fees. Admin reviews every application. Free plan lists 5 products, Pro 20, Max unlimited.</p>
       <div className="card mt-6 grid gap-3 p-5">
         <ApplicationFields form={create} set={setCreate} email={data.prefill?.email} />
         <Terms checked={create.terms} set={(v: boolean) => setCreate({ ...create, terms: v })} />
         {fieldErrors.length > 0 && <ul className="list-disc space-y-1 pl-5 text-sm font-semibold text-error" role="alert">{fieldErrors.map((e) => <li key={e}>{e}</li>)}</ul>}
         {error && <p className="text-sm font-semibold text-error" role="alert">{error}</p>}
-        <button className="btn-primary w-full" disabled={busy} onClick={() => { if (validateApplication(create, create.terms)) act({ action: "create", ...create }); }}>{busy ? "Submitting…" : "Submit application"}</button>
+        <button className="btn-primary w-full" disabled={busy} onClick={() => { if (validateApplication(create, create.terms)) act({ action: "create", ...create }); }}>{busy ? "Submitting…" : "Submit application — then pay ₦1,000 creation fee"}</button>
       </div>
     </div>);
 
@@ -137,7 +141,7 @@ export default function SellerDashboard() {
       <p className="mt-1 break-all text-sm text-muted">
         Your store: <strong className="text-cream">{store.slug}.digitsocialz.com.ng</strong>
         {" · "}<a className="underline" href={`/store-preview/${store.slug}`} target="_blank" rel="noreferrer">Preview store</a>
-        {" · "}Plan: <strong className="text-cream">{store.effectivePlan}</strong>
+        {" · "}Plan: <strong className="text-cream">{PLAN_NAME[store.effectivePlan] ?? store.effectivePlan}</strong>
         {store.planExpiresAt && store.effectivePlan !== "free" ? ` until ${new Date(store.planExpiresAt).toLocaleDateString("en-GB")}` : ""}
       </p>
       <div className={`mt-4 rounded-lg p-4 text-sm leading-6 ${status.cls}`} role="status">
@@ -146,12 +150,26 @@ export default function SellerDashboard() {
         {store.status === "rejected" && store.rejectionReason &&
           <p className="mt-1"><strong>Reason:</strong> {store.rejectionReason}</p>}
       </div>
+      {!(store.creationFeePaidAt || store.creationFeeGrandfathered) && (
+        <section className="card mt-4 grid gap-3 border-orange-500/50 p-5" aria-label="Store creation fee">
+          <h2 className="text-lg font-black">One-time store creation fee — ₦1,000</h2>
+          <p className="text-sm leading-6 text-muted">Pay once before approval. Your store opens only after this fee is paid and admin approves your application. No hidden fees. Existing approved stores are not charged again.</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <button className="btn-primary w-full" disabled={busy} onClick={() => setFeePin({ method: "wallet" })}>Pay ₦1,000 from wallet</button>
+            <button className="btn-secondary w-full" disabled={busy} onClick={() => setFeePin({ method: "paystack" })}>Pay ₦1,000 by card/transfer</button>
+          </div>
+        </section>)}
+      {(store.creationFeePaidAt || store.creationFeeGrandfathered) && store.status !== "active" && (
+        <p className="mt-3 text-sm font-semibold text-success" role="status">Creation fee settled{store.creationFeeGrandfathered ? " (existing approved store — no charge)" : ""}. Waiting for admin approval.</p>)}
+      {store.inPlanGrace && <p className="mt-3 text-sm font-semibold text-pending" role="status">Your {PLAN_NAME[store.plan]} plan expired — 7-day grace until {new Date(store.planGraceEndsAt).toLocaleDateString("en-GB")}. Renew to keep your product limit; after grace, excess products are hidden, never deleted.</p>}
       {error && <p className="mt-3 text-sm font-semibold text-error" role="alert">{error}</p>}
 
       <section className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {[["Products", data.products.length], ["Orders", data.orders.length],
-          ["Store views", store.viewCount], ["Order clicks", store.orderClickCount]].map(([l, v]) => (
-          <div key={l as string} className="stat-tile"><p className="text-2xl font-black">{v as number}</p><p className="text-xs text-muted">{l as string}{store.effectivePlan === "free" && (l === "Store views" || l === "Order clicks") ? " (Pro analytics)" : ""}</p></div>))}
+        {[[`Products (${PLAN_LIMIT[store.effectivePlan] === null ? "unlimited" : `${data.products.length} of ${PLAN_LIMIT[store.effectivePlan]}`})`, data.products.length],
+          ["Orders", data.orders.length],
+          ["Sales (paid)", ngn(data.earnings?.grossKobo ?? 0)],
+          ["Store views", store.viewCount]].map(([l, v]) => (
+          <div key={l as string} className="stat-tile"><p className="text-2xl font-black">{v as number}</p><p className="text-xs text-muted">{l as string}</p></div>))}
       </section>
 
       <section className="card mt-6 grid gap-3 p-5">
@@ -172,33 +190,36 @@ export default function SellerDashboard() {
           <input type="color" className="h-11 w-16" value={storeForm.colour ?? "#FF7A00"} onChange={(e) => setStoreForm({ ...storeForm, colour: e.target.value })} /></label>
         {store.effectivePlan === "premium" && <>
           <input className="input" aria-label="Custom domain" value={storeForm.customDomain ?? ""} onChange={(e) => setStoreForm({ ...storeForm, customDomain: e.target.value })} placeholder="Your domain, e.g. yourshop.com.ng" />
-          <p className="text-xs leading-5 text-muted">Premium domain: buy your domain from any registrar, point its DNS to Digit Socialz as support instructs, enter it here, then ask support to activate it. Your subdomain keeps working meanwhile.</p>
+          <p className="text-xs leading-5 text-muted">Max domain: buy your domain from any registrar, point its DNS to Digit Socialz as support instructs, enter it here, then ask support to activate it. Your subdomain keeps working meanwhile.</p>
         </>}
         <button className="btn-primary" disabled={busy} onClick={() => act({ action: "update", ...storeForm })}>Save settings</button>
       </section>
 
       <section className="card mt-6 grid gap-3 p-5">
         <h2 className="text-lg font-black">{product.id ? "Edit product" : "Add product"}{!approved ? " (draft — hidden until approval)" : ""}</h2>
+        <p className="text-sm text-muted">{PLAN_NAME[store.effectivePlan]} plan: {PLAN_LIMIT[store.effectivePlan] === null ? "unlimited products" : `${data.products.length} of ${PLAN_LIMIT[store.effectivePlan]} products used`}. Set stock for each product; blank stock means unlimited.</p>
         <input className="input" aria-label="Product name" value={product.name} onChange={(e) => setProduct({ ...product, name: e.target.value })} placeholder="Product name" />
         <textarea className="input" aria-label="Product description" value={product.description} onChange={(e) => setProduct({ ...product, description: e.target.value })} placeholder="Description" rows={2} />
         <div className="grid grid-cols-2 gap-3">
           <input className="input" aria-label="Price in naira" inputMode="numeric" value={product.priceNgn} onChange={(e) => setProduct({ ...product, priceNgn: e.target.value })} placeholder="Price ₦" />
           <input className="input" aria-label="Stock" inputMode="numeric" value={product.stock ?? ""} onChange={(e) => setProduct({ ...product, stock: e.target.value })} placeholder="Stock (blank = unlimited)" />
         </div>
+        <label className="flex items-center gap-3 text-sm font-bold"><input type="checkbox" className="h-6 w-6 accent-orange-500" checked={product.active !== false} onChange={(e) => setProduct({ ...product, active: e.target.checked })} /> Live on my store (untick to hide)</label>
         <input className="input" aria-label="Photo link" value={product.imageUrl} onChange={(e) => setProduct({ ...product, imageUrl: e.target.value })} placeholder="Photo link (https, optional)" />
         <div className="flex flex-wrap gap-2">
           <button className="btn-primary flex-1" disabled={busy} onClick={async () => {
             const d = await act({ action: "product", product });
-            if (d) setProduct({ name: "", description: "", priceNgn: "", stock: "", imageUrl: "" });
+            if (d) setProduct({ name: "", description: "", priceNgn: "", stock: "", imageUrl: "", active: true });
           }}>{product.id ? "Save product" : "Add product"}</button>
-          {product.id && <button className="btn-secondary" onClick={() => setProduct({ name: "", description: "", priceNgn: "", stock: "", imageUrl: "" })}>Cancel edit</button>}
+          {product.id && <button className="btn-secondary" onClick={() => setProduct({ name: "", description: "", priceNgn: "", stock: "", imageUrl: "", active: true })}>Cancel edit</button>}
         </div>
         <div className="grid gap-2">
           {data.products.map((p: any) => (
             <div key={p.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line p-3">
               <div className="min-w-0 flex-1"><p className="truncate font-bold">{p.name}</p>
-                <p className="text-xs text-muted">{ngn(p.priceKobo)} · {p.stock === null ? "unlimited" : `${p.stock} in stock`}{p.active ? "" : " · hidden"}</p></div>
-              <button className="btn-ghost min-h-11 px-3" onClick={() => setProduct({ id: p.id, name: p.name, description: p.description, priceNgn: p.priceKobo / 100, stock: p.stock ?? "", imageUrl: p.imageUrl })}>Edit</button>
+                <p className="text-xs text-muted">{ngn(p.priceKobo)} · {p.stock === null ? "unlimited stock" : p.stock > 0 ? `${p.stock} in stock` : "out of stock"} · {!approved ? "draft" : !p.active ? "hidden" : p.stock === 0 ? "sold out" : "live"}</p></div>
+              <button className="btn-ghost min-h-11 px-3" disabled={busy} onClick={() => act({ action: "product", product: { id: p.id, name: p.name, description: p.description, priceNgn: p.priceKobo / 100, stock: p.stock ?? "", imageUrl: p.imageUrl, active: !p.active } })}>{p.active ? "Hide" : "Show"}</button>
+              <button className="btn-ghost min-h-11 px-3" onClick={() => setProduct({ id: p.id, name: p.name, description: p.description, priceNgn: p.priceKobo / 100, stock: p.stock ?? "", imageUrl: p.imageUrl, active: p.active })}>Edit</button>
               <button className="btn-ghost min-h-11 px-3" disabled={busy} onClick={() => act({ action: "deleteProduct", id: p.id })}>Delete</button>
             </div>))}
           {data.products.length === 0 && <p className="text-sm text-muted">No products yet. Add your first product above.</p>}
@@ -222,21 +243,25 @@ export default function SellerDashboard() {
 
       <section className="card mt-6 grid gap-3 p-5">
         <h2 className="text-lg font-black">Plans</h2>
-        <p className="text-sm leading-6 text-muted">Free: 10 products, “Powered by Digit Socialz” footer. Pro ₦3,000/month: unlimited products, no footer, analytics. Premium ₦7,500/month: everything in Pro, your own domain. If a plan expires your store drops to Free — nothing is deleted.{!approved ? " Plans open after admin approves your store." : ""}</p>
+        <p className="text-sm leading-6 text-muted">Free: 5 products, “Powered by Digit Socialz” footer. Pro ₦3,000 for 30 days: 20 products, no footer, analytics. Max ₦7,500 for 30 days: unlimited products, your own domain, priority support. One-off payment, no auto-renew. Expired plans get 7 days grace, then excess products are hidden — nothing is deleted.{!approved ? " Plans open after admin approves your store." : ""}</p>
         <div className="grid gap-2 sm:grid-cols-2">
           {(["pro", "premium"] as const).map((plan) => (
             <div key={plan} className="grid gap-2 rounded-lg border border-line p-3">
-              <p className="font-black capitalize">{plan} — {plan === "pro" ? "₦3,000" : "₦7,500"}/month</p>
+              <p className="font-black">{plan === "pro" ? "Pro — ₦3,000 / 30 days · 20 products" : "Max — ₦7,500 / 30 days · unlimited"}</p>
               <button className="btn-primary w-full" disabled={busy || !approved} onClick={() => setPlanPin({ plan, method: "wallet" })}>Pay from wallet</button>
               <button className="btn-secondary w-full" disabled={busy || !approved} onClick={() => setPlanPin({ plan, method: "paystack" })}>Pay by card/transfer</button>
             </div>))}
         </div>
       </section>
       <TransactionPinPrompt open={Boolean(planPin)}
-        title={planPin ? `Pay for ${planPin.plan} plan` : "Confirm plan payment"}
+        title={planPin ? `Pay for ${PLAN_NAME[planPin.plan]} plan` : "Confirm plan payment"}
         onClose={() => setPlanPin(null)}
         onPin={(pin) => { const p = planPin; setPlanPin(null);
           if (p) act({ plan: p.plan, method: p.method, pin, expectedAmountKobo: p.plan === "pro" ? 300_000 : 750_000 }, "/api/seller/plan"); }} />
+      <TransactionPinPrompt open={Boolean(feePin)} title="Pay ₦1,000 store creation fee"
+        onClose={() => setFeePin(null)}
+        onPin={(pin) => { const f = feePin; setFeePin(null);
+          if (f) act({ method: f.method, pin, expectedAmountKobo: 100_000 }, "/api/seller/creation-fee"); }} />
     </div>
   );
 }
