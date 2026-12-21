@@ -12,6 +12,7 @@ import { isDemoPayments, paystackExpectedMode, paystackModeMismatch } from "@/li
 import { expireStalePendingOrders, listProducts } from "@/lib/store";
 import { expireStaleSellerOrders, sellerStoresStatus, SELLER_STORE_VERSION } from "@/lib/seller-stores";
 import { sellerVaultReady } from "@/lib/seller-vault";
+import { sellerEarningsStatus } from "@/lib/seller-stores";
 import { ADMIN_BOT_VERSION, adminTelegramConfigured, adminTelegramStatus } from "@/lib/admin-telegram-core";
 import { smmStatus, SMM_VERSION, listSmmServices, smmServiceOrderable } from "@/lib/smm";
 import { pinReady, PIN_VERSION } from "@/lib/transaction-pin";
@@ -300,6 +301,7 @@ export async function GET() {
       // Store Builder: 1 free seller stores, 2 payments, 3 plans.
       sellerStoreVersion: SELLER_STORE_VERSION,
       sellerVaultReady: await sellerVaultReady().catch(() => false),
+      sellerEarningsReady: await sellerEarningsStatus().catch(() => false),
       ...(await sellerStoresStatus()
         .then((s) => ({ sellerStoresReady: s.ready, sellerStoresErrorCode: s.errorCode }))
         .catch(() => ({ sellerStoresReady: false, sellerStoresErrorCode: "unknown" }))),

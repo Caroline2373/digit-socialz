@@ -7,7 +7,7 @@ import { claimVaultUnits } from "./seller-vault";
 
 /** Store Builder: seller stores on name.digitsocialz.com.ng.
  * Server-only. Degrades to setup-pending before seller-stores.sql. */
-export const SELLER_STORE_VERSION = 11; // 11 = stock vault auto-delivery, paid-only fulfilment, disputes
+export const SELLER_STORE_VERSION = 12; // 12 = platform Paystack checkout + earnings ledger, premium storefront
 export const PLAN_PRODUCT_LIMITS: Record<SellerPlan, number | null> = { free: 5, pro: 20, premium: null };
 export const FREE_PRODUCT_LIMIT = PLAN_PRODUCT_LIMITS.free;
 export const CREATION_FEE_KOBO = 100_000; // ₦1,000 one-time, before approval/opening
@@ -401,6 +401,21 @@ export async function createSellerOrder(store: SellerStore, input: any) {
     throw new Error(`The price changed to ₦${(totalKobo / 100).toLocaleString("en-GB")}. Refresh the store and order again — nothing was charged.`);
   const fee = Math.round((totalKobo * PLATFORM_FEE_PERCENT) / 100);
   const payOnline = input.payOnline === true && totalKobo > 0;
+  // Duplicate guard: same buyer/product/total still pending in the
+  // last 15 minutes returns the existing order — double taps and
+  // retries never create a second order or reserve stock twice.
+  const email = String(input.customerEmail ?? "").trim().toLowerCase();
+  const phone = normalizeWhatsapp(input.customerPhone);
+  if (email || phone) {
+    const recent = await guard(() => sbSelect("seller_orders", {
+      store_id: `eq.${store.id}`, product_id: `eq.${product.id}`,
+      status: `eq.${payOnline ? "pending_payment" : "manual_pending"}`,
+      created_at: `gte.${new Date(Date.now() - 15 * 60_000).toISOString()}`,
+      order: "created_at.desc", limit: "10" })).catch(() => []);
+    const dup = recent.map(mapOrder).find((o) => o.quantity === quantity && o.totalKobo === totalKobo
+      && ((email && o.customerEmail === email) || (phone && o.customerPhone === phone)));
+    if (dup) return { order: dup, product, duplicate: true as const };
+  }
   const orderRef = ref("sord");
   if (!(await decrementSellerStock(product, quantity)))
     throw new Error("Not enough stock for that quantity.");
@@ -423,7 +438,7 @@ export async function createSellerOrder(store: SellerStore, input: any) {
   // Notify seller by email (best effort; WhatsApp link is returned too).
   sendPlainEmail({ to: store.ownerEmail, subject: `New order on ${store.name}: ${product.name}`,
     body: `New order ${order.ref}\n${quantity} × ${product.name}\nTotal: ₦${(totalKobo / 100).toLocaleString("en-GB")}\nStatus: ${order.status}\nCustomer: ${order.customerName} ${order.customerPhone}` }).catch(() => {});
-  return { order, product };
+  return { order, product, duplicate: false as const };
 }
 
 /** Paystack initialize for a seller order. Split only when the store
@@ -432,22 +447,47 @@ export async function createSellerOrder(store: SellerStore, input: any) {
  * without subaccount we refuse online payment and order stays manual. */
 export async function initializeSellerPayment(store: SellerStore, order: SellerOrder, callbackUrl: string) {
   const key = cleanEnv(process.env.PAYSTACK_SECRET_KEY);
-  if (!key) throw new Error("Online payment is not configured yet. Please order on WhatsApp instead.");
-  if (!store.paystackSubaccount)
-    throw new Error("This store has not finished online-payment setup. Please order on WhatsApp instead.");
+  if (!key) throw new Error("Online payment is not configured yet. Please try again shortly.");
   if (!order.customerEmail) throw new Error("Enter your email to pay online.");
   assertPaystackMode();
+  // Platform checkout: money lands in the Digit Socialz Paystack
+  // account; the seller share is recorded in the earnings ledger
+  // as owed to the seller. A configured subaccount still splits
+  // directly (legacy stores) with the platform fee as charge.
+  const split = store.paystackSubaccount
+    ? { subaccount: store.paystackSubaccount, bearer: "subaccount", transaction_charge: order.platformFeeKobo }
+    : {};
   const res = await fetch("https://api.paystack.co/transaction/initialize", {
     method: "POST", signal: AbortSignal.timeout(15_000),
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({ email: order.customerEmail, amount: order.totalKobo, currency: "NGN",
-      reference: order.ref, callback_url: callbackUrl, subaccount: store.paystackSubaccount,
-      bearer: "subaccount", transaction_charge: order.platformFeeKobo,
-      metadata: { purpose: "seller_order", store_id: store.id, store_slug: store.slug, order_ref: order.ref } }),
+      reference: order.ref, callback_url: callbackUrl, ...split,
+      metadata: { purpose: "seller_order", store_id: store.id, store_slug: store.slug, order_ref: order.ref,
+        seller_amount_kobo: order.sellerAmountKobo, platform_fee_kobo: order.platformFeeKobo,
+        settlement: store.paystackSubaccount ? "subaccount" : "platform_ledger" } }),
   });
   const json = await res.json().catch(() => ({}));
-  if (!json.status) throw new Error(json.message || "Payment could not start. Please order on WhatsApp.");
+  if (!json.status) throw new Error(json.message || "Payment could not start. Please try again.");
   return json.data.authorization_url as string;
+}
+/** Record seller earnings owed exactly once per paid online order.
+ * Requires supabase/seller-earnings.sql; before it runs this is a
+ * no-op and the amount stays derivable from seller_orders. */
+export async function recordSellerEarning(order: SellerOrder) {
+  try {
+    await sbInsert("seller_earnings", [{
+      order_id: order.id, store_id: order.storeId, order_ref: order.ref,
+      gross_kobo: order.totalKobo, platform_fee_kobo: order.platformFeeKobo,
+      seller_amount_kobo: order.sellerAmountKobo, status: "owed",
+    }]);
+  } catch (e) {
+    if (!/duplicate|unique|does not exist|schema cache|42P01|PGRST20[45]/i.test(e instanceof Error ? e.message : String(e)))
+      void notifyAdminTelegramAlert({ title: "⚠️ Seller earning ledger failed",
+        lines: [`Order: ${order.ref}`, "Seller amount is still on the order record. Check seller-earnings.sql."] });
+  }
+}
+export async function sellerEarningsStatus(): Promise<boolean> {
+  try { await sbSelect("seller_earnings", { select: "id", limit: "1" }); return true; } catch { return false; }
 }
 export async function confirmSellerPayment(reference: string): Promise<boolean> {
   try { assertPaystackMode(); } catch { return false; }
@@ -456,7 +496,7 @@ export async function confirmSellerPayment(reference: string): Promise<boolean> 
   const rows = await guard(() => sbSelect("seller_orders", { ref: `eq.${reference}`, limit: "1" }));
   if (!rows[0]) return false;
   const order = mapOrder(rows[0]);
-  if (order.status === "paid" || order.status === "fulfilled") return true;
+  if (order.status === "paid" || order.status === "fulfilled") { await recordSellerEarning(order); return true; }
   const res = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
     headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(15_000) });
   const json = await res.json().catch(() => ({}));
@@ -474,9 +514,10 @@ export async function confirmSellerPayment(reference: string): Promise<boolean> 
     { ref: `eq.${reference}`, status: "eq.pending_payment" },
     { status: "paid", updated_at: new Date().toISOString() }));
   if (!updated[0]) return order.status === "paid" || order.status === "fulfilled";
+  await recordSellerEarning(order);
   await deliverSellerOrder({ ...order, status: "paid" }).catch(() => {});
   void notifyAdminTelegramAlert({ title: "💰 Seller order paid online",
-    lines: [`Order: ${order.ref}`, `Product: ${order.productName}`, `Total: ₦${(order.totalKobo / 100).toLocaleString("en-GB")}`] });
+    lines: [`Order: ${order.ref}`, `Product: ${order.productName}`, `Total: ₦${(order.totalKobo / 100).toLocaleString("en-GB")}`, `Owed to seller: ₦${(order.sellerAmountKobo / 100).toLocaleString("en-GB")}`] });
   return true;
 }
 export async function listAllStores() {
@@ -663,4 +704,13 @@ export async function confirmOfflineSellerPayment(store: SellerStore, orderId: s
   await deliverSellerOrder({ ...order, status: "paid" }).catch(() => {});
   const fresh = await guard(() => sbSelect("seller_orders", { id: `eq.${orderId}`, limit: "1" }));
   return mapOrder(fresh[0]);
+}
+
+/** Cancel a pending-payment order whose Paystack initialize failed,
+ * restoring reserved stock. Never touches a paid order. */
+export async function cancelUnpaidSellerOrder(order: SellerOrder) {
+  const rows = await sbUpdate("seller_orders",
+    { id: `eq.${order.id}`, status: "eq.pending_payment" },
+    { status: "cancelled", updated_at: new Date().toISOString() }).catch(() => []);
+  if (rows[0]) await restoreSellerStock(order.productId, order.quantity);
 }

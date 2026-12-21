@@ -26,7 +26,9 @@ export async function GET() {
       listSellerProducts(store.id), listSellerOrders(store.id)]);
     // Owner never receives their full bank account number back.
     const paidOrders = orders.filter((o) => o.status === "paid" || o.status === "fulfilled");
+    const onlinePaid = paidOrders.filter((o) => o.paymentReference && !o.paymentReference.startsWith("offline_"));
     const earnings = { grossKobo: paidOrders.reduce((a, o) => a + o.totalKobo, 0),
+      owedKobo: onlinePaid.reduce((a, o) => a + o.sellerAmountKobo, 0),
       paidOrders: paidOrders.length,
       pendingOrders: orders.filter((o) => o.status === "manual_pending" || o.status === "pending_payment").length };
     const [vault, vaultReady] = await Promise.all([vaultCounts(store.id), sellerVaultReady()]);

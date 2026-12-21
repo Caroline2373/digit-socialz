@@ -184,10 +184,11 @@ export default function SellerDashboard() {
             className={tab === id ? "btn-primary shrink-0 px-4" : "btn-secondary shrink-0 px-4"}>{label}</button>))}
       </nav>
 
-      {tab === "overview" && <><section className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {tab === "overview" && <><section className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {[[`Products (${PLAN_LIMIT[store.effectivePlan] === null ? "unlimited" : `${data.products.length} of ${PLAN_LIMIT[store.effectivePlan]}`})`, data.products.length],
           ["Orders", data.orders.length],
           ["Sales (paid)", ngn(data.earnings?.grossKobo ?? 0)],
+          ["Balance owed to you", ngn(data.earnings?.owedKobo ?? 0)],
           ["Store views", store.viewCount]].map(([l, v]) => (
           <div key={l as string} className="stat-tile"><p className="text-2xl font-black">{v as number}</p><p className="text-xs text-muted">{l as string}</p></div>))}
       </section>

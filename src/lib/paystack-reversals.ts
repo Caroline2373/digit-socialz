@@ -119,6 +119,8 @@ export async function handlePaystackReversal(event: any): Promise<void> {
         await sbUpdate("seller_orders", { ref: `eq.${reference}` },
           { status: "cancelled", updated_at: new Date().toISOString() }).catch(() => {});
         await restoreSellerStock(rows[0].product_id ?? null, Number(rows[0].quantity) || 0);
+        await sbUpdate("seller_earnings", { order_ref: `eq.${reference}` },
+          { status: "reversed", updated_at: new Date().toISOString() }).catch(() => {});
         lines.push("Seller order cancelled and stock restored. Do NOT pay the seller for this order.");
       } else lines.push("Seller order not found / already cancelled.");
     }
