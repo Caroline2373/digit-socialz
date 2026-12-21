@@ -33,8 +33,10 @@ const STOREFRONT_ROUTES = ["/storefront", "/storefront-domain", "/store-preview"
 
 export default function SiteChrome({
   children,
+  standaloneStorefront = false,
 }: {
   children: React.ReactNode;
+  standaloneStorefront?: boolean;
 }) {
   const pathname = usePathname();
   const isAuth = AUTH_ROUTES.some(
@@ -49,7 +51,7 @@ export default function SiteChrome({
     (r) => pathname === r || pathname.startsWith(`${r}/`),
   );
 
-  const isStorefront = STOREFRONT_ROUTES.some(
+  const isStorefront = standaloneStorefront || STOREFRONT_ROUTES.some(
     (r) => pathname === r || pathname.startsWith(`${r}/`),
   );
   if (isAuth || isStorefront) {

@@ -3,10 +3,11 @@ import { cleanEnv } from "./supabase";
 import { sendAdminAlertEmail, sendPlainEmail } from "./notify";
 import { notifyAdminTelegramAlert } from "./admin-telegram-core";
 import { assertPaystackMode, parsePaystackMetadata, paystackDomainOk } from "./payments";
+import { claimVaultUnits } from "./seller-vault";
 
 /** Store Builder: seller stores on name.digitsocialz.com.ng.
  * Server-only. Degrades to setup-pending before seller-stores.sql. */
-export const SELLER_STORE_VERSION = 10; // 10 = premium rebuild: Free5/Pro20/Max unlimited, creation fee, grace+excess hiding
+export const SELLER_STORE_VERSION = 11; // 11 = stock vault auto-delivery, paid-only fulfilment, disputes
 export const PLAN_PRODUCT_LIMITS: Record<SellerPlan, number | null> = { free: 5, pro: 20, premium: null };
 export const FREE_PRODUCT_LIMIT = PLAN_PRODUCT_LIMITS.free;
 export const CREATION_FEE_KOBO = 100_000; // ₦1,000 one-time, before approval/opening
@@ -35,12 +36,14 @@ export interface SellerStore {
 export interface SellerProduct {
   id: string; storeId: string; name: string; description: string; priceKobo: number;
   stock: number | null; imageUrl: string; active: boolean; createdAt: string;
+  deliveryType: "manual" | "vault";
 }
 export interface SellerOrder {
   id: string; ref: string; storeId: string; productId: string | null; productName: string; quantity: number;
   totalKobo: number; platformFeeKobo: number; sellerAmountKobo: number;
   customerName: string; customerEmail: string; customerPhone: string;
   status: string; paymentReference: string; createdAt: string;
+  disputeStatus: string; disputeReason: string; deliveredAt: string | null;
 }
 export class SellerSetupPendingError extends Error {}
 export const SELLER_SETUP_MSG = "Store Builder is being set up. Please try again shortly or contact support.";
@@ -115,6 +118,7 @@ const mapProduct = (r: any): SellerProduct => ({
   id: r.id, storeId: r.store_id, name: r.name, description: r.description ?? "",
   priceKobo: Number(r.price_kobo), stock: r.stock === null ? null : Number(r.stock),
   imageUrl: r.image_url ?? "", active: Boolean(r.active), createdAt: r.created_at,
+  deliveryType: r.delivery_type === "vault" ? "vault" : "manual",
 });
 const mapOrder = (r: any): SellerOrder => ({
   id: r.id, ref: r.ref, storeId: r.store_id, productId: r.product_id ?? null, productName: r.product_name, quantity: r.quantity,
@@ -122,6 +126,7 @@ const mapOrder = (r: any): SellerOrder => ({
   sellerAmountKobo: Number(r.seller_amount_kobo), customerName: r.customer_name ?? "",
   customerEmail: r.customer_email ?? "", customerPhone: r.customer_phone ?? "",
   status: r.status, paymentReference: r.payment_reference ?? "", createdAt: r.created_at,
+  disputeStatus: r.dispute_status ?? "", disputeReason: r.dispute_reason ?? "", deliveredAt: r.delivered_at ?? null,
 });
 
 
@@ -290,9 +295,12 @@ export async function upsertSellerProduct(store: SellerStore, input: any): Promi
   if (stockRaw !== null && (!Number.isFinite(stockRaw) || stockRaw < 0)) throw new Error("Stock must be 0 or more, or blank for unlimited.");
   const imageUrl = String(input.imageUrl ?? "").trim().slice(0, 500);
   if (imageUrl && !/^https:\/\//.test(imageUrl)) throw new Error("Product photo must be an https image link.");
-  const row = { store_id: store.id, name, description: String(input.description ?? "").slice(0, 1000),
-    price_kobo: priceKobo, stock: stockRaw, image_url: imageUrl, active: input.active !== false,
+  const deliveryType = input.deliveryType === "vault" ? "vault" : "manual";
+  const row: Record<string, unknown> = { store_id: store.id, name, description: String(input.description ?? "").slice(0, 1000),
+    price_kobo: priceKobo, stock: deliveryType === "vault" ? (input.id ? undefined : 0) : stockRaw,
+    image_url: imageUrl, active: input.active !== false, delivery_type: deliveryType,
     updated_at: new Date().toISOString() };
+  if (row.stock === undefined) delete row.stock; // vault stock = available units, managed by vault
   return guard(async () => {
     if (input.id) {
       if (row.active) {
@@ -305,7 +313,10 @@ export async function upsertSellerProduct(store: SellerStore, input: any): Promi
             throw new Error(`Your ${planLabel(store.effectivePlan)} plan shows ${limit} live products. Hide another product or upgrade first.`);
         }
       }
-      const rows = await sbUpdate("seller_products", { id: `eq.${input.id}`, store_id: `eq.${store.id}` }, row);
+      let rows;
+      try { rows = await sbUpdate("seller_products", { id: `eq.${input.id}`, store_id: `eq.${store.id}` }, row); }
+      catch (e) { if (deliveryType === "vault") throw new Error("Stock vault setup is pending. Ask admin to run seller-vault.sql first.");
+        const { delivery_type: _d, ...rest } = row; rows = await sbUpdate("seller_products", { id: `eq.${input.id}`, store_id: `eq.${store.id}` }, rest); }
       if (!rows[0]) throw new Error("Product not found.");
       return mapProduct(rows[0]);
     }
@@ -315,7 +326,9 @@ export async function upsertSellerProduct(store: SellerStore, input: any): Promi
       if (existing.length >= limit)
         throw new Error(`${planLabel(store.effectivePlan)} stores can list ${limit} products. ${store.effectivePlan === "free" ? "Upgrade to Pro for 20 products or Max for unlimited." : "Upgrade to Max for unlimited products."} Nothing was charged.`);
     }
-    return mapProduct((await sbInsert("seller_products", [row]))[0]);
+    try { return mapProduct((await sbInsert("seller_products", [row]))[0]); }
+    catch (e) { if (deliveryType === "vault") throw new Error("Stock vault setup is pending. Ask admin to run seller-vault.sql first.");
+      const { delivery_type: _d, ...rest } = row; return mapProduct((await sbInsert("seller_products", [rest]))[0]); }
   });
 }
 export async function deleteSellerProduct(store: SellerStore, id: string) {
@@ -461,6 +474,7 @@ export async function confirmSellerPayment(reference: string): Promise<boolean> 
     { ref: `eq.${reference}`, status: "eq.pending_payment" },
     { status: "paid", updated_at: new Date().toISOString() }));
   if (!updated[0]) return order.status === "paid" || order.status === "fulfilled";
+  await deliverSellerOrder({ ...order, status: "paid" }).catch(() => {});
   void notifyAdminTelegramAlert({ title: "💰 Seller order paid online",
     lines: [`Order: ${order.ref}`, `Product: ${order.productName}`, `Total: ₦${(order.totalKobo / 100).toLocaleString("en-GB")}`] });
   return true;
@@ -608,4 +622,45 @@ export async function expireStaleSellerOrders(): Promise<number> {
     }
     return n;
   } catch { return 0; }
+}
+
+/** Auto-deliver vault stock after payment is confirmed. Exactly
+ * once: claimVaultUnits returns the same units on replay. Manual
+ * products stay "paid" for the seller to fulfil. */
+export async function deliverSellerOrder(order: SellerOrder): Promise<string[]> {
+  if (!order.productId) return [];
+  const rows = await guard(() => sbSelect("seller_products", { id: `eq.${order.productId}`, limit: "1" }));
+  if (!rows[0] || rows[0].delivery_type !== "vault") return [];
+  const units = await claimVaultUnits(order.id, order.productId, order.quantity);
+  if (units.length) {
+    await guard(() => sbUpdate("seller_orders", { id: `eq.${order.id}` },
+      { status: "fulfilled", delivered_at: new Date().toISOString(), updated_at: new Date().toISOString() })).catch(() => []);
+    if (order.customerEmail) await sendPlainEmail({ to: order.customerEmail,
+      subject: `Your order ${order.ref} is delivered`,
+      body: `Thank you for your order.
+
+${order.quantity} × ${order.productName}
+
+Your delivery:
+${units.join("\n---\n")}
+
+Keep this private. If anything does not work, reply to the store or contact support with order ref ${order.ref}.` }).catch(() => {});
+  }
+  return units;
+}
+/** Seller confirms an offline (WhatsApp/transfer) payment, then
+ * vault delivery runs. Fulfilment before this is blocked. */
+export async function confirmOfflineSellerPayment(store: SellerStore, orderId: string) {
+  const rows = await guard(() => sbSelect("seller_orders", { id: `eq.${orderId}`, store_id: `eq.${store.id}`, limit: "1" }));
+  if (!rows[0]) throw new Error("Order not found.");
+  const order = mapOrder(rows[0]);
+  if (order.status === "paid" || order.status === "fulfilled") return order;
+  if (order.status !== "manual_pending") throw new Error("Only a WhatsApp/manual order can be marked paid offline. Online orders confirm automatically.");
+  const updated = await guard(() => sbUpdate("seller_orders",
+    { id: `eq.${orderId}`, status: "eq.manual_pending" },
+    { status: "paid", payment_reference: order.paymentReference || `offline_${order.ref}`, updated_at: new Date().toISOString() }));
+  if (!updated[0]) throw new Error("Order changed. Refresh and try again.");
+  await deliverSellerOrder({ ...order, status: "paid" }).catch(() => {});
+  const fresh = await guard(() => sbSelect("seller_orders", { id: `eq.${orderId}`, limit: "1" }));
+  return mapOrder(fresh[0]);
 }

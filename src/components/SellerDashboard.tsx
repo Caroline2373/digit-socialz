@@ -65,6 +65,9 @@ export default function SellerDashboard() {
   const [product, setProduct] = useState<any>({ name: "", description: "", priceNgn: "", stock: "", imageUrl: "" });
   const [planPin, setPlanPin] = useState<any>(null);
   const [feePin, setFeePin] = useState<any>(null);
+  const [tab, setTab] = useState("overview");
+  const [stockText, setStockText] = useState<Record<string, string>>({});
+  const [notice, setNotice] = useState("");
 
   const load = useCallback(async () => {
     const res = await fetch("/api/seller"); const d = await res.json();
@@ -110,6 +113,17 @@ export default function SellerDashboard() {
       if (d.authorizationUrl) { window.location.href = d.authorizationUrl; return d; }
       await load(); return d;
     } catch (e) { setError(e instanceof Error ? e.message : "Failed."); }
+    finally { setBusy(false); }
+  }
+  async function uploadImage(file: File | null, apply: (url: string) => void) {
+    if (!file) return; setBusy(true); setError("");
+    try {
+      const fd = new FormData(); fd.append("file", file);
+      const res = await fetch("/api/seller/upload", { method: "POST", body: fd });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.error || "Upload failed.");
+      apply(d.url); setNotice("Image uploaded.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Upload failed."); }
     finally { setBusy(false); }
   }
   if (!data) return <p className="py-16 text-center text-muted">Loading your store…</p>;
@@ -163,8 +177,14 @@ export default function SellerDashboard() {
         <p className="mt-3 text-sm font-semibold text-success" role="status">Creation fee settled{store.creationFeeGrandfathered ? " (existing approved store — no charge)" : ""}. Waiting for admin approval.</p>)}
       {store.inPlanGrace && <p className="mt-3 text-sm font-semibold text-pending" role="status">Your {PLAN_NAME[store.plan]} plan expired — 7-day grace until {new Date(store.planGraceEndsAt).toLocaleDateString("en-GB")}. Renew to keep your product limit; after grace, excess products are hidden, never deleted.</p>}
       {error && <p className="mt-3 text-sm font-semibold text-error" role="alert">{error}</p>}
+      {notice && <p className="mt-3 text-sm font-semibold text-success" role="status">{notice}</p>}
+      <nav className="mt-5 flex gap-2 overflow-x-auto pb-1" aria-label="Store dashboard sections">
+        {[["overview","Overview"],["products","Products & stock"],["orders","Orders"],["store","Store & payout"],["plan","Plan"]].map(([id,label]) => (
+          <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}
+            className={tab === id ? "btn-primary shrink-0 px-4" : "btn-secondary shrink-0 px-4"}>{label}</button>))}
+      </nav>
 
-      <section className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {tab === "overview" && <><section className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[[`Products (${PLAN_LIMIT[store.effectivePlan] === null ? "unlimited" : `${data.products.length} of ${PLAN_LIMIT[store.effectivePlan]}`})`, data.products.length],
           ["Orders", data.orders.length],
           ["Sales (paid)", ngn(data.earnings?.grossKobo ?? 0)],
@@ -172,7 +192,8 @@ export default function SellerDashboard() {
           <div key={l as string} className="stat-tile"><p className="text-2xl font-black">{v as number}</p><p className="text-xs text-muted">{l as string}</p></div>))}
       </section>
 
-      <section className="card mt-6 grid gap-3 p-5">
+      <p className="mt-4 text-sm leading-6 text-muted">Use Products &amp; stock to add products and automatic-delivery stock, Orders to confirm payments, and Store &amp; payout for settings and bank details.</p></>}
+      {tab === "store" && <><section className="card mt-6 grid gap-3 p-5">
         <h2 className="text-lg font-black">{approved ? "Application & payout details" : "Your application"}</h2>
         <ApplicationFields form={appForm} set={setAppForm} email={store.ownerEmail}
           slugLocked={approved || store.status === "suspended"} />
@@ -184,8 +205,9 @@ export default function SellerDashboard() {
 
       <section className="card mt-6 grid gap-3 p-5">
         <h2 className="text-lg font-black">Store settings</h2>
-        <input className="input" aria-label="Tagline" value={storeForm.tagline ?? ""} onChange={(e) => setStoreForm({ ...storeForm, tagline: e.target.value })} placeholder="Tagline" />
-        <input className="input" aria-label="Logo image link" value={storeForm.logoUrl ?? ""} onChange={(e) => setStoreForm({ ...storeForm, logoUrl: e.target.value })} placeholder="Logo image link (https, optional)" />
+        <label className="text-sm font-bold">Tagline<input className="input mt-1" aria-label="Tagline" value={storeForm.tagline ?? ""} onChange={(e) => setStoreForm({ ...storeForm, tagline: e.target.value })} placeholder="Short line under your store name" /></label>
+        <label className="text-sm font-bold">Logo image link<input className="input mt-1" aria-label="Logo image link" value={storeForm.logoUrl ?? ""} onChange={(e) => setStoreForm({ ...storeForm, logoUrl: e.target.value })} placeholder="Logo image link (https, optional)" /></label>
+        <label className="text-sm font-bold">Or upload logo<input className="input mt-1" type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => uploadImage(e.target.files?.[0] ?? null, (url) => setStoreForm((f: any) => ({ ...f, logoUrl: url })))} /></label>
         <label className="flex items-center gap-3 text-sm font-bold">Store colour
           <input type="color" className="h-11 w-16" value={storeForm.colour ?? "#FF7A00"} onChange={(e) => setStoreForm({ ...storeForm, colour: e.target.value })} /></label>
         {store.effectivePlan === "premium" && <>
@@ -195,17 +217,25 @@ export default function SellerDashboard() {
         <button className="btn-primary" disabled={busy} onClick={() => act({ action: "update", ...storeForm })}>Save settings</button>
       </section>
 
-      <section className="card mt-6 grid gap-3 p-5">
+      </>}
+      {tab === "products" && <section className="card mt-6 grid gap-3 p-5">
         <h2 className="text-lg font-black">{product.id ? "Edit product" : "Add product"}{!approved ? " (draft — hidden until approval)" : ""}</h2>
         <p className="text-sm text-muted">{PLAN_NAME[store.effectivePlan]} plan: {PLAN_LIMIT[store.effectivePlan] === null ? "unlimited products" : `${data.products.length} of ${PLAN_LIMIT[store.effectivePlan]} products used`}. Set stock for each product; blank stock means unlimited.</p>
-        <input className="input" aria-label="Product name" value={product.name} onChange={(e) => setProduct({ ...product, name: e.target.value })} placeholder="Product name" />
-        <textarea className="input" aria-label="Product description" value={product.description} onChange={(e) => setProduct({ ...product, description: e.target.value })} placeholder="Description" rows={2} />
+        <label className="text-sm font-bold">Product name<input className="input mt-1" aria-label="Product name" value={product.name} onChange={(e) => setProduct({ ...product, name: e.target.value })} placeholder="Product name" /></label>
+        <label className="text-sm font-bold">Description<textarea className="input mt-1" aria-label="Product description" value={product.description} onChange={(e) => setProduct({ ...product, description: e.target.value })} placeholder="What the buyer gets, validity, how delivery works" rows={2} /></label>
         <div className="grid grid-cols-2 gap-3">
-          <input className="input" aria-label="Price in naira" inputMode="numeric" value={product.priceNgn} onChange={(e) => setProduct({ ...product, priceNgn: e.target.value })} placeholder="Price ₦" />
-          <input className="input" aria-label="Stock" inputMode="numeric" value={product.stock ?? ""} onChange={(e) => setProduct({ ...product, stock: e.target.value })} placeholder="Stock (blank = unlimited)" />
+          <label className="text-sm font-bold">Price (₦)<input className="input mt-1" aria-label="Price in naira" inputMode="numeric" value={product.priceNgn} onChange={(e) => setProduct({ ...product, priceNgn: e.target.value })} placeholder="e.g. 5000" /></label>
+          <label className="text-sm font-bold">Stock count<input className="input mt-1" aria-label="Stock" inputMode="numeric" disabled={product.deliveryType === "vault"} value={product.deliveryType === "vault" ? (data.vault?.[product.id]?.available ?? product.stock ?? 0) : product.stock ?? ""} onChange={(e) => setProduct({ ...product, stock: e.target.value })} placeholder="Blank = unlimited" /></label>
         </div>
+        <label className="text-sm font-bold">Delivery type
+          <select className="input mt-1" value={product.deliveryType ?? "manual"} onChange={(e) => setProduct({ ...product, deliveryType: e.target.value })}>
+            <option value="manual">Manual — I deliver after payment</option>
+            <option value="vault">Automatic stock — login / link / code delivered after payment</option>
+          </select>
+          <span className="mt-1 block text-xs font-normal leading-5 text-muted">Automatic stock: save the product first, then paste stock units below it. Stock count then equals available units. Contents are encrypted and never shown back to you.</span></label>
         <label className="flex items-center gap-3 text-sm font-bold"><input type="checkbox" className="h-6 w-6 accent-orange-500" checked={product.active !== false} onChange={(e) => setProduct({ ...product, active: e.target.checked })} /> Live on my store (untick to hide)</label>
-        <input className="input" aria-label="Photo link" value={product.imageUrl} onChange={(e) => setProduct({ ...product, imageUrl: e.target.value })} placeholder="Photo link (https, optional)" />
+        <label className="text-sm font-bold">Photo link<input className="input mt-1" aria-label="Photo link" value={product.imageUrl} onChange={(e) => setProduct({ ...product, imageUrl: e.target.value })} placeholder="Photo link (https, optional)" /></label>
+        <label className="text-sm font-bold">Or upload photo<input className="input mt-1" type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => uploadImage(e.target.files?.[0] ?? null, (url) => setProduct((f: any) => ({ ...f, imageUrl: url })))} /></label>
         <div className="flex flex-wrap gap-2">
           <button className="btn-primary flex-1" disabled={busy} onClick={async () => {
             const d = await act({ action: "product", product });
@@ -218,30 +248,49 @@ export default function SellerDashboard() {
             <div key={p.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line p-3">
               <div className="min-w-0 flex-1"><p className="truncate font-bold">{p.name}</p>
                 <p className="text-xs text-muted">{ngn(p.priceKobo)} · {p.stock === null ? "unlimited stock" : p.stock > 0 ? `${p.stock} in stock` : "out of stock"} · {!approved ? "draft" : !p.active ? "hidden" : p.stock === 0 ? "sold out" : "live"}</p></div>
-              <button className="btn-ghost min-h-11 px-3" disabled={busy} onClick={() => act({ action: "product", product: { id: p.id, name: p.name, description: p.description, priceNgn: p.priceKobo / 100, stock: p.stock ?? "", imageUrl: p.imageUrl, active: !p.active } })}>{p.active ? "Hide" : "Show"}</button>
-              <button className="btn-ghost min-h-11 px-3" onClick={() => setProduct({ id: p.id, name: p.name, description: p.description, priceNgn: p.priceKobo / 100, stock: p.stock ?? "", imageUrl: p.imageUrl, active: p.active })}>Edit</button>
-              <button className="btn-ghost min-h-11 px-3" disabled={busy} onClick={() => act({ action: "deleteProduct", id: p.id })}>Delete</button>
+              <button className="btn-ghost min-h-11 px-3" disabled={busy} onClick={() => act({ action: "product", product: { id: p.id, name: p.name, description: p.description, priceNgn: p.priceKobo / 100, stock: p.stock ?? "", imageUrl: p.imageUrl, active: !p.active, deliveryType: p.deliveryType } })}>{p.active ? "Hide" : "Show"}</button>
+              <button className="btn-ghost min-h-11 px-3" onClick={() => setProduct({ id: p.id, name: p.name, description: p.description, priceNgn: p.priceKobo / 100, stock: p.stock ?? "", imageUrl: p.imageUrl, active: p.active, deliveryType: p.deliveryType })}>Edit</button>
+              <button className="btn-ghost min-h-11 px-3" disabled={busy} onClick={() => { if (window.confirm(`Delete ${p.name}? This cannot be undone.`)) act({ action: "deleteProduct", id: p.id }); }}>Delete</button>
+              {p.deliveryType === "vault" && <div className="grid w-full gap-2 border-t border-line pt-3">
+                <p className="text-sm font-bold">Automatic stock: {data.vault?.[p.id]?.available ?? 0} available · {data.vault?.[p.id]?.delivered ?? 0} delivered</p>
+                {data.vaultReady === false && <p className="text-sm font-semibold text-error">Vault setup pending — admin must run seller-vault.sql before stock can be added.</p>}
+                <label className="text-sm font-bold">Paste stock (one login / link / code per line)
+                  <textarea className="input mt-1" rows={4} value={stockText[p.id] ?? ""} spellCheck={false} autoComplete="off"
+                    onChange={(e) => setStockText({ ...stockText, [p.id]: e.target.value })}
+                    placeholder={"email@example.com | password\nhttps://example.com/access-code"} /></label>
+                <p className="text-xs leading-5 text-muted">Write-only: after saving you see counts only, never the contents. Duplicates are skipped. One unit is delivered automatically after each paid order.</p>
+                <div className="flex flex-wrap gap-2">
+                  <button className="btn-primary px-4" disabled={busy || !(stockText[p.id] ?? "").trim()} onClick={async () => { const d = await act({ action: "addStock", productId: p.id, stock: stockText[p.id] }); if (d) { setStockText({ ...stockText, [p.id]: "" }); setNotice(`Added ${d.added} stock unit(s)${d.duplicatesSkipped ? `, skipped ${d.duplicatesSkipped} duplicate(s)` : ""}. ${d.available} available.`); } }}>Add stock</button>
+                  <button className="btn-secondary px-4" disabled={busy || !(data.vault?.[p.id]?.available)} onClick={async () => { if (!window.confirm("Remove 1 unsold stock unit?")) return; const d = await act({ action: "removeStock", productId: p.id, count: 1 }); if (d) setNotice(`Removed ${d.removed} unsold unit. ${d.available} available.`); }}>Remove 1 unsold</button>
+                </div>
+              </div>}
             </div>))}
           {data.products.length === 0 && <p className="text-sm text-muted">No products yet. Add your first product above.</p>}
         </div>
       </section>
 
-      <section className="card mt-6 grid gap-3 p-5">
+      }
+      {tab === "orders" && <section className="card mt-6 grid gap-3 p-5">
         <h2 className="text-lg font-black">Orders</h2>
         {data.orders.map((o: any) => (
           <div key={o.id} className="rounded-lg border border-line p-3 text-sm leading-6">
             <p className="font-bold">{o.quantity} × {o.productName} — {ngn(o.totalKobo)}</p>
             <p className="text-muted">{o.ref} · {o.status.replace(/_/g, " ")} · {new Date(o.createdAt).toLocaleString("en-GB")}</p>
             <p className="text-muted">{o.customerName} {o.customerPhone} {o.customerEmail}</p>
+            {o.disputeStatus === "open" && <p className="mt-1 font-semibold text-error">Buyer problem: {o.disputeReason}</p>}
             <div className="mt-2 flex flex-wrap gap-2">
-              <button className="btn-ghost min-h-11 px-3" disabled={busy} onClick={() => act({ action: "orderStatus", id: o.id, status: "fulfilled" })}>Mark fulfilled</button>
-              <button className="btn-ghost min-h-11 px-3" disabled={busy} onClick={() => act({ action: "orderStatus", id: o.id, status: "cancelled" })}>Cancel</button>
+              {o.status === "manual_pending" && <button className="btn-primary min-h-11 px-3" disabled={busy} onClick={() => { if (window.confirm("Confirm you received payment offline? Automatic stock will deliver immediately.")) act({ action: "confirmOfflinePaid", id: o.id }); }}>Confirm offline payment</button>}
+              <button className="btn-ghost min-h-11 px-3" disabled={busy || o.status !== "paid"} title={o.status !== "paid" ? "Fulfilment is blocked until payment is confirmed" : ""} onClick={() => act({ action: "orderStatus", id: o.id, status: "fulfilled" })}>Mark fulfilled</button>
+              {o.status !== "fulfilled" && o.status !== "cancelled" && <button className="btn-ghost min-h-11 px-3" disabled={busy} onClick={() => { if (window.confirm("Cancel this order and restore stock?")) act({ action: "orderStatus", id: o.id, status: "cancelled" }); }}>Cancel</button>}
+              {o.disputeStatus === "open" && <button className="btn-secondary min-h-11 px-3" disabled={busy} onClick={() => act({ action: "resolveDispute", id: o.id })}>Mark problem resolved</button>}
             </div>
+            {(o.status === "manual_pending" || o.status === "pending_payment") && <p className="mt-1 text-xs text-muted">Not paid yet — fulfilment and automatic delivery stay blocked until payment is confirmed.</p>}
           </div>))}
         {data.orders.length === 0 && <p className="text-sm text-muted">{approved ? "No orders yet. Share your store link to start selling." : "Orders open after your store is approved."}</p>}
       </section>
 
-      <section className="card mt-6 grid gap-3 p-5">
+      }
+      {tab === "plan" && <section className="card mt-6 grid gap-3 p-5">
         <h2 className="text-lg font-black">Plans</h2>
         <p className="text-sm leading-6 text-muted">Free: 5 products, “Powered by Digit Socialz” footer. Pro ₦3,000 for 30 days: 20 products, no footer, analytics. Max ₦7,500 for 30 days: unlimited products, your own domain, priority support. One-off payment, no auto-renew. Expired plans get 7 days grace, then excess products are hidden — nothing is deleted.{!approved ? " Plans open after admin approves your store." : ""}</p>
         <div className="grid gap-2 sm:grid-cols-2">
@@ -252,7 +301,7 @@ export default function SellerDashboard() {
               <button className="btn-secondary w-full" disabled={busy || !approved} onClick={() => setPlanPin({ plan, method: "paystack" })}>Pay by card/transfer</button>
             </div>))}
         </div>
-      </section>
+      </section>}
       <TransactionPinPrompt open={Boolean(planPin)}
         title={planPin ? `Pay for ${PLAN_NAME[planPin.plan]} plan` : "Confirm plan payment"}
         onClose={() => setPlanPin(null)}

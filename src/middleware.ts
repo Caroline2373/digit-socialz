@@ -57,13 +57,16 @@ export function middleware(req: NextRequest) {
     const sub = host.endsWith(".digitsocialz.com.ng")
       ? host.slice(0, -".digitsocialz.com.ng".length) : null;
     const url = req.nextUrl.clone();
+    // Tag the rewrite so layout/SiteChrome render NO marketplace
+    // chrome (usePathname still sees "/" on the subdomain).
+    const tag = () => { const h = new Headers(req.headers); h.set("x-seller-storefront", "1"); return { request: { headers: h } }; };
     if (sub && !sub.includes(".") && sub !== "www") {
       url.pathname = `/storefront/${sub}${pathname === "/" ? "" : pathname}`;
-      return NextResponse.rewrite(url);
+      return NextResponse.rewrite(url, tag());
     }
     if (!sub) {
       url.pathname = `/storefront-domain/${encodeURIComponent(host)}${pathname === "/" ? "" : pathname}`;
-      return NextResponse.rewrite(url);
+      return NextResponse.rewrite(url, tag());
     }
   }
   if (pathname === "/admin" || pathname.startsWith("/admin/"))
