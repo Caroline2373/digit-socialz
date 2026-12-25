@@ -904,38 +904,3 @@ main{scroll-padding-bottom:calc(120px + env(safe-area-inset-bottom))}
 /* Claude QA F */
 html{scroll-padding-top:96px}
 footer{content-visibility:visible!important}
-
-/* ===== Design v25 (2026-12-26): video principles, upgrade only =====
-   Dark-first layered panels, typography-led hierarchy, bento mixed
-   tiles, one hero CTA, orange sole accent. Brand/logo/palette kept.
-   Static layers; motion opacity/transform only; no wave backdrop. */
-:root,:root[data-theme="dark"]{
-  --bg:#0B0A09;--surface:#1A1714;--raised:#26211C;--line:#38302A;--line-strong:#453B33;
-  --c-surface:26 23 20;--c-raised:38 33 28;--c-line:56 48 42;--c-line-strong:69 59 51;--c-tile:38 33 28;
-}
-:root[data-theme="light"]{
-  --bg:#F6F1EA;--surface:#FFFFFF;--raised:#FBF6EE;--line:#E3D8C9;--line-strong:#CDBBA4;
-  --c-surface:255 255 255;--c-raised:251 246 238;--c-line:227 216 201;--c-line-strong:205 187 164;--c-tile:246 241 234;
-}
-/* Typography as the design: clear scale steps, tight display type */
-.ds-eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:var(--accent-text)}
-.ds-eyebrow::before{content:"";width:24px;height:2px;border-radius:99px;background:var(--accent);flex:none}
-.ds-display{font-size:clamp(2rem,8.5vw,3.5rem);line-height:1.02;letter-spacing:-.035em;font-weight:800}
-.ds-section-title{font-size:clamp(1.5rem,5.5vw,2rem);line-height:1.12;letter-spacing:-.03em;font-weight:800}
-.ds-lede{font-size:1.0625rem;line-height:1.65}
-/* Layered panels: depth by lightness step + fine border, orange edge on hero */
-.ds-hero{position:relative;overflow:hidden;border-top:3px solid var(--accent)}
-.ds-panel{background-color:var(--raised);border:1px solid var(--line);border-radius:16px}
-.ds-tile{background-color:var(--surface);border:1px solid var(--line);border-radius:16px;transition:transform 180ms ease,border-color 180ms ease}
-@media(hover:hover){.ds-tile:hover{transform:translateY(-3px);border-color:rgb(var(--c-accent)/.55)}}
-.ds-tile:active{transform:scale(.99)}
-/* Bento: mixed-size tiles; single-column order planned for phones */
-.ds-bento{display:grid;gap:12px;grid-template-columns:1fr}
-@media(min-width:640px){.ds-bento{grid-template-columns:repeat(2,1fr)}.ds-bento-wide{grid-column:span 2}}
-@media(min-width:1024px){.ds-bento-4{grid-template-columns:repeat(4,1fr)}.ds-bento-4 .ds-bento-wide{grid-column:span 2}}
-.ds-bento-hero{background-color:var(--raised);border:1px solid rgb(var(--c-accent)/.45)}
-.ds-bento-hero .ds-bento-num{font-size:clamp(2rem,7vw,2.75rem);line-height:1;font-weight:800;letter-spacing:-.03em;color:var(--accent-text);font-variant-numeric:tabular-nums}
-/* Quiet secondary hero link: one primary CTA carries the hero */
-.ds-quiet-link{display:inline-flex;align-items:center;min-height:48px;padding:8px 4px;font-size:14px;font-weight:700;color:var(--text);text-decoration:underline;text-underline-offset:4px;text-decoration-color:rgb(var(--c-accent)/.6)}
-.ds-quiet-link:hover{color:var(--accent-text)}
-@media(prefers-reduced-motion:reduce){.ds-tile{transition:none}.ds-tile:hover,.ds-tile:active{transform:none}}
