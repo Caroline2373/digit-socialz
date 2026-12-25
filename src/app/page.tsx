@@ -253,7 +253,8 @@ async function HomeContent() {
       <section className="min-w-0 pt-9 sm:pt-11">
         <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line/70 pb-3">
           <div className="min-w-0">
-            <h2 className="font-display text-2xl font-bold leading-tight tracking-tight text-cream">
+            <p className="ds-eyebrow">On the shelf</p>
+            <h2 className="ds-section-title mt-2 font-display text-cream">
               {title}
             </h2>
             {sub ? (
@@ -294,7 +295,8 @@ async function HomeContent() {
         id="faq"
         className="mx-auto min-w-0 max-w-3xl scroll-mt-32 pt-12 sm:pt-14"
       >
-        <h2 className="font-display text-2xl font-bold leading-tight tracking-tight text-cream">
+        <p className="ds-eyebrow">Before you pay</p>
+        <h2 className="ds-section-title mt-2 font-display text-cream">
           Questions
         </h2>
         <div className="mt-5 divide-y divide-line rounded-xl border border-line bg-surface px-5">
@@ -350,7 +352,8 @@ async function HomeContent() {
 
         {/* Greeting + search */}
         <section className="pt-5 sm:pt-7">
-          <h1 className="font-display text-2xl font-bold leading-tight tracking-tight text-cream">
+          <p className="ds-eyebrow">Your store</p>
+          <h1 className="ds-section-title mt-2 font-display text-cream">
             Welcome back{firstName ? `, ${firstName}` : ""}
           </h1>
           <HeroSearch locked={false} />
@@ -499,7 +502,7 @@ async function HomeContent() {
         <section aria-label="Data and airtime" className="mt-12 pro-panel border border-line bg-surface">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="min-w-0 max-w-xl">
-              <h2 className="font-display text-2xl font-bold tracking-tight text-cream">Data &amp; airtime</h2>
+              <p className="ds-eyebrow">Top up</p><h2 className="ds-section-title mt-2 font-display text-cream">Data &amp; airtime</h2>
               <p className="mt-1.5 text-sm leading-relaxed text-muted">MTN, Airtel, Glo and 9mobile data plans, plus airtime — paid from your balance, refunded automatically if delivery fails.</p>
             </div>
             <Link href="/services" className={orangeBtn}>Buy data or airtime <ArrowRightIcon className="h-4 w-4" /></Link>
@@ -510,7 +513,7 @@ async function HomeContent() {
           <section aria-label="Boost" className="mt-6 pro-panel border border-accent/40 bg-surface">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="min-w-0 max-w-xl">
-                <h2 className="font-display text-2xl font-bold tracking-tight text-cream">Boost — followers, likes &amp; views</h2>
+                <p className="ds-eyebrow">Grow</p><h2 className="ds-section-title mt-2 font-display text-cream">Boost — followers, likes &amp; views</h2>
                 <p className="mt-1.5 text-sm leading-relaxed text-muted">Boost Instagram, TikTok, YouTube, X, Facebook and Telegram from your wallet — public link only, never your password.</p>
               </div>
               <Link href="/boost" className="btn-ghost max-w-full px-6 text-center text-sm">Open Boost <ArrowRightIcon className="h-4 w-4" /></Link>
@@ -570,15 +573,16 @@ async function HomeContent() {
       {jsonLdScript}
 
       {/* HERO — themed surface panel with hero-wash in both themes */}
-      <section className="hero-card pro-hero mt-4 max-w-full text-cream shadow-pop sm:mt-6">
+      <section className="hero-card pro-hero ds-hero mt-4 max-w-full text-cream sm:mt-6">
         <div className="grid min-w-0 gap-10 lg:grid-cols-[1.12fr_.88fr] lg:gap-12">
           <div className="min-w-0">
-            <h1 className="max-w-2xl font-display text-2xl font-bold leading-[1.06] tracking-tight text-cream">
+            <p className="ds-eyebrow">Digit Socialz</p>
+            <h1 className="ds-display mt-3 max-w-2xl font-display text-cream">
               The tools you reach for,{" "}
               <span className="text-accent">paid in naira</span> and{" "}
               <span className="text-accent">delivered automatically after payment</span>.
             </h1>
-            <p className="mt-4 max-w-xl text-base leading-relaxed text-muted">
+            <p className="ds-lede mt-4 max-w-xl text-muted">
               AI, editing, design and streaming accounts without the
               dollar-card headache. Pay through Paystack and your login
               arrives by email and on your order page.
@@ -588,7 +592,7 @@ async function HomeContent() {
               <Link href="/signup?next=/shop" className={orangeBtn}>
                 Get started <ArrowRightIcon className="h-4 w-4" />
               </Link>
-              <a href="#how-it-works" className={ghostBtn}>
+              <a href="#how-it-works" className="ds-quiet-link">
                 How it works
               </a>
             </div>
@@ -601,8 +605,9 @@ async function HomeContent() {
           </div>
 
           {/* What happens after you pay */}
-          <aside className="min-w-0 self-start rounded-xl border border-line bg-raised p-5 sm:p-6 lg:mt-2">
-            <h2 className="font-display text-2xl font-bold leading-snug tracking-tight text-cream">
+          <aside className="ds-panel min-w-0 self-start p-5 sm:p-6 lg:mt-2">
+            <p className="ds-eyebrow">After payment</p>
+            <h2 className="ds-section-title mt-2 font-display text-cream">
               Your login lands in two places, and stays there
             </h2>
             <ul className="mt-5 space-y-4">
@@ -648,21 +653,22 @@ async function HomeContent() {
           {/* Category cards — real catalogue categories + counts */}
           {categories.length > 0 && (
             <section id="categories" aria-label="Shop by category" className="scroll-mt-24 pb-12 sm:pb-14">
-              <h2 className="font-display text-2xl font-bold leading-tight tracking-tight text-cream">Find your kind of tool</h2>
-              <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                {categories.map((c) => {
+              <p className="ds-eyebrow">Categories</p><h2 className="ds-section-title mt-2 font-display text-cream">Find your kind of tool</h2>
+              <div className="ds-bento ds-bento-4 mt-6">
+                {categories.map((c, ci) => {
                   const Icon = CATEGORY_ICONS[c] ?? PackageIcon;
                   const count = products.filter((p) => p.category === c).length;
                   return (
-                    <Link key={c} href={shopHref(`/shop?category=${encodeURIComponent(c)}`)} className="group min-w-0 rounded-xl border border-line bg-surface p-5 transition-colors duration-150 hover:border-accent/60 active:scale-[.99]">
+                    <Link key={c} href={shopHref(`/shop?category=${encodeURIComponent(c)}`)} className={`ds-tile group min-w-0 p-5 ${ci === 0 ? "ds-bento-wide ds-bento-hero" : ""}`}>
                       <span className="icon-tile h-11 w-11"><Icon className="h-5 w-5" /></span>
                       <span className="mt-4 block font-display text-base font-bold text-cream">{c}</span>
                       <span className="mt-1 block text-sm leading-relaxed text-muted">{CATEGORY_BLURBS[c] ?? "Accounts and plans, delivered automatically after payment."}</span>
+                      {ci === 0 ? <span className="ds-bento-num mt-4 block">{count}</span> : null}
                       <span className="mt-3 inline-flex items-center gap-1.5 text-sm font-bold text-accent">{count} {count === 1 ? "product" : "products"} <ArrowRightIcon className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" /></span>
                     </Link>
                   );
                 })}
-                <Link href={shopHref("/services")} className="group min-w-0 rounded-xl border border-line bg-surface p-5 transition-colors duration-150 hover:border-accent/60 active:scale-[.99]">
+                <Link href={shopHref("/services")} className="ds-tile group min-w-0 p-5">
                   <span className="icon-tile h-11 w-11"><BoltIcon className="h-5 w-5" /></span>
                   <span className="mt-4 block font-display text-base font-bold text-cream">Data &amp; airtime</span>
                   <span className="mt-1 block text-sm leading-relaxed text-muted">MTN, Airtel, Glo and 9mobile top-ups from your wallet.</span>
@@ -676,13 +682,14 @@ async function HomeContent() {
           <section id="how-it-works" className="scroll-mt-32">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div className="min-w-0 max-w-xl">
-                <h2 className="font-display text-2xl font-bold leading-tight tracking-tight text-cream">
+                <p className="ds-eyebrow">How it works</p>
+                <h2 className="ds-section-title mt-2 font-display text-cream">
                   From payment to login, without chasing anybody
                 </h2>
               </div>
             </div>
 
-            <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="ds-bento ds-bento-4 mt-6">
               {[
                 {
                   icon: GridIcon,
@@ -704,10 +711,10 @@ async function HomeContent() {
                   title: "Your details stay saved",
                   body: "The login lands in your email and on your order page, and remains under My purchases whenever you need it again.",
                 },
-              ].map(({ icon: Icon, title, body }) => (
+              ].map(({ icon: Icon, title, body }, hi) => (
                 <div
                   key={title}
-                  className="min-w-0 rounded-xl border border-line bg-surface p-5"
+                  className={`ds-tile min-w-0 p-5 ${hi === 0 ? "ds-bento-wide ds-bento-hero" : ""}`}
                 >
                   <span className="icon-tile h-11 w-11">
                     <Icon className="h-5 w-5" />
@@ -728,7 +735,7 @@ async function HomeContent() {
               <span className="grid h-11 w-11 place-items-center rounded-full border border-on-inverse/20 text-on-inverse">
                 <WalletIcon className="h-5 w-5" />
               </span>
-              <h3 className="mt-4 font-display text-2xl font-bold leading-snug tracking-tight">
+              <h3 className="ds-section-title mt-4 font-display">
                 Keep a balance ready for the next top-up
               </h3>
               <p className="mt-2 max-w-md text-sm leading-relaxed text-on-inverse/75">
@@ -781,7 +788,8 @@ async function HomeContent() {
           {/* Public VTU: data & airtime are open to every account */}
           <section className="pt-12 sm:pt-14" aria-label="Data and airtime">
             <div className="min-w-0 rounded-xl border border-line bg-surface p-5 sm:p-8">
-              <h2 className="font-display text-2xl font-bold leading-snug tracking-tight text-cream">
+              <p className="ds-eyebrow">Data &amp; airtime</p>
+              <h2 className="ds-section-title mt-2 font-display text-cream">
                 Top up data and airtime from the same wallet
               </h2>
               <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
@@ -799,10 +807,11 @@ async function HomeContent() {
 
           {/* Guarantees — promises we control, not invented praise */}
           <section className="pt-12 sm:pt-14">
-            <h2 className="font-display text-2xl font-bold leading-tight tracking-tight text-cream">
+            <p className="ds-eyebrow">Our promise</p>
+            <h2 className="ds-section-title mt-2 font-display text-cream">
               What you are promised on every order
             </h2>
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            <div className="ds-bento mt-5">
               {[
                 {
                   icon: ShieldIcon,
@@ -824,10 +833,10 @@ async function HomeContent() {
                   title: "Support by ticket",
                   body: "Raise a ticket in your account and replies come there and by email — with WhatsApp as a backup. Include your order ID.",
                 },
-              ].map(({ icon: Icon, title, body }) => (
+              ].map(({ icon: Icon, title, body }, gi) => (
                 <div
                   key={title}
-                  className="flex min-w-0 gap-3.5 rounded-xl border border-line bg-surface p-5"
+                  className={`ds-tile flex min-w-0 gap-3.5 p-5 ${gi === 0 ? "ds-bento-wide ds-bento-hero" : ""}`}
                 >
                   <span className="icon-tile h-11 w-11">
                     <Icon className="h-5 w-5" />
@@ -850,7 +859,7 @@ async function HomeContent() {
           {/* Closing */}
           <section className="mt-12 flex min-w-0 flex-col items-start justify-between gap-6 rounded-xl border border-line bg-surface p-6 sm:p-8 lg:flex-row lg:items-center">
             <div className="min-w-0 max-w-xl">
-              <h2 className="font-display text-2xl font-bold leading-snug tracking-tight text-cream">
+              <h2 className="ds-section-title font-display text-cream">
                 Still paying dollar prices for tools you use every day?
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-muted">
