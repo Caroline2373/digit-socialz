@@ -47,7 +47,7 @@ export default function Footer() {
       <div className="mx-auto grid w-full min-w-0 max-w-7xl gap-10 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-5">
         <div className="min-w-0">
           <p aria-label={SITE_NAME} className="flex min-w-0 items-center">
-            <LogoLockup className="h-9 w-auto" />
+            <span className="inline-flex rounded-xl bg-white p-1"><LogoLockup className="h-14 w-auto" /></span>
           </p>
           <p className="mt-3.5 max-w-xs text-sm leading-relaxed text-muted">
             AI, editing, design and streaming accounts, plus data and
@@ -222,7 +222,7 @@ export default function Footer() {
             aria-label={SITE_NAME}
             className="flex min-w-0 items-center gap-3 sm:gap-5"
           >
-            <LogoLockup className="h-14 w-auto shrink-0 sm:h-24" />
+            <span className="inline-flex max-w-full rounded-2xl bg-white p-2"><LogoLockup className="h-20 w-auto shrink-0 sm:h-32" /></span>
           </p>
           <p className="mt-6 text-xs leading-relaxed text-faint">
             © {new Date().getFullYear()} {SITE_NAME}. All product names and

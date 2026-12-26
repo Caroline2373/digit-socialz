@@ -79,7 +79,7 @@ export function AdminLogin({
   return (
     <div className="mx-auto w-full min-w-0 max-w-md py-10 sm:py-16">
       <div className="mb-6 flex items-center justify-center gap-3">
-        <LogoLockup className="h-8 w-auto" />
+        <LogoLockup className="h-14 w-auto" />
         <span className="rounded-full border border-line px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-muted">
           Admin
         </span>

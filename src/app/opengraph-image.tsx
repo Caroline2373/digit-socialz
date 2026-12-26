@@ -18,15 +18,15 @@ export default function OpenGraphImage() {
         flexDirection: "column",
         justifyContent: "space-between",
         padding: "64px 72px",
-        background: "#0B0A09",
-        color: "#F5F0EA",
+        background: "#FFFFFF",
+        color: "#171321",
         fontFamily: "sans-serif",
       }}
     >
       <div style={{ display: "flex", alignItems: "center" }}>
         {/* Exact supplied lockup artwork, transparent background. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={LOGO_LOCKUP_DATA_URI} width={368} height={80} alt="" />
+        <img src={LOGO_LOCKUP_DATA_URI} width={560} height={210} alt="" />
       </div>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
@@ -39,7 +39,7 @@ export default function OpenGraphImage() {
             fontWeight: 700,
             letterSpacing: 4,
             textTransform: "uppercase",
-            color: "#FF7A00",
+            color: "#7C1DFF",
           }}
         >
           <div
@@ -70,7 +70,7 @@ export default function OpenGraphImage() {
           style={{
             display: "flex",
             fontSize: 28,
-            color: "#A8A29E",
+            color: "#5B5566",
             lineHeight: 1.4,
           }}
         >
@@ -93,11 +93,11 @@ export default function OpenGraphImage() {
               gap: 10,
               padding: "12px 22px",
               borderRadius: 999,
-              border: "1px solid #2E2925",
-              background: "#161412",
+              border: "1px solid #E7DFD4",
+              background: "#FFFFFF",
               fontSize: 21,
               fontWeight: 600,
-              color: "#A8A29E",
+              color: "#5B5566",
             }}
           >
             <span style={{ color: "#FF7A00" }}>•</span>

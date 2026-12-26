@@ -47,7 +47,7 @@ function Logo({ onClick, compact = false }: { onClick?: () => void; compact?: bo
           account/bag 44×2 + gap 8 ≈ 309px at 320px (support icon
           returns at ≥400px, where total ≈359px; support stays
           reachable via drawer, quick actions and the chat float). */}
-      <LogoLockup className={compact ? "h-6 w-auto sm:h-7" : "h-7 w-auto"} />
+      <LogoLockup className={compact ? "h-10 w-auto sm:h-14" : "h-11 w-auto sm:h-14"} />
     </Link>
   );
 }

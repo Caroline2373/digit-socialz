@@ -52,7 +52,7 @@ async function HomeContent(){
   const categories=[...new Set(products.map(p=>p.category))];
 
   const jsonLd={"@context":"https://schema.org","@graph":[
-    {"@type":"Organization","@id":`${SITE_URL}/#organization`,name:SITE_NAME,url:SITE_URL,logo:`${SITE_URL}/icon.svg`,
+    {"@type":"Organization","@id":`${SITE_URL}/#organization`,name:SITE_NAME,url:SITE_URL,logo:`${SITE_URL}/logo-digit-socialz-v2.svg`,
      contactPoint:{"@type":"ContactPoint",contactType:"customer support",telephone:`+${WHATSAPP_NUMBER}`,url:whatsappLink("Hello Digit Socialz, I need some help."),availableLanguage:["en"]}},
     {"@type":"WebSite","@id":`${SITE_URL}/#website`,name:SITE_NAME,url:SITE_URL,inLanguage:"en-GB",publisher:{"@id":`${SITE_URL}/#organization`}},
     {"@type":"FAQPage","@id":`${SITE_URL}/#faq`,mainEntity:FAQS.map(f=>({"@type":"Question",name:f.q,acceptedAnswer:{"@type":"Answer",text:f.a}}))},
