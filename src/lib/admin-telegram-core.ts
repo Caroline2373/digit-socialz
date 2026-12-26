@@ -11,7 +11,7 @@ import { allowDemoMode } from "./demo-guard";
  * support code can fire alerts without circular imports. Alerts are
  * fail-open: they never block or fail a transaction.
  */
-export const ADMIN_BOT_VERSION = 6;
+export const ADMIN_BOT_VERSION = 7;
 export const DEFAULT_ADMIN_BOT_USERNAME = "digitsocialzadmin_bot";
 export const adminBotToken = () => cleanEnv(process.env.ADMIN_TELEGRAM_BOT_TOKEN);
 export const adminBotUsername = () =>
@@ -153,7 +153,7 @@ export const ADMIN_REPLY_KEYBOARD = [
   [{ text: "🏠 Dashboard" }, { text: "🛍️ Products" }],
   [{ text: "📦 Stock" }, { text: "🧾 Orders" }],
   [{ text: "📶 Data & airtime" }, { text: "🚀 Boost" }],
-  [{ text: "🎧 Support" }, { text: "🚀 Boost" }],
+  [{ text: "🎧 Support" }, { text: "🧩 Website sections" }],
   [{ text: "👛 Wallet" }, { text: "⚙️ Settings" }],
 ] as const;
 

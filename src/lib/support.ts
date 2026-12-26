@@ -282,6 +282,84 @@ export async function listSupportAudit(limit = 100): Promise<SupportAuditEntry[]
   } catch { return []; }
 }
 
+/* ---------------- admin SOS dedupe ----------------
+ * Persisted in the existing support_audit table (no new SQL):
+ * every admin "needs an agent" alert logs action
+ * admin_sos_notified with details=reason. Older repeats logged
+ * ticket_routing_fallback with the same details, so those count
+ * as already-notified too — the fix applies to tickets that
+ * were already spamming before this deploy. */
+export const ADMIN_SOS_COOLDOWN_MS = 60 * 60_000;
+
+export function adminSosDecision(input: {
+  status: string;
+  awaitingAgentSince: string | null;
+  reason: string;
+  lastNotifiedAt: string | null;
+  lastNotifiedReason: string | null;
+  lastClaimAt: string | null;
+  nowMs?: number;
+}): boolean {
+  if (input.status === "resolved") return false;
+  // No longer awaiting an agent = an agent replied last. Stop.
+  if (!input.awaitingAgentSince) return false;
+  const awaitingMs = new Date(input.awaitingAgentSince).getTime();
+  // Claimed during this awaiting episode. Stop (the 15-min
+  // escalation sweep still covers a claimer who never replies).
+  if (input.lastClaimAt && new Date(input.lastClaimAt).getTime() >= awaitingMs)
+    return false;
+  if (input.lastNotifiedAt && input.lastNotifiedReason === input.reason) {
+    const age = (input.nowMs ?? Date.now()) - new Date(input.lastNotifiedAt).getTime();
+    if (age < ADMIN_SOS_COOLDOWN_MS) return false;
+  }
+  // First alert, reason/state changed, or cooldown elapsed while
+  // still awaiting with no claim/reply.
+  return true;
+}
+
+/** True (and records the alert) when the admin SOS may send now. */
+export async function claimAdminSosNotification(
+  ticket: SupportTicket,
+  reason: string
+): Promise<boolean> {
+  let entries: SupportAuditEntry[] = [];
+  if (!isSupabaseConfigured()) {
+    entries = demo.audit
+      .filter((e: any) => (e.ticket_ref ?? "") === ticket.ref)
+      .map((e: any) => ({
+        actor: e.actor, action: e.action, ticketRef: e.ticket_ref ?? "",
+        details: e.details ?? "", createdAt: e.created_at,
+      }));
+  } else {
+    try {
+      const rows = await sbSelect("support_audit", {
+        select: "actor,action,ticket_ref,details,created_at",
+        ticket_ref: `eq.${ticket.ref}`,
+        action: "in.(admin_sos_notified,ticket_routing_fallback,ticket_claim)",
+        order: "created_at.desc", limit: "20",
+      });
+      entries = rows.map((r: any) => ({
+        actor: r.actor, action: r.action, ticketRef: r.ticket_ref ?? "",
+        details: r.details ?? "", createdAt: r.created_at,
+      }));
+    } catch { entries = []; /* audit unreadable: alert rather than lose it */ }
+  }
+  const lastSos = entries.find(
+    (e) => e.action === "admin_sos_notified" || e.action === "ticket_routing_fallback"
+  );
+  const lastClaim = entries.find((e) => e.action === "ticket_claim");
+  const send = adminSosDecision({
+    status: ticket.status,
+    awaitingAgentSince: ticket.awaitingAgentSince,
+    reason,
+    lastNotifiedAt: lastSos?.createdAt ?? null,
+    lastNotifiedReason: lastSos?.details ?? null,
+    lastClaimAt: lastClaim?.createdAt ?? null,
+  });
+  if (send) await logSupportAudit("system", "admin_sos_notified", ticket.ref, reason);
+  return send;
+}
+
 /* ---------------- agents ---------------- */
 async function hashPassword(password: string) {
   const salt = randomHex(16);

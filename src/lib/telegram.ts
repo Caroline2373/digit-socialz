@@ -3,6 +3,7 @@ import { toHex } from "./crypto-util";
 import {
   assignTicket,
   chooseFairAgent,
+  claimAdminSosNotification,
   escalateTicket,
   listAgentRecords,
   listTelegramLinkedAgents,
@@ -731,10 +732,13 @@ async function sendTicketToAgents(input:{
   }
 }
 async function adminFallback(ticket:SupportTicket,reason:string){
+  // Dedupe: once per ticket+reason, 60-min cooldown, stops on
+  // claim/agent-reply/close (see claimAdminSosNotification).
+  // Customer messages/media re-entering routing must not re-SOS.
+  if(!(await claimAdminSosNotification(ticket,reason))) return;
   void notifyAdminTelegramAlert({ title: `🆘 Support ticket ${ticket.ref} needs an agent`,
     lines: [`Customer: ${ticket.customerName}`, `Subject: ${ticket.subject}`, `Reason: ${reason}`],
     buttons: [[{ text: "Support", callback_data: "view:support" }]] });
-  await logSupportAudit("system","ticket_routing_fallback",ticket.ref,reason);
   void sendAdminAlertEmail(`${SITE_NAME} support ticket ${ticket.ref} needs an agent`,[
     `Ticket ${ticket.ref} could not be auto-assigned (${reason}).`,
     `Customer: ${ticket.customerName} <${ticket.customerEmail}>`,`Subject: ${ticket.subject}`,"",
@@ -834,16 +838,18 @@ export async function sweepSupportEscalations(origin?:string,force=false):Promis
       const targets=online.length?online:await listTelegramLinkedAgents();
       if(targets.length&&(telegramConfigured()||!isSupabaseConfigured()))
         await sendTicketToAgents({ticket,targets,heading:`ESCALATED — no agent reply in 15 minutes: ${ticket.ref}`,preview:ticket.subject,origin,note:chosen?`Reassigned to ${chosen.id} — tap Reply and type. Others: Claim only if ${chosen.id} cannot take it.`:"Tap Reply to answer, or Claim to take it."});
-      void notifyAdminTelegramAlert({ title: `🆘 Support escalated: ${ticket.ref}`,
-        lines: [`Customer: ${ticket.customerName}`, `Subject: ${ticket.subject}`,
-          `Previous agent: ${previous??"unassigned"}`, `Now assigned: ${ticket.assignedAgentId??"unassigned"}`,
-          "No agent reply within 15 minutes."],
-        buttons: [[{ text: "Support", callback_data: "view:support" }]] });
-      void sendAdminAlertEmail(`${SITE_NAME} support escalation ${ticket.ref}`,[
-        `Ticket ${ticket.ref} had no agent reply within 15 minutes and was escalated.`,
-        `Previous agent: ${previous??"unassigned"}`,`Now assigned: ${ticket.assignedAgentId??"unassigned"}`,
-        `Customer: ${ticket.customerName} <${ticket.customerEmail}>`,`Subject: ${ticket.subject}`,
-      ].join("\n")).catch(()=>{});
+      if(await claimAdminSosNotification(ticket,"escalated_no_reply")){
+        void notifyAdminTelegramAlert({ title: `🆘 Support escalated: ${ticket.ref}`,
+          lines: [`Customer: ${ticket.customerName}`, `Subject: ${ticket.subject}`,
+            `Previous agent: ${previous??"unassigned"}`, `Now assigned: ${ticket.assignedAgentId??"unassigned"}`,
+            "No agent reply within 15 minutes."],
+          buttons: [[{ text: "Support", callback_data: "view:support" }]] });
+        void sendAdminAlertEmail(`${SITE_NAME} support escalation ${ticket.ref}`,[
+          `Ticket ${ticket.ref} had no agent reply within 15 minutes and was escalated.`,
+          `Previous agent: ${previous??"unassigned"}`,`Now assigned: ${ticket.assignedAgentId??"unassigned"}`,
+          `Customer: ${ticket.customerName} <${ticket.customerEmail}>`,`Subject: ${ticket.subject}`,
+        ].join("\n")).catch(()=>{});
+      }
       count++;
     }
   }catch(e){console.error("[support] escalation sweep failed:",e instanceof Error?e.message:e);}

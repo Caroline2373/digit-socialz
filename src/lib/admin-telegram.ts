@@ -28,12 +28,11 @@ const head=(t:string)=>`🟠 ${t}\n────────────`;
 export const parseMoney=(s:string)=>{const n=Number(String(s).replace(/[₦,\s]/g,""));return Number.isFinite(n)&&n>=0?Math.round(n):null;};
 
 export async function adminDashboardText(_origin=""):Promise<BotView>{
-  const [stats,wallet,stores,tickets,ck,vy,vtu,products,stock]=await Promise.all([
-    settled(adminStats(),null),settled(getAdminWalletTotals(),null),settled(listAllStores(),[] as any[]),
+  const [stats,wallet,tickets,ck,vy,vtu,products,stock]=await Promise.all([
+    settled(adminStats(),null),settled(getAdminWalletTotals(),null),
     settled(listTickets({limit:100}),{tickets:[],setupPending:true} as any),settled(providerFloatKobo(),null),
     settled(vtyieldFloatKobo(),null),settled(listVtuTxns(undefined,20),{txns:[],setupPending:true} as any),
     settled(listProducts({includeInactive:true}),[]),settled(stockByVariant(),{} as Record<string,number>)]);
-  const pending=stores.filter((s:any)=>s.status==="pending");
   const open=tickets.tickets.filter((t:any)=>t.status!=="resolved");
   const low=products.flatMap(p=>p.variants.filter(v=>p.active&&v.active).map(v=>stock[v.id]??0)).filter(n=>n<=3).length;
   const bad=vtu.txns.filter((t:any)=>["refunded","failed","pending_review"].includes(t.status)).length;
@@ -43,7 +42,6 @@ export async function adminDashboardText(_origin=""):Promise<BotView>{
     `👛 Wallet owed to customers\n${wallet&&!wallet.setupPending?`${formatKobo(wallet.totalBalanceKobo)} · ${wallet.walletCount} wallets`:"Setup pending"}`,"",
     `🛍️ Products\n${stats?`${stats.activeProducts}/${stats.totalProducts} live · ${stats.availableStock} stock available`:"Unavailable"}`,
     low?`⚠️ ${low} live plan(s) low/out of stock`:"✅ No low-stock plans","",
-    `🏪 Sellers\n${stores.filter((s:any)=>s.status==="active").length} open · ${pending.length} pending`,"",
     `🎧 Support\n${open.length} open · ${open.filter((t:any)=>t.escalated).length} escalated`,"",
     `📶 Data & airtime float\nClubKonnect: ${ck===null?(clubkonnectConfigured()?"check failed":"not set up"):formatKobo(ck)}\nVtyield: ${vy===null?(vtyieldConfigured()?"check failed":"not set up"):formatKobo(vy)}`,
     bad?`⚠️ ${bad} recent VTU item(s) need attention`:"✅ Recent VTU: no failures","",
@@ -51,9 +49,9 @@ export async function adminDashboardText(_origin=""):Promise<BotView>{
   buttons:[
     [btn("🛍️ Products","view:products"),btn("📦 Stock","view:stock")],
     [btn("🧾 Orders","view:orders"),btn("👛 Wallet","view:wallet")],
-    [btn(`🏪 Sellers${pending.length?` (${pending.length})`:""}`,"view:sellers"),btn("📶 Data & airtime","view:vtu")],
-    [btn("🎧 Support","view:support"),btn("🚀 Boost","view:boost")],
-    [btn("⚙️ Settings","view:settings"),btn("🧩 Website sections","view:sections")],
+    [btn("📶 Data & airtime","view:vtu"),btn("🚀 Boost","view:boost")],
+    [btn("🎧 Support","view:support"),btn("🧩 Website sections","view:sections")],
+    [btn("⚙️ Settings","view:settings")],
   ]};
 }
 
