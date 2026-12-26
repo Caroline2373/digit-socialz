@@ -260,7 +260,7 @@ async function HomeContent() {
       <section className="min-w-0 pt-9 sm:pt-11">
         <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line/70 pb-3">
           <div className="min-w-0">
-            <h2 className="font-display text-2xl font-bold leading-tight tracking-tight text-cream">
+            <h2 className="ds-section-pill font-display">
               {title}
             </h2>
             {sub ? (
@@ -392,6 +392,63 @@ async function HomeContent() {
               History
             </Link>
           </div>
+        </section>
+
+        {/* Dashboard stat cards */}
+        <section aria-label="Dashboard" className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          <Link href="/account/wallet" className="ds-stat ds-stat-navy">
+            <span>Wallet balance</span>
+            <b className="money">{walletBalanceKobo === null ? "—" : formatKobo(walletBalanceKobo)}</b>
+            <small>Add fund anytime</small>
+          </Link>
+          {sections.vtu && (
+          <Link href="/services" className="ds-stat ds-stat-purple">
+            <span>Data &amp; airtime</span><b>Top up</b><small>All networks, instant</small>
+          </Link>)}
+          {boostEnabled && (
+          <Link href="/boost" className="ds-stat ds-stat-orange">
+            <span>Boost</span><b>Grow</b><small>Followers, likes &amp; views</small>
+          </Link>)}
+          <Link href="/account/purchases" className="ds-stat ds-stat-teal">
+            <span>My orders</span><b>History</b><small>Deliveries stay saved</small>
+          </Link>
+        </section>
+
+        {/* Service rows, catalogue-first */}
+        <section aria-label="Services" className="mt-10 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-1">
+            <h2 className="ds-section-pill font-display">Services</h2>
+          </div>
+          {sections.vtu && (
+          <Link href="/services" className="ds-row">
+            <span className="ds-row-icon"><BoltIcon className="h-6 w-6" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-display text-base font-bold text-cream">Data &amp; airtime — all networks</span>
+              <span className="mt-0.5 block text-sm text-muted">MTN, Airtel, Glo and 9mobile plans at final prices, paid from your wallet.</span>
+              <span className="mt-1 block text-sm font-semibold text-success">Available now</span>
+            </span>
+            <span className="btn-primary shrink-0 !px-4">Buy now</span>
+          </Link>)}
+          {boostEnabled && (
+          <Link href="/boost" className="ds-row">
+            <span className="ds-row-icon"><SparklesIcon className="h-6 w-6" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-display text-base font-bold text-cream">Boost — followers, likes &amp; views</span>
+              <span className="mt-0.5 block text-sm text-muted">Instagram, TikTok, YouTube, X, Facebook and Telegram. Public link only.</span>
+              <span className="mt-1 block text-sm font-semibold text-success">Available now</span>
+            </span>
+            <span className="btn-primary shrink-0 !px-4">Boost now</span>
+          </Link>)}
+          {sections.products && (
+          <Link href="/shop" className="ds-row">
+            <span className="ds-row-icon"><GridIcon className="h-6 w-6" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-display text-base font-bold text-cream">Premium accounts &amp; tools</span>
+              <span className="mt-0.5 block text-sm text-muted">AI, editing, design and streaming accounts with stock and prices on every row.</span>
+              <span className="mt-1 block text-sm font-semibold text-success">In stock</span>
+            </span>
+            <span className="btn-primary shrink-0 !px-4">View all</span>
+          </Link>)}
         </section>
 
         {/* Circular quick actions */}
@@ -655,6 +712,29 @@ async function HomeContent() {
             </ul>
           </aside>
         </div>
+      </section>
+
+      {/* Service rows preview — sign in to buy, no prices for guests */}
+      <section aria-label="Services" className="mt-6 space-y-3">
+        <h2 className="ds-section-pill font-display">Services</h2>
+        {sections.vtu && (
+        <Link href="/signup?next=/services" className="ds-row">
+          <span className="ds-row-icon"><BoltIcon className="h-6 w-6" /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-display text-base font-bold text-cream">Data &amp; airtime — all networks</span>
+            <span className="mt-0.5 block text-sm text-muted">Top up any phone from one wallet. Sign in to see plans and final prices.</span>
+          </span>
+          <span className="btn-primary shrink-0 !px-4">Get started</span>
+        </Link>)}
+        {sections.boost && (
+        <Link href="/signup?next=/boost" className="ds-row">
+          <span className="ds-row-icon"><SparklesIcon className="h-6 w-6" /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-display text-base font-bold text-cream">Boost — followers, likes &amp; views</span>
+            <span className="mt-0.5 block text-sm text-muted">Grow your social accounts from your wallet. Public link only, never your password.</span>
+          </span>
+          <span className="btn-primary shrink-0 !px-4">Get started</span>
+        </Link>)}
       </section>
 
       {/* RAISED SECTIONS — themed raised panel, surface cards inside */}

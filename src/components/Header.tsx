@@ -86,6 +86,7 @@ export default function Header() {
   const drawerCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [query, setQuery] = useState("");
   const [moreOpen, setMoreOpen] = useState(false);
+  const [catOpen, setCatOpen] = useState(false);
   /* Hash tracked for guest landing section links (/#categories
      etc. must not light Home) and the legacy /account#purchases
      redirect to the standalone Purchases page. */
@@ -201,9 +202,12 @@ export default function Header() {
 
   const submitSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    router.push(
-      gate(query.trim() ? `/shop?q=${encodeURIComponent(query.trim())}` : "/shop"),
-    );
+    const q = query.trim();
+    if (!sections.products) {
+      router.push(gate(/boost|follow|like|view|tiktok|instagram|youtube/i.test(q) && sections.boost ? "/boost" : "/services"));
+      return;
+    }
+    router.push(gate(q ? `/shop?q=${encodeURIComponent(q)}` : "/shop"));
   };
 
   const isActive = (rawHref: string) => {
@@ -316,7 +320,7 @@ export default function Header() {
       {/* Sticky at every width with a SOLID background. Never add
  backdrop blur here: blurring content scrolling under sticky
  chrome was a proven Chrome Android ghosting culprit. */}
-      <header className="pro-header sticky top-0 z-40 w-full max-w-full min-w-0 border-b border-line chrome-surface">
+      <header className="ds-topbar pro-header sticky top-0 z-40 w-full max-w-full min-w-0 border-b border-line">
         <div className={`mx-auto flex h-[64px] w-full min-w-0 max-w-7xl items-center sm:gap-4 sm:px-6 ${guestLanding ? "gap-1 px-2" : "gap-2 px-3"}`}>
           <button
             type="button"
@@ -331,7 +335,28 @@ export default function Header() {
           </button>
           <Logo compact={guestLanding} />
 
-          {sections.products && !guestLanding && pathname !== "/shop" && (
+          {!guestLanding && (
+          <div className="relative hidden shrink-0 lg:block">
+            <button type="button" onClick={() => setCatOpen((v) => !v)} aria-expanded={catOpen} className="ds-category-btn inline-flex h-12 items-center gap-2 px-5 text-sm">
+              <GridIcon className="h-5 w-5" /> Category
+            </button>
+            {catOpen && (
+              <div className="absolute left-0 top-[calc(100%+8px)] z-50 grid w-64 gap-1 rounded-2xl border border-line bg-surface p-2 shadow-pop">
+                {[
+                  ...(sections.products ? [{ href: "/shop", label: "All products" }] : []),
+                  ...(sections.vtu ? [{ href: "/services", label: "Data & airtime" }] : []),
+                  ...(sections.boost ? [{ href: "/boost", label: "Boost accounts" }] : []),
+                  ...(sections.seller ? [{ href: "/sell", label: "Become a seller" }] : []),
+                  { href: "/account/wallet", label: "Add fund" },
+                  ...(sections.support ? [{ href: "/contact", label: "Support" }] : []),
+                ].map((l) => (
+                  <Link key={l.href} href={gate(l.href)} onClick={() => setCatOpen(false)} className="flex min-h-11 items-center rounded-xl px-3.5 text-sm font-semibold text-cream hover:bg-raised">{l.label}</Link>
+                ))}
+              </div>
+            )}
+          </div>
+          )}
+          {!guestLanding && pathname !== "/shop" && (
           <form
             onSubmit={submitSearch}
             className="relative mx-2 hidden w-[min(320px,28vw)] min-w-[190px] shrink-0 lg:block"
@@ -344,8 +369,8 @@ export default function Header() {
               enterKeyHint="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search…"
-              aria-label="Search products"
+              placeholder={sections.products ? "Search products…" : "Search data, airtime, boost…"}
+              aria-label="Search"
               className="h-12 w-full min-w-0 pro-search border bg-raised pl-11 pr-11 text-base text-cream outline-none transition duration-150 placeholder:text-faint focus:border-accent focus:shadow-ring"
             />
             {query && (<button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-0.5 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-muted transition hover:bg-raised hover:text-cream"><XIcon className="h-4 w-4" /></button>)}
@@ -476,8 +501,8 @@ export default function Header() {
         </div>
 
         {/* Mobile search — app chrome, never on the guest landing */}
-        {sections.products && !guestLanding && pathname !== "/shop" && (
-        <div className="flex min-w-0 gap-2 px-3 pb-3 md:hidden">
+        {!guestLanding && pathname !== "/shop" && (
+        <div className="flex min-w-0 gap-2 px-3 pb-3 lg:hidden">
           <form onSubmit={submitSearch} className="relative min-w-0 flex-1" role="search">
             <SearchIcon className="pointer-events-none absolute left-4 top-[15px] h-[18px] w-[18px] text-faint" />
             <input
@@ -486,16 +511,56 @@ export default function Header() {
               enterKeyHint="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search…"
-              aria-label="Search products"
+              placeholder={sections.products ? "Search products…" : "Search data, airtime, boost…"}
+              aria-label="Search"
               className="h-12 w-full min-w-0 pro-search border bg-raised pl-11 pr-11 text-base text-cream outline-none transition duration-150 placeholder:text-faint focus:border-accent focus:shadow-ring"
             />
             {query && (<button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-0.5 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-muted transition hover:bg-raised hover:text-cream"><XIcon className="h-4 w-4" /></button>)}
           </form>
+          {sections.products ? (
           <Link href={gate("/shop?filters=1")} className="icon-btn !h-12 !w-12 shrink-0" aria-label="Filter products">
             <SlidersIcon className="h-5 w-5" />
           </Link>
+          ) : (
+          <button type="button" onClick={() => setDrawer(true)} className="ds-category-btn inline-flex h-12 shrink-0 items-center gap-1.5 px-3.5 text-sm" aria-label="Open categories">
+            <GridIcon className="h-5 w-5" /> Category
+          </button>
+          )}
         </div>
+        )}
+        {!guestLanding && (
+        <nav aria-label="Sections" className="ds-navbar w-full">
+          <div className="no-scrollbar mx-auto flex w-full max-w-7xl items-center gap-1 overflow-x-auto px-3 py-2 sm:px-6">
+            {[
+              { href: "/", label: "Home" },
+              { href: "/about", label: "About" },
+              { href: "/account/purchases", label: "Orders" },
+              ...(sections.products ? [{ href: "/shop", label: "Products" }] : []),
+              ...(sections.vtu ? [{ href: "/services", label: "Data & airtime" }] : []),
+              { href: "/account/wallet", label: "Add fund" },
+              ...(sections.boost ? [{ href: "/boost", label: "Boost accounts" }] : []),
+              ...(sections.support ? [{ href: "/contact", label: "Contact" }] : []),
+            ].map((n) => (
+              <Link key={n.href} href={gate(n.href)} onClick={() => noteNavClick(n.href)} aria-current={isActive(n.href) ? "page" : undefined} className="inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm font-bold transition duration-150">
+                {n.label}
+              </Link>
+            ))}
+          </div>
+        </nav>
+        )}
+        {!guestLanding && (
+        <nav aria-label="Categories" className="no-scrollbar mx-auto flex w-full max-w-7xl gap-2 overflow-x-auto px-3 py-3 sm:px-6">
+          {[
+            ...(sections.products ? [{ href: "/shop", label: "All products" }] : []),
+            ...(sections.vtu ? [{ href: "/services", label: "Data" }, { href: "/services", label: "Airtime" }] : []),
+            ...(sections.boost ? [{ href: "/boost", label: "Boost" }, { href: "/boost", label: "Followers" }, { href: "/boost", label: "Likes & views" }] : []),
+            ...(sections.seller ? [{ href: "/sell", label: "Seller stores" }] : []),
+            { href: "/account/wallet", label: "Wallet" },
+            ...(sections.support ? [{ href: "/contact", label: "Support" }] : []),
+          ].map((c, i) => (
+            <Link key={`${c.label}-${i}`} href={gate(c.href)} className="chip shrink-0">{c.label}</Link>
+          ))}
+        </nav>
         )}
       </header>
 

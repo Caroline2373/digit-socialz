@@ -104,8 +104,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   // color-scheme meta + theme-color: stop Chrome Android force-dark /
   // auto-darkening mis-rendering the already-dark site (round 3).
-  colorScheme: "dark light",
-  themeColor: [{ media: "(prefers-color-scheme: dark)", color: "#0B0A09" }, { media: "(prefers-color-scheme: light)", color: "#F6F1EA" }],
+  colorScheme: "light",
+  themeColor: "#FFFFFF",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -124,7 +124,7 @@ export default async function RootLayout({
   const standaloneStorefront = (await headers()).get("x-seller-storefront") === "1";
   const sections = await getSections().catch(() => undefined);
   return (
-    <html lang="en-GB" data-theme="dark" suppressHydrationWarning className={`${display.variable} ${body.variable}`}>
+    <html lang="en-GB" data-theme="light" suppressHydrationWarning className={`${display.variable} ${body.variable}`}>
       <body className="flex min-h-dvh w-full max-w-full flex-col text-cream">
         {/* Pre-paint theme + low-end detection: reads ds-theme-pref
  (light|dark|system, migrating legacy ds-theme), resolves system via
@@ -134,7 +134,7 @@ export default async function RootLayout({
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "try{var p=localStorage.getItem('ds-theme-pref');if(p!=='light'&&p!=='dark'&&p!=='system'){var l=localStorage.getItem('ds-theme');p=(l==='light'||l==='dark')?l:'system';localStorage.setItem('ds-theme-pref',p)}var t=p==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):p;var d=document.documentElement;d.dataset.theme=t;d.style.setProperty('--shine-delay',(-(Date.now()%3000)/1000)+'s');d.dataset.themePref=p;localStorage.setItem('ds-theme',t);var c=t==='light'?'#F6F1EA':'#0B0A09';document.querySelectorAll('meta[name=theme-color]').forEach(function(m){m.content=c})}catch(e){}try{if((navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=4)document.documentElement.dataset.lowEnd='1'}catch(e){}",
+              "try{var p=localStorage.getItem('ds-theme-pref');if(p!=='light'&&p!=='dark'&&p!=='system'){var l=localStorage.getItem('ds-theme');p=(l==='light'||l==='dark')?l:'system';localStorage.setItem('ds-theme-pref',p)}var t=p==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):p;var d=document.documentElement;d.dataset.theme=t;d.style.setProperty('--shine-delay',(-(Date.now()%3000)/1000)+'s');d.dataset.themePref=p;localStorage.setItem('ds-theme',t);var c='#FFFFFF';document.querySelectorAll('meta[name=theme-color]').forEach(function(m){m.content=c})}catch(e){}try{if((navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=4)document.documentElement.dataset.lowEnd='1'}catch(e){}",
           }}
         />
         <a

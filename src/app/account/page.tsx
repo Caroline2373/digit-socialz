@@ -74,7 +74,7 @@ export default async function AccountPage() {
   const unreadSupport = support.tickets.filter((t) => t.unreadForCustomer).length;
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-3xl pb-32 pt-6 sm:pt-8 md:pb-10">
+    <div className="mx-auto w-full min-w-0 max-w-5xl pb-32 pt-6 sm:pt-8 md:pb-10">
       {/* Profile header: avatar + name/email full width, actions in
           their own row below — never crammed into a right column. */}
       <section className="card pro-panel min-w-0 max-w-full">
@@ -104,6 +104,26 @@ export default async function AccountPage() {
             className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-full border border-line bg-raised px-4 py-3 text-sm font-bold text-muted transition-colors duration-150 hover:border-accent/60 hover:text-cream disabled:text-faint"
           />
         </div>
+      </section>
+
+      {/* Dashboard stat cards */}
+      <section aria-label="Dashboard" className="mt-4 grid grid-cols-2 gap-3">
+        <Link href="/account/wallet" className="ds-stat ds-stat-navy">
+          <span>Wallet balance</span>
+          <b className="money">{!wallet || wallet.setupPending ? "—" : <BalanceCountUp balanceKobo={wallet.balanceKobo} />}</b>
+          <small>Add fund</small>
+        </Link>
+        <Link href="/account/purchases" className="ds-stat ds-stat-purple">
+          <span>Total orders</span><b>{orders.length}</b><small>View purchases</small>
+        </Link>
+        {sections.vtu && (
+        <Link href="/services" className="ds-stat ds-stat-orange">
+          <span>Data &amp; airtime</span><b>Top up</b><small>All networks</small>
+        </Link>)}
+        {sections.support && (
+        <Link href="/account/support" className="ds-stat ds-stat-teal">
+          <span>Support tickets</span><b>{support.tickets.length}</b><small>{unreadSupport > 0 ? `${unreadSupport} unread` : "We reply by ticket"}</small>
+        </Link>)}
       </section>
 
       {/* Become a seller / My store — its own prominent card, right
