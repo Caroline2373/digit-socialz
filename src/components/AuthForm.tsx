@@ -237,7 +237,7 @@ function TurnstileWidget({
         containerRef.current.innerHTML = "";
         widgetId = window.turnstile.render(containerRef.current, {
           sitekey: siteKey,
-          theme: document.documentElement.dataset.theme === "light" ? "light" : "dark",
+          theme: "light",
           action: "signup",
           // Flexible fills the card width (min 300px — the card's
           // mobile full-bleed layout guarantees ≥300px of content

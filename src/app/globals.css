@@ -997,3 +997,29 @@ footer.pro-footer .trust-row a{background:rgb(255 255 255/.08);border-color:rgb(
 .admin-kpi{background-color:#FFFFFF;background-image:none;box-shadow:var(--shadow-card)}
 .admin-nav{background:#FFFFFF}
 @media(max-width:412px){.ds-row{padding:16px;gap:12px}.ds-row-icon{width:46px;height:46px}.pro-panel{padding:20px!important}}
+
+/* ===== Design v27: white only, acctglobe structural order =====
+   Top white bar (logo/Category/search/auth) -> navy nav (desktop)
+   -> category pills -> catalogue/service sections -> navy footer.
+   Mobile navy nav collapses to dark drawer. No theme toggle. */
+html{color-scheme:light!important;background:#FFFFFF}
+body{background:#FFFFFF!important;color:var(--text)}
+.ds-bottom-nav{display:none!important}
+main{scroll-padding-bottom:24px}
+.ds-topbar{background:#FFFFFF;border-bottom:1px solid var(--line)}
+.ds-mobile-tools .ds-category-btn{order:-1}
+.ds-mobile-tools form{order:1}
+.ds-navbar{background:var(--navy)}
+.ds-navbar>div{padding-top:6px;padding-bottom:6px}
+.ds-drawer{background:var(--navy);color:#FFFFFF;border-right:0}
+.ds-drawer .nav-group-label{color:#93A7C9}
+.ds-drawer nav a{color:#E7EDF9!important;border-color:transparent!important;background:transparent!important}
+.ds-drawer nav a:hover,.ds-drawer nav a[aria-current="page"]{background:rgb(255 255 255/.10)!important;color:#FFFFFF!important}
+.ds-drawer nav a svg{color:#FFB020!important}
+.ds-drawer .icon-btn{background:rgb(255 255 255/.10);border-color:rgb(255 255 255/.22);color:#FFFFFF}
+.ds-drawer .btn-secondary{background:transparent;color:#FFFFFF;border-color:rgb(255 255 255/.35)}
+.ds-row{width:100%;text-align:left}
+@media(max-width:640px){
+  .ds-row{flex-wrap:wrap}
+  .ds-row .btn-primary,.ds-row .btn-secondary{margin-left:auto}
+}

@@ -82,7 +82,7 @@ export default function TurnstileWidget({
         const narrow = (containerRef.current.clientWidth || window.innerWidth) < 360;
         widgetId = window.turnstile.render(containerRef.current, {
           sitekey: siteKey,
-          theme: document.documentElement.dataset.theme === "light" ? "light" : "dark",
+          theme: "light",
           action,
           size: narrow ? "compact" : "flexible",
           callback: (token: string) => {

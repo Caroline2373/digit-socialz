@@ -2,7 +2,6 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import LogoutButton from "@/components/LogoutButton";
 import BalanceCountUp from "./BalanceCountUp";
-import ThemeToggle from "@/components/ThemeToggle";
 import {
   getCurrentCustomer,
   hasRefreshCookie,
@@ -248,21 +247,6 @@ export default async function AccountPage() {
       </section>
       )}
 
-      {/* Settings */}
-      <section aria-labelledby="account-settings-title" className="mt-10">
-        <h2
-          id="account-settings-title"
-          className="flex items-center gap-2 text-xl font-extrabold tracking-tight text-cream"
-        >
-          <SlidersIcon className="h-5 w-5 text-accent" /> Settings
-        </h2>
-        <div className="card mt-4 p-4 sm:p-5">
-          <p className="nav-group-label !px-0">Appearance</p>
-          <div className="mt-3">
-            <ThemeToggle />
-          </div>
-        </div>
-      </section>
     </div>
   );
 }

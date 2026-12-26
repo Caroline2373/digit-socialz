@@ -224,7 +224,7 @@ export default function Footer() {
       {/* Large logo along the bottom, above the copyright line and
           clear of the fixed mobile tab bar. */}
       <div className="border-t border-line">
-        <div className={`mx-auto w-full min-w-0 max-w-7xl px-4 pt-8 sm:px-6 ${guestLanding ? "pb-8" : "pb-24 md:pb-8"}`}>
+        <div className={`mx-auto w-full min-w-0 max-w-7xl px-4 pt-8 sm:px-6 pb-8`}>
           <p
             aria-label={SITE_NAME}
             className="flex min-w-0 items-center gap-3 sm:gap-5"

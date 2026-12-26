@@ -23,7 +23,6 @@ import {
   XIcon,
 } from "./icons";
 import { LogoLockup } from "./LogoMark";
-import ThemeToggle from "./ThemeToggle";
 import dynamic from "next/dynamic";
 
 // Lazy sheet: only downloaded when first opened.
@@ -359,7 +358,7 @@ export default function Header() {
           {!guestLanding && pathname !== "/shop" && (
           <form
             onSubmit={submitSearch}
-            className="relative mx-2 hidden w-[min(320px,28vw)] min-w-[190px] shrink-0 lg:block"
+            className="relative mx-2 hidden min-w-[220px] flex-1 lg:block"
             role="search"
           >
             <SearchIcon className="pointer-events-none absolute left-4 top-[15px] h-[18px] w-[18px] text-faint" />
@@ -377,45 +376,6 @@ export default function Header() {
           </form>
           )}
 
-          <nav
-            className="ml-auto hidden min-w-0 items-center gap-1 lg:flex"
-            aria-label="Main"
-          >
-            {(guestLanding
-              ? [
-                  { href: "/shop", label: "Products" },
-                  { href: "/services", label: "Data & airtime" },
-                  { href: "/#how-it-works", label: "How it works" },
-                  { href: "/#faq", label: "FAQ" },
-                  { href: "/contact", label: "Support" },
-                ]
-              : [
-                  { href: "/shop", label: "Shop" },
-                  { href: "/services", label: "Services" },
-                  ...(email && boostEnabled ? [{ href: "/boost", label: "Boost" }] : []),
-                  { href: "/account/purchases", label: "Purchases" },
-                  { href: "/account/wallet", label: "Wallet" },
-                  { href: "/track", label: "Track order" },
-                ]
-            ).filter((n) => hrefAllowed(n.href)).map((n) => (
-              <Link
-                key={n.href}
-                href={gate(n.href)}
-                onClick={() => noteNavClick(n.href)}
-                aria-current={isActive(n.href) ? "page" : undefined}
-                className={`relative inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition duration-150 ${
-                  isActive(n.href)
-                    ? "bg-raised text-cream"
-                    : "text-muted hover:bg-raised hover:text-cream"
-                }`}
-              >
-                {isActive(n.href) && (
-                  <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent" />
-                )}
-                {n.label}
-              </Link>
-            ))}
-          </nav>
 
           <div className={`ml-auto flex min-w-0 items-center lg:ml-0 ${guestLanding ? "gap-1 sm:gap-2" : "gap-2"}`}>
             {guestLanding ? (
@@ -502,7 +462,7 @@ export default function Header() {
 
         {/* Mobile search — app chrome, never on the guest landing */}
         {!guestLanding && pathname !== "/shop" && (
-        <div className="flex min-w-0 gap-2 px-3 pb-3 lg:hidden">
+        <div className="ds-mobile-tools flex min-w-0 gap-2 px-3 pb-3 lg:hidden">
           <form onSubmit={submitSearch} className="relative min-w-0 flex-1" role="search">
             <SearchIcon className="pointer-events-none absolute left-4 top-[15px] h-[18px] w-[18px] text-faint" />
             <input
@@ -529,7 +489,7 @@ export default function Header() {
         </div>
         )}
         {!guestLanding && (
-        <nav aria-label="Sections" className="ds-navbar w-full">
+        <nav aria-label="Sections" className="ds-navbar hidden w-full lg:block">
           <div className="no-scrollbar mx-auto flex w-full max-w-7xl items-center gap-1 overflow-x-auto px-3 py-2 sm:px-6">
             {[
               { href: "/", label: "Home" },
@@ -581,7 +541,7 @@ export default function Header() {
             }`}
           />
           <aside
-            className="absolute inset-y-0 left-0 flex w-[min(86vw,340px)] max-w-full min-w-0 touch-pan-y flex-col overflow-y-auto border-r border-line chrome-surface p-5 shadow-pop"
+            className="ds-drawer absolute inset-y-0 left-0 flex w-[min(86vw,340px)] max-w-full min-w-0 touch-pan-y flex-col overflow-y-auto p-5 shadow-pop"
             style={{
               transform: drawerEntered
                 ? `translateX(${drawerDragX}px)`
@@ -626,7 +586,6 @@ export default function Header() {
               </button>
             </div>
 
-            <div className="mt-4"><ThemeToggle /></div>
             <nav className="mt-6" aria-label="Drawer">
               {drawerGroups.map((group) => (
                 <div key={group.label} className="mt-5 first:mt-0">
@@ -781,41 +740,9 @@ export default function Header() {
           <a href={whatsappLink("Hi Digit Socialz! I need support.")} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3.5 text-sm font-semibold text-cream">
             <ChatIcon className="h-5 w-5 text-accent" /> Chat on WhatsApp
           </a>
-          <ThemeToggle />
         </div>
       </BottomSheet>
 
-      {/* Mobile bottom tab bar — signed-in app shell only; the
-          guest first page is a portfolio landing without it. */}
-      {!guestLanding && (
-      <nav aria-label="Mobile" className="ds-bottom-nav md:hidden">
-        <div className="ds-bottom-nav-inner">
-          <span aria-hidden="true" className="ds-nav-indicator-wrap" style={{ transform: `translateX(${Math.max(0, tabs.findIndex((t) => !t.external && isTabActive(t))) * 100}%)`, opacity: tabs.some((t) => !t.external && isTabActive(t)) ? 1 : 0 }}>
-            <span className="ds-nav-indicator" />
-          </span>
-          {tabs.map(({ href, label, icon: Icon, badge, external, more }) => {
-            const active = !external && isTabActive({ href, label });
-            const cls = `ds-nav-item${active ? " is-active" : ""}`;
-            const inner = (<>
-              <span className="ds-nav-icon">
-                <Icon className="h-6 w-6" filled={active} />
-                {label === "Bag" && badge ? <span className="ds-nav-badge">{badge}</span> : null}
-              </span>
-              <span className="ds-nav-label">{label}</span>
-            </>);
-            return more ? (
-              <button key={label} type="button" onClick={() => setMoreOpen(true)} className={cls} aria-haspopup="dialog" aria-label="More">
-                {inner}
-              </button>
-            ) : external ? (
-              <a key={label} href={href} target="_blank" rel="noreferrer" className={cls}>{inner}</a>
-            ) : (
-              <Link key={label} href={gate(href)} prefetch={false} onClick={() => { setPendingTab(label); noteNavClick(href); }} className={cls} aria-current={active ? "page" : undefined}>{inner}</Link>
-            );
-          })}
-        </div>
-      </nav>
-      )}
     </>
   );
 }
