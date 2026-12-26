@@ -31,7 +31,7 @@ export default function ProductBuyBox({
   if (product.variants.length === 0)
     return (
       <div className="card rounded-[24px] border-line bg-surface p-5 text-sm font-medium text-muted shadow-none">
-        No plans are available right now — check back soon or ask on WhatsApp.
+        No plans are available right now — check back soon or ask on Telegram.
       </div>
     );
 
@@ -100,7 +100,7 @@ export default function ProductBuyBox({
         />
         {available
           ? "In stock"
-          : "Sold out — check back soon or ask on WhatsApp"}
+          : "Sold out — check back soon or ask on Telegram"}
       </p>
 
       <div className="mt-5 grid gap-2.5 sm:grid-cols-2">

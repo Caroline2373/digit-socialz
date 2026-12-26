@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { WHATSAPP_DISPLAY, formatNgn, whatsappLink } from "@/lib/data";
+import { TELEGRAM_SUPPORT_DISPLAY, formatNgn, telegramSupportLink } from "@/lib/data";
 import DeliveryBox from "@/components/DeliveryBox";
 import ProductLogo from "@/components/ProductLogo";
 import AsyncButton from "@/components/AsyncButton";
@@ -129,12 +129,12 @@ export default function TrackPage() {
               </Link>{" "}
               — still stuck?{" "}
               <a
-                href={whatsappLink("Hi Digit Socialz! I can't find my order.")}
+                href={telegramSupportLink("Hi Digit Socialz! I can't find my order.")}
                 target="_blank"
                 rel="noreferrer"
                 className="font-bold text-success underline underline-offset-4 hover:text-cream"
               >
-                WhatsApp support ({WHATSAPP_DISPLAY})
+                Telegram support ({TELEGRAM_SUPPORT_DISPLAY})
               </a>
             </p>
           </div>
@@ -201,11 +201,11 @@ export default function TrackPage() {
                 className="font-extrabold text-accent hover:text-accent"
                 target="_blank"
                 rel="noreferrer"
-                href={whatsappLink(
+                href={telegramSupportLink(
                   `Hi! My order ${result.id} hasn't been delivered.`,
                 )}
               >
-                message WhatsApp support ({WHATSAPP_DISPLAY})
+                message Telegram support ({TELEGRAM_SUPPORT_DISPLAY})
               </a>
               .
             </p>

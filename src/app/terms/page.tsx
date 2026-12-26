@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/page-metadata";
 import Link from "next/link";
 import LegalPage, { LegalList, LegalSection } from "@/components/LegalPage";
-import { WHATSAPP_DISPLAY, whatsappLink } from "@/lib/data";
+import { TELEGRAM_SUPPORT_DISPLAY, telegramSupportLink } from "@/lib/data";
 
 export const metadata: Metadata = pageMetadata({
   title: "Terms of Service",
@@ -41,7 +41,7 @@ export default function TermsPage() {
             "Browsing products, prices and checkout are for registered members. Registration is free and requires a valid email address you can access — your deliveries are sent to that email.",
             "Keep your password private and use a strong, unique one. You are responsible for activity under your account, including orders placed from it.",
             "Give accurate information at registration and checkout. If your email address is wrong, delivery will go to the wrong inbox.",
-            "Tell us promptly through a support ticket (WhatsApp is a backup) if you believe someone else has accessed your account.",
+            "Tell us promptly through a support ticket (Telegram chat is also available) if you believe someone else has accessed your account.",
           ]}
         />
       </LegalSection>
@@ -63,7 +63,7 @@ export default function TermsPage() {
           Delivery is automatic. The moment your payment is confirmed, your
           account details are sent to your account email address and shown on
           your order page, and they remain available in My purchases. Delivery
-          is by email and order page only — we do not deliver through WhatsApp,
+          is by email and order page only — we do not deliver through Telegram,
           which is for support. If you do not see the email, check your spam or
           promotions folder, then re-open the delivery from My purchases or the{" "}
           <Link href="/track">Track Order page</Link> using your order ID and
@@ -88,7 +88,7 @@ export default function TermsPage() {
           Every product includes a replacement warranty for the period shown on
           its product page. If your account stops working within that period
           through no fault of yours, raise a support ticket with your order ID
-          (WhatsApp {WHATSAPP_DISPLAY} is a backup) and we will replace it free. If
+          (Telegram {TELEGRAM_SUPPORT_DISPLAY} is a backup) and we will replace it free. If
           we cannot replace it, a refund may apply. Full conditions are in our{" "}
           <Link href="/refund-policy">refund and warranty policy</Link>, which
           forms part of these terms.
@@ -132,7 +132,7 @@ export default function TermsPage() {
         <p>
           These terms are governed by applicable law. If anything is
           unclear, or something goes wrong with an order, raise a support
-          ticket with your order ID first (WhatsApp {WHATSAPP_DISPLAY} is a
+          ticket with your order ID first (Telegram {TELEGRAM_SUPPORT_DISPLAY} is a
           backup) — most issues are resolved with a free replacement.
         </p>
       </LegalSection>

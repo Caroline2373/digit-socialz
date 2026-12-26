@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { Skeleton, SkeletonRegion } from "@/components/Skeleton";
-import { SITE_NAME, WHATSAPP_NUMBER, formatKobo, minPrice, whatsappLink } from "@/lib/data";
+import { SITE_NAME, TELEGRAM_SUPPORT_USERNAME, formatKobo, minPrice, telegramSupportLink } from "@/lib/data";
 import { SITE_URL } from "@/lib/site";
 import { listProducts, stockByVariant } from "@/lib/store";
 import { getCurrentCustomer } from "@/lib/customer-auth";
@@ -24,7 +24,7 @@ const FAQS = [
   { q: "How soon will I get my delivery after paying?", a: "Automatically after payment is confirmed. Data and airtime go straight to the phone number; Boost starts on the public link you gave; product logins are sent to your account email and saved on your order page." },
   { q: "Which payment methods do you accept?", a: "Card and bank transfer through Paystack, in naira, or your Digit Socialz wallet balance. Your card details go to Paystack, not to us." },
   { q: "How does the wallet work?", a: "Top up once through Paystack, then pay for data, airtime, Boost and products from your balance. Every top-up and payment stays in your wallet history, and a failed delivery is refunded to the wallet automatically." },
-  { q: "What if something goes wrong with my order?", a: "Raise a support ticket from the Contact page with your order ID — WhatsApp is there as a backup." },
+  { q: "What if something goes wrong with my order?", a: "Raise a support ticket from the Contact page with your order ID — Telegram chat is also available." },
 ];
 
 function HomeSkeleton() {
@@ -53,7 +53,7 @@ async function HomeContent(){
 
   const jsonLd={"@context":"https://schema.org","@graph":[
     {"@type":"Organization","@id":`${SITE_URL}/#organization`,name:SITE_NAME,url:SITE_URL,logo:`${SITE_URL}/logo-digit-socialz-v2.svg`,
-     contactPoint:{"@type":"ContactPoint",contactType:"customer support",telephone:`+${WHATSAPP_NUMBER}`,url:whatsappLink("Hello Digit Socialz, I need some help."),availableLanguage:["en"]}},
+     contactPoint:{"@type":"ContactPoint",contactType:"customer support",url:telegramSupportLink("Hello Digit Socialz, I need some help."),availableLanguage:["en"]}},
     {"@type":"WebSite","@id":`${SITE_URL}/#website`,name:SITE_NAME,url:SITE_URL,inLanguage:"en-GB",publisher:{"@id":`${SITE_URL}/#organization`}},
     {"@type":"FAQPage","@id":`${SITE_URL}/#faq`,mainEntity:FAQS.map(f=>({"@type":"Question",name:f.q,acceptedAnswer:{"@type":"Answer",text:f.a}}))},
   ]};
@@ -186,7 +186,7 @@ async function HomeContent(){
             </details>
           ))}
         </div>
-        <p className="mt-5 text-center text-sm text-muted">Still need help? <Link href="/contact" className="font-bold text-accent">Raise a support ticket</Link> or <a href={whatsappLink("Hello Digit Socialz, I need some help.")} target="_blank" rel="noreferrer" className="font-bold text-accent">chat on WhatsApp</a>.</p>
+        <p className="mt-5 text-center text-sm text-muted">Still need help? <Link href="/contact" className="font-bold text-accent">Raise a support ticket</Link> or <a href={telegramSupportLink("Hello Digit Socialz, I need some help.")} target="_blank" rel="noreferrer" className="font-bold text-accent">chat on Telegram</a>.</p>
       </section>
     </div>
   );

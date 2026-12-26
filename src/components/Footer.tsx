@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { SITE_NAME, WHATSAPP_DISPLAY, whatsappLink } from "@/lib/data";
+import { SITE_NAME, TELEGRAM_SUPPORT_DISPLAY, telegramSupportLink } from "@/lib/data";
 import dynamic from "next/dynamic";
 
 // Lazy: the support float + sheet load after first paint,
@@ -204,9 +204,9 @@ export default function Footer() {
                 className={link}
                 target="_blank"
                 rel="noreferrer"
-                href={whatsappLink("Hi Digit Socialz! I need support.")}
+                href={telegramSupportLink("Hi Digit Socialz! I need support.")}
               >
-                WhatsApp: {WHATSAPP_DISPLAY}
+                WhatsApp: {TELEGRAM_SUPPORT_DISPLAY}
               </a>
             </li>
           </ul>

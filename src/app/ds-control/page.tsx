@@ -47,7 +47,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     <dl className="admin-status" aria-label="Store status">
       <div><dt>Payments</dt><dd><span className={paymentState[2]}>{paymentState[0]}</span><small>{paymentState[1]}</small></dd></div>
       <div><dt>Data store</dt><dd>{isSupabaseMode()?<><span className="text-success">Supabase connected</span><small>Products, stock and orders are permanent.</small></>:<><span className="text-pending">Demo memory</span><small>Edits reset on restart.</small></>}</dd></div>
-      <div><dt>Delivery</dt><dd><span className="text-success">Email + order page</span><small>Accounts are never sent by WhatsApp.</small></dd></div>
+      <div><dt>Delivery</dt><dd><span className="text-success">Email + order page</span><small>Accounts are never sent by Telegram.</small></dd></div>
       <div><dt>Customer wallet</dt><dd>{walletTotals.setupPending?<><span className="text-pending">Setup pending</span><small>Run supabase/wallet.sql once.</small></>:<><span className="text-cream">{formatKobo(walletTotals.totalBalanceKobo)}</span><small>Held for {walletTotals.walletCount} customer{walletTotals.walletCount===1?"":"s"} — owed to them, not revenue.</small></>}</dd></div>
     </dl>
   );

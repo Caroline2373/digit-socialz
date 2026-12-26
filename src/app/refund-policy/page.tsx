@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/page-metadata";
 import Link from "next/link";
 import LegalPage, { LegalList, LegalSection } from "@/components/LegalPage";
-import { WHATSAPP_DISPLAY, whatsappLink } from "@/lib/data";
+import { TELEGRAM_SUPPORT_DISPLAY, telegramSupportLink } from "@/lib/data";
 
 export const metadata: Metadata = pageMetadata({
   title: "Refund & Warranty Policy",
@@ -46,7 +46,7 @@ export default function RefundPolicyPage() {
               Raise a support ticket from your account (My support) or the{" "}
               <Link href="/contact">contact page</Link> as soon as you notice
               the problem, while you are still within the warranty period.
-              WhatsApp ({WHATSAPP_DISPLAY}) is a backup if you cannot sign in.
+              Telegram ({TELEGRAM_SUPPORT_DISPLAY}) is a backup if you cannot sign in.
             </>,
             "Include your order ID and the email address on your account — you can find the order ID in My purchases, your delivery email or the Track Order page.",
             "Tell us briefly what happened (for example, the error message you see). A screenshot helps, but never send your Digit Socialz password or your card details.",
@@ -121,13 +121,13 @@ export default function RefundPolicyPage() {
           the <Link href="/track">Track Order page</Link> with your order ID and
           email. If payment was confirmed and nothing has arrived, message{" "}
           <a
-            href={whatsappLink(
+            href={telegramSupportLink(
               "Hi Digit Socialz! I paid but have not received my delivery.",
             )}
             target="_blank"
             rel="noreferrer"
           >
-            WhatsApp support ({WHATSAPP_DISPLAY})
+            Telegram support ({TELEGRAM_SUPPORT_DISPLAY})
           </a>{" "}
           with your order ID and payment reference, and we will deliver, replace
           or refund as set out above.

@@ -134,9 +134,20 @@ export const TELEGRAM_BOT_COMMANDS = [
 ] as const;
 
 export const TELEGRAM_BOT_DESCRIPTION =
-  "Digit Socialz support agents only. Link your Telegram from the support desk (My settings), then new tickets and customer replies arrive here. Reply to a ticket message and your answer goes straight to the customer. Type / to see all commands.";
+  "Digit Socialz support. Tap Start and describe your issue — support replies here in Telegram. Connected to Everything.";
 export const TELEGRAM_BOT_SHORT_DESCRIPTION =
-  "Digit Socialz support desk for linked agents. Type / for commands.";
+  "Digit Socialz support — chat with us here.";
+
+/** Default (customer) command menu. Agent commands are scoped
+ *  per-chat for linked agents only (setMyCommands scope=chat),
+ *  so customers never see agent commands. */
+export const TELEGRAM_CUSTOMER_COMMANDS = [
+  { command: "start", description: "Chat with Digit Socialz support" },
+  { command: "new", description: "Start a new support ticket" },
+  { command: "myticket", description: "See your current ticket" },
+  { command: "close", description: "Close your ticket" },
+  { command: "help", description: "How support chat works" },
+] as const;
 
 /** Persistent reply keyboard shown under the message box.
  * Tapping a button sends its label as a message; the webhook
@@ -202,7 +213,7 @@ export async function registerTelegramBotProfile(
   botProfileRegistration = (async () => {
     const results = await Promise.all([
       callTelegramBotApi("setMyCommands", {
-        commands: TELEGRAM_BOT_COMMANDS.map((c) => ({ ...c })),
+        commands: TELEGRAM_CUSTOMER_COMMANDS.map((c) => ({ ...c })),
       }),
       callTelegramBotApi("setMyDescription", {
         description: TELEGRAM_BOT_DESCRIPTION,
@@ -220,6 +231,42 @@ export async function registerTelegramBotProfile(
   } finally {
     botProfileRegistration = null;
   }
+}
+
+/** Scope the full agent command menu to one linked agent chat. */
+const agentCommandsScoped = new Set<string>();
+export async function registerAgentCommandsForChat(chatId: string): Promise<boolean> {
+  if (!telegramConfigured() || agentCommandsScoped.has(chatId)) return false;
+  agentCommandsScoped.add(chatId);
+  return callTelegramBotApi("setMyCommands", {
+    commands: TELEGRAM_BOT_COMMANDS.map((c) => ({ ...c })),
+    scope: { type: "chat", chat_id: Number(chatId) || chatId },
+  });
+}
+
+/** Central relay: agent/admin reply -> customer Telegram.
+ *  No-op for web tickets. Never throws. */
+export async function notifyCustomerTelegramReply(
+  ticket: SupportTicket, body: string, kind: "reply" | "resolved" = "reply"
+): Promise<boolean> {
+  if (!ticket.customerTelegramChatId || !body.trim()) return false;
+  const heading = kind === "resolved"
+    ? `✅ Ticket ${ticket.ref} resolved`
+    : `💬 Digit Socialz Support · ${ticket.ref}`;
+  const sent = await sendTelegramMessage({
+    chatId: ticket.customerTelegramChatId,
+    text: `${heading}\n────────────\n\n${body.trim().slice(0, 3500)}\n\n${kind === "resolved" ? "Reply here if you still need help — it reopens your ticket." : "Reply here to continue."}`,
+    buttons: [[{ text: "🎫 My ticket", callback_data: "cust:myticket" }, { text: "🆕 New ticket", callback_data: "cust:new" }]],
+  }).catch(() => ({ ok: false }));
+  return sent.ok;
+}
+
+/** Relay a customer photo (file_id) to an agent chat. */
+export async function sendTelegramPhoto(input: { chatId: string; fileId: string; caption?: string }): Promise<boolean> {
+  return callTelegramBotApi("sendPhoto", {
+    chat_id: input.chatId, photo: input.fileId,
+    ...(input.caption ? { caption: input.caption.slice(0, 1000) } : {}),
+  });
 }
 
 /**

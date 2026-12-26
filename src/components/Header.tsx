@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCart } from "./CartProvider";
-import { SITE_NAME, whatsappLink } from "@/lib/data";
+import { SITE_NAME, telegramSupportLink } from "@/lib/data";
 import {
   BagIcon,
   BoltIcon,
@@ -665,13 +665,13 @@ export default function Header() {
               </Link>
               )}
               <a
-                href={whatsappLink("Hi Digit Socialz! I need support.")}
+                href={telegramSupportLink("Hi Digit Socialz! I need support.")}
                 target="_blank"
                 rel="noreferrer"
                 className="flex items-center gap-3 rounded-lg border border-transparent px-3.5 py-3 text-sm font-semibold text-muted transition duration-150 hover:bg-surface hover:text-cream"
               >
                 <ChatIcon className="h-5 w-5 text-faint" />
-                <span className="min-w-0 flex-1 truncate">Chat on WhatsApp</span>
+                <span className="min-w-0 flex-1 truncate">Chat on Telegram</span>
                 <ChevronRightIcon className="h-4 w-4 text-faint" />
               </a>
                 </div>
@@ -754,8 +754,8 @@ export default function Header() {
             <HeadsetIcon className="h-5 w-5 text-accent" /> Support — raise a ticket
           </Link>
           )}
-          <a href={whatsappLink("Hi Digit Socialz! I need support.")} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3.5 text-sm font-semibold text-cream">
-            <ChatIcon className="h-5 w-5 text-accent" /> Chat on WhatsApp
+          <a href={telegramSupportLink("Hi Digit Socialz! I need support.")} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3.5 text-sm font-semibold text-cream">
+            <ChatIcon className="h-5 w-5 text-accent" /> Chat on Telegram
           </a>
         </div>
       </BottomSheet>

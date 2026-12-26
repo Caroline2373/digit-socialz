@@ -316,7 +316,7 @@ export async function executeAdminAction(action:string,p:any):Promise<BotView>{
     case "ticket-assign":{await assignTicket(p.ref,p.agentId||null);await audit("ticket_assign",`${p.ref} -> ${p.agentId||"unassigned"}`);return adminTicketText(p.ref);}
     case "ticket-status":{await setTicketStatus(p.ref,p.status);await audit("ticket_status",`${p.ref} ${p.status}`);return adminTicketText(p.ref);}
     case "ticket-escalate":{await escalateTicket(p.ref);await audit("ticket_escalated",p.ref);return adminTicketText(p.ref);}
-    case "ticket-message":{const t=await getTicket(p.ref);if(!t)throw new Error("Ticket not found.");await addMessage({ticket:t,senderType:"admin",senderName:"Digit Socialz Admin",body:p.body,internal:!!p.internal,nextStatus:p.internal?undefined:"waiting"});await audit(p.internal?"ticket_note":"ticket_reply",p.ref);return adminTicketText(p.ref);}
+    case "ticket-message":{const t=await getTicket(p.ref);if(!t)throw new Error("Ticket not found.");const r=await addMessage({ticket:t,senderType:"admin",senderName:"Digit Socialz Admin",body:p.body,internal:!!p.internal,nextStatus:p.internal?undefined:"waiting"});if(!p.internal)void import("./telegram").then(({notifyCustomerTelegramReply})=>notifyCustomerTelegramReply(r.ticket,r.message.body)).catch(()=>{});await audit(p.internal?"ticket_note":"ticket_reply",p.ref);return adminTicketText(p.ref);}
     case "section-toggle":{
       const key=String(p.key||"") as SectionKey;
       if(!(SECTION_KEYS as readonly string[]).includes(key))throw new Error("Unknown section.");

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { WHATSAPP_DISPLAY, whatsappLink } from "@/lib/data";
+import { TELEGRAM_SUPPORT_DISPLAY, telegramSupportLink } from "@/lib/data";
 import { ChatIcon } from "./icons";
 
 /** Shared shell for the legal / trust pages: one H1, last-updated date, dark card body. */
@@ -43,7 +43,7 @@ export default function LegalPage({
           </p>
           <p className="mt-1 text-sm leading-relaxed text-muted">
             Raise a support ticket with your order ID and we will reply in
-            your account and by email. WhatsApp ({WHATSAPP_DISPLAY}) is a
+            your account and by email. Telegram ({TELEGRAM_SUPPORT_DISPLAY}) is a
             backup.
           </p>
         </div>
@@ -52,12 +52,12 @@ export default function LegalPage({
             Raise a support ticket
           </Link>
           <a
-            href={whatsappLink("Hi Digit Socialz! I have a question.")}
+            href={telegramSupportLink("Hi Digit Socialz! I have a question.")}
             target="_blank"
             rel="noreferrer"
             className="btn-ghost px-5 py-3"
           >
-            <ChatIcon className="h-4 w-4" /> WhatsApp
+            <ChatIcon className="h-4 w-4" /> Telegram
           </a>
         </div>
       </div>

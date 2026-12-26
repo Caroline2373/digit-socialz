@@ -12,7 +12,7 @@ import { turnstileConfigured, verifyTurnstile } from "@/lib/turnstile";
 import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
 import { sendPlainEmail } from "@/lib/notify";
 import { notifyTelegramTicket } from "@/lib/telegram";
-import { SITE_NAME, WHATSAPP_DISPLAY } from "@/lib/data";
+import { SITE_NAME, TELEGRAM_SUPPORT_DISPLAY } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +20,7 @@ export const dynamic = "force-dynamic";
  * POST /api/support/tickets — customer opens a support ticket from
  * /contact. Turnstile-verified when configured (fails closed),
  * rate-limited per IP + email. Confirmation email carries the
- * signed thread link; WhatsApp stays available as backup.
+ * signed thread link; Telegram chat stays available as backup.
  */
 export async function POST(req: Request) {
   const sectionGate = await sectionApiGate("support"); if (sectionGate) return sectionGate;
@@ -116,7 +116,7 @@ export async function POST(req: Request) {
         "",
         `View the conversation and reply here: ${url}`,
         "",
-        `Keep that link private — it opens your ticket. WhatsApp backup: ${WHATSAPP_DISPLAY}.`,
+        `Keep that link private — it opens your ticket. Telegram: ${TELEGRAM_SUPPORT_DISPLAY}.`,
       ].join("\n"),
     }).catch(() => {});
 

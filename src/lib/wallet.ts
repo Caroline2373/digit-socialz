@@ -58,7 +58,7 @@ export class InsufficientBalanceError extends Error {
 
 export class WalletConflictError extends Error {
   constructor(reference: string) {
-    super(`Wallet reference conflict (${reference}). Please contact support on WhatsApp.`);
+    super(`Wallet reference conflict (${reference}). Please contact support on Telegram.`);
     this.name = "WalletConflictError";
   }
 }

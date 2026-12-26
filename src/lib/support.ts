@@ -88,6 +88,8 @@ export interface SupportTicket {
   escalationNotifiedAt: string | null;
   customerLastReadAt: string | null;
   agentLastReadAt: string | null;
+  source: string;
+  customerTelegramChatId: string | null;
   createdAt: string;
   updatedAt: string;
   lastMessageAt: string;
@@ -123,7 +125,7 @@ export class SupportError extends Error {
 }
 
 export const SUPPORT_SETUP_MESSAGE =
-  "Support tickets are being set up. Please try again shortly, or message us on WhatsApp.";
+  "Support tickets are being set up. Please try again shortly, or message us on Telegram.";
 const setupError = () => new SupportError(SUPPORT_SETUP_MESSAGE, 503);
 
 const isSetupErr = (e: unknown) =>
@@ -140,6 +142,7 @@ const demo = (g.__supportDb ??= {
   audit: [] as any[],
   telegramMessages: [] as { chatId: string; messageId: number; ticketRef: string; agentId: string; createdAt: string }[],
   telegramUpdates: new Set<number>(),
+  telegramCustomers: [] as any[],
   nextAgent: 1,
 });
 
@@ -216,6 +219,8 @@ const ticketRow = (r: any): SupportTicket => ({
   createdAt: r.created_at,
   updatedAt: r.updated_at,
   lastMessageAt: r.last_message_at ?? r.updated_at ?? r.created_at,
+  source: r.source ?? "web",
+  customerTelegramChatId: r.customer_telegram_chat_id != null ? String(r.customer_telegram_chat_id) : null,
 });
 const messageRow = (r: any): SupportMessage => ({
   id: String(r.id),
@@ -774,6 +779,8 @@ export async function createTicket(input: {
   orderRef?: string;
   subject: string;
   message: string;
+  source?: string;
+  customerTelegramChatId?: string | null;
 }): Promise<{ ticket: SupportTicket; message: SupportMessage }> {
   const now = new Date().toISOString();
   const base = {
@@ -795,6 +802,8 @@ export async function createTicket(input: {
     createdAt: now,
     updatedAt: now,
     lastMessageAt: now,
+    source: input.source ?? "web",
+    customerTelegramChatId: input.customerTelegramChatId ?? null,
   };
   const body = input.message.trim().slice(0, 4000);
 
@@ -829,6 +838,9 @@ export async function createTicket(input: {
           order_ref: base.orderRef,
           subject: base.subject,
           status: "new",
+          ...(base.source === "telegram"
+            ? { source: "telegram", customer_telegram_chat_id: base.customerTelegramChatId }
+            : {}),
         },
       ]);
       let ticket = ticketRow(rows[0]);
@@ -1668,6 +1680,87 @@ export async function claimTelegramUpdate(updateId: unknown): Promise<boolean> {
     if (/duplicate|unique/i.test(String((e as Error)?.message ?? e))) return false;
     return true; // table not added yet: memory set above still guards
   }
+}
+
+
+/* ---------------- Telegram customers (support-telegram-customers.sql)
+ * Customers chat the SAME bot as agents; a chat is a customer
+ * only when it is NOT linked to an agent. Before the SQL is run
+ * every function here reports not-ready / null and the bot
+ * replies with the website-ticket fallback — never a crash. */
+export interface TelegramCustomer {
+  chatId: string;
+  telegramUserId: string | null;
+  username: string | null;
+  displayName: string;
+  email: string | null;
+  activeTicketRef: string | null;
+  state: "idle" | "awaiting_email" | "awaiting_message" | "chatting";
+  pendingContext: string;
+  blockedAt: string | null;
+}
+const tgCustomerRow = (r: any): TelegramCustomer => ({
+  chatId: String(r.chat_id),
+  telegramUserId: r.telegram_user_id != null ? String(r.telegram_user_id) : null,
+  username: r.username ?? null,
+  displayName: r.display_name ?? "",
+  email: r.email ?? null,
+  activeTicketRef: r.active_ticket_ref ?? null,
+  state: ["awaiting_email","awaiting_message","chatting"].includes(r.state) ? r.state : "idle",
+  pendingContext: r.pending_context ?? "",
+  blockedAt: r.blocked_at ?? null,
+});
+export async function telegramCustomersReady(): Promise<boolean | null> {
+  if (!isSupabaseConfigured()) return null;
+  try {
+    await sbSelect("support_telegram_customers", { select: "chat_id", limit: "1" });
+    await sbSelect("support_tickets", { select: "source,customer_telegram_chat_id", limit: "1" });
+    return true;
+  } catch { return false; }
+}
+export async function getTelegramCustomer(chatId: string): Promise<TelegramCustomer | null> {
+  if (!isSupabaseConfigured())
+    return demo.telegramCustomers.find((c: any) => c.chatId === chatId) ?? null;
+  try {
+    const rows = await sbSelect("support_telegram_customers", { select: "*", chat_id: `eq.${chatId}`, limit: "1" });
+    return rows[0] ? tgCustomerRow(rows[0]) : null;
+  } catch { return null; }
+}
+export async function upsertTelegramCustomer(input: {
+  chatId: string; telegramUserId?: string | null; username?: string | null;
+  displayName?: string; email?: string | null; activeTicketRef?: string | null;
+  state?: TelegramCustomer["state"]; pendingContext?: string;
+}): Promise<TelegramCustomer | null> {
+  const now = new Date().toISOString();
+  if (!isSupabaseConfigured()) {
+    let c = demo.telegramCustomers.find((x: any) => x.chatId === input.chatId);
+    if (!c) { c = { chatId: input.chatId, telegramUserId: null, username: null, displayName: "", email: null, activeTicketRef: null, state: "idle", pendingContext: "", blockedAt: null }; demo.telegramCustomers.push(c); }
+    Object.assign(c, Object.fromEntries(Object.entries(input).filter(([,v]) => v !== undefined)));
+    return c;
+  }
+  try {
+    const existing = await getTelegramCustomer(input.chatId);
+    const row: Record<string, unknown> = {
+      chat_id: input.chatId, updated_at: now,
+      telegram_user_id: input.telegramUserId ?? existing?.telegramUserId ?? null,
+      username: input.username ?? existing?.username ?? null,
+      display_name: (input.displayName ?? existing?.displayName ?? "").slice(0, 80),
+      email: input.email !== undefined ? input.email : existing?.email ?? null,
+      active_ticket_ref: input.activeTicketRef !== undefined ? input.activeTicketRef : existing?.activeTicketRef ?? null,
+      state: input.state ?? existing?.state ?? "idle",
+      pending_context: (input.pendingContext ?? existing?.pendingContext ?? "").slice(0, 200),
+    };
+    const rows = await sbInsert("support_telegram_customers", [row], { on_conflict: "chat_id" }, "resolution=merge-duplicates,return=representation");
+    return rows[0] ? tgCustomerRow(rows[0]) : { ...(existing as TelegramCustomer), ...(input as any) };
+  } catch { return null; }
+}
+export async function countOpenTelegramTickets(chatId: string): Promise<number> {
+  if (!isSupabaseConfigured())
+    return demo.tickets.filter((t: SupportTicket) => t.customerTelegramChatId === chatId && t.status !== "resolved").length;
+  try {
+    const rows = await sbSelect("support_tickets", { select: "ref", customer_telegram_chat_id: `eq.${chatId}`, status: "neq.resolved", limit: "10" });
+    return rows.length;
+  } catch { return 0; }
 }
 
 /* ---------------- customer ticket link token ----------------

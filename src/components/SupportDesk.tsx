@@ -716,14 +716,9 @@ function Desk(props: {
                     : "Unassigned"}
                 </p>
                 <div className="mt-4 flex flex-wrap gap-2">
-                  <a
-                    href={thread.panel?.whatsappUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="btn-ghost min-h-11 px-4 py-2"
-                  >
-                    WhatsApp customer
-                  </a>
+                  {(thread.ticket as any).customerTelegramChatId ? (
+                    <span className="btn-ghost min-h-11 px-4 py-2">Telegram customer — replies relay automatically</span>
+                  ) : null}
                   <button
                     type="button"
                     className="btn-ghost min-h-11 px-4 py-2"

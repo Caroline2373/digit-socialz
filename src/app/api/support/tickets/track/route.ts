@@ -8,7 +8,7 @@ import {
 import { isValidEmail, normalizeEmail } from "@/lib/customer-auth";
 import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
 import { sendPlainEmail } from "@/lib/notify";
-import { SITE_NAME, WHATSAPP_DISPLAY } from "@/lib/data";
+import { SITE_NAME, TELEGRAM_SUPPORT_DISPLAY } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +35,7 @@ export async function POST(req: Request) {
   if (blocked)
     return rateLimitedResponse(
       blocked,
-      "Too many checks in a short time. Please wait, or message us on WhatsApp.",
+      "Too many checks in a short time. Please wait, or message us on Telegram.",
     );
 
   const generic = {
@@ -60,7 +60,7 @@ export async function POST(req: Request) {
         "",
         `View the conversation and reply here: ${url}`,
         "",
-        `Keep that link private — it opens your ticket. WhatsApp backup: ${WHATSAPP_DISPLAY}.`,
+        `Keep that link private — it opens your ticket. Telegram: ${TELEGRAM_SUPPORT_DISPLAY}.`,
       ].join("\n"),
     }).catch(() => {});
     return NextResponse.json({

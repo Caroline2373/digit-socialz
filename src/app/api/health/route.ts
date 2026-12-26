@@ -257,6 +257,7 @@ export async function GET() {
       perfIndexesReady,
       // Boolean only — bot token/webhook secret never reported.
       telegramConfigured: telegramConfigured(),
+      telegramCustomersReady: await (await import("@/lib/support")).telegramCustomersReady().catch(() => false),
       // Deploy marker: 2 = exact Nellobyte routes (orders/airtime etc),
       // 3 = pending requery, 4 = MTN non-SME preference,
       // 5 = background + auto-poll status resolution,
@@ -289,7 +290,7 @@ export async function GET() {
       // spaced cards, pagination/search, ticket detail thread,
       // internal notes, quick replies, masked lookup, resend/
       // requery with confirm, private-chat guard.
-      supportVersion: 12,
+      supportVersion: 13,
       // 1 = Phase 3+4+5 (support/security simplified, UX/SEO/
       // copy ticket-first + public data/airtime, polish).
       phase345Version: 1,

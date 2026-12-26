@@ -73,7 +73,7 @@ export async function POST(req: Request) {
     if (blocked)
       return rateLimitedResponse(
         blocked,
-        "Too many orders in a short time. Please wait a few minutes and try again, or message support on WhatsApp."
+        "Too many orders in a short time. Please wait a few minutes and try again, or message support on Telegram."
       );
 
     // Fail closed before creating a pending order we cannot take

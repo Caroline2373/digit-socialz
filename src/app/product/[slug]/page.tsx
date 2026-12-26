@@ -1,7 +1,7 @@
 import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { WHATSAPP_DISPLAY, publicProduct, whatsappLink } from "@/lib/data";
+import { TELEGRAM_SUPPORT_DISPLAY, publicProduct, telegramSupportLink } from "@/lib/data";
 import { getProduct, listProducts, stockByVariant } from "@/lib/store";
 import { requireCustomer } from "@/lib/customer-auth";
 import { requireSection } from "@/lib/sections";
@@ -130,7 +130,7 @@ export default async function ProductPage({
           </div>
           <div className="mt-3.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-center text-sm font-bold">
             <Link href="/contact" className="inline-flex min-h-11 items-center text-accent hover:text-accent-strong">Ask support before buying</Link>
-            <a target="_blank" rel="noreferrer" href={whatsappLink(`Hi! I have a question about ${product.name}.`)} className="inline-flex min-h-11 items-center text-muted hover:text-accent-strong">WhatsApp ({WHATSAPP_DISPLAY})</a>
+            <a target="_blank" rel="noreferrer" href={telegramSupportLink("support")} className="inline-flex min-h-11 items-center text-muted hover:text-accent-strong">Telegram ({TELEGRAM_SUPPORT_DISPLAY})</a>
           </div>
         </div>
       </div>

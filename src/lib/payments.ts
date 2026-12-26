@@ -34,7 +34,7 @@ export { allowDemoMode };
 export const isDemoPayments = () => !process.env.PAYSTACK_SECRET_KEY && allowDemoMode();
 export const paymentsNotConfigured = () => !process.env.PAYSTACK_SECRET_KEY && !allowDemoMode();
 export const PAYMENTS_NOT_CONFIGURED_MSG =
-  "Payments are not configured yet — checkout is not open. Please try again later or contact support on WhatsApp.";
+  "Payments are not configured yet — checkout is not open. Please try again later or contact support on Telegram.";
 const PAYSTACK_API = "https://api.paystack.co";
 /* ---- Paystack test/live mode guard (Batch 1, 2026-12-20) ----
  * Expected mode: PAYSTACK_EXPECTED_MODE (or PAYSTACK_MODE) env when
@@ -182,7 +182,7 @@ async function refundPaidUnfulfilled(order: Order, cause: unknown) {
       ].join("\n")
     ).catch(() => null);
     throw new Error(
-      "Payment received but delivery could not be completed. Our team has been alerted and will refund you — please contact support on WhatsApp with your order ID."
+      "Payment received but delivery could not be completed. Our team has been alerted and will refund you — please contact support on Telegram with your order ID."
     );
   }
   await setOrderStatus(order, "refunded");
@@ -207,7 +207,7 @@ async function refundPaidUnfulfilled(order: Order, cause: unknown) {
           `Hi ${order.customerName},`,
           "",
           `We received your payment for order ${order.id}, but we could not complete delivery, so ${formatKobo(order.totalNgn * 100)} has been credited back to your Digit Socialz wallet automatically.`,
-          "You can use it for another purchase or data/airtime right away, or message support on WhatsApp if you would prefer help with a refund to your bank.",
+          "You can use it for another purchase or data/airtime right away, or message support on Telegram if you would prefer help with a refund to your bank.",
           "",
           "Sorry for the inconvenience.",
         ].join("\n"),
@@ -486,7 +486,7 @@ export async function confirmWalletDeposit(
     );
     throw new WalletDepositMismatchError(
       "Your payment was received but could not be credited automatically. " +
-      "Please contact support on WhatsApp with your payment reference and we will fix it right away."
+      "Please contact support on Telegram with your payment reference and we will fix it right away."
     );
   }
 
@@ -628,9 +628,9 @@ export async function checkoutWithWallet(
     throw new WalletCheckoutError(
       refunded
         ? `We could not complete delivery for order ${order.id}, so ${formatKobo(totalKobo)} ` +
-          `has been refunded to your wallet automatically. Please try again or contact support on WhatsApp.`
+          `has been refunded to your wallet automatically. Please try again or contact support on Telegram.`
         : `We could not complete delivery for order ${order.id} and the automatic refund needs help. ` +
-          `Please contact support on WhatsApp with your order ID and we will refund you right away.`,
+          `Please contact support on Telegram with your order ID and we will refund you right away.`,
       refunded
     );
   }

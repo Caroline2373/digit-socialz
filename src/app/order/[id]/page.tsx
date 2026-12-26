@@ -2,7 +2,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { enforceRateLimits } from "@/lib/rate-limit";
 import { deliveriesForOrder, findVariants, getOrder } from "@/lib/store";
-import { WHATSAPP_DISPLAY, formatNgn, whatsappLink } from "@/lib/data";
+import { TELEGRAM_SUPPORT_DISPLAY, formatNgn, telegramSupportLink } from "@/lib/data";
 import { verifyAndFulfill } from "@/lib/payments";
 import DeliveryBox from "@/components/DeliveryBox";
 import ProductLogo from "@/components/ProductLogo";
@@ -73,7 +73,7 @@ export default async function OrderPage({
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-muted">
           Check your order ID and email on the tracking page, or message
-          WhatsApp support ({WHATSAPP_DISPLAY}) with your payment receipt.
+          Telegram support ({TELEGRAM_SUPPORT_DISPLAY}) with your payment receipt.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Link href="/track" className="btn-primary px-6 py-3">
@@ -82,10 +82,10 @@ export default async function OrderPage({
           <a
             target="_blank"
             rel="noreferrer"
-            href={whatsappLink(`Hi! I need help with order ${id}.`)}
+            href={telegramSupportLink(`order_${id}`)}
             className="btn-ghost px-6 py-3"
           >
-            WhatsApp support
+            Telegram support
           </a>
         </div>
       </div>
@@ -184,9 +184,9 @@ export default async function OrderPage({
         <div className="card mt-4 p-6 text-center">
           <p className="text-sm leading-relaxed text-muted">
             {order.status === "refunded"
-              ? "We could not complete delivery for this order, so the full amount was credited back to your Digit Socialz wallet automatically. You can use it right away, or message support on WhatsApp for help."
+              ? "We could not complete delivery for this order, so the full amount was credited back to your Digit Socialz wallet automatically. You can use it right away, or message support on Telegram for help."
               : order.status === "failed"
-                ? "This order did not complete and nothing was delivered. If money left your wallet or bank, message support on WhatsApp with your order ID."
+                ? "This order did not complete and nothing was delivered. If money left your wallet or bank, message support on Telegram with your order ID."
                 : "We are waiting for payment confirmation. If you have already paid, refresh in a minute or check the tracking page."}
           </p>
           <Link href="/track" className="btn-ghost mt-4">
@@ -205,8 +205,8 @@ export default async function OrderPage({
       </div>
       <p className="mt-5 text-center text-xs leading-relaxed text-muted">
         Keep your order ID <b className="font-mono">{order.id}</b> safe — you
-        will need it for warranty support. Questions? WhatsApp{" "}
-        {WHATSAPP_DISPLAY}.
+        will need it for warranty support. Questions? Telegram{" "}
+        {TELEGRAM_SUPPORT_DISPLAY}.
       </p>
     </div>
   );

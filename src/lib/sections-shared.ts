@@ -7,7 +7,7 @@ export const SECTION_LABELS: Record<SectionKey, { label: string; help: string }>
   products: { label: "Products / Shop", help: "Shop, product pages, search, bag and checkout. Off = completely hidden from customers." },
   vtu: { label: "Data & airtime", help: "The Data & airtime page and purchases." },
   boost: { label: "Boost", help: "The Boost page and orders. Boost provider switches still apply on top of this." },
-  support: { label: "Support tickets", help: "Contact page ticket form and My support. WhatsApp stays available." },
+  support: { label: "Support tickets", help: "Contact page ticket form and My support. Telegram chat stays available." },
 };
 
 export const DEFAULT_SECTIONS: SectionVisibility = {

@@ -5,7 +5,7 @@ import { AuthShell } from "@/components/AuthForm";
 import AsyncButton from "@/components/AsyncButton";
 import { useToast } from "@/components/Toast";
 import { ArrowRightIcon, MailIcon } from "@/components/icons";
-import { WHATSAPP_DISPLAY, whatsappLink } from "@/lib/data";
+import { TELEGRAM_SUPPORT_DISPLAY, telegramSupportLink } from "@/lib/data";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 
@@ -78,14 +78,14 @@ function ForgotPasswordInner() {
             <p className="mt-4 text-sm text-muted">
               Still stuck?{" "}
               <a
-                href={whatsappLink(
+                href={telegramSupportLink(
                   "Hi Digit Socialz! I can't reset my password.",
                 )}
                 target="_blank"
                 rel="noreferrer"
                 className="font-bold text-accent hover:text-accent"
               >
-                WhatsApp support ({WHATSAPP_DISPLAY})
+                Telegram support ({TELEGRAM_SUPPORT_DISPLAY})
               </a>
             </p>
           </div>

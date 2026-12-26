@@ -8,7 +8,7 @@ import {
   EyeIcon,
   LockIcon,
 } from "./icons";
-import { whatsappLink } from "@/lib/data";
+import { telegramSupportLink } from "@/lib/data";
 import { LogoLockup } from "./LogoMark";
 import AsyncButton from "./AsyncButton";
 import { fetchWithTimeout } from "./fetchWithTimeout";
@@ -664,7 +664,7 @@ export default function AuthForm({
             className="mt-5 rounded-lg border border-error/30 bg-error/10 px-4 py-3 text-sm font-semibold leading-relaxed text-error"
           >
             Account sign-up is temporarily unavailable. Please try again later
-            or message support on WhatsApp.
+            or message support on Telegram.
           </p>
         )}
 
@@ -785,7 +785,7 @@ export default function AuthForm({
                 />
               </div>
               <p id="auth-phone-help" className={helpCls}>
-                For support and order updates on WhatsApp.
+                For support and order updates.
               </p>
               {fieldErrors.phone && (
                 <p id="auth-phone-error" className={errorCls}>

@@ -11,7 +11,7 @@ import { listVtuTxns, type VtuTxn } from "./vtu";
 import { listSmmOrders, maskSmmLink, type SmmOrder } from "./smm";
 import { listWalletTransactionsForSupport } from "./wallet";
 import { sendPlainEmail } from "./notify";
-import { SITE_NAME, formatNgn, whatsappLink } from "./data";
+import { SITE_NAME, formatNgn, telegramSupportLink } from "./data";
 import { formatKobo } from "./wallet";
 import type { Order, WalletTransaction } from "./types";
 
@@ -266,11 +266,7 @@ export async function customerRecentTransactions(
       email ? "email" : null,
       phone ? "phone" : null,
     ].filter(Boolean) as string[],
-    whatsappUrl: ticket.customerPhone
-      ? `https://wa.me/${ticket.customerPhone.replace(/\D/g, "").replace(/^0/, "234")}?text=${encodeURIComponent(
-          `Hi ${ticket.customerName}, this is ${SITE_NAME} support about ticket ${ticket.ref}.`
-        )}`
-      : whatsappLink(`Hi! About support ticket ${ticket.ref}.`),
+    whatsappUrl: telegramSupportLink(`ticket_${ticket.ref}`),
   };
 }
 
@@ -415,5 +411,7 @@ export async function closeSupportTicket(input: {
       "Or sign in and open My support in your account.",
     ].join("\n"),
   }).catch(() => {});
+  void import("./telegram").then(({ notifyCustomerTelegramReply }) =>
+    notifyCustomerTelegramReply(updated, body, "resolved")).catch(() => {});
   return { ticket: updated, alreadyClosed: false };
 }

@@ -51,6 +51,8 @@ import { sendAdminAlertEmail, sendDeliveryEmail, sendPlainEmail } from "@/lib/no
 import { notifyAdminTelegramAlert } from "@/lib/admin-telegram-core";
 import { closeSupportTicket } from "@/lib/support-actions";
 import { SITE_NAME } from "@/lib/data";
+import { handleCustomerCallback, handleCustomerMessage } from "@/lib/telegram-customer";
+import { notifyCustomerTelegramReply, registerAgentCommandsForChat } from "@/lib/telegram";
 import { timingSafeEqualStr } from "@/lib/crypto-util";
 import { enforceRateLimits } from "@/lib/rate-limit";
 
@@ -77,7 +79,7 @@ export const dynamic = "force-dynamic";
  */
 
 const NO_ACCESS =
-  "🟠 Digit Socialz Support\n────────────\n\nAgents only. Sign in to the support desk → My settings → Link Telegram.\n\nCustomers: use the website support form or WhatsApp.";
+  "🟠 Digit Socialz Support\n────────────\n\nThis Support ID is deactivated. Contact admin if this is a mistake.";
 
 const ACTIVE_TICKET_MESSAGE_ID = 0;
 const setActiveTicket = (chatId: string, agentId: string, ref: string) =>
@@ -211,6 +213,7 @@ async function sendCustomerReply(
       "Or sign in and open My support in your account.",
     ].join("\n"),
   }).catch(() => {});
+  void notifyCustomerTelegramReply(updated, result.message.body).catch(() => {});
   return updated;
 }
 
@@ -243,8 +246,22 @@ export async function POST(req: Request) {
       const answer = (t: string) => answerTelegramCallback(String(cb.id), t);
       if (!chatId || chatType !== "private") { await answer("Agents only, in a private chat."); return NextResponse.json({ ok: true }); }
       const agent = await findAgentByTelegramChat(chatId);
-      if (!agent || !agent.active) {
-        await answer("No access. Link your Telegram in the support desk first.");
+      if (!agent) {
+        // Customer chat: only cust:* actions, never agent actions.
+        if (enforceRateLimits([{ key: `telegram-cust:${chatId}`, rule: { limit: 30, windowMs: 60_000 } }])) {
+          await answer("Too many actions. Wait a minute.");
+          return NextResponse.json({ ok: true });
+        }
+        await answer("Opening…");
+        await handleCustomerCallback(chatId, data, origin, {
+          username: cb.from?.username ? String(cb.from.username) : null,
+          displayName: [cb.from?.first_name, cb.from?.last_name].filter(Boolean).join(" "),
+          userId: cb.from?.id ? String(cb.from.id) : null,
+        });
+        return NextResponse.json({ ok: true });
+      }
+      if (!agent.active) {
+        await answer("This Support ID is deactivated.");
         return NextResponse.json({ ok: true });
       }
       if (enforceRateLimits([{ key: `telegram:${chatId}`, rule: { limit: 60, windowMs: 60_000 } }])) {
@@ -439,8 +456,8 @@ export async function POST(req: Request) {
     if (!msg) return NextResponse.json({ ok: true });
     const chatId = String(msg.chat?.id ?? "");
     const chatType = String(msg.chat?.type ?? "private");
-    let text = String(msg.text || "").trim();
-    if (!chatId || !text) return NextResponse.json({ ok: true });
+    let text = String(msg.text || msg.caption || "").trim();
+    if (!chatId) return NextResponse.json({ ok: true });
     if (chatType !== "private") return NextResponse.json({ ok: true }); // private chats only
 
     const keyboardCommand: Record<string, string> = {
@@ -460,13 +477,14 @@ export async function POST(req: Request) {
     if (enforceRateLimits([{ key: `telegram:${chatId}`, rule: { limit: 60, windowMs: 60_000 } }]))
       return NextResponse.json({ ok: true });
 
-    const startMatch = text.match(/^\/start(?:@\S+)?\s+(\S+)$/);
+    const startMatch = text.match(/^\/start(?:@\S+)?\s+(link_[a-f0-9]{24})$/);
     if (startMatch) {
       try {
         const agent = await linkTelegramByCode({ code: startMatch[1], chatId, username });
         await reply(chatId,
           `🟠 Welcome to Digit Socialz Support\n────────────\n\nLinked as ${agent.id} (${agent.name}). You are online — new tickets are shared fairly.\n\nTap a section below, or just type to reply to your active ticket.`,
           undefined, true);
+        void registerAgentCommandsForChat(chatId).catch(() => {});
         await sendView(chatId, await supportDashboardView(agent, origin));
       } catch (e) {
         await reply(chatId, e instanceof SupportError ? e.message : "Linking failed. Generate a fresh code in My settings and try again.");
@@ -475,10 +493,25 @@ export async function POST(req: Request) {
     }
 
     const agent = await findAgentByTelegramChat(chatId);
-    if (!agent || !agent.active) {
+    if (!agent) {
+      if (enforceRateLimits([{ key: `telegram-cust:${chatId}`, rule: { limit: 20, windowMs: 60_000 } }]))
+        return NextResponse.json({ ok: true });
+      const photos = Array.isArray(msg.photo) ? msg.photo : [];
+      await handleCustomerMessage({
+        chatId, text, username,
+        displayName: [msg.from?.first_name, msg.from?.last_name].filter(Boolean).join(" "),
+        userId: msg.from?.id ? String(msg.from.id) : null,
+        photoFileId: photos.length ? String(photos[photos.length - 1].file_id) : null,
+        caption: String(msg.caption || ""),
+      }, origin);
+      return NextResponse.json({ ok: true });
+    }
+    if (!agent.active) {
       await reply(chatId, NO_ACCESS);
       return NextResponse.json({ ok: true });
     }
+    if (!text) return NextResponse.json({ ok: true });
+    void registerAgentCommandsForChat(chatId).catch(() => {});
 
     const cmd = (name: string) => new RegExp(`^\\/${name}(?:@\\S+)?$`, "i").test(text);
     if (cmd("start") || cmd("dashboard")) {

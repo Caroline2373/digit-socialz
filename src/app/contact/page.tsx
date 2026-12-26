@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/page-metadata";
 import Link from "next/link";
 import LegalPage, { LegalList, LegalSection } from "@/components/LegalPage";
-import { WHATSAPP_DISPLAY, whatsappLink } from "@/lib/data";
+import { TELEGRAM_SUPPORT_DISPLAY, telegramSupportLink } from "@/lib/data";
 import { ChatIcon, PackageIcon } from "@/components/icons";
 import SupportContactForm from "@/components/SupportContactForm";
 import { getCurrentCustomer } from "@/lib/customer-auth";
@@ -12,7 +12,7 @@ import { requireSection } from "@/lib/sections";
 export const metadata: Metadata = pageMetadata({
   title: "Contact & Support",
   description:
-    "Raise a Digit Socialz support ticket. Replies come in your account and by email. WhatsApp is a backup.",
+    "Raise a Digit Socialz support ticket. Replies come in your account and by email. Telegram chat is also available.",
   path: "/contact",
 });
 
@@ -24,7 +24,7 @@ export default async function ContactPage() {
       title="Contact & support"
       updated=""
       supportCta={false}
-      intro="Raise a ticket below and replies will come in your account and by email. Include your order ID if you have one. WhatsApp is a backup."
+      intro="Raise a ticket below and replies will come in your account and by email. Include your order ID if you have one. Telegram chat is also available."
     >
       <LegalSection heading="Send a support ticket">
         <div className="pt-2">
@@ -37,9 +37,9 @@ export default async function ContactPage() {
         </div>
       </LegalSection>
 
-      <LegalSection heading="WhatsApp support">
+      <LegalSection heading="Telegram support">
         <p>
-          WhatsApp: <strong>{WHATSAPP_DISPLAY}</strong>. Include in your
+          Telegram: <strong>{TELEGRAM_SUPPORT_DISPLAY}</strong>. Include in your
           first message:
         </p>
         <LegalList
@@ -55,13 +55,13 @@ export default async function ContactPage() {
         </p>
         <p className="pt-1">
           <a
-            href={whatsappLink("Hi Digit Socialz! I need support.")}
+            href={telegramSupportLink("Hi Digit Socialz! I need support.")}
             target="_blank"
             rel="noreferrer"
             className="btn-primary px-6 py-3.5 text-sm text-on-accent"
           >
-            <ChatIcon className="h-4 w-4 text-on-accent" /> Chat on WhatsApp —{" "}
-            {WHATSAPP_DISPLAY}
+            <ChatIcon className="h-4 w-4 text-on-accent" /> Chat on Telegram —{" "}
+            {TELEGRAM_SUPPORT_DISPLAY}
           </a>
         </p>
       </LegalSection>

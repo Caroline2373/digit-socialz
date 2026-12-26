@@ -27,4 +27,4 @@ export const allowDemoMode = (): boolean =>
 export const demoModeBlocked = (): boolean => !allowDemoMode();
 
 export const DEMO_BLOCKED_MSG =
-  "This service is not configured yet. Please try again later or contact support on WhatsApp.";
+  "This service is not configured yet. Please try again later or contact support on Telegram.";

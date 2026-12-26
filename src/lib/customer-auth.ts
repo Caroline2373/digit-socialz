@@ -283,7 +283,7 @@ function signupError(status: number, json: any): AuthResult {
       : key.startsWith("sb_publishable_") ? "sb_publishable (WRONG KEY)"
       : key.startsWith("eyJ") ? "legacy_jwt" : "other";
     console.error(`[customer-auth] admin API unauthorized; SUPABASE_SERVICE_ROLE_KEY format: ${format}`);
-    return { ok: false, status: 502, field: "form", error: "Account sign-up is temporarily unavailable. Please try again later or message support on WhatsApp." };
+    return { ok: false, status: 502, field: "form", error: "Account sign-up is temporarily unavailable. Please try again later or message support on Telegram." };
   }
   return { ok: false, status: 400, field: "form", error: "Could not create your account. Please check your details and try again." };
 }
@@ -395,7 +395,7 @@ async function supabaseLogin(email: string, password: string): Promise<AuthResul
     // (new accounts are confirmed at creation).
     return {
       ok: false, status: 403, field: "form",
-      error: "Please confirm your email first — check your inbox (and spam folder) for the confirmation link, then log in. Still stuck? Message support on WhatsApp.",
+      error: "Please confirm your email first — check your inbox (and spam folder) for the confirmation link, then log in. Still stuck? Message support on Telegram.",
     };
   // Generic on purpose: never reveal whether the email exists.
   return { ok: false, status: 401, field: "form", error: "Invalid email or password." };

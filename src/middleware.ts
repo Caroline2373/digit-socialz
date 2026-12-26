@@ -141,7 +141,7 @@ export async function middleware(req: NextRequest) {
     if (PAYMENT_PATHS.has(pathname) && !envSet(process.env.PAYSTACK_SECRET_KEY))
       return unavailable(
         req,
-        "Payments are not configured yet — checkout is not open. Please try again later or contact support on WhatsApp.",
+        "Payments are not configured yet — checkout is not open. Please try again later or contact support on Telegram.",
       );
   }
   return NextResponse.next();

@@ -3,13 +3,13 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import TurnstileWidget from "./TurnstileWidget";
-import { WHATSAPP_DISPLAY, whatsappLink } from "@/lib/data";
+import { TELEGRAM_SUPPORT_DISPLAY, telegramSupportLink } from "@/lib/data";
 
 const labelCls = "mb-1.5 block text-sm font-bold text-cream";
 
 /**
  * Customer support ticket form (/contact). Creates a ticket, the
- * confirmation email carries the signed thread link. WhatsApp
+ * confirmation email carries the signed thread link. Telegram
  * remains the backup channel.
  */
 export default function SupportContactForm({
@@ -87,8 +87,8 @@ export default function SupportContactForm({
         </p>
         <p className="mt-2 text-sm leading-relaxed text-muted">
           Our support team replies on this ticket — follow the conversation and reply any time with the button below. We also emailed you the same private link.
-          Check your inbox (and spam folder) too. WhatsApp{" "}
-          {WHATSAPP_DISPLAY} is there as a backup.
+          Check your inbox (and spam folder) too. Telegram{" "}
+          {TELEGRAM_SUPPORT_DISPLAY} is there as a backup.
         </p>
         <Link href={donePath || `/account/support/${doneRef}`} className="btn-primary mt-4 inline-flex min-h-12 px-6 py-3">
           View my ticket
@@ -202,12 +202,12 @@ export default function SupportContactForm({
         <p className="field-error" role="alert">
           {error}{" "}
           <a
-            href={whatsappLink("Hi Digit Socialz! I need support.")}
+            href={telegramSupportLink("Hi Digit Socialz! I need support.")}
             target="_blank"
             rel="noreferrer"
             className="font-bold underline"
           >
-            Use WhatsApp instead
+            Use Telegram instead
           </a>
         </p>
       )}

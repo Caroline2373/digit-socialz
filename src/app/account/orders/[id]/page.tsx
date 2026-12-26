@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import DeliveryBox from "@/components/DeliveryBox";
 import ProductLogo from "@/components/ProductLogo";
 import { getCurrentCustomer, hasRefreshCookie } from "@/lib/customer-auth";
-import { WHATSAPP_DISPLAY, formatNgn, whatsappLink } from "@/lib/data";
+import { TELEGRAM_SUPPORT_DISPLAY, formatNgn, telegramSupportLink } from "@/lib/data";
 import {
   deliveriesForOrder,
   findVariants,
@@ -167,14 +167,14 @@ export default async function AccountOrderPage({
         <Link href={`/contact?order=${encodeURIComponent(order.id)}`} className="font-extrabold text-accent hover:text-accent">
           Raise a support ticket
         </Link>
-        {" "}or WhatsApp support:{" "}
+        {" "}or Telegram support:{" "}
         <a
-          href={whatsappLink(`Hi! I need help with order ${order.id}.`)}
+          href={telegramSupportLink(`order_${order.id}`)}
           target="_blank"
           rel="noreferrer"
           className="font-extrabold text-accent hover:text-accent"
         >
-          {WHATSAPP_DISPLAY}
+          {TELEGRAM_SUPPORT_DISPLAY}
         </a>
       </p>
     </div>

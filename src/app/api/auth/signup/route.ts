@@ -154,7 +154,7 @@ export async function POST(req: Request) {
       "[signup] Turnstile is not configured (NEXT_PUBLIC_TURNSTILE_SITE_KEY / TURNSTILE_SECRET_KEY) — refusing signup in production."
     );
     return fail(
-      "Account sign-up is temporarily unavailable. Please try again later or message support on WhatsApp.",
+      "Account sign-up is temporarily unavailable. Please try again later or message support on Telegram.",
       503, "form"
     );
   }

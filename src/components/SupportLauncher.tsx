@@ -7,14 +7,14 @@ import dynamic from "next/dynamic";
 // Lazy sheet: only downloaded when first opened.
 const BottomSheet = dynamic(() => import("./BottomSheet"), { ssr: false });
 import { ChatIcon, ChevronRightIcon, HeadsetIcon, ReceiptIcon } from "./icons";
-import { WHATSAPP_DISPLAY, whatsappLink } from "@/lib/data";
+import { TELEGRAM_SUPPORT_DISPLAY, telegramSupportLink } from "@/lib/data";
 import { useHeaderState } from "./HeaderBootstrap";
 import { fetchWithTimeout } from "./fetchWithTimeout";
 
 /**
  * Floating support button + menu. Ticket-first: customers raise a
  * complaint on the website, track an existing ticket, or use
- * WhatsApp as the secondary channel. Headset icon, themed sheet,
+ * Telegram as the secondary channel. Headset icon, themed sheet,
  * transform/opacity motion only (Chrome Android safe).
  */
 export default function SupportLauncher() {
@@ -123,16 +123,16 @@ export default function SupportLauncher() {
             <ChevronRightIcon className="h-4 w-4 shrink-0 text-faint" />
           </Link>
           <a
-            href={whatsappLink("Hi Digit Socialz! I need support.")}
+            href={telegramSupportLink("Hi Digit Socialz! I need support.")}
             target="_blank"
             rel="noreferrer"
             className={row}
           >
             <ChatIcon className="h-5 w-5 shrink-0 text-accent" />
             <span className="min-w-0 flex-1">
-              Chat on WhatsApp
+              Chat on Telegram
               <span className="block text-xs font-medium text-muted">
-                {WHATSAPP_DISPLAY}
+                {TELEGRAM_SUPPORT_DISPLAY}
               </span>
             </span>
             <ChevronRightIcon className="h-4 w-4 shrink-0 text-faint" />

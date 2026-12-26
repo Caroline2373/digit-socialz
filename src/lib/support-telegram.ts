@@ -194,12 +194,7 @@ export async function supportTicketDetailView(
             [btn("🔁 Reopen ticket", `reopen:${ticket.ref}`), btn("🧾 Customer history", `history:${ticket.ref}`)],
             [btn("🔒 Internal note", `note:${ticket.ref}`), btn("🔎 Lookup order/VTU", `lookup-ticket:${ticket.ref}`)],
           ]),
-      [
-        ...(ticket.customerPhone
-          ? [{ text: "WhatsApp customer", url: `https://wa.me/${ticket.customerPhone.replace(/\D/g, "").replace(/^0/, "234")}?text=${encodeURIComponent(`Hi ${ticket.customerName}, this is Digit Socialz support about ticket ${ticket.ref}.`)}` }]
-          : []),
-        { text: "🌐 Desk", url: `${origin}/ds-support` },
-      ],
+      [{ text: "🌐 Desk", url: `${origin}/ds-support` }],
       supportNav(mine ? "view:mine" : "view:needs"),
     ],
   };

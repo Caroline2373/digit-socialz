@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { WHATSAPP_DISPLAY, whatsappLink } from "@/lib/data";
+import { TELEGRAM_SUPPORT_DISPLAY, telegramSupportLink } from "@/lib/data";
 
 interface Message {
   id: string;
@@ -87,16 +87,16 @@ export default function SupportTicketClient({
         <h1 className="text-xl font-extrabold text-cream">Ticket not found</h1>
         <p className="mt-2 text-sm leading-relaxed text-muted">
           This link may be incomplete. Open the full link from your support email,
-          or message us on WhatsApp ({WHATSAPP_DISPLAY}) with your ticket reference.
+          or message us on Telegram ({TELEGRAM_SUPPORT_DISPLAY}) with your ticket reference.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           <a
-            href={whatsappLink(`Hi Digit Socialz! About support ticket ${ticketRef}.`)}
+            href={telegramSupportLink(`ticket_${ticketRef}`)}
             target="_blank"
             rel="noreferrer"
             className="btn-primary px-5 py-3"
           >
-            Chat on WhatsApp
+            Chat on Telegram
           </a>
           <Link href="/contact" className="btn-ghost px-5 py-3">
             Contact support
@@ -175,12 +175,12 @@ export default function SupportTicketClient({
             {busy ? "Sending…" : "Send reply"}
           </button>
           <a
-            href={whatsappLink(`Hi Digit Socialz! About support ticket ${ticket.ref}.`)}
+            href={telegramSupportLink(`ticket_${ticket.ref}`)}
             target="_blank"
             rel="noreferrer"
             className="btn-ghost px-5 py-3"
           >
-            WhatsApp instead
+            Telegram instead
           </a>
         </div>
       </form>

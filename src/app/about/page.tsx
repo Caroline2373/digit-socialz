@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/page-metadata";
 import Link from "next/link";
 import LegalPage, { LegalList, LegalSection } from "@/components/LegalPage";
-import { WHATSAPP_DISPLAY, whatsappLink } from "@/lib/data";
+import { TELEGRAM_SUPPORT_DISPLAY, telegramSupportLink } from "@/lib/data";
 
 export const metadata: Metadata = pageMetadata({
   title: "About",
@@ -56,7 +56,7 @@ export default function AboutPage() {
         />
         <p>
           Delivery is by email and order page only. Support tickets on the site
-          are our main support channel (WhatsApp is a backup), and neither is
+          are our main support channel (Telegram chat is also available), and neither is
           a delivery channel, so your credentials never sit in a
           chat thread.
         </p>
@@ -77,13 +77,13 @@ export default function AboutPage() {
           its page. If your account stops working within that period through no
           fault of yours, message us on{" "}
           <a
-            href={whatsappLink(
+            href={telegramSupportLink(
               "Hi Digit Socialz! I need help with my account.",
             )}
             target="_blank"
             rel="noreferrer"
           >
-            WhatsApp ({WHATSAPP_DISPLAY})
+            Telegram ({TELEGRAM_SUPPORT_DISPLAY})
           </a>{" "}
           with your order ID and we will replace it free. The full conditions
           are in our{" "}

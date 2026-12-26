@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/page-metadata";
 import LegalPage, { LegalList, LegalSection } from "@/components/LegalPage";
-import { WHATSAPP_DISPLAY, whatsappLink } from "@/lib/data";
+import { TELEGRAM_SUPPORT_DISPLAY, telegramSupportLink } from "@/lib/data";
 
 export const metadata: Metadata = pageMetadata({
   title: "Privacy Policy",
@@ -40,7 +40,7 @@ export default function PrivacyPage() {
             </>,
             <>
               <strong>Support messages:</strong> support tickets you raise on
-              the site, and — if you choose WhatsApp ({WHATSAPP_DISPLAY}) as a
+              the site, and — if you choose Telegram ({TELEGRAM_SUPPORT_DISPLAY}) as a
               backup — your phone number and message contents, including any
               order ID you share so we can help you. Support agents see only
               the tickets and masked order details they need; they never see
@@ -74,7 +74,7 @@ export default function PrivacyPage() {
         <p>
           When your payment is confirmed, your account details are sent to the
           email address on your account and shown on your order page. Delivery
-          is by email and order page only — WhatsApp is used for support, never
+          is by email and order page only — Telegram is used for support, never
           as a delivery channel. Please make sure your account email is correct
           and that you can access its inbox, including the spam or promotions
           folder.
@@ -103,10 +103,7 @@ export default function PrivacyPage() {
               delivery and password-reset emails.
             </>,
             <>
-              <strong>WhatsApp (Meta) and Telegram</strong> — WhatsApp only for
-              messages you choose to send to our support number; Telegram is
-              used internally by our admin and support team for alerts and
-              ticket handling, with masked customer details.
+              <strong>Telegram</strong> — for support messages you choose to send to our support bot, and internally by our admin and support team for alerts and ticket handling, with masked customer details.
             </>,
           ]}
         />
@@ -140,7 +137,7 @@ export default function PrivacyPage() {
         <p>
           You may ask us to access, correct or delete the personal
           information we hold about you, or object to how we use it. Raise a
-          support ticket from your account (WhatsApp {WHATSAPP_DISPLAY} is a
+          support ticket from your account (Telegram {TELEGRAM_SUPPORT_DISPLAY} is a
           backup) quoting the email address on your account so we can verify
           it is you. Deleting your account will also remove your access to past
           deliveries in My purchases, so save anything you still need first.

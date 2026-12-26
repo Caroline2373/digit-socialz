@@ -1,5 +1,5 @@
 import type { Delivery, Order } from "./types";
-import { SITE_NAME, WHATSAPP_DISPLAY } from "./data";
+import { SITE_NAME, TELEGRAM_SUPPORT_DISPLAY } from "./data";
 import { SITE_URL } from "./site";
 import { notifyAdminTelegramAlert } from "./admin-telegram-core";
 
@@ -92,7 +92,7 @@ async function sendDeliveryEmailInner(order: Order, deliveries: Delivery[]) {
     // Ticket-first (audit 27): support tickets are the main
     // channel; WhatsApp is the backup, never delivery.
     `Need help? Raise a support ticket: ${SITE_URL}/contact (include order ID ${order.id}). Replies come in your account and by email.`,
-    `WhatsApp backup: ${WHATSAPP_DISPLAY}`,
+    `Telegram: ${TELEGRAM_SUPPORT_DISPLAY}`,
   ].join("\n");
 
   if (process.env.BREVO_API_KEY) {

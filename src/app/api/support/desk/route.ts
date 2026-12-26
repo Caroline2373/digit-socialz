@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { notifyCustomerTelegramReply } from "@/lib/telegram";
 import {
   addMessage,
   agentCanAccessTicket,
@@ -269,6 +270,7 @@ export async function POST(req: Request) {
             "Or sign in and open My support in your account.",
           ].join("\n"),
         }).catch(() => {});
+        void notifyCustomerTelegramReply(updated, result.message.body).catch(() => {});
       }
       return NextResponse.json({ ok: true, ticket: updated, message: result.message });
     }

@@ -67,7 +67,7 @@ export default function TransactionPinPrompt({ open, title, guestOk = false, onP
         </h2>
         <p className="mt-1 text-sm leading-relaxed text-muted">
           {state === "set"
-            ? "Choose a 4-digit PIN. You will enter it every time you pay for anything on Digit Socialz. Never share it — we will never ask for it on WhatsApp."
+            ? "Choose a 4-digit PIN. You will enter it every time you pay for anything on Digit Socialz. Never share it — we will never ask for it on Telegram."
             : `${title} — enter your 4-digit PIN to confirm. Nothing is charged if the PIN is wrong.`}
         </p>
         {state === "loading" && <p className="mt-4 text-sm text-muted">Checking…</p>}

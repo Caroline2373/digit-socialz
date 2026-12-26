@@ -5,7 +5,7 @@ import Header from "./Header";
 import Footer from "./Footer";
 
 /**
- * Site chrome (header, footer, bottom tab bar, WhatsApp float) wraps
+ * Site chrome (header, footer, bottom tab bar, support float) wraps
  * normal pages only. Auth pages are standalone full-screen experiences:
  * rendering the chrome there caused the sticky header / tab bar / float
  * to overlap the login form on phones.

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import type { Product } from "@/lib/types";
-import { minPrice, whatsappLink } from "@/lib/data";
+import { minPrice, telegramSupportLink } from "@/lib/data";
 import ProductCard from "./ProductCard";
 import dynamic from "next/dynamic";
 
@@ -383,18 +383,18 @@ export default function ShopClient({
             The shelf is empty for a moment
           </p>
           <p className="mx-auto mt-1 max-w-sm text-sm leading-relaxed text-muted">
-            Restocking is under way. Message us on WhatsApp and we will tell
+            Restocking is under way. Message us on Telegram and we will tell
             you what is coming back first.
           </p>
           <a
-            href={whatsappLink(
+            href={telegramSupportLink(
               "Hello Digit Socialz, what is coming back in stock?",
             )}
             target="_blank"
             rel="noreferrer"
             className="mt-5 inline-flex min-h-11 items-center rounded-full border border-line bg-raised px-6 text-sm font-bold text-cream transition-colors duration-150 hover:border-accent/60 active:scale-[.98]"
           >
-            Ask on WhatsApp
+            Ask on Telegram
           </a>
         </div>
       ) : results.length === 0 ? (

@@ -12,7 +12,7 @@ const H = { "Cache-Control": "private, no-store" };
 // account owner so a hijacked session cannot silently swap the PIN.
 const notifyPinChanged = (email: string, what: string) =>
   void sendPlainEmail({ to: email, subject: "Your Digit Socialz transaction PIN was " + what,
-    body: `Hello,\n\nYour Digit Socialz transaction PIN was ${what} just now.\n\nIf this was you, no action is needed. If it was not you, change your account password immediately and contact support on WhatsApp.` }).catch(() => {});
+    body: `Hello,\n\nYour Digit Socialz transaction PIN was ${what} just now.\n\nIf this was you, no action is needed. If it was not you, change your account password immediately and contact support on Telegram.` }).catch(() => {});
 
 /** GET -> { set, locked, setupPending } (never the PIN/hash). */
 export async function GET() {

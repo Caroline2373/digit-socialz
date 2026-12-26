@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { whatsappLink } from "@/lib/data";
+import { telegramSupportLink } from "@/lib/data";
 
 interface Message { id: string; senderType: string; senderName: string; agentId: string | null; body: string; createdAt: string; }
 
@@ -100,7 +100,7 @@ export default function MySupportThread({ ticketRef }: { ticketRef: string }) {
           <button type="submit" className="btn-primary min-h-12 flex-1 px-6 py-3 sm:flex-none" disabled={busy || !reply.trim()}>
             {busy ? "Sending…" : "Send reply"}
           </button>
-          <a href={whatsappLink(`Hi Digit Socialz! About support ticket ${ticket.ref}.`)} target="_blank" rel="noreferrer" className="btn-ghost min-h-12 px-5 py-3">WhatsApp</a>
+          <a href={telegramSupportLink(`ticket_${ticket.ref}`)} target="_blank" rel="noreferrer" className="btn-ghost min-h-12 px-5 py-3">Telegram</a>
         </div>
       </form>
     </div>
