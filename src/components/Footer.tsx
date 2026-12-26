@@ -206,7 +206,7 @@ export default function Footer() {
                 rel="noreferrer"
                 href={telegramSupportLink("Hi Digit Socialz! I need support.")}
               >
-                WhatsApp: {TELEGRAM_SUPPORT_DISPLAY}
+                Telegram: {TELEGRAM_SUPPORT_DISPLAY}
               </a>
             </li>
           </ul>
