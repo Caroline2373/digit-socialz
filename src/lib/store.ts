@@ -58,20 +58,20 @@ export const slugify = (s: string) =>
    stripping rounds stay accepted so existing products keep
    rendering until the admin re-picks a colour. */
 const TILE_COLOURS = [
-  "bg-gradient-to-br from-violet-500 to-violet-800",
-  "bg-gradient-to-br from-teal-500 to-teal-700",
-  "bg-gradient-to-br from-blue-500 to-blue-800",
-  "bg-gradient-to-br from-flame-500 to-flame-700",
-  "bg-gradient-to-br from-red-500 to-red-800",
-  "bg-gradient-to-br from-emerald-500 to-emerald-700",
-  "bg-gradient-to-br from-indigo-500 to-indigo-800",
-  "bg-gradient-to-br from-amber-500 to-amber-700",
-  "bg-gradient-to-br from-fuchsia-500 to-fuchsia-800",
-  "bg-gradient-to-br from-rose-500 to-rose-700",
+  "bg-accent",
+  "bg-inverse",
+  "bg-accent",
+  "bg-inverse",
+  "bg-inverse",
+  "bg-inverse",
+  "bg-accent",
+  "bg-accent",
+  "bg-inverse",
+  "bg-accent",
   // Legacy flat solids (stripping rounds)
-  "bg-violet-700", "bg-teal-700", "bg-blue-700", "bg-flame-600",
-  "bg-red-700", "bg-emerald-700", "bg-indigo-700", "bg-amber-600",
-  "bg-fuchsia-700", "bg-rose-700", "bg-violet-800",
+  "bg-accent", "bg-accent", "bg-accent", "bg-accent",
+  "bg-accent", "bg-accent", "bg-accent", "bg-accent",
+  "bg-accent", "bg-accent", "bg-accent",
 ];
 
 function num(v: unknown, fallback: number, min = 0, max = Number.MAX_SAFE_INTEGER): number {
