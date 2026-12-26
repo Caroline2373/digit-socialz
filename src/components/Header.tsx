@@ -458,6 +458,11 @@ export default function Header() {
             )}
           </div>
         </div>
+      </header>
+      {/* Sub-header (mobile tools, navy nav, category pills) scrolls
+          away: only the slim solid top bar above is sticky. A tall
+          sticky stack ghosted/duplicated content on iPhone Safari. */}
+      <div className="ds-subheader w-full max-w-full min-w-0">
 
         {/* Mobile search — app chrome, never on the guest landing */}
         {!guestLanding && pathname !== "/shop" && (
@@ -535,7 +540,7 @@ export default function Header() {
           ))}
         </nav>
         )}
-      </header>
+      </div>
 
       {/* Slide-in drawer */}
       {drawer && (
@@ -586,8 +591,8 @@ export default function Header() {
               setDrawerDragX(0);
             }}
           >
-            <div className="flex min-w-0 items-center justify-between gap-2">
-              <Logo onClick={closeDrawer} />
+            <div className="flex min-w-0 items-center justify-between gap-3">
+              <span className="inline-flex min-w-0 flex-1 items-center rounded-xl bg-white px-3 py-2"><Logo onClick={closeDrawer} /></span>
               <button
                 type="button"
                 ref={closeBtnRef}

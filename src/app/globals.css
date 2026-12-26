@@ -1028,3 +1028,42 @@ main{scroll-padding-bottom:24px}
 .ds-view-all:hover{border-color:var(--purple);color:var(--purple)}
 .ds-search-go-btn{position:absolute;right:4px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:40px;height:40px;border-radius:999px;background:var(--accent);background-image:var(--accent-grad);color:#FFFFFF;border:0}
 @media(max-width:640px){.ds-banner{padding:22px 18px}}
+
+/* ===== Design v30 (2026-12-26): iPhone Safari mobile fixes =====
+   User recording: sticky header ghosted/duplicated content while
+   scrolling, support float covered cards/forms, footer links
+   purple-on-navy, stat text truncated.
+   Root fixes: only the slim top bar is sticky (sub-header scrolls
+   away), every header row has a solid background, no page-fade
+   transform wrapper (PageTransition), no infinite shine repaint. */
+.ds-topbar{position:sticky;top:0;z-index:50;background:#FFFFFF!important;background-image:none!important;isolation:isolate}
+.ds-subheader{background:#FFFFFF;position:relative;z-index:1}
+.ds-mobile-tools{background:#FFFFFF}
+.ds-subheader nav[aria-label="Categories"]{background:#FFFFFF;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.ds-subheader nav[aria-label="Categories"]::-webkit-scrollbar{display:none}
+.ds-subheader nav[aria-label="Categories"] .chip{flex:0 0 auto;white-space:nowrap}
+.ds-search-pill input,.ds-mobile-tools input{font-size:16px;min-width:0}
+html{scroll-padding-top:76px}
+section[id],[id]:target{scroll-margin-top:76px}
+:where(input,select,textarea,button){scroll-margin-top:84px;scroll-margin-bottom:96px}
+main{scroll-padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+body{padding-bottom:0}
+footer.pro-footer{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+/* Kill infinite shine repaint (compositing churn while scrolling) */
+.btn-primary::after,.btn-accent::after,.logo-shine::after{animation:none!important;content:none!important;display:none!important}
+.page-fade{animation:none!important}
+/* Footer contrast: links were purple (--link) on navy */
+footer.pro-footer{color:#E7EDF9}
+footer.pro-footer a{color:#DCE6F7!important}
+footer.pro-footer a:hover,footer.pro-footer a:focus-visible{color:#FFB020!important}
+footer.pro-footer .text-cream{color:#FFFFFF!important}
+footer.pro-footer .text-muted,footer.pro-footer .text-faint{color:#B9C8E2!important}
+footer.pro-footer .trust-row a{background:rgb(255 255 255/.08);border-color:rgb(255 255 255/.22);color:#FFFFFF!important}
+/* Stat cards: wrap, never truncate */
+.ds-stat{min-width:0;overflow:hidden}
+.ds-stat span,.ds-stat small{white-space:normal;overflow-wrap:break-word;line-height:1.35}
+.ds-stat b{white-space:normal;overflow-wrap:anywhere}
+@media(max-width:412px){.ds-stat{padding:16px}.ds-stat b{font-size:20px}.ds-stat small{font-size:12.5px}}
+/* Drawer: solid, scrolls fully, clear close */
+.ds-drawer{background:var(--navy)!important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+.ds-drawer .icon-btn{flex:none;width:44px;height:44px}

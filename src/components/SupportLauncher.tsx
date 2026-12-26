@@ -89,7 +89,7 @@ export default function SupportLauncher() {
         aria-haspopup="dialog"
         aria-hidden={hidden}
         tabIndex={hidden ? -1 : undefined}
-        className={`fixed bottom-[calc(88px+env(safe-area-inset-bottom))] right-3 z-40 flex h-12 min-w-12 items-center justify-center gap-2 rounded-lg bg-accent px-3 text-on-accent  transition duration-200 hover:bg-accent-strong active:scale-95 md:bottom-6 md:right-6 md:h-[52px] md:min-w-[52px] md:px-3.5 ${hidden ? "pointer-events-none translate-y-3 opacity-0" : "translate-y-0 opacity-100"}`}
+        className={`fixed bottom-[calc(16px+env(safe-area-inset-bottom))] right-4 z-40 flex h-12 min-w-12 items-center justify-center gap-2 rounded-lg bg-accent px-3 text-on-accent  transition duration-200 hover:bg-accent-strong active:scale-95 md:bottom-6 md:right-6 md:h-[52px] md:min-w-[52px] md:px-3.5 ${hidden ? "pointer-events-none translate-y-3 opacity-0" : "translate-y-0 opacity-100"}`}
       >
         <span className="relative shrink-0">
           <HeadsetIcon className="h-6 w-6" />
