@@ -52,7 +52,8 @@ export async function adminDashboardText(_origin=""):Promise<BotView>{
     [btn("🛍️ Products","view:products"),btn("📦 Stock","view:stock")],
     [btn("🧾 Orders","view:orders"),btn("👛 Wallet","view:wallet")],
     [btn(`🏪 Sellers${pending.length?` (${pending.length})`:""}`,"view:sellers"),btn("📶 Data & airtime","view:vtu")],
-    [btn("🎧 Support","view:support"),btn("⚙️ Settings","view:settings")],
+    [btn("🎧 Support","view:support"),btn("🚀 Boost","view:boost")],
+    [btn("⚙️ Settings","view:settings"),btn("🧩 Website sections","view:sections")],
   ]};
 }
 

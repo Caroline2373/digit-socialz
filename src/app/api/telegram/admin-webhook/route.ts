@@ -431,7 +431,7 @@ export async function POST(req: Request) {
       "📦 stock": "/stock", stock: "/stock", "🧾 orders": "/orders", orders: "/orders",
       "🏪 sellers": "/sellers", sellers: "/sellers", "📶 data & airtime": "/vtu", "data & airtime": "/vtu",
       "🎧 support": "/support", support: "/support", "🚀 boost": "/boost", boost: "/boost", "⚙️ settings": "/settings", settings: "/settings",
-      alerts: "/alerts", help: "/help", wallet: "/wallet", sections: "/sections", "website sections": "/sections", "🧩 sections": "/sections",
+      alerts: "/alerts", help: "/help", "👛 wallet": "/wallet", wallet: "/wallet", sections: "/sections", "website sections": "/sections", "🧩 sections": "/sections",
     };
     if (keyboard[text.toLowerCase()]) text = keyboard[text.toLowerCase()];
     const cmd = text.match(/^\/(start|help|dashboard|products|stock|orders|wallet|sellers|vtu|support|boost|alerts|sections|settings|unlink)(?:@\S+)?$/i)?.[1]?.toLowerCase();
