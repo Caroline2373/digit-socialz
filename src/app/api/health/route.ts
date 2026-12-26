@@ -300,7 +300,7 @@ export async function GET() {
       // Close buttons + ticket ref restored, first message
       // gets "assigned to an agent shortly" reassurance,
       // agent replies stay plain human text.
-      supportVersion: 18,
+      supportVersion: 19,
       // 1 = Phase 3+4+5 (support/security simplified, UX/SEO/
       // copy ticket-first + public data/airtime, polish).
       phase345Version: 1,

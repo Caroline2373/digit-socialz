@@ -106,19 +106,23 @@ async function createFromMessage(
     subject, message: body,
     source: "telegram", customerTelegramChatId: m.chatId,
   });
-  await addMessage({
-    ticket, senderType: "system", senderName: "System", internal: true,
-    body: `Opened from Telegram (@${m.username || "no username"}, chat ${m.chatId}). Identity UNVERIFIED — do not share order/credential details until verified.`,
-  }).catch(() => {});
   const askEmail = Boolean(opts.askEmailAfter && !knownEmail);
-  await upsertTelegramCustomer({
-    chatId: m.chatId, activeTicketRef: ticket.ref,
-    state: askEmail ? "awaiting_email" : "chatting",
-    pendingContext: askEmail ? EMAIL_AFTER_TICKET : "",
-  });
-  await logSupportAudit("customer", "ticket_created_telegram", ticket.ref, subject.slice(0, 80)).catch(() => {});
+  // Notify support FIRST; bookkeeping runs alongside, never ahead
+  // of the agent notification card.
+  const bookkeeping = Promise.all([
+    addMessage({
+      ticket, senderType: "system", senderName: "System", internal: true,
+      body: `Opened from Telegram (@${m.username || "no username"}, chat ${m.chatId}). Identity UNVERIFIED — do not share order/credential details until verified.`,
+    }).catch(() => {}),
+    upsertTelegramCustomer({
+      chatId: m.chatId, activeTicketRef: ticket.ref,
+      state: askEmail ? "awaiting_email" : "chatting",
+      pendingContext: askEmail ? EMAIL_AFTER_TICKET : "",
+    }).catch(() => {}),
+    logSupportAudit("customer", "ticket_created_telegram", ticket.ref, subject.slice(0, 80)).catch(() => {}),
+  ]);
   const routed = await notifyTelegramTicket({ ticket, kind: "new", preview: body, origin, suppressCard: Boolean(m.media) });
-  await relayMedia(m, routed, origin);
+  await Promise.all([relayMedia(m, routed, origin), bookkeeping]);
   await sendCreated(m.chatId, ticket);
   if (askEmail) await send(m.chatId, EMAIL_PROMPT, SKIP_BUTTONS);
   return ticket;
@@ -130,7 +134,7 @@ async function appendToTicket(m: CustomerMsg, t: SupportTicket, body: string, or
     ticket: t, senderType: "customer", senderName: t.customerName,
     body, nextStatus: "open",
   });
-  await upsertTelegramCustomer({ chatId: m.chatId, state: "chatting", pendingContext: "" }).catch(() => {});
+  void upsertTelegramCustomer({ chatId: m.chatId, state: "chatting", pendingContext: "" }).catch(() => {});
   const routed = await notifyTelegramTicket({
     ticket: result.ticket, kind: "customer-reply", preview: body, origin, suppressCard: Boolean(m.media),
   });
