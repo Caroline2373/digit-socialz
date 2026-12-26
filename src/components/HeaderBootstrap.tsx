@@ -10,6 +10,7 @@ import {
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { fetchWithTimeout } from "./fetchWithTimeout";
+import { DEFAULT_SECTIONS, type SectionVisibility } from "@/lib/sections-shared";
 
 /**
  * Shared header state (Phase 1): ONE /api/bootstrap fetch feeds the
@@ -37,6 +38,8 @@ export interface HeaderState {
   supportUnread: number;
   /** SMM/Boost customer switch — entry points render only when true. */
   boostEnabled: boolean;
+  /** Admin section visibility — hidden sections render no entry points. */
+  sections: SectionVisibility;
   /** Server cookie hint (ds_user presence only, never trusted for
    *  auth): lets SSR render guest portfolio chrome with no app
    *  bottom nav in guest HTML, while signed-in phones keep the
@@ -53,6 +56,7 @@ const HeaderContext = createContext<HeaderState>({
   balanceNgn: null,
   supportUnread: 0,
   boostEnabled: false,
+  sections: DEFAULT_SECTIONS,
   authHint: false,
   refresh: () => {},
 });
@@ -64,9 +68,11 @@ const REFRESH_AFTER_MS = 60_000;
 export default function HeaderBootstrap({
   children,
   authHint = false,
+  initialSections,
 }: {
   children: React.ReactNode;
   authHint?: boolean;
+  initialSections?: SectionVisibility;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -78,6 +84,7 @@ export default function HeaderBootstrap({
     balanceNgn: null,
     supportUnread: 0,
     boostEnabled: false,
+    sections: initialSections ?? DEFAULT_SECTIONS,
   });
   const inFlight = useRef<Promise<void> | null>(null);
   const lastFetchAt = useRef(0);
@@ -99,6 +106,7 @@ export default function HeaderBootstrap({
           supportUnread:
             typeof j?.supportUnread === "number" ? j.supportUnread : 0,
           boostEnabled: j?.boostEnabled === true,
+          sections: j?.sections ? { ...DEFAULT_SECTIONS, ...j.sections } : (initialSections ?? DEFAULT_SECTIONS),
         });
       })
       .catch(() => {

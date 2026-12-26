@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { sectionApiGate } from "@/lib/sections";
 import { getCurrentCustomer } from "@/lib/customer-auth";
 import { listTicketsForCustomer } from "@/lib/support";
 
@@ -6,6 +7,7 @@ export const dynamic = "force-dynamic";
 
 /** GET /api/account/support — own tickets + unread count (badge). */
 export async function GET() {
+  const sectionGate = await sectionApiGate("support"); if (sectionGate) return sectionGate;
   const customer = await getCurrentCustomer({ allowRefresh: true }).catch(() => null);
   if (!customer)
     return NextResponse.json({ error: "Sign in first.", tickets: [], unreadCount: 0 }, { status: 401 });

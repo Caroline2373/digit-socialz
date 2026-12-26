@@ -15,6 +15,7 @@ import { listTicketsForCustomer } from "@/lib/support";
 import { getStoreForOwner } from "@/lib/seller-stores";
 import SellerEntryCard from "@/components/SellerEntryCard";
 import { smmStatus } from "@/lib/smm";
+import { getSections } from "@/lib/sections";
 import type { Order } from "@/lib/types";
 import {
   ArrowRightIcon,
@@ -42,7 +43,7 @@ export default async function AccountPage() {
   const ownerId = walletOwnerId(customer);
   // Orders + wallet summary in parallel (was sequential round trips).
   // Each fails independently: wallet trouble never blocks purchases.
-  const [ordersResult, wallet, support, sellerStore, boostEnabled] = await Promise.all([
+  const [ordersResult, wallet, support, sellerStore, boostRaw, sections] = await Promise.all([
     // Account-id orders + legacy guest orders for this email only.
     listOrdersForCustomer({ id: ownerId, email: customer.email })
       .then((orders) => ({ orders, loadError: false }))
@@ -66,7 +67,9 @@ export default async function AccountPage() {
     // Seller application state for the Become a seller / My store card.
     getStoreForOwner(customer.id).catch(() => null),
     smmStatus().then((s) => s.enabled).catch(() => false),
+    getSections(),
   ]);
+  const boostEnabled = boostRaw && sections.boost;
   const { orders } = ordersResult;
   const unreadSupport = support.tickets.filter((t) => t.unreadForCustomer).length;
 
@@ -105,9 +108,11 @@ export default async function AccountPage() {
 
       {/* Become a seller / My store — its own prominent card, right
           under the header so it cannot be missed. */}
+      {sections.seller && (
       <div className="mt-3">
         <SellerEntryCard store={sellerStore} id="account-seller-title" />
       </div>
+      )}
 
       {boostEnabled && (
         <Link href="/boost" className="card mt-3 flex min-h-[64px] min-w-0 items-center gap-3 border-accent/40 p-4 transition-colors duration-150 hover:border-accent/70 sm:p-5">
@@ -155,10 +160,10 @@ export default async function AccountPage() {
             <PlusIcon className="h-5 w-5" /> Add money
           </Link>
           <Link
-            href="/shop"
+            href={sections.products ? "/shop" : "/services"}
             className="wallet-secondary"
           >
-            Shop products
+            {sections.products ? "Shop products" : "Buy data & airtime"}
           </Link>
         </div>
       </section>
@@ -184,6 +189,7 @@ export default async function AccountPage() {
       </Link>
 
       {/* Support */}
+      {sections.support && (
       <section aria-labelledby="account-support-title" className="mt-10">
         <div className="flex items-end justify-between gap-3">
           <h2 id="account-support-title" className="flex items-center gap-2 text-xl font-extrabold tracking-tight text-cream">
@@ -220,6 +226,7 @@ export default async function AccountPage() {
           </ul>
         )}
       </section>
+      )}
 
       {/* Settings */}
       <section aria-labelledby="account-settings-title" className="mt-10">

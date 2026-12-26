@@ -16,6 +16,7 @@ import {
   PackageIcon,
   ReceiptIcon,
   SearchIcon,
+  SparklesIcon,
   ShieldIcon,
   UserIcon,
   WalletIcon,
@@ -59,13 +60,25 @@ export default function Header() {
   // Auth/wallet/support-unread come from the ONE shared bootstrap
   // fetch (HeaderBootstrap) — no per-component or per-navigation
   // auth/wallet/support requests from the header any more.
-  const { loaded, email, name, avatarUrl, balanceNgn: balance, supportUnread, boostEnabled, authHint } =
+  const { loaded, email, name, avatarUrl, balanceNgn: balance, supportUnread, boostEnabled, sections, authHint } =
     useHeaderState();
   /* Guest first page = portfolio landing, not the app: no bottom
      nav, search, bag, avatar or More. authHint (server cookie
      presence) keeps signed-in SSR in app chrome; once bootstrap
      lands, a signed-out visitor on "/" is always portfolio. */
   const guestLanding = pathname === "/" && !email && (loaded || !authHint);
+  /* Admin section visibility: hidden sections render no entry
+     points at all (pages/APIs also 404 server-side). */
+  const hrefAllowed = (href: string) => {
+    const path = href.split(/[?#]/)[0];
+    if (path === "/shop" || path === "/cart" || path === "/checkout" || path.startsWith("/product")) return sections.products;
+    if (path === "/services") return sections.vtu;
+    if (path === "/boost") return sections.boost;
+    if (path === "/sell" || path === "/account/store") return sections.seller;
+    if (path === "/contact" || path === "/account/support") return sections.support;
+    if (href.startsWith("/#categories")) return sections.products;
+    return true;
+  };
   const [drawer, setDrawer] = useState(false);
   const [drawerEntered, setDrawerEntered] = useState(false);
   const [drawerDragX, setDrawerDragX] = useState(0);
@@ -231,7 +244,7 @@ export default function Header() {
   /* Wallet is shown to guests too, like Purchases: hiding it until the
  bootstrap check resolves would pop a nav item in and shift the
  header; the wallet page itself handles the signed-out redirect. */
-  const drawerGroups = guestLanding
+  const drawerGroupsRaw = guestLanding
     ? [
         { label: "Explore", links: [
           { href: "/", label: "Home", icon: HomeIcon },
@@ -267,6 +280,10 @@ export default function Header() {
     ]},
   ];
 
+  const drawerGroups = drawerGroupsRaw
+    .map((g) => ({ ...g, links: g.links.filter((l) => hrefAllowed(l.href)) }))
+    .filter((g) => g.links.length > 0);
+
   /* Bottom tab bar stays at five tabs: at 360px a sixth (Wallet) would
  squeeze each tab to 60px and crush labels like "Purchases".
  Wallet is one tap away in the drawer above, in the desktop nav,
@@ -279,8 +296,17 @@ export default function Header() {
      support-unread badge belongs on More/support, not Purchases. */
   const tabs: { href: string; label: string; icon: typeof HomeIcon; badge?: number; external?: boolean; more?: boolean }[] = [
     { href: "/", label: "Home", icon: HomeIcon },
-    { href: "/shop", label: "Shop", icon: GridIcon },
-    { href: "/cart", label: "Bag", icon: BagIcon, badge: count },
+    ...(sections.products
+      ? [
+          { href: "/shop", label: "Shop", icon: GridIcon },
+          { href: "/cart", label: "Bag", icon: BagIcon, badge: count },
+        ]
+      : [
+          ...(sections.vtu ? [{ href: "/services", label: "Data", icon: BoltIcon }] : []),
+          ...(sections.boost && boostEnabled
+            ? [{ href: "/boost", label: "Boost", icon: SparklesIcon }]
+            : [{ href: "/account/purchases", label: "Purchases", icon: ReceiptIcon }]),
+        ]),
     { href: "/account/wallet", label: "Wallet", icon: WalletIcon },
     { href: "/boost", label: "More", icon: MoreIcon, more: true },
   ];
@@ -305,7 +331,7 @@ export default function Header() {
           </button>
           <Logo compact={guestLanding} />
 
-          {!guestLanding && pathname !== "/shop" && (
+          {sections.products && !guestLanding && pathname !== "/shop" && (
           <form
             onSubmit={submitSearch}
             className="relative mx-2 hidden w-[min(320px,28vw)] min-w-[190px] shrink-0 lg:block"
@@ -346,7 +372,7 @@ export default function Header() {
                   { href: "/account/wallet", label: "Wallet" },
                   { href: "/track", label: "Track order" },
                 ]
-            ).map((n) => (
+            ).filter((n) => hrefAllowed(n.href)).map((n) => (
               <Link
                 key={n.href}
                 href={gate(n.href)}
@@ -374,12 +400,13 @@ export default function Header() {
                 <Link href="/login" className="hidden h-11 shrink-0 items-center rounded-lg px-2 text-sm font-bold text-cream transition duration-150 hover:text-accent min-[360px]:inline-flex sm:px-3">
                   Log in
                 </Link>
-                <Link href="/signup?next=/shop" className="btn-primary !min-h-11 shrink-0 !px-3.5 !py-2.5 sm:!px-5">
+                <Link href={sections.products ? "/signup?next=/shop" : "/signup"} className="btn-primary !min-h-11 shrink-0 !px-3.5 !py-2.5 sm:!px-5">
                   Get started
                 </Link>
               </>
             ) : (
               <>
+            {sections.support && (
             <Link
               href="/contact"
               className="icon-btn hidden min-[400px]:grid"
@@ -387,6 +414,7 @@ export default function Header() {
             >
               <HeadsetIcon className="h-5 w-5" />
             </Link>
+            )}
             {email ? (
               <Link
                 href="/account/profile"
@@ -417,15 +445,18 @@ export default function Header() {
                 </Link>
               </>
             )}
+            {sections.support && (
             <Link href="/account/support" className="icon-btn hidden md:grid" aria-label={supportUnread > 0 ? `Support replies, ${supportUnread} unread` : "Support replies"}>
               <BellIcon className="h-5 w-5" />
               {supportUnread > 0 && (
                 <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-xs font-bold text-on-accent">{supportUnread}</span>
               )}
             </Link>
+            )}
             <button type="button" className="icon-btn hidden sm:grid" aria-label="More options" onClick={() => setMoreOpen(true)}>
               <MoreIcon className="h-5 w-5" />
             </button>
+            {sections.products && (
             <Link
               href="/cart"
               aria-label={`Bag, ${count} item${count === 1 ? "" : "s"}`}
@@ -438,13 +469,14 @@ export default function Header() {
                 </span>
               )}
             </Link>
+            )}
               </>
             )}
           </div>
         </div>
 
         {/* Mobile search — app chrome, never on the guest landing */}
-        {!guestLanding && pathname !== "/shop" && (
+        {sections.products && !guestLanding && pathname !== "/shop" && (
         <div className="flex min-w-0 gap-2 px-3 pb-3 md:hidden">
           <form onSubmit={submitSearch} className="relative min-w-0 flex-1" role="search">
             <SearchIcon className="pointer-events-none absolute left-4 top-[15px] h-[18px] w-[18px] text-faint" />
@@ -565,7 +597,7 @@ export default function Header() {
               <div className="mt-5">
                 <p className="nav-group-label">Support</p>
                 <div className="mt-1.5 space-y-1">
-              {!guestLanding && (
+              {sections.support && !guestLanding && (
               <Link
                 href="/account/support"
                 onClick={closeDrawer}
@@ -579,6 +611,7 @@ export default function Header() {
                 <ChevronRightIcon className="h-4 w-4 text-faint" />
               </Link>
               )}
+              {sections.support && (
               <Link
                 href="/contact"
                 onClick={closeDrawer}
@@ -588,6 +621,7 @@ export default function Header() {
                 <span className="min-w-0 flex-1 truncate">Support — raise a ticket</span>
                 <ChevronRightIcon className="h-4 w-4 text-faint" />
               </Link>
+              )}
               <a
                 href={whatsappLink("Hi Digit Socialz! I need support.")}
                 target="_blank"
@@ -660,21 +694,25 @@ export default function Header() {
             { href: "/account/purchases", label: "Purchases", icon: ReceiptIcon },
             { href: "/account/wallet", label: "Wallet", icon: WalletIcon },
             { href: "/cart", label: "My bag", icon: BagIcon },
-          ].map(({ href, label, icon: Icon }) => (
+          ].filter(({ href }) => hrefAllowed(href)).map(({ href, label, icon: Icon }) => (
             <Link key={href} href={gate(href)} onClick={() => { noteNavClick(href); setMoreOpen(false); }} aria-current={isActive(href) ? "page" : undefined} className={`flex min-h-12 items-center gap-2.5 rounded-xl border px-4 py-3.5 text-sm font-semibold transition duration-150 active:scale-[.99] ${isActive(href) ? "border-accent/60 bg-accent/10 text-cream" : "border-line bg-surface text-cream"}`}>
               <Icon className="h-5 w-5 text-accent" /> {label}
             </Link>
           ))}
         </div>
         <div className="mt-2.5 space-y-2.5">
+          {sections.support && (
           <Link href="/account/support" onClick={() => setMoreOpen(false)} className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3.5 text-sm font-semibold text-cream">
             <HeadsetIcon className="h-5 w-5 text-accent" />
             <span className="min-w-0 flex-1">My support tickets</span>
             {supportUnread > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-xs font-bold text-on-accent">{supportUnread}</span>}
           </Link>
+          )}
+          {sections.support && (
           <Link href="/contact" onClick={() => setMoreOpen(false)} className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3.5 text-sm font-semibold text-cream">
             <HeadsetIcon className="h-5 w-5 text-accent" /> Support — raise a ticket
           </Link>
+          )}
           <a href={whatsappLink("Hi Digit Socialz! I need support.")} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3.5 text-sm font-semibold text-cream">
             <ChatIcon className="h-5 w-5 text-accent" /> Chat on WhatsApp
           </a>

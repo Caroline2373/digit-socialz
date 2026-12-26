@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { demoModeBlocked, DEMO_BLOCKED_MSG } from "@/lib/demo-guard";
+import { hmacHex, timingSafeEqualStr } from "@/lib/crypto-util";
+import { DEFAULT_SECTIONS, type SectionKey, type SectionVisibility } from "@/lib/sections-shared";
 
 /**
  * Middleware duties:
@@ -37,14 +39,70 @@ function unavailable(req: NextRequest, message: string) {
   );
 }
 
+
+/* Admin section visibility: hidden sections answer a REAL 404
+   (page-level notFound() streams the shell with 200 when a
+   loading.tsx exists). Admin session bypasses for preview. */
+const SECTION_PATHS: [string, SectionKey][] = [
+  ["/shop", "products"], ["/product", "products"], ["/cart", "products"], ["/checkout", "products"],
+  ["/services", "vtu"], ["/boost", "boost"],
+  ["/sell", "seller"], ["/account/store", "seller"], ["/storefront", "seller"], ["/storefront-domain", "seller"],
+  ["/contact", "support"], ["/account/support", "support"], ["/support/ticket", "support"],
+];
+let sectionsCache: { value: SectionVisibility; at: number } | null = null;
+async function middlewareSections(): Promise<SectionVisibility> {
+  if (sectionsCache && Date.now() - sectionsCache.at < 5_000) return sectionsCache.value;
+  let value = { ...DEFAULT_SECTIONS };
+  const url = (process.env.SUPABASE_URL ?? "").trim().replace(/\/+$/, "").replace(/\/rest\/v1$/, "");
+  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").trim();
+  if (url && key) {
+    try {
+      const res = await fetch(`${url}/rest/v1/smm_settings?select=value&key=eq.sections&limit=1`, {
+        headers: { apikey: key, ...(key.startsWith("sb_") ? {} : { Authorization: `Bearer ${key}` }) },
+        signal: AbortSignal.timeout(5_000),
+      });
+      if (res.ok) {
+        const rows = await res.json().catch(() => []);
+        const stored = rows?.[0]?.value ?? {};
+        for (const k of Object.keys(value) as SectionKey[])
+          if (typeof stored[k] === "boolean") value[k] = stored[k];
+      }
+    } catch { /* fail to launch defaults */ }
+  }
+  sectionsCache = { value, at: Date.now() };
+  return value;
+}
+async function middlewareIsAdmin(req: NextRequest): Promise<boolean> {
+  const password = process.env.ADMIN_PASSWORD?.replace(/[\r\n]+$/, "") ||
+    (process.env.NODE_ENV === "production" ? null : "change-me-admin");
+  if (!password) return false;
+  const value = req.cookies.get("admin_session")?.value ?? "";
+  const dot = value.indexOf(".");
+  if (dot <= 0) return false;
+  const expiryMs = Number(value.slice(0, dot));
+  if (!Number.isFinite(expiryMs) || expiryMs < Date.now()) return false;
+  const version = process.env.ADMIN_SESSION_VERSION?.trim() || "1";
+  const mac = await hmacHex("SHA-256", password,
+    version === "1" ? `admin-session-v2:${expiryMs}` : `admin-session-v2:${version}:${expiryMs}`);
+  return timingSafeEqualStr(value, `${expiryMs}.${mac}`);
+}
+
 const MAIN_HOSTS = new Set(["digitsocialz.com.ng","www.digitsocialz.com.ng","digit-socialz.carolinerobert929.workers.dev","digit-socialz.netlify.app","localhost","127.0.0.1"]);
-export function middleware(req: NextRequest) {
+export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
+  const host = (req.headers.get("host") ?? "").split(":")[0].toLowerCase();
+  const sectionHit = SECTION_PATHS.find(([p]) => pathname === p || pathname.startsWith(`${p}/`));
+  const sellerSubdomain = !pathname.startsWith("/api/") && host && !MAIN_HOSTS.has(host) && !host.endsWith(".workers.dev") && !host.endsWith(".netlify.app");
+  if (sectionHit || sellerSubdomain) {
+    const sections = await middlewareSections();
+    const key = sectionHit?.[1] ?? "seller";
+    if (!sections[key] && !(await middlewareIsAdmin(req)))
+      return new NextResponse("Not Found", { status: 404, headers: { "Cache-Control": "no-store" } });
+  }
   // Store Builder: name.digitsocialz.com.ng serves ONLY that seller
   // store (rewrite, URL stays on the subdomain — trimming it lands on
   // the seller store home, never the main shop). Premium custom
   // domains route the same way. APIs/assets pass through untouched.
-  const host = (req.headers.get("host") ?? "").split(":")[0].toLowerCase();
   // SEO: one canonical host. www permanently redirects to the apex
   // (path + query preserved) so Google indexes one copy, not two.
   if (host === "www.digitsocialz.com.ng") {
@@ -71,6 +129,7 @@ export function middleware(req: NextRequest) {
   }
   if (pathname === "/admin" || pathname.startsWith("/admin/"))
     return new NextResponse("Not Found", { status: 404 });
+
 
   if (demoModeBlocked() && pathname !== "/api/health") {
     // No Supabase = the whole store would be the in-memory demo

@@ -18,6 +18,7 @@ import type { Product } from "@/lib/types";
 import ProductCard from "@/components/ProductCard";
 import HeroSearch from "@/components/HeroSearch";
 import { smmStatus } from "@/lib/smm";
+import { getSections, sectionVisible } from "@/lib/sections";
 import {
   ArrowRightIcon,
   BoltIcon,
@@ -144,12 +145,18 @@ export default function Home() {
 }
 
 async function HomeContent() {
-  const [products, stock, customer, boostEnabled] = await Promise.all([
-    listProducts(),
-    stockByVariant(),
+  const [sections, productsVisible, customer, boostRaw] = await Promise.all([
+    getSections(),
+    sectionVisible("products"),
     getCurrentCustomer(),
     smmStatus().then((s) => s.enabled).catch(() => false),
   ]);
+  const boostEnabled = boostRaw && sections.boost;
+  // Products on hold: no catalogue fetch/render at all for
+  // customers/guests (admin preview still sees the shelf).
+  const [products, stock] = productsVisible
+    ? await Promise.all([listProducts(), stockByVariant()])
+    : [[], {} as Record<string, number>];
   const locked = !customer;
 
   /* Real wallet balance for the signed-in card, via the same
@@ -298,7 +305,7 @@ async function HomeContent() {
           Questions
         </h2>
         <div className="mt-5 divide-y divide-line rounded-xl border border-line bg-surface px-5">
-          {FAQS.map((f) => (
+          {(sections.products ? FAQS : FAQS.filter((f) => /data and airtime|wallet|payment methods/i.test(f.q))).map((f) => (
             <details key={f.q} className="group">
               <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-4 py-3.5 text-sm font-bold text-cream">
                 {f.q}
@@ -336,8 +343,8 @@ async function HomeContent() {
        two rows, Purchases truncating). Purchases/support stay in
        the bottom nav/More, drawer and support float. */
     const quickActions = [
-      { href: "/shop", label: "Shop", icon: GridIcon, external: false },
-      { href: "/services", label: "Data", icon: BoltIcon, external: false },
+      ...(sections.products ? [{ href: "/shop", label: "Shop", icon: GridIcon, external: false }] : []),
+      ...(sections.vtu ? [{ href: "/services", label: "Data", icon: BoltIcon, external: false }] : []),
       ...(boostEnabled
         ? [{ href: "/boost", label: "Boost", icon: SparklesIcon, external: false }]
         : [{ href: "/account/purchases", label: "Purchases", icon: ReceiptIcon, external: false }]),
@@ -353,7 +360,7 @@ async function HomeContent() {
           <h1 className="font-display text-2xl font-bold leading-tight tracking-tight text-cream">
             Welcome back{firstName ? `, ${firstName}` : ""}
           </h1>
-          <HeroSearch locked={false} />
+          {sections.products && <HeroSearch locked={false} />}
         </section>
 
         {/* Wallet card — real balance on a themed surface card */}
@@ -452,7 +459,7 @@ async function HomeContent() {
           </nav>
         )}
 
-        {products.length === 0 && (
+        {sections.products && products.length === 0 && (
           <div className="mt-10 rounded-xl border border-line bg-surface px-6 py-14 text-center">
             <span className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-accent/25 bg-accent/10 text-accent">
               <PackageIcon className="h-5 w-5" />
@@ -496,6 +503,7 @@ async function HomeContent() {
           "/shop?sort=price-asc",
         )}
 
+        {sections.vtu && (
         <section aria-label="Data and airtime" className="mt-12 pro-panel border border-line bg-surface">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="min-w-0 max-w-xl">
@@ -505,6 +513,7 @@ async function HomeContent() {
             <Link href="/services" className={orangeBtn}>Buy data or airtime <ArrowRightIcon className="h-4 w-4" /></Link>
           </div>
         </section>
+        )}
 
         {boostEnabled && (
           <section aria-label="Boost" className="mt-6 pro-panel border border-accent/40 bg-surface">
@@ -574,18 +583,24 @@ async function HomeContent() {
         <div className="grid min-w-0 gap-10 lg:grid-cols-[1.12fr_.88fr] lg:gap-12">
           <div className="min-w-0">
             <h1 className="max-w-2xl font-display text-2xl font-bold leading-[1.06] tracking-tight text-cream">
+              {sections.products ? (<>
               The tools you reach for,{" "}
               <span className="text-accent">paid in naira</span> and{" "}
               <span className="text-accent">delivered automatically after payment</span>.
+              </>) : (<>
+              Data, airtime and Boost,{" "}
+              <span className="text-accent">paid in naira</span> from{" "}
+              <span className="text-accent">one wallet</span>.
+              </>)}
             </h1>
             <p className="mt-4 max-w-xl text-base leading-relaxed text-muted">
-              AI, editing, design and streaming accounts without the
-              dollar-card headache. Pay through Paystack and your login
-              arrives by email and on your order page.
+              {sections.products
+                ? "AI, editing, design and streaming accounts without the dollar-card headache. Pay through Paystack and your login arrives by email and on your order page."
+                : "Top up MTN, Airtel, Glo and 9mobile data and airtime, and grow your social accounts with Boost — paid from your wallet, refunded automatically if a delivery fails."}
             </p>
 
             <div className="mt-6 flex flex-wrap gap-2.5">
-              <Link href="/signup?next=/shop" className={orangeBtn}>
+              <Link href={sections.products ? "/signup?next=/shop" : "/signup?next=/services"} className={orangeBtn}>
                 Get started <ArrowRightIcon className="h-4 w-4" />
               </Link>
               <a href="#how-it-works" className={ghostBtn}>
@@ -673,6 +688,7 @@ async function HomeContent() {
           )}
 
           {/* How it works */}
+          {sections.products && (
           <section id="how-it-works" className="scroll-mt-32">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div className="min-w-0 max-w-xl">
@@ -723,6 +739,7 @@ async function HomeContent() {
             </div>
           </section>
 
+          )}
           <section className="mt-3">
             <div className="flex min-w-0 flex-col rounded-xl border border-line bg-inverse p-6 text-on-inverse sm:p-7">
               <span className="grid h-11 w-11 place-items-center rounded-full border border-on-inverse/20 text-on-inverse">
@@ -746,7 +763,7 @@ async function HomeContent() {
           </section>
 
           {/* Locked shelf preview — names and logos only */}
-          {products.length === 0 ? (
+          {sections.products && (products.length === 0 ? (
             <div className="mt-10 rounded-xl border border-line bg-surface px-6 py-14 text-center">
               <span className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-accent/25 bg-accent/10 text-accent">
                 <PackageIcon className="h-5 w-5" />
@@ -776,9 +793,10 @@ async function HomeContent() {
               shelfPreview,
               "/shop",
             )
-          )}
+          ))}
 
           {/* Public VTU: data & airtime are open to every account */}
+          {sections.vtu && (
           <section className="pt-12 sm:pt-14" aria-label="Data and airtime">
             <div className="min-w-0 rounded-xl border border-line bg-surface p-5 sm:p-8">
               <h2 className="font-display text-2xl font-bold leading-snug tracking-tight text-cream">
@@ -796,6 +814,24 @@ async function HomeContent() {
               </div>
             </div>
           </section>
+          )}
+          {sections.boost && (
+          <section className="pt-6" aria-label="Boost">
+            <div className="min-w-0 rounded-xl border border-accent/40 bg-surface p-5 sm:p-8">
+              <h2 className="font-display text-2xl font-bold leading-snug tracking-tight text-cream">
+                Boost — followers, likes &amp; views
+              </h2>
+              <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
+                Grow Instagram, TikTok, YouTube, X, Facebook and Telegram from your wallet — public link only, never your password.
+              </p>
+              <div className="mt-5 flex flex-wrap gap-2.5">
+                <Link href="/signup?next=/boost" className={orangeBtn}>
+                  Open Boost <ArrowRightIcon className="h-4 w-4" />
+                </Link>
+              </div>
+            </div>
+          </section>
+          )}
 
           {/* Guarantees — promises we control, not invented praise */}
           <section className="pt-12 sm:pt-14">
@@ -851,16 +887,17 @@ async function HomeContent() {
           <section className="mt-12 flex min-w-0 flex-col items-start justify-between gap-6 rounded-xl border border-line bg-surface p-6 sm:p-8 lg:flex-row lg:items-center">
             <div className="min-w-0 max-w-xl">
               <h2 className="font-display text-2xl font-bold leading-snug tracking-tight text-cream">
-                Still paying dollar prices for tools you use every day?
+                {sections.products ? "Still paying dollar prices for tools you use every day?" : "Ready to top up and grow?"}
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-muted">
-                Open a free account, check the naira price on the shelf, and
-                let the shop deliver while you get on with your day.
+                {sections.products
+                  ? "Open a free account, check the naira price on the shelf, and let the shop deliver while you get on with your day."
+                  : "Open a free account, fund your wallet once, and buy data, airtime and Boost in seconds."}
               </p>
             </div>
             <div className="flex flex-wrap gap-2.5">
-              <Link href="/signup?next=/shop" className={inverseBtn}>
-                Start shopping <ArrowRightIcon className="h-4 w-4" />
+              <Link href={sections.products ? "/signup?next=/shop" : "/signup?next=/services"} className={inverseBtn}>
+                {sections.products ? "Start shopping" : "Get started"} <ArrowRightIcon className="h-4 w-4" />
               </Link>
               <a
                 href={whatsappLink(

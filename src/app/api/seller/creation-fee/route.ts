@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { sectionApiGate } from "@/lib/sections";
 import { getCurrentCustomer } from "@/lib/customer-auth";
 import {
   applyCreationFee, CREATION_FEE_KOBO, creationFeeRef, creationFeeSettled,
@@ -14,6 +15,7 @@ export const dynamic = "force-dynamic";
  * Wallet or Paystack (test mode until launch), PIN required.
  * Existing approved stores are grandfathered — never charged. */
 export async function POST(req: Request) {
+  const sectionGate = await sectionApiGate("seller"); if (sectionGate) return sectionGate;
   const customer = await getCurrentCustomer({ allowRefresh: true });
   if (!customer) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   const body = await req.json().catch(() => ({}));

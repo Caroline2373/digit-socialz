@@ -14,6 +14,8 @@ import SupportAdmin from "@/components/SupportAdmin";
 import SellerAdmin from "@/components/SellerAdmin";
 import AdminTelegramPanel from "@/components/AdminTelegramPanel";
 import AdminShell from "@/components/AdminShell";
+import SectionToggles from "@/components/SectionToggles";
+import { getSections } from "@/lib/sections";
 import AdminOrders, { AdminAudit } from "@/components/AdminOrders";
 
 export const dynamic = "force-dynamic";
@@ -98,7 +100,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     {statusCards}
   </>;
 
+  const sections = await getSections();
   const settings = <>
+    <SectionToggles initial={sections} />
     <section className="card admin-section-card"><h2>Login protection</h2>
       <ul className="admin-setting-list">
         <li><div><b>Admin password</b><p>Required for every dashboard login.</p></div><span className="badge badge-success">ON</span></li>

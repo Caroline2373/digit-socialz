@@ -1,5 +1,6 @@
 import { pageMetadata } from "@/lib/page-metadata";
 import BoostClient from "@/components/BoostClient";
+import { requireSection } from "@/lib/sections";
 export const dynamic = "force-dynamic";
 export const metadata = pageMetadata({
   title: "Boost",
@@ -7,7 +8,8 @@ export const metadata = pageMetadata({
   path: "/boost",
   index: false,
 });
-export default function BoostPage() {
+export default async function BoostPage() {
+  await requireSection("boost");
   return (
     <main className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
       <h1 className="page-title">Boost</h1>

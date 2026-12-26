@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import SupportTicketClient from "@/components/SupportTicketClient";
+import { requireSection } from "@/lib/sections";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -15,6 +16,7 @@ export default async function SupportTicketPage({
   params: Promise<{ ref: string }>;
   searchParams: Promise<{ token?: string }>;
 }) {
+  await requireSection("support");
   const { ref } = await params;
   const { token } = await searchParams;
   return (

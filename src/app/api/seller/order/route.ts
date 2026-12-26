@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { sectionApiGate } from "@/lib/sections";
 import { createSellerOrder, getStoreBySlug, initializeSellerPayment, cancelUnpaidSellerOrder, SellerSetupPendingError } from "@/lib/seller-stores";
 import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
 import { getCurrentCustomer } from "@/lib/customer-auth";
@@ -6,6 +7,7 @@ import { verifyTransactionPin, PinError } from "@/lib/transaction-pin";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
+  const sectionGate = await sectionApiGate("seller"); if (sectionGate) return sectionGate;
   const limited = enforceRateLimits([{ key: `seller-order:${clientIp(req)}`, rule: { limit: 20, windowMs: 15 * 60_000 } }]);
   if (limited) return rateLimitedResponse(limited);
   const body = await req.json().catch(() => ({}));

@@ -1,5 +1,8 @@
 import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/site";
+import { getSections } from "@/lib/sections";
+
+export const dynamic = "force-dynamic";
 
 /**
  * Public, indexable pages only. The shop and product pages sit behind the
@@ -11,7 +14,8 @@ import { SITE_URL } from "@/lib/site";
  * When a page's visible content materially changes, update its
  * date here in the same commit.
  */
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const sections = await getSections().catch(() => null);
   const pages: {
     path: string;
     lastModified: string;
@@ -35,7 +39,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: "/track", lastModified: "2026-12-18", changeFrequency: "monthly", priority: 0.6 },
   ];
 
-  return pages.map(({ path, lastModified, changeFrequency, priority }) => ({
+  const visible = pages.filter(({ path }) =>
+    (path !== "/sell" || sections?.seller !== false) &&
+    (path !== "/contact" || sections?.support !== false));
+  return visible.map(({ path, lastModified, changeFrequency, priority }) => ({
     url: `${SITE_URL}${path}`,
     lastModified: new Date(`${lastModified}T00:00:00Z`),
     changeFrequency,

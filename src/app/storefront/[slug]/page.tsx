@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import SellerStorefrontPage from "@/components/SellerStorefrontPage";
 import { getStoreBySlug, getStoreByDomain } from "@/lib/seller-stores";
+import { requireSection } from "@/lib/sections";
 export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
@@ -13,6 +14,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function Page({ params, searchParams }: {
   params: Promise<{ slug: string }>; searchParams: Promise<{ paid?: string }>;
 }) {
+  await requireSection("seller");
   const { slug } = await params; const { paid } = await searchParams;
   return <SellerStorefrontPage slug={slug} paidRef={paid} />;
 }

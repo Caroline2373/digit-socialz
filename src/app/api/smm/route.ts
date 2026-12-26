@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { sectionApiGate } from "@/lib/sections";
 import { getCurrentCustomer } from "@/lib/customer-auth";
 import { isAdmin } from "@/lib/admin-auth";
 import { getWallet, walletOwnerId, InsufficientBalanceError } from "@/lib/wallet";
@@ -12,6 +13,7 @@ export const dynamic = "force-dynamic";
 const H = { "Cache-Control": "private, no-store" };
 
 export async function GET() {
+  const sectionGate = await sectionApiGate("boost"); if (sectionGate) return sectionGate;
   // Stability protection runs on real traffic (throttled to
   // 15 min inside): stuck orders auto-cancel/refund, weak
   // services auto-switch off. Never blocks the page on failure.
@@ -49,6 +51,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const sectionGate = await sectionApiGate("boost"); if (sectionGate) return sectionGate;
   const customer = await getCurrentCustomer({ allowRefresh: true });
   if (!customer) return NextResponse.json({ error: "Sign in to buy Boost." }, { status: 401, headers: H });
   let b: any;

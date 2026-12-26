@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { sectionApiGate } from "@/lib/sections";
 import { createOrder, IdempotencyConflictError } from "@/lib/store";
 import { getCurrentCustomer, normalizeEmail } from "@/lib/customer-auth";
 import { checkoutWithWallet, PAYMENTS_NOT_CONFIGURED_MSG, paymentsNotConfigured, WalletCheckoutError } from "@/lib/payments";
@@ -26,6 +27,7 @@ export const dynamic = "force-dynamic";
  * failed, nothing charged.
  */
 export async function POST(req: Request) {
+  const sectionGate = await sectionApiGate("products"); if (sectionGate) return sectionGate;
   try {
     const customer = await getCurrentCustomer({ allowRefresh: true });
     if (!customer)

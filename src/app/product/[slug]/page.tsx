@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { WHATSAPP_DISPLAY, publicProduct, whatsappLink } from "@/lib/data";
 import { getProduct, listProducts, stockByVariant } from "@/lib/store";
 import { requireCustomer } from "@/lib/customer-auth";
+import { requireSection } from "@/lib/sections";
 import ProductBuyBox from "@/components/ProductBuyBox";
 import ProductCard from "@/components/ProductCard";
 import ProductLogo from "@/components/ProductLogo";
@@ -44,6 +45,7 @@ export default async function ProductPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
+  await requireSection("products");
   // Product + stock + catalogue start immediately, in parallel with
   // the sign-in check (was auth -> product -> stock/catalogue).
   const dataPromise = Promise.all([

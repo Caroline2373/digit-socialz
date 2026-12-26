@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { sectionApiGate } from "@/lib/sections";
 import { listProducts, stockByVariant } from "@/lib/store";
 import { publicProduct } from "@/lib/data";
 import { getCurrentCustomer } from "@/lib/customer-auth";
@@ -22,6 +23,7 @@ export const dynamic = "force-dynamic";
  * the platform; this payload is small and DB-indexed instead.
  */
 export async function GET(req: Request) {
+  const sectionGate = await sectionApiGate("products"); if (sectionGate) return sectionGate;
   try {
     const customer = await getCurrentCustomer({ allowRefresh: true });
     if (!customer)

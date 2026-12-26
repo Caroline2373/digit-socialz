@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { pageMetadata } from "@/lib/page-metadata";
+import { requireSection } from "@/lib/sections";
 // Batch 5 (audit 25): own canonical/OG via pageMetadata — before
 // this, /sell inherited the homepage canonical from the root
 // layout, which undermined indexing of this page.
@@ -9,7 +10,8 @@ export const metadata: Metadata = pageMetadata({
   description: "Create your own online store on Digit Socialz: your store link, your products and prices, orders straight to your WhatsApp.",
   path: "/sell",
 });
-export default function Page() {
+export default async function Page() {
+  await requireSection("seller");
   return (
     <div className="mx-auto max-w-3xl py-12 text-center">
       <h1 className="text-4xl font-black tracking-tight">Your own private online store</h1>

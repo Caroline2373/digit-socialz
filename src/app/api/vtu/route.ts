@@ -1,4 +1,5 @@
 import { after, NextResponse } from "next/server";
+import { sectionApiGate } from "@/lib/sections";
 import { getCurrentCustomer } from "@/lib/customer-auth";
 import { getWallet, walletOwnerId, InsufficientBalanceError, WalletSetupPendingError } from "@/lib/wallet";
 import { getServicesPayload, pollPendingVtu, purchaseVtu, quoteVtu, resolveStalePendingVtu, VtuError } from "@/lib/vtu";
@@ -7,6 +8,7 @@ import { verifyTransactionPin, PinError } from "@/lib/transaction-pin";
 export const dynamic = "force-dynamic";
 const H = { "Cache-Control": "private, no-store" };
 export async function GET() {
+  const sectionGate = await sectionApiGate("vtu"); if (sectionGate) return sectionGate;
   const customer = await getCurrentCustomer({ allowRefresh: true });
   if (!customer) return NextResponse.json({ error: "Sign in to use services." }, { status: 401, headers: H });
   // Shared payload builder (also used by the /services server page
@@ -18,6 +20,7 @@ export async function GET() {
   return NextResponse.json(await getServicesPayload(customer), { headers: H });
 }
 export async function POST(req: Request) {
+  const sectionGate = await sectionApiGate("vtu"); if (sectionGate) return sectionGate;
   const customer = await getCurrentCustomer({ allowRefresh: true });
   if (!customer) return NextResponse.json({ error: "Sign in to buy." }, { status: 401, headers: H });
   const blocked = enforceRateLimits([

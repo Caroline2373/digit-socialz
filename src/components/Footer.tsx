@@ -23,7 +23,7 @@ const FLOAT_HIDDEN = ["/account/wallet", "/checkout", "/cart", "/product", "/boo
 
 export default function Footer() {
   const pathname = usePathname();
-  const { loaded, email, authHint } = useHeaderState();
+  const { loaded, email, authHint, sections } = useHeaderState();
   // Guest portfolio landing: no bottom-nav clearance, no support
   // float over the marketing page, no account-app links.
   const guestLanding = pathname === "/" && !email && (loaded || !authHint);
@@ -43,7 +43,7 @@ export default function Footer() {
 
   return (
     <footer className="pro-footer mt-16 w-full max-w-full min-w-0 border-t border-line chrome-surface text-cream">
-      <div className="mx-auto w-full min-w-0 max-w-7xl px-4 pt-8 sm:px-6"><nav aria-label="Trust and help" className="trust-row"><Link href="/contact">Support</Link><Link href="/track">Track order</Link><Link href="/refund-policy">Refunds</Link><Link href="/terms">Terms</Link></nav></div>
+      <div className="mx-auto w-full min-w-0 max-w-7xl px-4 pt-8 sm:px-6"><nav aria-label="Trust and help" className="trust-row">{sections.support && <Link href="/contact">Support</Link>}<Link href="/track">Track order</Link><Link href="/refund-policy">Refunds</Link><Link href="/terms">Terms</Link></nav></div>
       <div className="mx-auto grid w-full min-w-0 max-w-7xl gap-10 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-5">
         <div className="min-w-0">
           <p aria-label={SITE_NAME} className="flex min-w-0 items-center">
@@ -58,6 +58,7 @@ export default function Footer() {
         <nav aria-label="Shop" className="min-w-0">
           <p className={head}>Shop</p>
           <ul className={list}>
+            {sections.products && (<>
             <li>
               <Link href={shopHref("/shop")} className={link}>
                 All products
@@ -83,11 +84,28 @@ export default function Footer() {
                 Streaming
               </Link>
             </li>
+            </>)}
+            {sections.vtu && (
             <li>
               <Link href={shopHref("/services")} className={link}>
                 Data &amp; airtime
               </Link>
             </li>
+            )}
+            {sections.boost && (
+            <li>
+              <Link href={shopHref("/boost")} className={link}>
+                Boost
+              </Link>
+            </li>
+            )}
+            {sections.seller && (
+            <li>
+              <Link href="/sell" className={link}>
+                Become a seller
+              </Link>
+            </li>
+            )}
           </ul>
         </nav>
 
@@ -106,11 +124,13 @@ export default function Footer() {
                 My wallet
               </Link>
             </li>
+            {sections.products && (
             <li>
               <Link href="/cart" className={link}>
                 My bag
               </Link>
             </li>
+            )}
               </>
             )}
             <li>
@@ -118,7 +138,7 @@ export default function Footer() {
                 Track an order
               </Link>
             </li>
-            {email || authHint || !loaded ? (
+            {sections.support && (email || authHint || !loaded) ? (
               <li>
                 <Link href="/account/support" className={link}>
                   My support
@@ -180,11 +200,13 @@ export default function Footer() {
         <div className="min-w-0">
           <p className={head}>Support</p>
           <ul className={list}>
+            {sections.support && (
             <li>
               <Link href="/contact" className={link}>
                 Raise a support ticket
               </Link>
             </li>
+            )}
             <li>
               <a
                 className={link}
@@ -216,7 +238,7 @@ export default function Footer() {
         </div>
       </div>
 
-      {!hideFloat && !guestLanding && <SupportLauncher />}
+      {sections.support && !hideFloat && !guestLanding && <SupportLauncher />}
     </footer>
   );
 }

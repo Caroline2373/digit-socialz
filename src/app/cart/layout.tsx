@@ -1,4 +1,5 @@
 import { requireCustomer } from "@/lib/customer-auth";
+import { requireSection } from "@/lib/sections";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,7 @@ export default async function CartLayout({
 }: {
   children: React.ReactNode;
 }) {
+  await requireSection("products");
   await requireCustomer("/cart");
   return <>{children}</>;
 }

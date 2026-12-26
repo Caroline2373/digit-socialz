@@ -7,6 +7,7 @@ import { ChatIcon, PackageIcon } from "@/components/icons";
 import SupportContactForm from "@/components/SupportContactForm";
 import { getCurrentCustomer } from "@/lib/customer-auth";
 import { turnstileConfigured, turnstileSiteKey } from "@/lib/turnstile";
+import { requireSection } from "@/lib/sections";
 
 export const metadata: Metadata = pageMetadata({
   title: "Contact & Support",
@@ -16,6 +17,7 @@ export const metadata: Metadata = pageMetadata({
 });
 
 export default async function ContactPage() {
+  await requireSection("support");
   const customer = await getCurrentCustomer().catch(() => null);
   return (
     <LegalPage

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { sectionApiGate } from "@/lib/sections";
 import {
   addMessage,
   getTicket,
@@ -33,6 +34,7 @@ export async function GET(
   req: Request,
   { params }: { params: Promise<{ ref: string }> }
 ) {
+  const sectionGate = await sectionApiGate("support"); if (sectionGate) return sectionGate;
   const blocked = enforceRateLimits([
     { key: `support-thread-get:ip:${clientIp(req)}`, rule: { limit: 120, windowMs: 60 * 60_000 } },
   ]);
@@ -74,6 +76,7 @@ export async function POST(
   req: Request,
   { params }: { params: Promise<{ ref: string }> }
 ) {
+  const sectionGate = await sectionApiGate("support"); if (sectionGate) return sectionGate;
   const { ref } = await params;
   const body = await req.json().catch(() => ({}));
   const blocked = enforceRateLimits([

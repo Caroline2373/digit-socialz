@@ -26,6 +26,7 @@ import { CartProvider } from "@/components/CartProvider";
 import { ToastProvider } from "@/components/Toast";
 import { SITE_NAME } from "@/lib/data";
 import { SITE_URL } from "@/lib/site";
+import { getSections } from "@/lib/sections";
 
 const TITLE = `${SITE_NAME} — AI, Editing & Streaming Accounts in Naira`;
 const DESCRIPTION =
@@ -121,6 +122,7 @@ export default async function RootLayout({
   // nav/search/bag in the HTML. Never used for authorisation.
   const authHint = Boolean((await cookies()).get("ds_user")?.value);
   const standaloneStorefront = (await headers()).get("x-seller-storefront") === "1";
+  const sections = await getSections().catch(() => undefined);
   return (
     <html lang="en-GB" data-theme="dark" suppressHydrationWarning className={`${display.variable} ${body.variable}`}>
       <body className="flex min-h-dvh w-full max-w-full flex-col text-cream">
@@ -144,7 +146,7 @@ export default async function RootLayout({
         <ShineSync />
         <ToastProvider>
           <CartProvider>
-            <HeaderBootstrap authHint={authHint}>
+            <HeaderBootstrap authHint={authHint} initialSections={sections}>
               <SiteChrome standaloneStorefront={standaloneStorefront}>{children}</SiteChrome>
             </HeaderBootstrap>
           </CartProvider>

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { sectionApiGate } from "@/lib/sections";
 import { getCurrentCustomer } from "@/lib/customer-auth";
 import { applyPlanPayment, getStoreForOwner, PLAN_PRICES_KOBO, planPaymentRef, SellerSetupPendingError } from "@/lib/seller-stores";
 import { debitWallet, InsufficientBalanceError } from "@/lib/wallet";
@@ -11,6 +12,7 @@ export const dynamic = "force-dynamic";
  * activates only after verified payment; expiry downgrades to Free
  * without deleting products/data. */
 export async function POST(req: Request) {
+  const sectionGate = await sectionApiGate("seller"); if (sectionGate) return sectionGate;
   const customer = await getCurrentCustomer({ allowRefresh: true });
   if (!customer) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   const body = await req.json().catch(() => ({}));
@@ -92,5 +94,6 @@ async function confirmPlanPayment(customer: { id: string; email: string }, body:
 }
 
 export async function GET() {
+  const sectionGate = await sectionApiGate("seller"); if (sectionGate) return sectionGate;
   return NextResponse.json({ error: "Use POST to confirm a plan payment." }, { status: 405 });
 }

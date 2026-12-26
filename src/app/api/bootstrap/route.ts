@@ -3,6 +3,7 @@ import { getCurrentCustomer, isDemoAuth } from "@/lib/customer-auth";
 import { getWalletBalanceKobo, walletOwnerId } from "@/lib/wallet";
 import { countUnreadForCustomer } from "@/lib/support";
 import { smmStatus } from "@/lib/smm";
+import { getSections, DEFAULT_SECTIONS } from "@/lib/sections";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -25,10 +26,13 @@ export const runtime = "nodejs";
 export async function GET() {
   const headers = { "Cache-Control": "private, no-store" };
   try {
-    const user = await getCurrentCustomer({ allowRefresh: true });
+    const [user, sections] = await Promise.all([
+      getCurrentCustomer({ allowRefresh: true }),
+      getSections().catch(() => DEFAULT_SECTIONS),
+    ]);
     if (!user)
       return NextResponse.json(
-        { user: null, demo: isDemoAuth(), balanceNgn: null, walletSetupPending: false, supportUnread: 0, boostEnabled: false },
+        { user: null, demo: isDemoAuth(), balanceNgn: null, walletSetupPending: false, supportUnread: 0, boostEnabled: false, sections },
         { headers },
       );
     const [balanceKobo, supportUnread, boostEnabled] = await Promise.all([
@@ -43,14 +47,15 @@ export async function GET() {
         balanceNgn: balanceKobo === null ? null : balanceKobo / 100,
         walletSetupPending: balanceKobo === null,
         supportUnread,
-        boostEnabled,
+        boostEnabled: boostEnabled && sections.boost,
+        sections,
       },
       { headers },
     );
   } catch (e) {
     console.error("[bootstrap] failed:", e instanceof Error ? e.message : e);
     return NextResponse.json(
-      { user: null, demo: isDemoAuth(), balanceNgn: null, walletSetupPending: false, supportUnread: 0, boostEnabled: false, error: "Could not check your session." },
+      { user: null, demo: isDemoAuth(), balanceNgn: null, walletSetupPending: false, supportUnread: 0, boostEnabled: false, sections: DEFAULT_SECTIONS, error: "Could not check your session." },
       { status: 500, headers },
     );
   }

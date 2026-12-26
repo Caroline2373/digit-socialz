@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { sectionApiGate } from "@/lib/sections";
 import { getCurrentCustomer } from "@/lib/customer-auth";
 import {
   createStore, deleteSellerProduct, getStoreForOwner, listSellerOrders,
@@ -16,6 +17,7 @@ const err = (e: unknown) => e instanceof VaultSetupError
   : NextResponse.json({ error: e instanceof Error ? e.message : "Something went wrong." }, { status: 400 });
 
 export async function GET() {
+  const sectionGate = await sectionApiGate("seller"); if (sectionGate) return sectionGate;
   const customer = await getCurrentCustomer({ allowRefresh: true });
   if (!customer) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   try {
@@ -37,6 +39,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const sectionGate = await sectionApiGate("seller"); if (sectionGate) return sectionGate;
   const customer = await getCurrentCustomer({ allowRefresh: true });
   if (!customer) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   const body = await req.json().catch(() => ({}));

@@ -16,6 +16,7 @@ import { sellerEarningsStatus } from "@/lib/seller-stores";
 import { ADMIN_BOT_VERSION, adminTelegramConfigured, adminTelegramStatus } from "@/lib/admin-telegram-core";
 import { smmStatus, SMM_VERSION, listSmmServices, smmServiceOrderable } from "@/lib/smm";
 import { pinReady, PIN_VERSION } from "@/lib/transaction-pin";
+import { getSections, DEFAULT_SECTIONS } from "@/lib/sections";
 
 export const dynamic = "force-dynamic";
 
@@ -313,6 +314,8 @@ export async function GET() {
       // theme-token colours, static balance, transform-only Boost
       // tracker, no looping skeleton/pulse).
       designVersion: 24,
+      sectionsVersion: 1,
+      sections: await getSections().catch(() => DEFAULT_SECTIONS),
       pinVersion: PIN_VERSION,
       pinReady: await pinReady().catch(() => false),
       // SMM/Boost: booleans only, hidden/off until proven.

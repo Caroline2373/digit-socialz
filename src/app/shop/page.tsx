@@ -4,6 +4,7 @@ import { listProducts, stockByVariant } from "@/lib/store";
 import { requireCustomer } from "@/lib/customer-auth";
 import ShopClient from "@/components/ShopClient";
 import { publicProduct } from "@/lib/data";
+import { requireSection } from "@/lib/sections";
 
 export const dynamic = "force-dynamic"; // admin edits must show immediately
 export const metadata = pageMetadata({
@@ -15,6 +16,7 @@ export const metadata = pageMetadata({
 });
 
 export default async function ShopPage() {
+  await requireSection("products");
   // Start catalogue + stock immediately, in parallel with the
   // sign-in check, instead of serialising auth -> products -> stock.
   const dataPromise = Promise.all([listProducts(), stockByVariant()]);

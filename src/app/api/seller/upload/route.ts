@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { sectionApiGate } from "@/lib/sections";
 import { getCurrentCustomer } from "@/lib/customer-auth";
 import { getStoreForOwner } from "@/lib/seller-stores";
 import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
@@ -18,6 +19,7 @@ function sniff(b: Uint8Array, declared: string) {
   return null;
 }
 export async function POST(req: Request) {
+  const sectionGate = await sectionApiGate("seller"); if (sectionGate) return sectionGate;
   const customer = await getCurrentCustomer({ allowRefresh: true });
   if (!customer) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   const limited = enforceRateLimits([

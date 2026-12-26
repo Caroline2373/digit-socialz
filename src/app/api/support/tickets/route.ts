@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { sectionApiGate } from "@/lib/sections";
 import {
   addMessage,
   createTicket,
@@ -22,6 +23,7 @@ export const dynamic = "force-dynamic";
  * signed thread link; WhatsApp stays available as backup.
  */
 export async function POST(req: Request) {
+  const sectionGate = await sectionApiGate("support"); if (sectionGate) return sectionGate;
   const body = await req.json().catch(() => ({}));
   const name = String(body?.name || "").trim();
   const email = normalizeEmail(body?.email);

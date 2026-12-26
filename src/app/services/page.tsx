@@ -5,6 +5,7 @@ import { walletOwnerId } from "@/lib/wallet";
 import { pageMetadata } from "@/lib/page-metadata";
 import { getServicesPayload } from "@/lib/vtu";
 import ServicesClient from "@/components/ServicesClient";
+import { requireSection } from "@/lib/sections";
 export const dynamic = "force-dynamic";
 export const metadata = pageMetadata({
   title: "Data & Airtime",
@@ -14,6 +15,7 @@ export const metadata = pageMetadata({
   index: false,
 });
 export default async function ServicesPage() {
+  await requireSection("vtu");
   const customer = await requireCustomer("/services");
   // Server data passed straight to the client: no mount-then-fetch
   // waterfall or skeleton flash on first paint. The client still

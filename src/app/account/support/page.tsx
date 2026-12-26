@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getCurrentCustomer, hasRefreshCookie } from "@/lib/customer-auth";
 import { listTicketsForCustomer } from "@/lib/support";
 import { HeadsetIcon, ChevronRightIcon } from "@/components/icons";
+import { requireSection } from "@/lib/sections";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "My support", robots: { index: false, follow: false } };
@@ -14,6 +15,7 @@ const fmt = (iso: string) =>
   new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export default async function MySupportPage() {
+  await requireSection("support");
   const customer = await getCurrentCustomer();
   if (!customer) {
     if (await hasRefreshCookie()) redirect("/api/auth/refresh?next=/account/support");
