@@ -7,6 +7,7 @@ import { adminReviewStore, adminSetStoreStatus, applicationMissing, getStoreById
 import { listAdminAudit, logAdminAuditEvent } from "./admin-audit";
 import { smmStatus, listSmmServices, listSmmOrders, smmProviderBalance, maskSmmLink, adminSaveSmmSettings, smmBalanceDisplay } from "./smm";
 import { isTotpConfigured } from "./totp";
+import { getSections, saveSections, SECTION_KEYS, SECTION_LABELS, type SectionKey } from "./sections";
 import type { AdminButton } from "./admin-telegram-core";
 export * from "./admin-telegram-core";
 
@@ -254,8 +255,16 @@ export async function adminSettingsText(alerts:boolean):Promise<BotView>{
   return{text:[head("Settings & security"),"",`Instant alerts: ${alerts?"ON":"OFF"}`,`Authenticator 2FA: ${isTotpConfigured()?"configured":"not configured"}`,"",
     "Sensitive bot actions (stock, delete, fulfil, fail, refund, bank reveal, price changes) ask for confirm + authenticator code when 2FA is on.","",
     "Recent audit:","",...(audit?.length?audit.flatMap(a=>[`• ${a.action}`,`  ${a.details??""} ${a.created_at?when(a.created_at):""}`,""]):["No audit entries / audit not set up.",""])].join("\n"),
-  buttons:[[btn(alerts?"🔕 Turn alerts OFF":"🔔 Turn alerts ON","alerts-toggle")],
+  buttons:[[btn("🧩 Website sections","view:sections")],[btn(alerts?"🔕 Turn alerts OFF":"🔔 Turn alerts ON","alerts-toggle")],
     [btn("📴 Unlink this Telegram","unlink")],nav()]};
+}
+
+
+export async function adminSectionsText():Promise<BotView>{
+  const sections=await getSections();
+  return{text:[head("Website sections"),"","Tap a section to hide/unhide it completely for customers/guests. Same switches as web admin Settings; changes take effect immediately. Admin preview still works.","",
+    ...SECTION_KEYS.flatMap(k=>[`${sections[k]?"🟢":"⚪"} ${SECTION_LABELS[k].label}: ${sections[k]?"ON":"OFF"}`,SECTION_LABELS[k].help,""])].join("\n"),
+  buttons:[...SECTION_KEYS.map(k=>[btn(`${sections[k]?"🟢":"⚪"} ${SECTION_LABELS[k].label}: ${sections[k]?"ON":"OFF"}`,`act:section-toggle|${k}`)]),nav("view:settings")]};
 }
 
 /* ---------- mutations (all confirm/TOTP gated by webhook) ---------- */
@@ -307,6 +316,15 @@ export async function executeAdminAction(action:string,p:any):Promise<BotView>{
     case "ticket-status":{await setTicketStatus(p.ref,p.status);await audit("ticket_status",`${p.ref} ${p.status}`);return adminTicketText(p.ref);}
     case "ticket-escalate":{await escalateTicket(p.ref);await audit("ticket_escalated",p.ref);return adminTicketText(p.ref);}
     case "ticket-message":{const t=await getTicket(p.ref);if(!t)throw new Error("Ticket not found.");await addMessage({ticket:t,senderType:"admin",senderName:"Digit Socialz Admin",body:p.body,internal:!!p.internal,nextStatus:p.internal?undefined:"waiting"});await audit(p.internal?"ticket_note":"ticket_reply",p.ref);return adminTicketText(p.ref);}
+    case "section-toggle":{
+      const key=String(p.key||"") as SectionKey;
+      if(!(SECTION_KEYS as readonly string[]).includes(key))throw new Error("Unknown section.");
+      const current=await getSections();
+      const next=await saveSections({[key]:!current[key]} as Partial<Record<SectionKey,boolean>>);
+      await audit("section_visibility",`${key}=${next[key]?"on":"off"} via admin Telegram bot`);
+      const view=await adminSectionsText();
+      return{text:`✅ ${SECTION_LABELS[key].label} is now ${next[key]?"ON / visible":"OFF / hidden completely"}.\n\n${view.text}`,buttons:view.buttons};
+    }
     case "boost-on":case "boost-off":{
       const enabled=action==="boost-on";
       await adminSaveSmmSettings({enabled});

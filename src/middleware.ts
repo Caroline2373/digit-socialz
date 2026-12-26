@@ -40,9 +40,9 @@ function unavailable(req: NextRequest, message: string) {
 }
 
 
-/* Admin section visibility: hidden sections answer a REAL 404
-   (page-level notFound() streams the shell with 200 when a
-   loading.tsx exists). Admin session bypasses for preview. */
+/* Admin section visibility: hidden sections are completely
+   hidden — direct URLs redirect home silently, no 404 page.
+   Admin session bypasses for preview. APIs stay blocked. */
 const SECTION_PATHS: [string, SectionKey][] = [
   ["/shop", "products"], ["/product", "products"], ["/cart", "products"], ["/checkout", "products"],
   ["/services", "vtu"], ["/boost", "boost"],
@@ -96,8 +96,14 @@ export async function middleware(req: NextRequest) {
   if (sectionHit || sellerSubdomain) {
     const sections = await middlewareSections();
     const key = sectionHit?.[1] ?? "seller";
-    if (!sections[key] && !(await middlewareIsAdmin(req)))
-      return new NextResponse("Not Found", { status: 404, headers: { "Cache-Control": "no-store" } });
+    if (!sections[key] && !(await middlewareIsAdmin(req))) {
+      const url = req.nextUrl.clone();
+      if (sellerSubdomain && !sectionHit) { url.protocol = "https:"; url.host = "digitsocialz.com.ng"; url.port = ""; }
+      url.pathname = "/"; url.search = "";
+      const res = NextResponse.redirect(url, 302);
+      res.headers.set("Cache-Control", "no-store");
+      return res;
+    }
   }
   // Store Builder: name.digitsocialz.com.ng serves ONLY that seller
   // store (rewrite, URL stays on the subdomain — trimming it lands on

@@ -8,7 +8,7 @@ import {
   AdminTelegramSetupError, addStockFromBot, adminAgentText, adminAgentsText,
   adminDashboardText, adminOrderDetailText, adminOrdersText, adminProductDetailText,
   adminProductEditText, adminProductsText, adminSellerDetailText, adminSellersText,
-  adminSettingsText, adminStockText, adminSupportText, adminTicketAssignText,
+  adminSectionsText, adminSettingsText, adminStockText, adminSupportText, adminTicketAssignText,
   adminTicketText, adminVariantText, adminVtuPlanText, adminVtuSettingsText,
   adminVtuText, adminWalletText, adminSmmText, answerAdminCallback, claimAdminTelegramUpdate,
   deleteAdminTelegramMessage, executeAdminAction, getAdminTelegramState,
@@ -44,7 +44,8 @@ const helpText = (alerts: boolean) => [
   "📶 Data & airtime — plans, prices, toggles, catalogue sync, requery", "",
   "🎧 Support — tickets, reply, assign, agents", "",
   "🚀 Boost — status, balance, orders, turn ON/OFF", "",
-  "⚙️ Settings — alerts, audit, unlink", "",
+  "🧩 /sections — hide/unhide any website section (Products, Data & airtime, Boost, Seller, Support)", "",
+  "⚙️ Settings — website sections, alerts, audit, unlink", "",
   `Alerts are ${alerts ? "ON" : "OFF"}. /cancel stops any step.`,
   "Sensitive actions ask confirm + authenticator code.",
 ].join("\n");
@@ -54,7 +55,7 @@ async function setPending(action: Record<string, unknown>, mins = 10) {
   await patchAdminTelegramState({ pendingAction: { ...action, nonce }, pendingActionExpiresAt: new Date(Date.now() + mins * 60_000).toISOString() });
   return nonce;
 }
-const SENSITIVE = new Set(["product-delete","variant-delete","stock-remove","order-refund","order-fulfil","order-fail","seller-bank","seller-approve","seller-reject","seller-suspend","agent-reset","agent-create","vtu-sync-ck","vtu-sync-vy","boost-on","boost-off"]);
+const SENSITIVE = new Set(["product-delete","variant-delete","stock-remove","order-refund","order-fulfil","order-fail","seller-bank","seller-approve","seller-reject","seller-suspend","agent-reset","agent-create","vtu-sync-ck","vtu-sync-vy","boost-on","boost-off","section-toggle"]);
 const isSensitive = (action: string, p: any) =>
   SENSITIVE.has(action) ||
   (action === "variant-field" && ["priceNgn","compareAtNgn"].includes(p?.field)) ||
@@ -182,6 +183,7 @@ async function showView(chatId: string, view: string, alerts: boolean) {
     : name === "support" ? await adminSupportText(page)
     : name === "boost" ? await adminSmmText(page)
     : name === "agents" ? await adminAgentsText()
+    : name === "sections" ? await adminSectionsText()
     : name === "settings" ? await adminSettingsText(alerts)
     : await adminDashboardText();
   await show(chatId, out);
@@ -263,14 +265,16 @@ export async function POST(req: Request) {
             : action.startsWith("order-") ? { id: rest[0] }
             : action.startsWith("seller-") ? { id: rest[0] }
             : action.startsWith("vtu-") && action !== "vtu-toggle" ? { id: rest[0] }
-            : action === "vtu-toggle" ? { key: rest[0] }
+            : action === "vtu-toggle" || action === "section-toggle" ? { key: rest[0] }
             : action.startsWith("agent-") ? { id: rest[0] }
             : action === "ticket-assign" ? { ref: rest[0], agentId: rest[1] || "" }
             : action === "ticket-status" ? { ref: rest[0], status: rest[1] }
             : action === "ticket-escalate" ? { ref: rest[0] }
             : {};
           await ack("Confirm first");
-          const label = action === "boost-off" ? "Turn Boost OFF and hide it from customers?"
+          const sectionLabels: Record<string,string> = { products:"Products / Shop", vtu:"Data & airtime", boost:"Boost", seller:"Seller stores", support:"Support tickets" };
+          const label = action === "section-toggle" ? `Toggle website section “${sectionLabels[rest[0]] || rest[0]}” — hide/unhide it completely for customers/guests?`
+            : action === "boost-off" ? "Turn Boost OFF and hide it from customers?"
             : action === "boost-on" ? "Turn Boost Admin enable ON?"
             : `${action.replace(/-/g, " ")}${rest.filter(Boolean).length ? ` — ${rest.filter(Boolean).join(" · ")}` : ""}?`;
           await askConfirm(chatId, label, action, payload);
@@ -427,10 +431,10 @@ export async function POST(req: Request) {
       "📦 stock": "/stock", stock: "/stock", "🧾 orders": "/orders", orders: "/orders",
       "🏪 sellers": "/sellers", sellers: "/sellers", "📶 data & airtime": "/vtu", "data & airtime": "/vtu",
       "🎧 support": "/support", support: "/support", "🚀 boost": "/boost", boost: "/boost", "⚙️ settings": "/settings", settings: "/settings",
-      alerts: "/alerts", help: "/help", wallet: "/wallet",
+      alerts: "/alerts", help: "/help", wallet: "/wallet", sections: "/sections", "website sections": "/sections", "🧩 sections": "/sections",
     };
     if (keyboard[text.toLowerCase()]) text = keyboard[text.toLowerCase()];
-    const cmd = text.match(/^\/(start|help|dashboard|products|stock|orders|wallet|sellers|vtu|support|boost|alerts|settings|unlink)(?:@\S+)?$/i)?.[1]?.toLowerCase();
+    const cmd = text.match(/^\/(start|help|dashboard|products|stock|orders|wallet|sellers|vtu|support|boost|alerts|sections|settings|unlink)(?:@\S+)?$/i)?.[1]?.toLowerCase();
     if (cmd === "start" || cmd === "help") await reply(chatId, helpText(state.alertsEnabled), undefined, true);
     else if (cmd === "alerts") await show(chatId, await adminSettingsText(state.alertsEnabled));
     else if (cmd === "unlink") {

@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { redirect } from "next/navigation";
 import { isAdmin } from "./admin-auth";
 import { isSupabaseConfigured, sbSelect, sbUpsert } from "./supabase";
 
@@ -16,8 +16,8 @@ import { isSupabaseConfigured, sbSelect, sbUpsert } from "./supabase";
  * wins over the default, so flipping Products on in admin is the
  * launch switch.
  *
- * Enforcement is server-side: hidden sections 404 on their pages
- * and 404 on their customer APIs, and nav/home/search/bag entry
+ * Enforcement is server-side: hidden section pages redirect home
+ * silently (no 404 shown), customer APIs stay blocked (404), and nav/home/search/bag entry
  * points are not rendered. Admin sessions bypass the gate so the
  * owner can preview a hidden section before launching it.
  */
@@ -73,9 +73,9 @@ export async function sectionVisible(key: SectionKey): Promise<boolean> {
   return isAdmin().catch(() => false);
 }
 
-/** Page gate: hidden section = real 404 for customers/guests. */
+/** Page gate: hidden section redirects home silently. */
 export async function requireSection(key: SectionKey): Promise<void> {
-  if (!(await sectionVisible(key))) notFound();
+  if (!(await sectionVisible(key))) redirect("/");
 }
 
 /** API gate: returns a 404 Response when hidden, else null. */
