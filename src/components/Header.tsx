@@ -47,7 +47,7 @@ function Logo({ onClick, compact = false }: { onClick?: () => void; compact?: bo
           account/bag 44×2 + gap 8 ≈ 309px at 320px (support icon
           returns at ≥400px, where total ≈359px; support stays
           reachable via drawer, quick actions and the chat float). */}
-      <LogoLockup className={compact ? "h-10 w-auto sm:h-14" : "h-11 w-auto sm:h-14"} />
+      <LogoLockup className={compact ? "h-11 w-auto sm:h-14" : "h-12 w-auto sm:h-14"} />
     </Link>
   );
 }
@@ -269,7 +269,7 @@ export default function Header() {
       { href: "/", label: "Home", icon: HomeIcon },
       { href: "/shop", label: "Shop products", icon: GridIcon },
       { href: "/services", label: "Data & airtime", icon: BoltIcon },
-      ...(email && boostEnabled ? [{ href: "/boost", label: "Boost — followers, likes & views", icon: BoltIcon }] : []),
+      ...(email && boostEnabled ? [{ href: "/boost", label: "Boost", icon: BoltIcon }] : []),
     ]},
     { label: "My account", links: [
       { href: "/account/profile", label: "My profile", icon: UserIcon },
@@ -319,7 +319,7 @@ export default function Header() {
  backdrop blur here: blurring content scrolling under sticky
  chrome was a proven Chrome Android ghosting culprit. */}
       <header className="ds-topbar pro-header sticky top-0 z-40 w-full max-w-full min-w-0 border-b border-line">
-        <div className={`mx-auto flex h-[64px] w-full min-w-0 max-w-7xl items-center sm:gap-4 sm:px-6 ${guestLanding ? "gap-1 px-2" : "gap-2 px-3"}`}>
+        <div className={`mx-auto flex h-[56px] w-full min-w-0 max-w-7xl items-center sm:gap-4 sm:px-6 ${guestLanding ? "gap-1 px-2" : "gap-2 px-3"}`}>
           <button
             type="button"
             ref={menuBtnRef}
@@ -458,15 +458,9 @@ export default function Header() {
             )}
           </div>
         </div>
-      </header>
-      {/* Sub-header (mobile tools, navy nav, category pills) scrolls
-          away: only the slim solid top bar above is sticky. A tall
-          sticky stack ghosted/duplicated content on iPhone Safari. */}
-      <div className="ds-subheader w-full max-w-full min-w-0">
-
         {/* Mobile search — app chrome, never on the guest landing */}
         {!guestLanding && pathname !== "/shop" && (
-        <div className="ds-mobile-tools flex min-w-0 gap-2 px-3 pb-3 lg:hidden">
+        <div className="ds-mobile-tools flex min-w-0 gap-2 px-3 pb-2 lg:hidden">
           <form onSubmit={submitSearch} className="relative min-w-0 flex-1" role="search">
             <SearchIcon className="pointer-events-none absolute left-4 top-[15px] h-[18px] w-[18px] text-faint" />
             <input
@@ -477,22 +471,28 @@ export default function Header() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder={sections.products ? "Search products…" : "Search data, airtime, boost…"}
               aria-label="Search"
-              className="h-12 w-full min-w-0 pro-search border bg-raised pl-11 pr-11 text-base text-cream outline-none transition duration-150 placeholder:text-faint focus:border-accent focus:shadow-ring"
+              className="h-11 w-full min-w-0 pro-search border bg-raised pl-11 pr-11 text-base text-cream outline-none transition duration-150 placeholder:text-faint focus:border-accent focus:shadow-ring"
             />
             {query && (<button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-12 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-muted transition hover:bg-raised hover:text-cream"><XIcon className="h-4 w-4" /></button>)}
             <button type="submit" aria-label="Search" className="ds-search-go-btn"><SearchIcon className="h-5 w-5" /></button>
           </form>
           {sections.products ? (
-          <Link href={gate("/shop?filters=1")} className="icon-btn !h-12 !w-12 shrink-0" aria-label="Filter products">
+          <Link href={gate("/shop?filters=1")} className="icon-btn !h-11 !w-11 shrink-0" aria-label="Filter products">
             <SlidersIcon className="h-5 w-5" />
           </Link>
           ) : (
-          <button type="button" onClick={() => setCatOpen((v) => !v)} aria-expanded={catOpen} className="ds-category-btn inline-flex h-12 shrink-0 items-center gap-1.5 px-3.5 text-sm" aria-label="Open categories">
+          <button type="button" onClick={() => setCatOpen((v) => !v)} aria-expanded={catOpen} className="ds-category-btn inline-flex h-11 shrink-0 items-center gap-1.5 px-3.5 text-sm" aria-label="Open categories">
             <GridIcon className="h-5 w-5" /> Category
           </button>
           )}
         </div>
         )}
+      </header>
+      {/* Sub-header (mobile tools, navy nav, category pills) scrolls
+          away: only the slim solid top bar above is sticky. A tall
+          sticky stack ghosted/duplicated content on iPhone Safari. */}
+      <div className="ds-subheader w-full max-w-full min-w-0">
+
         {catOpen && (
         <nav aria-label="All categories" className="grid grid-cols-2 gap-2 px-3 pb-3 lg:hidden">
           {[

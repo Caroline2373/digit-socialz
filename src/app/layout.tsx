@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Plus_Jakarta_Sans } from "next/font/google";
+import { Plus_Jakarta_Sans } from "next/font/google";
 
 // Premium fintech pairing: Plus Jakarta Sans headings, Inter
 // body/UI. Variable fonts (no weight list) = one file per family
@@ -12,11 +12,7 @@ const display = Plus_Jakarta_Sans({
   display: "swap",
   variable: "--font-display",
 });
-const body = Inter({
-  subsets: ["latin"],
-  display: "swap",
-  variable: "--font-body",
-});
+const body = display;
 import "./globals.css";
 import { cookies } from "next/headers";
 import SiteChrome from "@/components/SiteChrome";
