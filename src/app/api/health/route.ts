@@ -5,7 +5,7 @@ import {
 import { turnstileConfigured } from "@/lib/turnstile";
 import { isTotpConfigured } from "@/lib/totp";
 import { clubkonnectConfigured, vtuMockMode, vtyieldConfigured } from "@/lib/vtu";
-import { supportReady } from "@/lib/support";
+import { supportReady, telegramCustomersProbe } from "@/lib/support";
 import { telegramConfigured, telegramMockMode } from "@/lib/telegram";
 import { allowDemoMode, demoModeBlocked } from "@/lib/demo-guard";
 import { isDemoPayments, paystackExpectedMode, paystackModeMismatch } from "@/lib/payments";
@@ -257,7 +257,12 @@ export async function GET() {
       perfIndexesReady,
       // Boolean only — bot token/webhook secret never reported.
       telegramConfigured: telegramConfigured(),
-      telegramCustomersReady: await (await import("@/lib/support")).telegramCustomersReady().catch(() => false),
+      // ready + sanitised "<step>:<code>" diagnostic (see
+      // telegramCustomersProbe): PGRST205/42P01 = table missing
+      // in API schema, 42703 = column missing, 42501 = permission.
+      ...(await telegramCustomersProbe()
+        .then((s) => ({ telegramCustomersReady: s.ready, telegramCustomersErrorCode: s.errorCode }))
+        .catch(() => ({ telegramCustomersReady: false, telegramCustomersErrorCode: "unknown" }))),
       // Deploy marker: 2 = exact Nellobyte routes (orders/airtime etc),
       // 3 = pending requery, 4 = MTN non-SME preference,
       // 5 = background + auto-poll status resolution,

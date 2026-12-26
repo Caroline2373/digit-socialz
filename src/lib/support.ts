@@ -6,6 +6,7 @@ import {
   sbInsert,
   sbSelect,
   sbUpdate,
+  SupabaseError,
 } from "./supabase";
 import { verifyTotpCode } from "./totp";
 
@@ -1710,13 +1711,40 @@ const tgCustomerRow = (r: any): TelegramCustomer => ({
   pendingContext: r.pending_context ?? "",
   blockedAt: r.blocked_at ?? null,
 });
+/**
+ * Health diagnostic for supabase/support-telegram-customers.sql:
+ * ready flag + sanitised "<probe step>:<code>" only (e.g.
+ * "support_telegram_customers.chat_id:PGRST205" = table missing
+ * from the PostgREST schema cache / SQL not applied to this
+ * project, "support_tickets.source,customer_telegram_chat_id:42703"
+ * = column missing, 42501 = permission denied). Step names are
+ * fixed literals and the code is allow-listed, so no error
+ * message, row data or secret can leak through /api/health.
+ * Probes run in order and stop at the first failure, so the step
+ * named is the first thing that is actually broken.
+ */
+export async function telegramCustomersProbe(): Promise<{
+  ready: boolean | null;
+  errorCode: string | null;
+}> {
+  if (!isSupabaseConfigured()) return { ready: null, errorCode: null };
+  const steps: { step: string; table: string; select: string }[] = [
+    { step: "support_telegram_customers.chat_id", table: "support_telegram_customers", select: "chat_id" },
+    { step: "support_tickets.source,customer_telegram_chat_id", table: "support_tickets", select: "source,customer_telegram_chat_id" },
+  ];
+  for (const { step, table, select } of steps) {
+    try {
+      await sbSelect(table, { select, limit: "1" });
+    } catch (e) {
+      const code = e instanceof SupabaseError ? (e.code ?? String(e.status ?? "")) : "";
+      const safe = /^[A-Za-z0-9_]{1,12}$/.test(code) ? code : "unknown";
+      return { ready: false, errorCode: `${step}:${safe}` };
+    }
+  }
+  return { ready: true, errorCode: null };
+}
 export async function telegramCustomersReady(): Promise<boolean | null> {
-  if (!isSupabaseConfigured()) return null;
-  try {
-    await sbSelect("support_telegram_customers", { select: "chat_id", limit: "1" });
-    await sbSelect("support_tickets", { select: "source,customer_telegram_chat_id", limit: "1" });
-    return true;
-  } catch { return false; }
+  return (await telegramCustomersProbe()).ready;
 }
 export async function getTelegramCustomer(chatId: string): Promise<TelegramCustomer | null> {
   if (!isSupabaseConfigured())

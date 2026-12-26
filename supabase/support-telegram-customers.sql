@@ -28,3 +28,8 @@ create index if not exists support_tickets_telegram_chat_idx
 
 alter table public.support_telegram_customers enable row level security;
 -- No policies: only the server (service role) can read/write.
+
+-- Force PostgREST to reload its schema cache so the new table /
+-- columns are visible to the API immediately (otherwise
+-- telegramCustomersReady can stay false with PGRST205).
+notify pgrst, 'reload schema';
