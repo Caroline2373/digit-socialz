@@ -295,7 +295,7 @@ export async function GET() {
       // spaced cards, pagination/search, ticket detail thread,
       // internal notes, quick replies, masked lookup, resend/
       // requery with confirm, private-chat guard.
-      supportVersion: 13,
+      supportVersion: 14,
       // 1 = Phase 3+4+5 (support/security simplified, UX/SEO/
       // copy ticket-first + public data/airtime, polish).
       phase345Version: 1,

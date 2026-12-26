@@ -134,7 +134,7 @@ export const TELEGRAM_BOT_COMMANDS = [
 ] as const;
 
 export const TELEGRAM_BOT_DESCRIPTION =
-  "Digit Socialz support. Tap Start and describe your issue — support replies here in Telegram. Connected to Everything.";
+  "Hi 👋 How can we help you?";
 export const TELEGRAM_BOT_SHORT_DESCRIPTION =
   "Digit Socialz support — chat with us here.";
 
@@ -142,11 +142,9 @@ export const TELEGRAM_BOT_SHORT_DESCRIPTION =
  *  per-chat for linked agents only (setMyCommands scope=chat),
  *  so customers never see agent commands. */
 export const TELEGRAM_CUSTOMER_COMMANDS = [
-  { command: "start", description: "Chat with Digit Socialz support" },
-  { command: "new", description: "Start a new support ticket" },
-  { command: "myticket", description: "See your current ticket" },
-  { command: "close", description: "Close your ticket" },
-  { command: "help", description: "How support chat works" },
+  { command: "start", description: "Chat with support" },
+  { command: "new", description: "New conversation" },
+  { command: "close", description: "Close conversation" },
 ] as const;
 
 /** Persistent reply keyboard shown under the message box.
@@ -245,20 +243,23 @@ export async function registerAgentCommandsForChat(chatId: string): Promise<bool
 }
 
 /** Central relay: agent/admin reply -> customer Telegram.
- *  No-op for web tickets. Never throws. */
+ *  Plain message only, like a human chat. No-op for web tickets. */
 export async function notifyCustomerTelegramReply(
   ticket: SupportTicket, body: string, kind: "reply" | "resolved" = "reply"
 ): Promise<boolean> {
   if (!ticket.customerTelegramChatId || !body.trim()) return false;
-  const heading = kind === "resolved"
-    ? `✅ Ticket ${ticket.ref} resolved`
-    : `💬 Digit Socialz Support · ${ticket.ref}`;
+  void kind;
   const sent = await sendTelegramMessage({
     chatId: ticket.customerTelegramChatId,
-    text: `${heading}\n────────────\n\n${body.trim().slice(0, 3500)}\n\n${kind === "resolved" ? "Reply here if you still need help — it reopens your ticket." : "Reply here to continue."}`,
-    buttons: [[{ text: "🎫 My ticket", callback_data: "cust:myticket" }, { text: "🆕 New ticket", callback_data: "cust:new" }]],
+    text: body.trim().slice(0, 3500),
+    buttons: [],
   }).catch(() => ({ ok: false }));
   return sent.ok;
+}
+
+/** Typing indicator only — no confirmation message spam. */
+export async function sendTelegramTyping(chatId: string): Promise<boolean> {
+  return callTelegramBotApi("sendChatAction", { chat_id: chatId, action: "typing" });
 }
 
 /** Relay a customer photo (file_id) to an agent chat. */
