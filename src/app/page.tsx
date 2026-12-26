@@ -116,7 +116,7 @@ async function HomeContent(){
       {/* Boost category */}
       {sections.boost && (
         <section aria-label="Boost" className="mt-10 space-y-3">
-          {sectionHead("Boost Accounts","/boost")}
+          {sectionHead("Boost","/boost")}
           {["Instagram","TikTok","YouTube","X / Twitter","Facebook","Telegram"].map(n=>row("/boost",<SparklesIcon className="h-6 w-6"/>,`${n} boost`,`Followers, likes and views for ${n}. Public link only, never your password.`,locked?"Sign in to see services and final prices":"Available now",locked?"Login":"Boost now"))}
         </section>
       )}

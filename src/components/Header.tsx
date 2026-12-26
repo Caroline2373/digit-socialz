@@ -343,7 +343,7 @@ export default function Header() {
                 {[
                   ...(sections.products ? [{ href: "/shop", label: "All products" }] : []),
                   ...(sections.vtu ? [{ href: "/services", label: "Data & airtime" }] : []),
-                  ...(sections.boost ? [{ href: "/boost", label: "Boost accounts" }] : []),
+                  ...(sections.boost ? [{ href: "/boost", label: "Boost" }] : []),
                   { href: "/account/wallet", label: "Add fund" },
                   ...(sections.support ? [{ href: "/contact", label: "Support" }] : []),
                 ].map((l) => (
@@ -498,7 +498,7 @@ export default function Header() {
           {[
             ...(sections.products ? [{ href: "/shop", label: "All products" }] : []),
             ...(sections.vtu ? [{ href: "/services", label: "Data & airtime" }] : []),
-            ...(sections.boost ? [{ href: "/boost", label: "Boost accounts" }] : []),
+            ...(sections.boost ? [{ href: "/boost", label: "Boost" }] : []),
             { href: "/account/wallet", label: "Add fund" },
             { href: "/account/purchases", label: "Orders" },
             ...(sections.support ? [{ href: "/contact", label: "Support" }] : []),
@@ -517,7 +517,7 @@ export default function Header() {
               ...(sections.products ? [{ href: "/shop", label: "Products" }] : []),
               ...(sections.vtu ? [{ href: "/services", label: "Data & airtime" }] : []),
               { href: "/account/wallet", label: "Add fund" },
-              ...(sections.boost ? [{ href: "/boost", label: "Boost accounts" }] : []),
+              ...(sections.boost ? [{ href: "/boost", label: "Boost" }] : []),
               ...(sections.support ? [{ href: "/contact", label: "Contact" }] : []),
             ].map((n) => (
               <Link key={n.href} href={gate(n.href)} onClick={() => noteNavClick(n.href)} aria-current={isActive(n.href) ? "page" : undefined} className="inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm font-bold transition duration-150">
@@ -531,8 +531,8 @@ export default function Header() {
         <nav aria-label="Categories" className="no-scrollbar mx-auto flex w-full max-w-7xl gap-2 overflow-x-auto px-3 py-3 sm:px-6">
           {[
             ...(sections.products ? [{ href: "/shop", label: "All products" }] : []),
-            ...(sections.vtu ? [{ href: "/services", label: "Data" }, { href: "/services", label: "Airtime" }] : []),
-            ...(sections.boost ? [{ href: "/boost", label: "Boost" }, { href: "/boost", label: "Followers" }, { href: "/boost", label: "Likes & views" }] : []),
+            ...(sections.vtu ? [{ href: "/services", label: "Data & airtime" }] : []),
+            ...(sections.boost ? [{ href: "/boost", label: "Boost" }] : []),
             { href: "/account/wallet", label: "Wallet" },
             ...(sections.support ? [{ href: "/contact", label: "Support" }] : []),
           ].map((c, i) => (
