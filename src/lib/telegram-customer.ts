@@ -117,7 +117,7 @@ async function createFromMessage(
     pendingContext: askEmail ? EMAIL_AFTER_TICKET : "",
   });
   await logSupportAudit("customer", "ticket_created_telegram", ticket.ref, subject.slice(0, 80)).catch(() => {});
-  const routed = await notifyTelegramTicket({ ticket, kind: "new", preview: body, origin });
+  const routed = await notifyTelegramTicket({ ticket, kind: "new", preview: body, origin, suppressCard: Boolean(m.media) });
   await relayMedia(m, routed, origin);
   await sendCreated(m.chatId, ticket);
   if (askEmail) await send(m.chatId, EMAIL_PROMPT, SKIP_BUTTONS);
@@ -132,7 +132,7 @@ async function appendToTicket(m: CustomerMsg, t: SupportTicket, body: string, or
   });
   await upsertTelegramCustomer({ chatId: m.chatId, state: "chatting", pendingContext: "" }).catch(() => {});
   const routed = await notifyTelegramTicket({
-    ticket: result.ticket, kind: "customer-reply", preview: body, origin,
+    ticket: result.ticket, kind: "customer-reply", preview: body, origin, suppressCard: Boolean(m.media),
   });
   await relayMedia(m, routed, origin);
   if (wasResolved) {

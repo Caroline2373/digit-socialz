@@ -408,9 +408,26 @@ export async function notifyCustomerTelegramMedia(
   return sent.ok;
 }
 
+/** Album dedupe: one notification card per album per agent
+ *  chat (media items themselves still all relay). In-memory
+ *  per isolate with a short TTL — albums arrive together. */
+const albumCardSeen = new Map<string, number>();
+function albumCardAlreadySent(key: string): boolean {
+  const now = Date.now();
+  for (const [k, at] of albumCardSeen)
+    if (now - at > 10 * 60_000) albumCardSeen.delete(k);
+  if (albumCardSeen.has(key)) return true;
+  albumCardSeen.set(key, now);
+  return false;
+}
+
 /** Customer media -> assigned linked agent, else ALL linked
- *  agents (never silently dropped). Caption carries ticket
- *  context; sticker/video-note get a context message after. */
+ *  agents (never silently dropped). The media is followed by
+ *  a notification card (ticket ref, customer, media type /
+ *  caption, Open/Reply buttons) to the SAME targets, so
+ *  media alerts agents exactly like a text message does —
+ *  even when the media send itself fails. Albums get one
+ *  card per agent. */
 export async function relayCustomerMediaToAgents(input: {
   ticket: SupportTicket; media: TelegramMedia; origin?: string;
 }): Promise<boolean> {
@@ -419,23 +436,42 @@ export async function relayCustomerMediaToAgents(input: {
   const assigned = linked.find((a) => a.id === ticket.assignedAgentId);
   const targets = assigned ? [assigned] : linked;
   if (!targets.length) return false;
+  const label = TELEGRAM_MEDIA_LABEL[media.kind];
   const context =
-    `🎫 ${ticket.ref} · ${ticket.customerName} sent a ${TELEGRAM_MEDIA_LABEL[media.kind]}` +
+    `🎫 ${ticket.ref} · ${ticket.customerName} sent a ${label}` +
     (media.caption ? `\n\n${media.caption.slice(0, 700)}` : "");
+  const card = [
+    `🟠 ${SITE_NAME} Support`,
+    `📎 Customer sent a ${label} on ${ticket.ref}`,
+    "────────────",
+    "",
+    `🎫 Ticket: ${ticket.ref}`,
+    `👤 Customer: ${ticket.customerName}`,
+    `Media: ${label}${media.fileName ? ` (${media.fileName.slice(0, 80)})` : ""}`,
+    ...(media.caption ? ["", `“${media.caption.slice(0, 600)}”`] : []),
+    "",
+    "Tap Open ticket for the full thread, Reply to answer — or just type here.",
+  ].join("\n");
   let delivered = false;
   for (const agent of targets) {
     if (!agent.telegramChatId) continue;
     const sent = await sendTelegramMedia({
       chatId: agent.telegramChatId, media, caption: context,
     }).catch(() => ({ ok: false }));
-    if (sent.ok) {
-      delivered = true;
-      if (!MEDIA_SEND[media.kind].caption)
-        await sendTelegramMessage({
-          chatId: agent.telegramChatId, text: context,
-          buttons: ticketButtons(ticket, siteOrigin(input.origin)),
-        }).catch(() => {});
-    }
+    if (sent.ok) delivered = true;
+    const dedupeKey = media.mediaGroupId
+      ? `${media.mediaGroupId}:${agent.telegramChatId}`
+      : "";
+    if (dedupeKey && albumCardAlreadySent(dedupeKey)) continue;
+    const cardSent = await sendTelegramMessage({
+      chatId: agent.telegramChatId, text: card,
+      buttons: ticketButtons(ticket, siteOrigin(input.origin)),
+    }).catch(() => ({ ok: false, messageId: undefined }));
+    if (cardSent.ok && cardSent.messageId)
+      await recordTelegramMessage({
+        chatId: agent.telegramChatId, messageId: cardSent.messageId,
+        ticketRef: ticket.ref, agentId: agent.id,
+      }).catch(() => {});
   }
   return delivered;
 }
@@ -719,7 +755,7 @@ async function adminFallback(ticket:SupportTicket,reason:string){
  * Never throws; ticket creation/replies never block on Telegram.
  */
 export async function notifyTelegramTicket(input:{
-  ticket:SupportTicket; kind:"new"|"customer-reply"; preview:string; origin?:string;
+  ticket:SupportTicket; kind:"new"|"customer-reply"; preview:string; origin?:string; suppressCard?:boolean;
 }):Promise<SupportTicket>{
   let ticket=input.ticket;
   try{
@@ -730,12 +766,12 @@ export async function notifyTelegramTicket(input:{
       if(chosen){
         ticket=await assignTicket(ticket.ref,chosen.id);
         await logSupportAudit("system","ticket_auto_assign",ticket.ref,`${chosen.id} fair least-busy`);
-        if(telegramConfigured()||!isSupabaseConfigured())
+        if(!input.suppressCard&&(telegramConfigured()||!isSupabaseConfigured()))
           await sendTicketToAgents({ticket,targets:[chosen],heading:`New support ticket ${ticket.ref} — assigned to you`,preview:input.preview,origin:input.origin});
         return ticket;
       }
       await adminFallback(ticket,"no online linked agent");
-      if(linked.length&&(telegramConfigured()||!isSupabaseConfigured()))
+      if(!input.suppressCard&&linked.length&&(telegramConfigured()||!isSupabaseConfigured()))
         await sendTicketToAgents({ticket,targets:linked,heading:`New support ticket ${ticket.ref} — no agent online`,preview:input.preview,origin:input.origin,note:"No online agent was available. Tap Reply to answer, or Claim to take it."});
       return ticket;
     }
@@ -743,7 +779,7 @@ export async function notifyTelegramTicket(input:{
     const agents=await listAgentRecords();
     const assigned=agents.find(a=>a.id===ticket.assignedAgentId);
     if(assigned?.active&&assigned.online&&assigned.telegramChatId){
-      if(telegramConfigured()||!isSupabaseConfigured())
+      if(!input.suppressCard&&(telegramConfigured()||!isSupabaseConfigured()))
         await sendTicketToAgents({ticket,targets:[assigned],heading:`Customer replied on ${ticket.ref}`,preview:input.preview,origin:input.origin});
       return ticket;
     }
@@ -752,12 +788,12 @@ export async function notifyTelegramTicket(input:{
       const previous=ticket.assignedAgentId;
       ticket=await assignTicket(ticket.ref,chosen.id);
       await logSupportAudit("system","ticket_reassign",ticket.ref,`${previous??"unassigned"} -> ${chosen.id} assigned agent offline/unavailable`);
-      if(telegramConfigured()||!isSupabaseConfigured())
+      if(!input.suppressCard&&(telegramConfigured()||!isSupabaseConfigured()))
         await sendTicketToAgents({ticket,targets:[chosen],heading:`Customer replied on ${ticket.ref} — reassigned to you`,preview:input.preview,origin:input.origin,note:"Reassigned to you (previous agent offline). Tap Reply and type."});
       return ticket;
     }
     await adminFallback(ticket,"assigned agent offline and no online linked replacement");
-    if(linked.length&&(telegramConfigured()||!isSupabaseConfigured()))
+    if(!input.suppressCard&&linked.length&&(telegramConfigured()||!isSupabaseConfigured()))
       await sendTicketToAgents({ticket,targets:linked,heading:`Customer replied on ${ticket.ref} — needs an online agent`,preview:input.preview,origin:input.origin,note:"Tap Reply to answer, or Claim to take it."});
     return ticket;
   }catch(e){
