@@ -28,6 +28,13 @@ create index if not exists support_tickets_telegram_chat_idx
 
 alter table public.support_telegram_customers enable row level security;
 -- No policies: only the server (service role) can read/write.
+-- Grants are still required: service_role bypasses RLS but NOT
+-- table privileges, and sb_secret_ keys do not auto-grant them
+-- (missing grant = 42501 permission denied in /api/health,
+-- telegramCustomersErrorCode). Same pattern as support.sql.
+revoke all on public.support_telegram_customers from anon, authenticated;
+grant usage on schema public to service_role;
+grant all on public.support_telegram_customers to service_role;
 
 -- Force PostgREST to reload its schema cache so the new table /
 -- columns are visible to the API immediately (otherwise
