@@ -295,7 +295,12 @@ export async function GET() {
       // spaced cards, pagination/search, ticket detail thread,
       // internal notes, quick replies, masked lookup, resend/
       // requery with confirm, private-chat guard.
-      supportVersion: 14,
+      // 13 = customer Telegram support on the support bot;
+      // 14 = human-only plain chat; 15 = email/Skip, New/My/
+      // Close buttons + ticket ref restored, first message
+      // gets "assigned to an agent shortly" reassurance,
+      // agent replies stay plain human text.
+      supportVersion: 15,
       // 1 = Phase 3+4+5 (support/security simplified, UX/SEO/
       // copy ticket-first + public data/airtime, polish).
       phase345Version: 1,

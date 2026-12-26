@@ -143,8 +143,9 @@ export const TELEGRAM_BOT_SHORT_DESCRIPTION =
  *  so customers never see agent commands. */
 export const TELEGRAM_CUSTOMER_COMMANDS = [
   { command: "start", description: "Chat with support" },
-  { command: "new", description: "New conversation" },
-  { command: "close", description: "Close conversation" },
+  { command: "new", description: "New ticket" },
+  { command: "myticket", description: "My ticket" },
+  { command: "close", description: "Close ticket" },
 ] as const;
 
 /** Persistent reply keyboard shown under the message box.
