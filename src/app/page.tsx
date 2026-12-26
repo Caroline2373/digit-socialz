@@ -98,10 +98,10 @@ async function HomeContent(){
       {/* Dashboard stat cards */}
       {!locked && (
         <section aria-label="Dashboard" className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-          <Link href="/account/wallet" className="ds-stat ds-stat-navy"><span>Wallet balance</span><b className="money">{walletBalanceKobo===null?"—":formatKobo(walletBalanceKobo)}</b><small>Add fund anytime</small></Link>
-          <Link href="/account/purchases" className="ds-stat ds-stat-purple"><span>Total orders</span><b>History</b><small>Deliveries stay saved</small></Link>
-          {sections.vtu && <Link href="/services" className="ds-stat ds-stat-orange"><span>Data &amp; airtime</span><b>Top up</b><small>All networks, instant</small></Link>}
-          {boostEnabled && <Link href="/boost" className="ds-stat ds-stat-teal"><span>Boost</span><b>Grow</b><small>Followers, likes &amp; views</small></Link>}
+          <Link href="/account/wallet" className="ds-stat ds-stat-navy"><span className="ds-stat-icon"><WalletIcon/></span><span>Wallet balance</span><b className="money">{walletBalanceKobo===null?"—":formatKobo(walletBalanceKobo)}</b><small>Add fund anytime</small></Link>
+          <Link href="/account/purchases" className="ds-stat ds-stat-purple"><span className="ds-stat-icon"><ReceiptIcon/></span><span>Total orders</span><b>History</b><small>Deliveries stay saved</small></Link>
+          {sections.vtu && <Link href="/services" className="ds-stat ds-stat-orange"><span className="ds-stat-icon"><BoltIcon/></span><span>Data &amp; airtime</span><b>Top up</b><small>All networks, instant</small></Link>}
+          {boostEnabled && <Link href="/boost" className="ds-stat ds-stat-teal"><span className="ds-stat-icon"><SparklesIcon/></span><span>Boost</span><b>Grow</b><small>Followers, likes &amp; views</small></Link>}
         </section>
       )}
 

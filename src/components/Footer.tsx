@@ -36,7 +36,7 @@ export default function Footer() {
   const hideFloat = FLOAT_HIDDEN.some(
     (r) => pathname === r || pathname.startsWith(`${r}/`),
   );
-  const head = "font-display text-sm font-bold tracking-tight text-cream";
+  const head = "font-display text-sm font-bold tracking-tight";
   const list = "mt-2 space-y-0.5 text-sm text-muted";
   const link =
     "inline-flex min-h-11 items-center transition-colors duration-150 hover:text-accent";
@@ -55,7 +55,7 @@ export default function Footer() {
         </div>
 
         <nav aria-label="Shop" className="min-w-0">
-          <p className={head}>Shop</p>
+          <h3 className={head}>Shop</h3>
           <ul className={list}>
             {sections.products && (<>
             <li>
@@ -102,7 +102,7 @@ export default function Footer() {
         </nav>
 
         <nav aria-label="Your account" className="min-w-0">
-          <p className={head}>{guestLanding ? "Get started" : "Your account"}</p>
+          <h3 className={head}>{guestLanding ? "Get started" : "Your account"}</h3>
           <ul className={list}>
             {!guestLanding && (
               <>
@@ -154,7 +154,7 @@ export default function Footer() {
         </nav>
 
         <nav aria-label="Company" className="min-w-0">
-          <p className={head}>Company</p>
+          <h3 className={head}>Company</h3>
           <ul className={list}>
             <li>
               <Link href="/#how-it-works" className={link}>
@@ -190,7 +190,7 @@ export default function Footer() {
         </nav>
 
         <div className="min-w-0">
-          <p className={head}>Support</p>
+          <h3 className={head}>Support</h3>
           <ul className={list}>
             {sections.support && (
             <li>
@@ -217,12 +217,6 @@ export default function Footer() {
           clear of the fixed mobile tab bar. */}
       <div className="border-t border-line">
         <div className={`mx-auto w-full min-w-0 max-w-7xl px-4 pt-8 sm:px-6 pb-8`}>
-          <p
-            aria-label={SITE_NAME}
-            className="flex min-w-0 items-center gap-3 sm:gap-5"
-          >
-            <span className="inline-flex max-w-full rounded-2xl bg-white p-2"><LogoLockup className="h-20 w-auto shrink-0 sm:h-32" /></span>
-          </p>
           <p className="mt-6 text-xs leading-relaxed text-faint">
             © {new Date().getFullYear()} {SITE_NAME}. All product names and
             brands belong to their respective owners.

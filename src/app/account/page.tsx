@@ -19,7 +19,7 @@ import {
   PlusIcon,
   ReceiptIcon,
   SlidersIcon,
-  WalletIcon, HeadsetIcon, SparklesIcon } from "@/components/icons";
+  WalletIcon, HeadsetIcon, SparklesIcon, BoltIcon} from "@/components/icons";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
@@ -104,20 +104,20 @@ export default async function AccountPage() {
       {/* Dashboard stat cards */}
       <section aria-label="Dashboard" className="mt-4 grid grid-cols-2 gap-3">
         <Link href="/account/wallet" className="ds-stat ds-stat-navy">
-          <span>Wallet balance</span>
+          <span className="ds-stat-icon"><WalletIcon/></span><span>Wallet balance</span>
           <b className="money">{!wallet || wallet.setupPending ? "—" : <BalanceCountUp balanceKobo={wallet.balanceKobo} />}</b>
           <small>Add fund</small>
         </Link>
         <Link href="/account/purchases" className="ds-stat ds-stat-purple">
-          <span>Total orders</span><b>{orders.length}</b><small>View purchases</small>
+          <span className="ds-stat-icon"><ReceiptIcon/></span><span>Total orders</span><b>{orders.length}</b><small>View purchases</small>
         </Link>
         {sections.vtu && (
         <Link href="/services" className="ds-stat ds-stat-orange">
-          <span>Data &amp; airtime</span><b>Top up</b><small>All networks</small>
+          <span className="ds-stat-icon"><BoltIcon/></span><span>Data &amp; airtime</span><b>Top up</b><small>All networks</small>
         </Link>)}
         {sections.support && (
         <Link href="/account/support" className="ds-stat ds-stat-teal">
-          <span>Support tickets</span><b>{support.tickets.length}</b><small>{unreadSupport > 0 ? `${unreadSupport} unread` : "We reply by ticket"}</small>
+          <span className="ds-stat-icon"><HeadsetIcon/></span><span>Support tickets</span><b>{support.tickets.length}</b><small>{unreadSupport > 0 ? `${unreadSupport} unread` : "We reply by ticket"}</small>
         </Link>)}
       </section>
 
