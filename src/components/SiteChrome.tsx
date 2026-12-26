@@ -28,16 +28,8 @@ const ADMIN_ROUTES = ["/ds-control"];
 // Support desk is standalone too: agents get their own page with no
 // customer header/nav/cart/account, like the admin dashboard.
 const SUPPORT_ROUTES = ["/ds-support"];
-// Seller storefronts are standalone: customers see only that store.
-const STOREFRONT_ROUTES = ["/storefront", "/storefront-domain", "/store-preview"];
 
-export default function SiteChrome({
-  children,
-  standaloneStorefront = false,
-}: {
-  children: React.ReactNode;
-  standaloneStorefront?: boolean;
-}) {
+export default function SiteChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isAuth = AUTH_ROUTES.some(
     (r) => pathname === r || pathname.startsWith(`${r}/`),
@@ -50,11 +42,7 @@ export default function SiteChrome({
   const isSupport = SUPPORT_ROUTES.some(
     (r) => pathname === r || pathname.startsWith(`${r}/`),
   );
-
-  const isStorefront = standaloneStorefront || STOREFRONT_ROUTES.some(
-    (r) => pathname === r || pathname.startsWith(`${r}/`),
-  );
-  if (isAuth || isStorefront) {
+  if (isAuth) {
     return (
       <main id="main" className="w-full min-w-0 max-w-full flex-1 text-cream">
         {children}

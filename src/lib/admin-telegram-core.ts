@@ -11,7 +11,7 @@ import { allowDemoMode } from "./demo-guard";
  * support code can fire alerts without circular imports. Alerts are
  * fail-open: they never block or fail a transaction.
  */
-export const ADMIN_BOT_VERSION = 5;
+export const ADMIN_BOT_VERSION = 6;
 export const DEFAULT_ADMIN_BOT_USERNAME = "digitsocialzadmin_bot";
 export const adminBotToken = () => cleanEnv(process.env.ADMIN_TELEGRAM_BOT_TOKEN);
 export const adminBotUsername = () =>
@@ -152,7 +152,7 @@ export interface AdminButton { text: string; callback_data?: string; url?: strin
 export const ADMIN_REPLY_KEYBOARD = [
   [{ text: "🏠 Dashboard" }, { text: "🛍️ Products" }],
   [{ text: "📦 Stock" }, { text: "🧾 Orders" }],
-  [{ text: "🏪 Sellers" }, { text: "📶 Data & airtime" }],
+  [{ text: "📶 Data & airtime" }, { text: "🚀 Boost" }],
   [{ text: "🎧 Support" }, { text: "🚀 Boost" }],
   [{ text: "👛 Wallet" }, { text: "⚙️ Settings" }],
 ] as const;
@@ -164,7 +164,6 @@ export const ADMIN_BOT_COMMANDS = [
   { command: "stock", description: "Stock levels, add/remove stock" },
   { command: "orders", description: "Orders, fulfil, refund to wallet" },
   { command: "wallet", description: "Wallet owed to customers" },
-  { command: "sellers", description: "Approve and manage seller stores" },
   { command: "vtu", description: "Data & airtime plans, prices, sync" },
   { command: "support", description: "Tickets and support agents" },
   { command: "boost", description: "Boost / SMM services, orders, balance" },
@@ -229,7 +228,7 @@ export async function registerAdminBotProfile(force = false): Promise<boolean> {
   if (!force && Date.now() - profileAt < 60 * 60_000) return true;
   const results = await Promise.all([
     callAdminApi("setMyCommands", { commands: ADMIN_BOT_COMMANDS.map((c) => ({ ...c })) }),
-    callAdminApi("setMyDescription", { description: "Digit Socialz admin only. Link from the admin dashboard (Security → Admin Telegram bot) with your admin password and authenticator code. Full admin dashboard: products, stock, orders, wallet, sellers, data & airtime, support, settings and instant alerts. Type / for commands." }),
+    callAdminApi("setMyDescription", { description: "Digit Socialz admin only. Link from the admin dashboard (Security → Admin Telegram bot) with your admin password and authenticator code. Full admin dashboard: products, stock, orders, wallet, data & airtime, support, settings and instant alerts. Type / for commands." }),
     callAdminApi("setMyShortDescription", { short_description: "Digit Socialz admin dashboard in Telegram. Owner only." }),
   ]);
   const ok = results.every(Boolean);

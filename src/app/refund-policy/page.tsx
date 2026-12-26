@@ -114,19 +114,6 @@ export default function RefundPolicyPage() {
         />
       </LegalSection>
 
-      <LegalSection heading="Seller stores">
-        <p>
-          Products sold by independent sellers on their own Digit Socialz
-          store are the seller&rsquo;s responsibility, including delivery and
-          any warranty the seller promised. If a seller does not deliver,
-          raise a support ticket with your order reference and we will help
-          you reach the seller and review the store. Seller plan payments
-          (Pro/Premium) are for 30 days of store features and are not
-          refundable once the plan has been activated, except where we
-          charged you twice or activated the wrong plan.
-        </p>
-      </LegalSection>
-
       <LegalSection heading="Paid but not delivered?">
         <p>
           First check the inbox and spam folder of your account email, then

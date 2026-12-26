@@ -99,13 +99,6 @@ export default function Footer() {
               </Link>
             </li>
             )}
-            {sections.seller && (
-            <li>
-              <Link href="/sell" className={link}>
-                Become a seller
-              </Link>
-            </li>
-            )}
           </ul>
         </nav>
 

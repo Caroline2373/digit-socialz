@@ -12,7 +12,6 @@ const LINKS: [string, string][] = [
   ["Orders", "admin-orders"],
   ["Data & airtime", "admin-vtu"],
   ["Boost", "admin-smm"],
-  ["Sellers", "admin-sellers"],
   ["Support", "admin-support"],
   ["Telegram", "admin-telegram"],
   ["Settings", "admin-settings"],

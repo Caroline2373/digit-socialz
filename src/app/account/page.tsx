@@ -11,8 +11,6 @@ import Avatar from "@/components/Avatar";
 import { listOrdersForCustomer } from "@/lib/store";
 import { getWallet, walletOwnerId } from "@/lib/wallet";
 import { listTicketsForCustomer } from "@/lib/support";
-import { getStoreForOwner } from "@/lib/seller-stores";
-import SellerEntryCard from "@/components/SellerEntryCard";
 import { smmStatus } from "@/lib/smm";
 import { getSections } from "@/lib/sections";
 import type { Order } from "@/lib/types";
@@ -27,7 +25,7 @@ export const dynamic = "force-dynamic";
 export const metadata = {
   title: "My Account",
   description:
-    "Your Digit Socialz account, wallet balance and seller store.",
+    "Your Digit Socialz account, wallet balance, orders and support.",
   robots: { index: false, follow: false },
 };
 
@@ -42,7 +40,7 @@ export default async function AccountPage() {
   const ownerId = walletOwnerId(customer);
   // Orders + wallet summary in parallel (was sequential round trips).
   // Each fails independently: wallet trouble never blocks purchases.
-  const [ordersResult, wallet, support, sellerStore, boostRaw, sections] = await Promise.all([
+  const [ordersResult, wallet, support, boostRaw, sections] = await Promise.all([
     // Account-id orders + legacy guest orders for this email only.
     listOrdersForCustomer({ id: ownerId, email: customer.email })
       .then((orders) => ({ orders, loadError: false }))
@@ -63,8 +61,6 @@ export default async function AccountPage() {
     // Support tickets in the same parallel batch (was a third,
     // sequential round trip after orders + wallet).
     listTicketsForCustomer(customer).catch(() => ({ tickets: [], setupPending: true })),
-    // Seller application state for the Become a seller / My store card.
-    getStoreForOwner(customer.id).catch(() => null),
     smmStatus().then((s) => s.enabled).catch(() => false),
     getSections(),
   ]);
@@ -124,14 +120,6 @@ export default async function AccountPage() {
           <span>Support tickets</span><b>{support.tickets.length}</b><small>{unreadSupport > 0 ? `${unreadSupport} unread` : "We reply by ticket"}</small>
         </Link>)}
       </section>
-
-      {/* Become a seller / My store — its own prominent card, right
-          under the header so it cannot be missed. */}
-      {sections.seller && (
-      <div className="mt-3">
-        <SellerEntryCard store={sellerStore} id="account-seller-title" />
-      </div>
-      )}
 
       {boostEnabled && (
         <Link href="/boost" className="card mt-3 flex min-h-[64px] min-w-0 items-center gap-3 border-accent/40 p-4 transition-colors duration-150 hover:border-accent/70 sm:p-5">

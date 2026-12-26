@@ -40,11 +40,10 @@ const helpText = (alerts: boolean) => [
   "🛍️ Products — create/edit/hide/feature/delete, plans & prices", "",
   "📦 Stock — add stock here (authenticator first, paste one per line), remove unsold", "",
   "🧾 Orders — detail, fulfil, refund to wallet", "",
-  "🏪 Sellers — approve/reject/suspend, bank, subaccount", "",
   "📶 Data & airtime — plans, prices, toggles, catalogue sync, requery", "",
   "🎧 Support — tickets, reply, assign, agents", "",
   "🚀 Boost — status, balance, orders, turn ON/OFF", "",
-  "🧩 /sections — hide/unhide any website section (Products, Data & airtime, Boost, Seller, Support)", "",
+  "🧩 /sections — hide/unhide any website section (Products, Data & airtime, Boost, Support)", "",
   "⚙️ Settings — website sections, alerts, audit, unlink", "",
   `Alerts are ${alerts ? "ON" : "OFF"}. /cancel stops any step.`,
   "Sensitive actions ask confirm + authenticator code.",
@@ -235,7 +234,7 @@ export async function POST(req: Request) {
       const ack = (t = "Loading…") => answerAdminCallback(String(cb.id), t);
       try {
         if (head === "view") { await ack(); await showView(chatId, arg || "dashboard", state.alertsEnabled); }
-        else if (["products","stock","orders","sellers","vtu","support","boost"].includes(head)) { await ack(); await showView(chatId, `${head}:${arg}`, state.alertsEnabled); }
+        else if (["products","stock","orders","vtu","support","boost"].includes(head)) { await ack(); await showView(chatId, `${head}:${arg}`, state.alertsEnabled); }
         else if (head === "product") { await ack(); await show(chatId, await adminProductDetailText(arg)); }
         else if (head === "product-edit") { await ack(); await show(chatId, await adminProductEditText(arg)); }
         else if (head === "variant") { const [slug, vid] = arg.split("|"); await ack(); await show(chatId, await adminVariantText(slug, vid)); }
@@ -272,7 +271,7 @@ export async function POST(req: Request) {
             : action === "ticket-escalate" ? { ref: rest[0] }
             : {};
           await ack("Confirm first");
-          const sectionLabels: Record<string,string> = { products:"Products / Shop", vtu:"Data & airtime", boost:"Boost", seller:"Seller stores", support:"Support tickets" };
+          const sectionLabels: Record<string,string> = { products:"Products / Shop", vtu:"Data & airtime", boost:"Boost", support:"Support tickets" };
           const label = action === "section-toggle" ? `Toggle website section “${sectionLabels[rest[0]] || rest[0]}” — hide/unhide it completely for customers/guests?`
             : action === "boost-off" ? "Turn Boost OFF and hide it from customers?"
             : action === "boost-on" ? "Turn Boost Admin enable ON?"
@@ -429,12 +428,12 @@ export async function POST(req: Request) {
     const keyboard: Record<string, string> = {
       "🏠 dashboard": "/dashboard", dashboard: "/dashboard", "🛍️ products": "/products", products: "/products",
       "📦 stock": "/stock", stock: "/stock", "🧾 orders": "/orders", orders: "/orders",
-      "🏪 sellers": "/sellers", sellers: "/sellers", "📶 data & airtime": "/vtu", "data & airtime": "/vtu",
+      "📶 data & airtime": "/vtu", "data & airtime": "/vtu",
       "🎧 support": "/support", support: "/support", "🚀 boost": "/boost", boost: "/boost", "⚙️ settings": "/settings", settings: "/settings",
       alerts: "/alerts", help: "/help", "👛 wallet": "/wallet", wallet: "/wallet", sections: "/sections", "website sections": "/sections", "🧩 sections": "/sections",
     };
     if (keyboard[text.toLowerCase()]) text = keyboard[text.toLowerCase()];
-    const cmd = text.match(/^\/(start|help|dashboard|products|stock|orders|wallet|sellers|vtu|support|boost|alerts|sections|settings|unlink)(?:@\S+)?$/i)?.[1]?.toLowerCase();
+    const cmd = text.match(/^\/(start|help|dashboard|products|stock|orders|wallet|vtu|support|boost|alerts|sections|settings|unlink)(?:@\S+)?$/i)?.[1]?.toLowerCase();
     if (cmd === "start" || cmd === "help") await reply(chatId, helpText(state.alertsEnabled), undefined, true);
     else if (cmd === "alerts") await show(chatId, await adminSettingsText(state.alertsEnabled));
     else if (cmd === "unlink") {

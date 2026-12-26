@@ -25,8 +25,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // Home + sell + contact/legal copy changed in the 2026-12-20
     // audit batches (declutter, wallet-refund legal copy, /sell
     // canonical fix).
-    { path: "/", lastModified: "2026-12-20", changeFrequency: "daily", priority: 1 },
-    { path: "/sell", lastModified: "2026-12-20", changeFrequency: "weekly", priority: 0.9 },
+    { path: "/", lastModified: "2026-12-26", changeFrequency: "daily", priority: 1 },
     { path: "/about", lastModified: "2026-12-20", changeFrequency: "monthly", priority: 0.8 },
     { path: "/contact", lastModified: "2026-12-20", changeFrequency: "monthly", priority: 0.8 },
     { path: "/refund-policy", lastModified: "2026-12-20", changeFrequency: "monthly", priority: 0.5 },
@@ -40,7 +39,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   const visible = pages.filter(({ path }) =>
-    (path !== "/sell" || sections?.seller !== false) &&
     (path !== "/contact" || sections?.support !== false));
   return visible.map(({ path, lastModified, changeFrequency, priority }) => ({
     url: `${SITE_URL}${path}`,

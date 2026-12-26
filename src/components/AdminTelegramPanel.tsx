@@ -42,7 +42,7 @@ export default function AdminTelegramPanel() {
     <section className="card min-w-0 max-w-full" aria-label="Admin Telegram bot">
       <h2 className="font-extrabold text-cream">Admin Telegram bot</h2>
       <p className="admin-help">
-        Run the dashboard from Telegram: revenue, sellers, orders, stock, data &amp; airtime,
+        Run the dashboard from Telegram: revenue, orders, stock, data &amp; airtime,
         support and instant alerts. Owner only — linking needs your admin password and
         authenticator code. Refunds, product delete and price changes stay on this website.
       </p>

@@ -18,7 +18,7 @@ const body = Inter({
   variable: "--font-body",
 });
 import "./globals.css";
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
 import SiteChrome from "@/components/SiteChrome";
 import ShineSync from "@/components/ShineSync";
 import HeaderBootstrap from "@/components/HeaderBootstrap";
@@ -121,7 +121,6 @@ export default async function RootLayout({
   // absence renders the guest portfolio landing with no bottom
   // nav/search/bag in the HTML. Never used for authorisation.
   const authHint = Boolean((await cookies()).get("ds_user")?.value);
-  const standaloneStorefront = (await headers()).get("x-seller-storefront") === "1";
   const sections = await getSections().catch(() => undefined);
   return (
     <html lang="en-GB" data-theme="light" suppressHydrationWarning className={`${display.variable} ${body.variable}`}>
@@ -137,7 +136,7 @@ export default async function RootLayout({
         <ToastProvider>
           <CartProvider>
             <HeaderBootstrap authHint={authHint} initialSections={sections}>
-              <SiteChrome standaloneStorefront={standaloneStorefront}>{children}</SiteChrome>
+              <SiteChrome>{children}</SiteChrome>
             </HeaderBootstrap>
           </CartProvider>
         </ToastProvider>

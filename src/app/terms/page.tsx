@@ -51,7 +51,7 @@ export default function TermsPage() {
           items={[
             "Prices are shown in naira and may change at any time; the price that applies is the one shown when you complete checkout.",
             "Payment is taken securely by Paystack, by card or bank transfer, or from your Digit Socialz wallet balance. We never see or store your card details.",
-            "Every payment — wallet, card, data/airtime, Boost and seller plans — requires your 4-digit transaction PIN. Never share your PIN; we will never ask for it. Repeated wrong PIN entries lock payments temporarily.",
+            "Every payment — wallet, card, data/airtime and Boost — requires your 4-digit transaction PIN. Never share your PIN; we will never ask for it. Repeated wrong PIN entries lock payments temporarily.",
             "An order is confirmed once Paystack confirms your payment. If payment fails or is reversed, the order will not be delivered, and delivered access may be withdrawn.",
             "Stock is limited. If an item sells out before your payment is confirmed, we will offer a replacement, an alternative or a refund — see our refund and warranty policy.",
           ]}
@@ -104,18 +104,6 @@ export default function TermsPage() {
             "If a payment is reversed or charged back after delivery or wallet credit, we may withdraw the delivered access, freeze or reverse the credited wallet amount, and restrict the account until it is resolved.",
           ]}
         />
-      </LegalSection>
-
-      <LegalSection heading="Seller stores">
-        <p>
-          Approved sellers run their own store on Digit Socialz and are
-          responsible for their products, prices, stock, delivery and the
-          promises on their store page. Digit Socialz provides the store
-          platform and payment tools, reviews seller applications, and may
-          suspend a store that breaks these terms. Seller plan features run
-          for 30 days from payment; when a plan expires the store returns to
-          the Free plan without deleting its products.
-        </p>
       </LegalSection>
 
       <LegalSection heading="Availability and changes">

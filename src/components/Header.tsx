@@ -65,7 +65,7 @@ export default function Header() {
      nav, search, bag, avatar or More. authHint (server cookie
      presence) keeps signed-in SSR in app chrome; once bootstrap
      lands, a signed-out visitor on "/" is always portfolio. */
-  const guestLanding = pathname === "/" && !email && (loaded || !authHint);
+  const guestLanding = false;
   /* Admin section visibility: hidden sections render no entry
      points at all (pages/APIs also 404 server-side). */
   const hrefAllowed = (href: string) => {
@@ -73,7 +73,7 @@ export default function Header() {
     if (path === "/shop" || path === "/cart" || path === "/checkout" || path.startsWith("/product")) return sections.products;
     if (path === "/services") return sections.vtu;
     if (path === "/boost") return sections.boost;
-    if (path === "/sell" || path === "/account/store") return sections.seller;
+    if (path === "/sell" || path === "/account/store" || path.startsWith("/storefront")) return false;
     if (path === "/contact" || path === "/account/support") return sections.support;
     if (href.startsWith("/#categories")) return sections.products;
     return true;
@@ -214,7 +214,7 @@ export default function Header() {
     if (href === "/") return pathname === "/" && !rawHash && !hash;
     /* Everything standalone: Purchases lights orange on its own
  page (/account/purchases) and on order detail only. The account
- dashboard, profile, store and support light no bottom tab.
+ dashboard, profile and support light no bottom tab.
  Wallet lights only on the wallet page (generic rule below). */
     if (href === "/account/purchases")
       return pathname === href || pathname.startsWith("/account/orders");
@@ -273,7 +273,6 @@ export default function Header() {
     ]},
     { label: "My account", links: [
       { href: "/account/profile", label: "My profile", icon: UserIcon },
-      { href: "/account/store", label: "Become a seller / My store", icon: BagIcon },
       { href: "/account/purchases", label: "My purchases", icon: ReceiptIcon },
       { href: "/account/wallet", label: "My wallet", icon: WalletIcon },
       { href: "/cart", label: "My bag", icon: BagIcon },
@@ -345,7 +344,6 @@ export default function Header() {
                   ...(sections.products ? [{ href: "/shop", label: "All products" }] : []),
                   ...(sections.vtu ? [{ href: "/services", label: "Data & airtime" }] : []),
                   ...(sections.boost ? [{ href: "/boost", label: "Boost accounts" }] : []),
-                  ...(sections.seller ? [{ href: "/sell", label: "Become a seller" }] : []),
                   { href: "/account/wallet", label: "Add fund" },
                   ...(sections.support ? [{ href: "/contact", label: "Support" }] : []),
                 ].map((l) => (
@@ -372,7 +370,8 @@ export default function Header() {
               aria-label="Search"
               className="h-12 w-full min-w-0 pro-search border bg-raised pl-11 pr-11 text-base text-cream outline-none transition duration-150 placeholder:text-faint focus:border-accent focus:shadow-ring"
             />
-            {query && (<button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-0.5 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-muted transition hover:bg-raised hover:text-cream"><XIcon className="h-4 w-4" /></button>)}
+            {query && (<button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-12 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-muted transition hover:bg-raised hover:text-cream"><XIcon className="h-4 w-4" /></button>)}
+            <button type="submit" aria-label="Search" className="ds-search-go-btn"><SearchIcon className="h-5 w-5" /></button>
           </form>
           )}
 
@@ -475,18 +474,33 @@ export default function Header() {
               aria-label="Search"
               className="h-12 w-full min-w-0 pro-search border bg-raised pl-11 pr-11 text-base text-cream outline-none transition duration-150 placeholder:text-faint focus:border-accent focus:shadow-ring"
             />
-            {query && (<button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-0.5 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-muted transition hover:bg-raised hover:text-cream"><XIcon className="h-4 w-4" /></button>)}
+            {query && (<button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-12 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-muted transition hover:bg-raised hover:text-cream"><XIcon className="h-4 w-4" /></button>)}
+            <button type="submit" aria-label="Search" className="ds-search-go-btn"><SearchIcon className="h-5 w-5" /></button>
           </form>
           {sections.products ? (
           <Link href={gate("/shop?filters=1")} className="icon-btn !h-12 !w-12 shrink-0" aria-label="Filter products">
             <SlidersIcon className="h-5 w-5" />
           </Link>
           ) : (
-          <button type="button" onClick={() => setDrawer(true)} className="ds-category-btn inline-flex h-12 shrink-0 items-center gap-1.5 px-3.5 text-sm" aria-label="Open categories">
+          <button type="button" onClick={() => setCatOpen((v) => !v)} aria-expanded={catOpen} className="ds-category-btn inline-flex h-12 shrink-0 items-center gap-1.5 px-3.5 text-sm" aria-label="Open categories">
             <GridIcon className="h-5 w-5" /> Category
           </button>
           )}
         </div>
+        )}
+        {catOpen && (
+        <nav aria-label="All categories" className="grid grid-cols-2 gap-2 px-3 pb-3 lg:hidden">
+          {[
+            ...(sections.products ? [{ href: "/shop", label: "All products" }] : []),
+            ...(sections.vtu ? [{ href: "/services", label: "Data & airtime" }] : []),
+            ...(sections.boost ? [{ href: "/boost", label: "Boost accounts" }] : []),
+            { href: "/account/wallet", label: "Add fund" },
+            { href: "/account/purchases", label: "Orders" },
+            ...(sections.support ? [{ href: "/contact", label: "Support" }] : []),
+          ].map((l) => (
+            <Link key={l.href+l.label} href={gate(l.href)} onClick={() => setCatOpen(false)} className="flex min-h-12 items-center rounded-xl border border-line bg-surface px-4 text-sm font-bold text-cream">{l.label}</Link>
+          ))}
+        </nav>
         )}
         {!guestLanding && (
         <nav aria-label="Sections" className="ds-navbar hidden w-full lg:block">
@@ -514,7 +528,6 @@ export default function Header() {
             ...(sections.products ? [{ href: "/shop", label: "All products" }] : []),
             ...(sections.vtu ? [{ href: "/services", label: "Data" }, { href: "/services", label: "Airtime" }] : []),
             ...(sections.boost ? [{ href: "/boost", label: "Boost" }, { href: "/boost", label: "Followers" }, { href: "/boost", label: "Likes & views" }] : []),
-            ...(sections.seller ? [{ href: "/sell", label: "Seller stores" }] : []),
             { href: "/account/wallet", label: "Wallet" },
             ...(sections.support ? [{ href: "/contact", label: "Support" }] : []),
           ].map((c, i) => (
@@ -714,8 +727,7 @@ export default function Header() {
             { href: "/services", label: "Data & airtime", icon: BoltIcon },
             { href: "/track", label: "Track an order", icon: PackageIcon },
             { href: "/account/profile", label: "My profile", icon: UserIcon },
-            { href: "/account/store", label: "Become a seller / My store", icon: BagIcon },
-            { href: "/account/purchases", label: "Purchases", icon: ReceiptIcon },
+                  { href: "/account/purchases", label: "Purchases", icon: ReceiptIcon },
             { href: "/account/wallet", label: "Wallet", icon: WalletIcon },
             { href: "/cart", label: "My bag", icon: BagIcon },
           ].filter(({ href }) => hrefAllowed(href)).map(({ href, label, icon: Icon }) => (

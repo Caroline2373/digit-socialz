@@ -46,7 +46,6 @@ function unavailable(req: NextRequest, message: string) {
 const SECTION_PATHS: [string, SectionKey][] = [
   ["/shop", "products"], ["/product", "products"], ["/cart", "products"], ["/checkout", "products"],
   ["/services", "vtu"], ["/boost", "boost"],
-  ["/sell", "seller"], ["/account/store", "seller"], ["/storefront", "seller"], ["/storefront-domain", "seller"],
   ["/contact", "support"], ["/account/support", "support"], ["/support/ticket", "support"],
 ];
 let sectionsCache: { value: SectionVisibility; at: number } | null = null;
@@ -92,47 +91,32 @@ export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const host = (req.headers.get("host") ?? "").split(":")[0].toLowerCase();
   const sectionHit = SECTION_PATHS.find(([p]) => pathname === p || pathname.startsWith(`${p}/`));
+  // Seller stores removed completely (v28): old seller paths and any
+  // former store subdomain/custom domain go to the main home.
+  const sellerPath = ["/sell", "/account/store", "/storefront", "/storefront-domain", "/store-preview"]
+    .some((p) => pathname === p || pathname.startsWith(`${p}/`));
   const sellerSubdomain = !pathname.startsWith("/api/") && host && !MAIN_HOSTS.has(host) && !host.endsWith(".workers.dev") && !host.endsWith(".netlify.app");
-  if (sectionHit || sellerSubdomain) {
+  if (sellerPath || sellerSubdomain) {
+    const url = req.nextUrl.clone();
+    if (sellerSubdomain) { url.protocol = "https:"; url.host = "digitsocialz.com.ng"; url.port = ""; }
+    url.pathname = "/"; url.search = "";
+    const res = NextResponse.redirect(url, 302);
+    res.headers.set("Cache-Control", "no-store");
+    return res;
+  }
+  if (sectionHit) {
     const sections = await middlewareSections();
-    const key = sectionHit?.[1] ?? "seller";
+    const key = sectionHit[1];
     if (!sections[key] && !(await middlewareIsAdmin(req))) {
       const url = req.nextUrl.clone();
-      if (sellerSubdomain && !sectionHit) { url.protocol = "https:"; url.host = "digitsocialz.com.ng"; url.port = ""; }
       url.pathname = "/"; url.search = "";
       const res = NextResponse.redirect(url, 302);
       res.headers.set("Cache-Control", "no-store");
       return res;
     }
   }
-  // Store Builder: name.digitsocialz.com.ng serves ONLY that seller
-  // store (rewrite, URL stays on the subdomain — trimming it lands on
-  // the seller store home, never the main shop). Premium custom
-  // domains route the same way. APIs/assets pass through untouched.
-  // SEO: one canonical host. www permanently redirects to the apex
-  // (path + query preserved) so Google indexes one copy, not two.
-  if (host === "www.digitsocialz.com.ng") {
-    const url = req.nextUrl.clone();
-    url.protocol = "https:"; url.host = "digitsocialz.com.ng"; url.port = "";
-    return NextResponse.redirect(url, 301);
-  }
-  if (host && !MAIN_HOSTS.has(host) && !host.endsWith(".workers.dev") && !host.endsWith(".netlify.app")
-      && !pathname.startsWith("/api/") && !pathname.startsWith("/storefront")) {
-    const sub = host.endsWith(".digitsocialz.com.ng")
-      ? host.slice(0, -".digitsocialz.com.ng".length) : null;
-    const url = req.nextUrl.clone();
-    // Tag the rewrite so layout/SiteChrome render NO marketplace
-    // chrome (usePathname still sees "/" on the subdomain).
-    const tag = () => { const h = new Headers(req.headers); h.set("x-seller-storefront", "1"); return { request: { headers: h } }; };
-    if (sub && !sub.includes(".") && sub !== "www") {
-      url.pathname = `/storefront/${sub}${pathname === "/" ? "" : pathname}`;
-      return NextResponse.rewrite(url, tag());
-    }
-    if (!sub) {
-      url.pathname = `/storefront-domain/${encodeURIComponent(host)}${pathname === "/" ? "" : pathname}`;
-      return NextResponse.rewrite(url, tag());
-    }
-  }
+  if (pathname.startsWith("/api/seller") || pathname === "/api/admin/sellers")
+    return NextResponse.json({ error: "This section is no longer available." }, { status: 410, headers: { "Cache-Control": "no-store" } });
   if (pathname === "/admin" || pathname.startsWith("/admin/"))
     return new NextResponse("Not Found", { status: 404 });
 

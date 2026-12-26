@@ -27,7 +27,7 @@ const itemsSummary = (order: Order) =>
     .join(", ");
 
 /* Standalone Purchases page: ONLY the purchases/transactions list.
-   Wallet, profile and seller live in their own places — nothing
+   Wallet and profile live in their own places — nothing
    else belongs here. */
 export default async function PurchasesPage() {
   const customer = await getCurrentCustomer();

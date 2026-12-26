@@ -4,7 +4,7 @@ import { LogoLockup } from "./LogoMark";
 import { AdminLogoutButton } from "./AdminClient";
 import { BagIcon, BoltIcon, ChatIcon, GridIcon, HeadsetIcon, HomeIcon, MoreIcon, PackageIcon, ReceiptIcon, SearchIcon, ShieldIcon, SlidersIcon, SparklesIcon, UserIcon, WalletIcon, XIcon } from "./icons";
 
-export type AdminView = "overview"|"products"|"stock"|"orders"|"wallet"|"vtu"|"boost"|"sellers"|"support"|"telegram"|"settings"|"audit";
+export type AdminView = "overview"|"products"|"stock"|"orders"|"wallet"|"vtu"|"boost"|"support"|"telegram"|"settings"|"audit";
 const VIEWS: {id:AdminView;label:string;desc:string;group:string;Icon:any}[] = [
   {id:"overview",label:"Overview",desc:"Sales, stock and store health at a glance.",group:"Store",Icon:HomeIcon},
   {id:"products",label:"Products",desc:"Catalogue, plans and prices customers see.",group:"Store",Icon:BagIcon},
@@ -13,14 +13,13 @@ const VIEWS: {id:AdminView;label:string;desc:string;group:string;Icon:any}[] = [
   {id:"wallet",label:"Wallet",desc:"Customer balances you are holding — owed to them, not revenue.",group:"Money & services",Icon:WalletIcon},
   {id:"vtu",label:"Data & airtime",desc:"Provider float, plans, prices and transactions.",group:"Money & services",Icon:PhoneIconSafe},
   {id:"boost",label:"Boost / SMM",desc:"Social boosting services, pricing and provider balance.",group:"Money & services",Icon:SparklesIcon},
-  {id:"sellers",label:"Sellers",desc:"Store applications, approvals and suspensions.",group:"People",Icon:UserIcon},
   {id:"support",label:"Support",desc:"Agents, tickets, routing and workload.",group:"People",Icon:HeadsetIcon},
   {id:"telegram",label:"Telegram bot",desc:"Run the dashboard from your admin bot.",group:"System",Icon:ChatIcon},
   {id:"settings",label:"Settings & security",desc:"Login protection and dashboard controls.",group:"System",Icon:SlidersIcon},
   {id:"audit",label:"Audit log",desc:"Record of admin logins and changes.",group:"System",Icon:ShieldIcon},
 ];
 function PhoneIconSafe(props:any){ return <BoltIcon {...props}/>; }
-const LEGACY: Record<string,AdminView> = {"admin-wallet":"wallet","admin-overview":"overview","admin-products":"products","admin-stock":"stock","admin-orders":"orders","admin-vtu":"vtu","admin-smm":"boost","admin-sellers":"sellers","admin-support":"support","admin-telegram":"telegram","admin-settings":"settings","admin-security":"audit"};
+const LEGACY: Record<string,AdminView> = {"admin-wallet":"wallet","admin-overview":"overview","admin-products":"products","admin-stock":"stock","admin-orders":"orders","admin-vtu":"vtu","admin-smm":"boost","admin-sellers":"overview","admin-support":"support","admin-telegram":"telegram","admin-settings":"settings","admin-security":"audit"};
 const PRIMARY: AdminView[] = ["overview","products","orders","boost"];
 
 export default function AdminShell({ sections }: { sections: Record<AdminView, ReactNode> }) {

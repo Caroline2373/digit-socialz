@@ -1023,3 +1023,13 @@ main{scroll-padding-bottom:24px}
   .ds-row{flex-wrap:wrap}
   .ds-row .btn-primary,.ds-row .btn-secondary{margin-left:auto}
 }
+
+/* ===== Design v28: seller removed, catalogue-first structure ===== */
+.ds-banner{background:linear-gradient(120deg,var(--navy) 0%,#1D3468 55%,var(--purple) 130%);color:#FFFFFF;border-radius:20px;padding:28px;box-shadow:var(--shadow-card)}
+.ds-banner-eyebrow{font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#FFB020}
+.ds-banner-ghost{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:12px 20px;border-radius:12px;border:1.5px solid rgb(255 255 255/.45);color:#FFFFFF;font-size:14px;font-weight:700}
+.ds-banner-ghost:hover{background:rgb(255 255 255/.12)}
+.ds-view-all{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 16px;border:1.5px solid var(--line-strong);border-radius:999px;background:#FFFFFF;font-size:14px;font-weight:700;color:var(--text)}
+.ds-view-all:hover{border-color:var(--purple);color:var(--purple)}
+.ds-search-go-btn{position:absolute;right:4px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:40px;height:40px;border-radius:999px;background:var(--accent);background-image:var(--accent-grad);color:#FFFFFF;border:0}
+@media(max-width:640px){.ds-banner{padding:22px 18px}}

@@ -1,8 +1,7 @@
-import { NextResponse } from "next/server";
-import { confirmSellerPayment } from "@/lib/seller-stores";
-export const dynamic = "force-dynamic";
-export async function POST(req: Request) {
-  const body = await req.json().catch(() => ({}));
-  const paid = await confirmSellerPayment(String(body.reference ?? "")).catch(() => false);
-  return NextResponse.json({ paid });
-}
+// Seller stores removed completely in v28. Historical data/backend preserved.
+const gone = () => Response.json({ error: "This section is no longer available." }, { status: 410, headers: { "Cache-Control": "no-store" } });
+export const GET = gone;
+export const POST = gone;
+export const PUT = gone;
+export const PATCH = gone;
+export const DELETE = gone;

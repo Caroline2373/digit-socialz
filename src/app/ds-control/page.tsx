@@ -11,7 +11,6 @@ import ProductManager from "@/components/ProductManager";
 import VtuAdmin from "@/components/VtuAdmin";
 import SmmAdmin from "@/components/SmmAdmin";
 import SupportAdmin from "@/components/SupportAdmin";
-import SellerAdmin from "@/components/SellerAdmin";
 import AdminTelegramPanel from "@/components/AdminTelegramPanel";
 import AdminShell from "@/components/AdminShell";
 import SectionToggles from "@/components/SectionToggles";
@@ -83,7 +82,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <b className="money text-cream">{formatNgn(o.totalNgn)}</b></li>)}</ul>}
         <h3 className="mt-4 font-extrabold text-cream">Quick actions</h3>
         <div className="admin-quick">
-          {[["products","Edit products"],["stock","Add stock"],["vtu","Data & airtime"],["boost","Boost / SMM"],["sellers","Seller approvals"],["support","Support"]].map(([go,label])=>
+          {[["products","Edit products"],["stock","Add stock"],["vtu","Data & airtime"],["boost","Boost / SMM"],["support","Support"]].map(([go,label])=>
             <button key={go} data-admin-go={go}>{label} →</button>)}
         </div>
       </section>
@@ -130,7 +129,6 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     wallet,
     vtu: <VtuAdmin />,
     boost: <SmmAdmin />,
-    sellers: <SellerAdmin />,
     support: <SupportAdmin />,
     telegram: <AdminTelegramPanel />,
     settings,

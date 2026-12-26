@@ -12,7 +12,7 @@ import { isSupabaseConfigured, sbSelect, sbUpsert } from "./supabase";
  * needed — that table is already live and service-role only.
  *
  * Launch defaults: Products OFF (on hold), Data & airtime ON,
- * Boost ON, Seller stores ON, Support ON. A stored value always
+ * Boost ON, Support ON. A stored value always
  * wins over the default, so flipping Products on in admin is the
  * launch switch.
  *
