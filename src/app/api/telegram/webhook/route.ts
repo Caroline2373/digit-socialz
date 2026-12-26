@@ -52,7 +52,11 @@ import { notifyAdminTelegramAlert } from "@/lib/admin-telegram-core";
 import { closeSupportTicket } from "@/lib/support-actions";
 import { SITE_NAME } from "@/lib/data";
 import { handleCustomerCallback, handleCustomerMessage } from "@/lib/telegram-customer";
-import { notifyCustomerTelegramReply, registerAgentCommandsForChat } from "@/lib/telegram";
+import {
+  extractTelegramMedia, notifyCustomerTelegramMedia,
+  notifyCustomerTelegramReply, registerAgentCommandsForChat,
+  telegramMediaLabel, telegramMediaTooLarge, type TelegramMedia,
+} from "@/lib/telegram";
 import { timingSafeEqualStr } from "@/lib/crypto-util";
 import { enforceRateLimits } from "@/lib/rate-limit";
 
@@ -190,7 +194,8 @@ async function doEscalate(chatId: string, agent: AgentRecord, ticket: SupportTic
 
 /** Send an agent reply to the customer (thread + email), claim if unassigned. */
 async function sendCustomerReply(
-  chatId: string, agent: AgentRecord, ticket: SupportTicket, body: string, origin: string, via: string
+  chatId: string, agent: AgentRecord, ticket: SupportTicket, body: string, origin: string, via: string,
+  media?: TelegramMedia | null
 ) {
   const result = await addMessage({
     ticket, senderType: "agent",
@@ -213,7 +218,13 @@ async function sendCustomerReply(
       "Or sign in and open My support in your account.",
     ].join("\n"),
   }).catch(() => {});
-  void notifyCustomerTelegramReply(updated, result.message.body).catch(() => {});
+  if (media) {
+    const delivered = await notifyCustomerTelegramMedia(updated, media).catch(() => false);
+    if (!delivered && updated.customerTelegramChatId)
+      await reply(chatId, "⚠️ That file could not be sent to the customer on Telegram. Please try a smaller file or send it as text.");
+  } else {
+    void notifyCustomerTelegramReply(updated, result.message.body).catch(() => {});
+  }
   return updated;
 }
 
@@ -471,7 +482,7 @@ export async function POST(req: Request) {
       "🔴 offline": "/offline", offline: "/offline",
       help: "/help",
     };
-    if (!msg.reply_to_message && keyboardCommand[text.toLowerCase()])
+    if (msg.text && !msg.reply_to_message && keyboardCommand[text.toLowerCase()])
       text = keyboardCommand[text.toLowerCase()];
     const username = msg.from?.username ? String(msg.from.username) : null;
     if (enforceRateLimits([{ key: `telegram:${chatId}`, rule: { limit: 60, windowMs: 60_000 } }]))
@@ -496,12 +507,11 @@ export async function POST(req: Request) {
     if (!agent) {
       if (enforceRateLimits([{ key: `telegram-cust:${chatId}`, rule: { limit: 20, windowMs: 60_000 } }]))
         return NextResponse.json({ ok: true });
-      const photos = Array.isArray(msg.photo) ? msg.photo : [];
       await handleCustomerMessage({
         chatId, text, username,
         displayName: [msg.from?.first_name, msg.from?.last_name].filter(Boolean).join(" "),
         userId: msg.from?.id ? String(msg.from.id) : null,
-        photoFileId: photos.length ? String(photos[photos.length - 1].file_id) : null,
+        media: extractTelegramMedia(msg),
         caption: String(msg.caption || ""),
       }, origin);
       return NextResponse.json({ ok: true });
@@ -510,7 +520,12 @@ export async function POST(req: Request) {
       await reply(chatId, NO_ACCESS);
       return NextResponse.json({ ok: true });
     }
-    if (!text) return NextResponse.json({ ok: true });
+    const agentMedia = extractTelegramMedia(msg);
+    if (!text && !agentMedia) return NextResponse.json({ ok: true });
+    if (agentMedia && telegramMediaTooLarge(agentMedia)) {
+      await reply(chatId, "That file is too large to send. Please try a smaller file.");
+      return NextResponse.json({ ok: true });
+    }
     void registerAgentCommandsForChat(chatId).catch(() => {});
 
     const cmd = (name: string) => new RegExp(`^\\/${name}(?:@\\S+)?$`, "i").test(text);
@@ -669,7 +684,9 @@ export async function POST(req: Request) {
     }
 
     let ticketRef: string | null = null;
-    let body = text;
+    let body = agentMedia
+      ? [text, telegramMediaLabel(agentMedia, "Agent")].filter(Boolean).join("\n")
+      : text;
     const replyToId = Number(msg.reply_to_message?.message_id);
     if (Number.isFinite(replyToId) && replyToId > 0) {
       const mapped = await findTelegramMessage(chatId, replyToId);
@@ -703,7 +720,7 @@ export async function POST(req: Request) {
       await reply(chatId, `${ticket.ref} is assigned to ${ticket.assignedAgentId}, so it is theirs to handle. Tap My tickets for yours.`);
       return NextResponse.json({ ok: true });
     }
-    if (!body) { await promptReply(chatId, agent, ticket); return NextResponse.json({ ok: true }); }
+    if (!body && !agentMedia) { await promptReply(chatId, agent, ticket); return NextResponse.json({ ok: true }); }
 
     if (isClosingMessage) {
       const result = await closeSupportTicket({ ticket, agent, closingMessage: body, via: "telegram", origin });
@@ -730,7 +747,7 @@ export async function POST(req: Request) {
         [[{ text: "🔁 Reopen ticket", callback_data: `reopen:${ticket.ref}` }, { text: "🏠 Home", callback_data: "view:dashboard" }]]);
       return NextResponse.json({ ok: true });
     }
-    await sendCustomerReply(chatId, agent, ticket, body, origin, "via telegram");
+    await sendCustomerReply(chatId, agent, ticket, body, origin, "via telegram", agentMedia);
     await reply(chatId, `✓ Sent to customer on ${ticket.ref} (${ticket.customerName}). Type again to continue, or tap My tickets to switch.`,
       [[{ text: "🎫 Open ticket", callback_data: `open:${ticket.ref}` }, { text: "🔔 Needs reply", callback_data: "view:needs" }]], true);
     return NextResponse.json({ ok: true });

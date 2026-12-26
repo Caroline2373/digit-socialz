@@ -1,12 +1,14 @@
 import {
   addMessage, countOpenTelegramTickets, createTicket, getTelegramCustomer,
-  getTicket, listTelegramLinkedAgents, logSupportAudit, setTicketStatus,
+  getTicket, logSupportAudit, setTicketStatus,
   telegramCustomersReady, updateSupportTicket, upsertTelegramCustomer,
   type SupportTicket,
 } from "./support";
 import {
-  notifyCustomerTelegramReply, notifyTelegramTicket, sendTelegramMessage,
-  sendTelegramPhoto, sendTelegramTyping, type TelegramButton,
+  notifyCustomerTelegramReply, notifyTelegramTicket,
+  relayCustomerMediaToAgents, sendTelegramMessage,
+  sendTelegramTyping, telegramMediaLabel, telegramMediaTooLarge,
+  type TelegramButton, type TelegramMedia,
 } from "./telegram";
 import { getSections } from "./sections";
 
@@ -51,7 +53,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export interface CustomerMsg {
   chatId: string; text: string; username: string | null;
   displayName: string; userId: string | null;
-  photoFileId?: string | null; caption?: string;
+  media?: TelegramMedia | null; caption?: string;
 }
 
 type From = { username: string | null; displayName: string; userId: string | null };
@@ -63,12 +65,16 @@ async function activeTicket(chatId: string): Promise<SupportTicket | null> {
   return t && t.customerTelegramChatId === chatId ? t : null;
 }
 
-async function relayPhoto(ticket: SupportTicket, fileId: string) {
-  if (!ticket.assignedAgentId) return;
-  const agent = (await listTelegramLinkedAgents().catch(() => []))
-    .find((a) => a.id === ticket.assignedAgentId);
-  if (agent?.telegramChatId)
-    await sendTelegramPhoto({ chatId: agent.telegramChatId, fileId }).catch(() => {});
+const MEDIA_FAIL =
+  "Sorry, that file didn't go through. Please try a smaller file, or describe the issue in text and we'll help.";
+
+/** Relay customer media to support; tell the customer plainly
+ *  if it truly could not be delivered (never silent loss). */
+async function relayMedia(m: CustomerMsg, ticket: SupportTicket, origin: string) {
+  if (!m.media) return;
+  const delivered = await relayCustomerMediaToAgents({ ticket, media: m.media, origin })
+    .catch(() => false);
+  if (!delivered) await send(m.chatId, MEDIA_FAIL).catch(() => {});
 }
 
 /** Ticket-created message: reassurance first, then the ref. */
@@ -112,7 +118,7 @@ async function createFromMessage(
   });
   await logSupportAudit("customer", "ticket_created_telegram", ticket.ref, subject.slice(0, 80)).catch(() => {});
   const routed = await notifyTelegramTicket({ ticket, kind: "new", preview: body, origin });
-  if (m.photoFileId) await relayPhoto(routed, m.photoFileId);
+  await relayMedia(m, routed, origin);
   await sendCreated(m.chatId, ticket);
   if (askEmail) await send(m.chatId, EMAIL_PROMPT, SKIP_BUTTONS);
   return ticket;
@@ -128,7 +134,7 @@ async function appendToTicket(m: CustomerMsg, t: SupportTicket, body: string, or
   const routed = await notifyTelegramTicket({
     ticket: result.ticket, kind: "customer-reply", preview: body, origin,
   });
-  if (m.photoFileId) await relayPhoto(routed, m.photoFileId);
+  await relayMedia(m, routed, origin);
   if (wasResolved) {
     await send(
       m.chatId,
@@ -256,13 +262,16 @@ export async function handleCustomerMessage(m: CustomerMsg, origin: string): Pro
     await send(m.chatId, `Please message us here: ${origin}/contact`);
     return;
   }
-  if (!text && !m.photoFileId) return;
+  if (!text && !m.media) return;
+  if (m.media && telegramMediaTooLarge(m.media)) { await send(m.chatId, MEDIA_FAIL); return; }
 
   void sendTelegramTyping(m.chatId).catch(() => {});
-  const body = (text || "[Customer sent a photo on Telegram]").slice(0, 4000);
+  const body = (m.media
+    ? [text, telegramMediaLabel(m.media, "Customer")].filter(Boolean).join("\n")
+    : text).slice(0, 4000);
 
   // Email step (New ticket flow, or after a direct first message).
-  if (c?.state === "awaiting_email" && !m.photoFileId) {
+  if (c?.state === "awaiting_email" && !m.media) {
     const afterTicket = c.pendingContext === EMAIL_AFTER_TICKET;
     if (EMAIL_RE.test(text)) {
       const email = text.toLowerCase();
@@ -299,6 +308,13 @@ export async function handleCustomerMessage(m: CustomerMsg, origin: string): Pro
       SKIP_BUTTONS
     );
     return;
+  }
+
+  // Album/follow-up media while the email ask is still open:
+  // append to the ticket just created, never a duplicate.
+  if (m.media && c?.state === "awaiting_email" && c.pendingContext === EMAIL_AFTER_TICKET) {
+    const t = await activeTicket(m.chatId);
+    if (t && t.status !== "resolved") { await appendToTicket(m, t, body, origin); return; }
   }
 
   // Issue message after the email step: create + reassure + ref.

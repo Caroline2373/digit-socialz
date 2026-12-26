@@ -158,37 +158,44 @@ export const TELEGRAM_REPLY_KEYBOARD = [
   [{ text: "🟢 Online" }, { text: "🔴 Offline" }],
 ] as const;
 
-async function callTelegramBotApi(
+async function callTelegramBotApiResult(
   method: string,
   payload: Record<string, unknown>
-): Promise<boolean> {
+): Promise<{ ok: boolean; description?: string }> {
   const token = telegramBotToken();
-  if (!token) return false;
+  if (!token) return { ok: false, description: "not configured" };
   if (telegramMockMode()) {
     telegramOutbox.push({ [method]: payload });
     console.info(`[telegram mock] ${method}`, JSON.stringify(payload));
-    return true;
+    return { ok: true };
   }
   try {
     const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(10_000),
+      signal: AbortSignal.timeout(15_000),
     });
     const data = (await res.json().catch(() => ({}))) as any;
     if (!res.ok || data?.ok !== true) {
-      console.error(`[telegram] ${method} failed`, res.status);
-      return false;
+      console.error(`[telegram] ${method} failed`, res.status, String(data?.description || "").slice(0, 160));
+      return { ok: false, description: String(data?.description || res.status) };
     }
-    return true;
+    return { ok: true };
   } catch (e) {
     console.error(
       `[telegram] ${method} error:`,
       e instanceof Error ? e.name : "unknown"
     );
-    return false;
+    return { ok: false, description: e instanceof Error ? e.name : "unknown" };
   }
+}
+
+async function callTelegramBotApi(
+  method: string,
+  payload: Record<string, unknown>
+): Promise<boolean> {
+  return (await callTelegramBotApiResult(method, payload)).ok;
 }
 
 let botProfileRegisteredAt = 0;
@@ -269,6 +276,168 @@ export async function sendTelegramPhoto(input: { chatId: string; fileId: string;
     chat_id: input.chatId, photo: input.fileId,
     ...(input.caption ? { caption: input.caption.slice(0, 1000) } : {}),
   });
+}
+
+/* ---------------- all-media relay (both ways) ----------------
+ * Root cause of the lost customer photo: relay only targeted
+ * the ASSIGNED agent and silently returned when that agent was
+ * unassigned/offline/unlinked, with no caption and errors
+ * swallowed. Media now relays to the assigned linked agent, or
+ * to ALL linked agents as fallback, with ticket context, a
+ * copyMessage fallback, and a human error to the sender when
+ * delivery truly fails. */
+export type TelegramMediaKind =
+  | "photo" | "video" | "voice" | "audio" | "document"
+  | "animation" | "sticker" | "video_note";
+
+export interface TelegramMedia {
+  kind: TelegramMediaKind;
+  fileId: string;
+  caption?: string;
+  fileName?: string;
+  mimeType?: string;
+  fileSize?: number;
+  mediaGroupId?: string;
+  /** Source chat/message for copyMessage fallback. */
+  fromChatId?: string;
+  messageId?: number;
+}
+
+export const TELEGRAM_MEDIA_LABEL: Record<TelegramMediaKind, string> = {
+  photo: "photo", video: "video", voice: "voice note",
+  audio: "audio", document: "document", animation: "GIF",
+  sticker: "sticker", video_note: "video note",
+};
+
+export function telegramMediaLabel(media: TelegramMedia, who: string): string {
+  const name = media.fileName ? ` (${media.fileName.slice(0, 80)})` : "";
+  return `[${who} sent a ${TELEGRAM_MEDIA_LABEL[media.kind]}${name} on Telegram]`;
+}
+
+/** Extract any media from a Telegram message (albums arrive as
+ *  one message per item, each handled separately). */
+export function extractTelegramMedia(msg: any): TelegramMedia | null {
+  if (!msg) return null;
+  const caption = String(msg.caption || "").trim() || undefined;
+  const base = {
+    caption,
+    mediaGroupId: msg.media_group_id ? String(msg.media_group_id) : undefined,
+    fromChatId: msg.chat?.id ? String(msg.chat.id) : undefined,
+    messageId: Number(msg.message_id) || undefined,
+  };
+  const pick = (kind: TelegramMediaKind, f: any): TelegramMedia | null =>
+    f?.file_id
+      ? {
+          ...base, kind, fileId: String(f.file_id),
+          fileName: f.file_name ? String(f.file_name) : undefined,
+          mimeType: f.mime_type ? String(f.mime_type) : undefined,
+          fileSize: Number(f.file_size) || undefined,
+        }
+      : null;
+  if (Array.isArray(msg.photo) && msg.photo.length)
+    return pick("photo", msg.photo[msg.photo.length - 1]);
+  return (
+    pick("animation", msg.animation) ||
+    pick("video", msg.video) ||
+    pick("video_note", msg.video_note) ||
+    pick("voice", msg.voice) ||
+    pick("audio", msg.audio) ||
+    pick("document", msg.document) ||
+    pick("sticker", msg.sticker)
+  );
+}
+
+const MEDIA_SEND: Record<TelegramMediaKind, { method: string; field: string; caption: boolean }> = {
+  photo: { method: "sendPhoto", field: "photo", caption: true },
+  video: { method: "sendVideo", field: "video", caption: true },
+  voice: { method: "sendVoice", field: "voice", caption: true },
+  audio: { method: "sendAudio", field: "audio", caption: true },
+  document: { method: "sendDocument", field: "document", caption: true },
+  animation: { method: "sendAnimation", field: "animation", caption: true },
+  sticker: { method: "sendSticker", field: "sticker", caption: false },
+  video_note: { method: "sendVideoNote", field: "video_note", caption: false },
+};
+
+/** Telegram bot send limits by file_id (photo 10MB, rest 50MB). */
+export function telegramMediaTooLarge(media: TelegramMedia): boolean {
+  if (!media.fileSize) return false;
+  const limit = media.kind === "photo" ? 10 * 1024 * 1024 : 50 * 1024 * 1024;
+  return media.fileSize > limit;
+}
+
+/** Send media by file_id; fall back to copyMessage (preserves
+ *  the exact media) when the typed send is rejected. */
+export async function sendTelegramMedia(input: {
+  chatId: string; media: TelegramMedia; caption?: string;
+}): Promise<{ ok: boolean; description?: string }> {
+  const { media } = input;
+  if (telegramMediaTooLarge(media))
+    return { ok: false, description: "file too large" };
+  const spec = MEDIA_SEND[media.kind];
+  const caption = (input.caption ?? media.caption ?? "").trim();
+  const payload: Record<string, unknown> = {
+    chat_id: input.chatId,
+    [spec.field]: media.fileId,
+    ...(spec.caption && caption ? { caption: caption.slice(0, 1000) } : {}),
+  };
+  const sent = await callTelegramBotApiResult(spec.method, payload);
+  if (sent.ok) return sent;
+  if (media.fromChatId && media.messageId) {
+    const copied = await callTelegramBotApiResult("copyMessage", {
+      chat_id: input.chatId,
+      from_chat_id: media.fromChatId,
+      message_id: media.messageId,
+      ...(spec.caption && caption ? { caption: caption.slice(0, 1000) } : {}),
+    });
+    if (copied.ok) return copied;
+    return { ok: false, description: copied.description || sent.description };
+  }
+  return sent;
+}
+
+/** Agent/admin media reply -> customer Telegram, plain like a
+ *  human chat: caption only, no header/footer/buttons. */
+export async function notifyCustomerTelegramMedia(
+  ticket: SupportTicket, media: TelegramMedia
+): Promise<boolean> {
+  if (!ticket.customerTelegramChatId) return false;
+  const sent = await sendTelegramMedia({
+    chatId: ticket.customerTelegramChatId, media,
+    caption: media.caption || "",
+  }).catch(() => ({ ok: false }));
+  return sent.ok;
+}
+
+/** Customer media -> assigned linked agent, else ALL linked
+ *  agents (never silently dropped). Caption carries ticket
+ *  context; sticker/video-note get a context message after. */
+export async function relayCustomerMediaToAgents(input: {
+  ticket: SupportTicket; media: TelegramMedia; origin?: string;
+}): Promise<boolean> {
+  const { ticket, media } = input;
+  const linked = await listTelegramLinkedAgents().catch(() => []);
+  const assigned = linked.find((a) => a.id === ticket.assignedAgentId);
+  const targets = assigned ? [assigned] : linked;
+  if (!targets.length) return false;
+  const context =
+    `🎫 ${ticket.ref} · ${ticket.customerName} sent a ${TELEGRAM_MEDIA_LABEL[media.kind]}` +
+    (media.caption ? `\n\n${media.caption.slice(0, 700)}` : "");
+  let delivered = false;
+  for (const agent of targets) {
+    if (!agent.telegramChatId) continue;
+    const sent = await sendTelegramMedia({
+      chatId: agent.telegramChatId, media, caption: context,
+    }).catch(() => ({ ok: false }));
+    if (sent.ok) {
+      delivered = true;
+      if (!MEDIA_SEND[media.kind].caption)
+        await sendTelegramMessage({
+          chatId: agent.telegramChatId, text: context,
+          buttons: ticketButtons(ticket, siteOrigin(input.origin)),
+        }).catch(() => {});
+    }
+  }
+  return delivered;
 }
 
 /**
