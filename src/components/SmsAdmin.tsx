@@ -19,7 +19,7 @@ export default function SmsAdmin() {
       const r = await fetchWithTimeout("/api/admin/sms", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, 90_000);
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || "Failed.");
-      setMsg(label === "sync" ? `Catalog synced: ${j.options} sellable options, ${j.servicesSeen ?? "?"} services, ${j.countries} countries, currencies ${(j.currencies??[]).join("/")||"NGN"} (${j.skippedNoPrice} skipped).`
+      setMsg(label === "sync" ? `Catalog synced${j.partial ? " (partial — tap Sync again to continue)" : ""}: ${j.options} sellable options saved (${j.inserted ?? j.options} rows), ${j.countriesSynced ?? "?"}/${j.countries} countries, ${j.servicesSeen ?? "?"} services, currencies ${(j.currencies??[]).join("/")||"NGN"} (${j.skippedNoPrice} skipped).${(j.countryErrors??[]).length ? " Country errors: " + j.countryErrors.join(" | ") : ""}${(j.dbErrors??[]).length ? " DB errors: " + j.dbErrors.join(" | ") : ""}${(j.samples??[]).length ? " Samples: " + j.samples.join(" ; ") : ""}`
         : label === "settings" ? "SMS settings saved." : "Done.");
       await load();
     } catch (e) { setErr(e instanceof Error ? e.message : "Failed."); }
@@ -36,6 +36,9 @@ export default function SmsAdmin() {
           Provider wallet {d.providerBalanceKobo != null ? formatKobo(d.providerBalanceKobo) : d.providerBalanceRaw} ·
           Catalog {d.optionsAvailable} sellable / {d.optionsTotal} total.
         </p>
+        {d.providerBalanceKobo != null && ((d.cheapest ?? [])[0] ? d.providerBalanceKobo < d.cheapest[0].costKobo : d.providerBalanceKobo < 50000) && (
+          <p role="alert" className="admin-help"><b>Top up AcctGlobe first:</b> provider wallet is {formatKobo(d.providerBalanceKobo)} — {(d.cheapest ?? [])[0] ? `below the cheapest option (${formatKobo(d.cheapest[0].costKobo)}), so a test order would fail` : "likely below the cheapest number, so a test order would probably fail"}. Fund it before the test order; syncing itself is free.</p>
+        )}
         <p className="admin-help">Order of launch: run SQL → Sync catalog → check cheapest cost below → admin-preview test order on /sms-verification (sign in as customer + admin) → only then switch SMS on here AND in Settings → Website sections.</p>
         <div className="admin-quick">
           <button disabled={busy !== ""} onClick={() => act({ action: "sync" }, "sync")} className="btn-primary min-h-11">{busy === "sync" ? "Syncing…" : "Sync catalog"}</button>

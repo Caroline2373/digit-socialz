@@ -132,6 +132,11 @@ export const sbInsert = <T = any>(table: string, rows: unknown, query: Record<st
 export const sbUpsert = <T = any>(table: string, rows: unknown, onConflict: string) =>
   sbInsert<T>(table, rows, { on_conflict: onConflict }, "resolution=merge-duplicates,return=representation");
 
+/** UPSERT without returning rows (large catalog syncs: avoids huge
+ *  representation payloads blowing Worker time/subrequest budgets). */
+export const sbUpsertMinimal = <T = any>(table: string, rows: unknown, onConflict: string) =>
+  sbInsert<T>(table, rows, { on_conflict: onConflict }, "resolution=merge-duplicates,return=minimal");
+
 /** INSERT, silently skipping rows that conflict (idempotent seeding). */
 export const sbInsertIgnore = (table: string, rows: unknown, onConflict: string) =>
   sbInsert(table, rows, { on_conflict: onConflict }, "resolution=ignore-duplicates,return=representation");

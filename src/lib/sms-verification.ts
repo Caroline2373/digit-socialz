@@ -1,4 +1,4 @@
-import { cleanEnv, isSupabaseConfigured, sbInsert, sbSelect, sbUpdate, sbUpsert } from "./supabase";
+import { cleanEnv, isSupabaseConfigured, sbInsert, sbSelect, sbUpdate, sbUpsert, sbUpsertMinimal } from "./supabase";
 import { creditWallet, debitWallet, walletOwnerId, InsufficientBalanceError, formatKobo } from "./wallet";
 import { randomHex } from "./crypto-util";
 import { notifyAdminTelegramAlert } from "./admin-telegram-core";
@@ -27,7 +27,7 @@ import type { Customer } from "./customer-auth";
  * Hidden by default: section OFF + settings.enabled=false; admin
  * preview may sync catalog and place the one test order while hidden.
  */
-export const SMS_VERSION = 3;
+export const SMS_VERSION = 4;
 export const SMS_ORDER_TTL_MS = 20 * 60_000;
 const BASE = "https://live-api.acctglobe.com/api/v1";
 export const smsConfigured = () => Boolean(cleanEnv(process.env.ACCT_GLOBE_API_KEY));
@@ -230,11 +230,21 @@ export function parseServiceOptions(svc: any, country: { code: string; name: str
   return out;
 }
 
-export async function syncSmsCatalog(): Promise<{ countries: number; options: number; skippedNoPrice: number; sampleFields: string[]; currencies: string[]; servicesSeen: number; countryErrors: string[] }> {
+export async function syncSmsCatalog(): Promise<{ countries: number; countriesSynced: number; options: number; inserted: number; skippedNoPrice: number; sampleFields: string[]; samples: string[]; currencies: string[]; servicesSeen: number; countryErrors: string[]; dbErrors: string[]; partial: boolean }> {
   if (!smsConfigured()) throw new SmsError("AcctGlobe API key is not set in Cloudflare (ACCT_GLOBE_API_KEY).", 503);
+  // Bounded sync (v4): Workers free plan caps subrequests per request
+  // (~50) and the admin client aborts at 90s. v3 fetched 60 countries
+  // (25s timeouts, concurrency 3) then upserted thousands of rows with
+  // return=representation — that blew the budget and surfaced only a
+  // generic admin error. Now: 15 priority countries, 55s deadline,
+  // per-country insert-as-you-go in chunks of 100 (return=minimal),
+  // partial results are kept and reported with full diagnostics.
+  const startedAt = Date.now();
+  const DEADLINE_MS = 55_000;
+  const remaining = () => DEADLINE_MS - (Date.now() - startedAt);
   const { settings } = await getSmsSettings();
   let countriesJson: any;
-  try { countriesJson = unwrap(await provider("/sms/countries", { timeoutMs: 15_000 })); }
+  try { countriesJson = unwrap(await provider("/sms/countries", { timeoutMs: 12_000 })); }
   catch (e:any) { throw new SmsError(`AcctGlobe catalog failed at /sms/countries: HTTP ${e?.providerStatus ?? e?.status ?? "?"} ${String(e?.raw||e?.message||"").slice(0,200)} — check key scopes include catalog:read + sms:read/create/cancel, key not expired.`, 502); }
   const countriesRaw = asArray(countriesJson?.countries ?? countriesJson);
   const countries = countriesRaw.map((c: any) => {
@@ -245,39 +255,62 @@ export async function syncSmsCatalog(): Promise<{ countries: number; options: nu
   if (!countries.length) throw new SmsError(`Provider returned no countries. Top-level fields: ${Object.keys(countriesJson ?? {}).join(", ") || "none"}. Check key scopes (catalog:read, sms).`, 502);
   const PRIORITY = ["united states","usa","united kingdom","canada","nigeria","germany","france","netherlands","india","indonesia","philippines","brazil","mexico","spain","italy","australia","south africa","ghana","kenya","pakistan","bangladesh","vietnam","thailand","turkey","poland","ukraine","russia","china","japan","south korea","egypt","morocco","algeria","cameroon","senegal","ivory coast","ethiopia","tanzania","uganda","angola","zambia","zimbabwe","mozambique","mali","burkina faso","niger","chad","sudan","libya","tunisia"];
   const rank = (c:any) => { const n = String(c.name||"").toLowerCase(); const i = PRIORITY.findIndex(x=>n.includes(x)); return i<0?999:i; };
-  const ordered = [...countries].sort((a:any,b:any)=>rank(a)-rank(b)).slice(0, 60);
-  const all: SmsOption[] = []; let skipped = 0, servicesSeen = 0; const fields = new Set<string>(); const currencies = new Set<string>(); const countryErrors: string[] = []; const samples: string[] = [];
+  const ordered = [...countries].sort((a:any,b:any)=>rank(a)-rank(b)).slice(0, 15);
+  let skipped = 0, servicesSeen = 0, inserted = 0, insertedAvailable = 0, countriesSynced = 0;
+  const fields = new Set<string>(); const currencies = new Set<string>();
+  const countryErrors: string[] = []; const dbErrors: string[] = []; const samples: string[] = [];
+  const now = new Date().toISOString();
+  const MAX_PER_COUNTRY = 250, MAX_TOTAL = 2000;
   for (let i = 0; i < ordered.length; i += 3) {
+    if (remaining() < 8_000 || inserted >= MAX_TOTAL) {
+      countryErrors.push(`stopped early (${Math.round((Date.now()-startedAt)/1000)}s budget) — re-run Sync to continue`);
+      break;
+    }
     await Promise.all(ordered.slice(i, i + 3).map(async (c: any) => {
       try {
-        const j = unwrap(await provider(`/sms/countries/${encodeURIComponent(c.code)}/services`, { timeoutMs: 25_000 }));
+        const j = unwrap(await provider(`/sms/countries/${encodeURIComponent(c.code)}/services`,
+          { timeoutMs: Math.max(5_000, Math.min(15_000, remaining() - 5_000)) }));
         const services = asArray(j?.services ?? j);
         servicesSeen += services.length;
+        const parsedAll: SmsOption[] = [];
         for (const svc of services) {
           Object.keys(svc ?? {}).forEach((k) => fields.add(k));
           const nested = asArray(pick(svc, ["price_options","priceOptions","options","prices","variants"]));
           nested.forEach((o:any)=>Object.keys(o??{}).forEach((k)=>fields.add("opt."+k)));
-          if (samples.length < 4 && svc?.price !== undefined) samples.push(`${c.name}:${svc.name}=${JSON.stringify(svc.price)}/${svc.currency ?? "null"}/id:${String(svc.id||"").slice(0,12)}`);
+          if (samples.length < 4 && svc?.price !== undefined) samples.push(`${c.name}:${svc.name}=${JSON.stringify(svc.price)}/${svc.currency ?? "null"}`);
           const parsed = parseServiceOptions(svc, c, settings.usdRateNgn, currencies);
           if (!parsed.length) skipped++;
-          all.push(...parsed);
+          parsedAll.push(...parsed);
         }
+        // Cheapest first, capped — keeps inserts + subrequests bounded.
+        const dedup = [...new Map(parsedAll.map(o=>[o.optionKey,o])).values()]
+          .sort((a,b)=>a.costKobo-b.costKobo).slice(0, MAX_PER_COUNTRY);
+        let countryInserted = 0;
+        for (let k = 0; k < dedup.length; k += 100) {
+          const chunk = dedup.slice(k, k + 100);
+          try {
+            await sbUpsertMinimal("sms_catalog_options", chunk.map((o) => ({
+              option_key: o.optionKey, service_id: o.serviceId, price_option_id: o.priceOptionId,
+              service_name: o.serviceName, country_code: o.countryCode, country_name: o.countryName,
+              cost_kobo: o.costKobo, currency: "NGN", available: o.available, raw: {}, synced_at: now, updated_at: now,
+            })), "option_key");
+            countryInserted += chunk.length;
+            insertedAvailable += chunk.filter((o) => o.available).length;
+          } catch (e:any) {
+            if (dbErrors.length < 3) dbErrors.push(`${c.name}: ${String(e?.message||e).slice(0,180)}`);
+          }
+        }
+        inserted += countryInserted;
+        if (countryInserted > 0 || dedup.length === 0) countriesSynced++;
       } catch (e:any) { if (countryErrors.length < 5) countryErrors.push(`${c.name}: HTTP ${e?.providerStatus ?? e?.status ?? "?"}`); }
     }));
   }
-  const diag = `countries=${ordered.length}/${countries.length} services=${servicesSeen} sellable=${all.length} skipped=${skipped} currencies=${[...currencies].join("/")||"none"} fields=${[...fields].slice(0,20).join(",")||"none"} samples=${samples.join(" ; ")||"none"} errors=${countryErrors.slice(0,5).join(" | ")||"none"}`;
-  if (!all.length) throw new SmsError(`Sync reached AcctGlobe but recognised 0 sellable options. ${diag}. Screenshot this exact message to Muse — parser fix needed, nothing switched on, no money spent.`, 502);
-  const now = new Date().toISOString();
-  // Partial sync: only refresh synced countries, keep the rest cached.
-  const dedup = [...new Map(all.map(o=>[o.optionKey,o])).values()];
-  for (let i = 0; i < dedup.length; i += 200) {
-    await sbUpsert("sms_catalog_options", dedup.slice(i, i + 200).map((o) => ({
-      option_key: o.optionKey, service_id: o.serviceId, price_option_id: o.priceOptionId,
-      service_name: o.serviceName, country_code: o.countryCode, country_name: o.countryName,
-      cost_kobo: o.costKobo, currency: "NGN", available: o.available, raw: {}, synced_at: now, updated_at: now,
-    })), "option_key");
-  }
-  return { countries: countries.length, options: dedup.filter((o) => o.available).length, skippedNoPrice: skipped, sampleFields: [...fields].slice(0, 40), currencies: [...currencies], servicesSeen, countryErrors };
+  const partial = countriesSynced < ordered.length || dbErrors.length > 0;
+  const diag = `countries=${countriesSynced}/${ordered.length} synced (of ${countries.length} total) services=${servicesSeen} inserted=${inserted} skipped=${skipped} currencies=${[...currencies].join("/")||"none"} fields=${[...fields].slice(0,20).join(",")||"none"} samples=${samples.join(" ; ")||"none"} countryErrors=${countryErrors.slice(0,5).join(" | ")||"none"} dbErrors=${dbErrors.join(" | ")||"none"}`;
+  if (!inserted) throw new SmsError(`Sync reached AcctGlobe but saved 0 options. ${diag}. Screenshot this exact message to Muse — nothing switched on, no money spent.`, 502);
+  return { countries: countries.length, countriesSynced, options: insertedAvailable, inserted,
+    skippedNoPrice: skipped, sampleFields: [...fields].slice(0, 40), samples,
+    currencies: [...currencies], servicesSeen, countryErrors, dbErrors, partial };
 }
 
 export async function smsProviderWallet(): Promise<{ balanceKobo: number | null; raw: string }> {

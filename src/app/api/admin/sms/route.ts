@@ -55,7 +55,13 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Unknown action." }, { status: 400, headers: H });
   } catch (e) {
     if (e instanceof SmsError) return NextResponse.json({ error: e.message }, { status: e.status, headers: H });
-    console.error("[admin/sms] failed:", e instanceof Error ? e.message : e);
-    return NextResponse.json({ error: "SMS admin action failed. Check SQL is run and the API key scopes include catalog/sms/wallet." }, { status: 500, headers: H });
+    // Admin-only diagnostics: never collapse to a generic message
+    // (that hid the v3 sync failure). Sanitise anything key-like.
+    const detail = String(e instanceof Error ? e.message : e)
+      .replace(/Bearer\s+\S+/gi, "Bearer ***")
+      .replace(/ag_live_\S+/g, "ag_live_***")
+      .slice(0, 400);
+    console.error("[admin/sms] failed:", detail);
+    return NextResponse.json({ error: `SMS admin action failed: ${detail} — screenshot this exact message to Muse. Nothing was charged.` }, { status: 500, headers: H });
   }
 }
