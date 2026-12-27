@@ -70,9 +70,9 @@ export default function SmsAdmin() {
     finally { setBusy(""); }
   }
   async function act(body: any, label: string) {
-    setBusy(label); setMsg(""); setErr("");
+    setBusy(label); setErr(""); setMsg(label === "price_override" ? `Saving ${body.serviceName ?? ""} (${body.countryName ?? ""}) sell price…` : "");
     try {
-      const r = await fetchWithTimeout("/api/admin/sms", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, 90_000);
+      const r = await fetchWithTimeout("/api/admin/sms", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin" }, 90_000);
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(`HTTP ${r.status}: ${j.error || JSON.stringify(j).slice(0,300) || "Failed."}`);
       setMsg(label === "sync" ? `Catalog synced: ${j.options} sellable options saved (${j.inserted ?? j.options} rows) from ${(j.batchCountries??[]).join(", ") || "batch"}. Progress ${j.progress ?? "?"}/${j.countries} countries${j.remaining ? ` — ${j.remaining} left, tap Sync catalog again to continue` : " — all countries done, next sync refreshes from the start"}. ${j.servicesSeen ?? "?"} services, currencies ${(j.currencies??[]).join("/")||"NGN"} (${j.skippedNoPrice} skipped).${j.signalUsa ? " " + j.signalUsa + "." : ""}${(j.countryErrors??[]).length ? " Country errors: " + j.countryErrors.join(" | ") : ""}${(j.dbErrors??[]).length ? " DB errors: " + j.dbErrors.join(" | ") : ""}`
@@ -88,12 +88,12 @@ export default function SmsAdmin() {
     } catch (e) { setErr(e instanceof Error ? e.message : "Failed."); }
     finally { setBusy(""); }
   }
-  if (!d) return <section className="card admin-section-card"><h2>SMS verification</h2><p className="admin-help"><b>SMS v14</b> · Loading stored custom prices…</p></section>;
+  if (!d) return <section className="card admin-section-card"><h2>SMS verification</h2><p className="admin-help"><b>SMS v15</b> · Loading stored custom prices…</p></section>;
   return (
     <div className="space-y-4">
       <section className="card admin-section-card">
         <h2>SMS verification (AcctGlobe)</h2>
-        <p role="status" className="admin-help" style={{border:"2px solid #6D24E4",borderRadius:12,padding:"10px 12px",fontWeight:700}}>SMS v{d.smsVersion ?? "?"} · Stored custom prices: {(d.overrideRows ?? []).length} row(s){(d.overrideRows ?? []).map((r: any) => <span key={r.key}> · {r.key} = {r.sellKobo != null ? formatKobo(r.sellKobo) : "reset"}</span>)}{d.overrideRowsError ? ` · READ ERROR: ${d.overrideRowsError}` : ""}</p>
+        <p role="status" className="admin-help" style={{border:"2px solid #6D24E4",borderRadius:12,padding:"10px 12px",fontWeight:700}}>SMS v{d.smsVersion ?? "?"} · Stored custom prices: {(d.overrideRows ?? []).length} row(s){(d.overrideRows ?? []).map((r: any) => <span key={r.key}> · {r.key} = {r.sellKobo != null ? formatKobo(r.sellKobo) : "reset"}</span>)}{d.overrideRowsError ? ` · READ ERROR: ${d.overrideRowsError}` : ""}{d.lastPriceAttempt ? ` · Last save attempt: ${d.lastPriceAttempt.serviceName ?? "?"} (${d.lastPriceAttempt.countryName ?? "?"}) ${d.lastPriceAttempt.sellKobo != null ? formatKobo(d.lastPriceAttempt.sellKobo) : "reset"} · ${d.lastPriceAttempt.ok ? "✓ saved" : d.lastPriceAttempt.stage ?? "pending"} · ${d.lastPriceAttempt.at ?? ""}` : " · Last save attempt: none recorded — if you tapped Save and this stays none, the tap never reached the server"}</p>
         <p className="admin-help">
           API key {d.configured ? "set in Cloudflare ✓" : "NOT set — add ACCT_GLOBE_API_KEY secret"} ·
           SQL {d.ready ? "ready ✓" : "not run yet — run supabase/sms-verification.sql"} ·
@@ -147,7 +147,7 @@ export default function SmsAdmin() {
             <input value={priceQ} onChange={(e) => setPriceQ(e.target.value)} placeholder="Search service" className="input mt-1 w-full" /></label>
           <label className="block text-sm font-bold">Country (e.g. United States)
             <input value={priceCountry} onChange={(e) => setPriceCountry(e.target.value)} placeholder="Any country" className="input mt-1 w-full" /></label>
-          <div className="flex items-end"><button disabled={busy !== ""} onClick={searchPrices} className="btn-primary min-h-11 w-full">{busy === "price_search" ? "Searching…" : "Search prices"}</button></div>
+          <div className="flex items-end"><button type="button" disabled={busy !== ""} onClick={searchPrices} className="btn-primary min-h-11 w-full">{busy === "price_search" ? "Searching…" : "Search prices"}</button></div>
         </div>
         {!priceRows.length && <p className="admin-help">Cheapest synced prices load here — or search a service/country above.</p>}
         <ul className="admin-mini-list">{(priceRows.length ? priceRows : (d.cheapest ?? [])).map((o: any) => (
@@ -159,10 +159,10 @@ export default function SmsAdmin() {
                 <input inputMode="decimal" style={{width:110,marginLeft:6}} className="input"
                   value={editSell[o.optionKey] ?? String((o.sellKobo ?? 0) / 100)}
                   onChange={(e) => setEditSell((m) => ({ ...m, [o.optionKey]: e.target.value.replace(/[^\d.]/g, "") }))} /></label>
-              <button disabled={busy !== ""} className="btn-primary min-h-11"
+              <button type="button" disabled={busy !== ""} className="btn-primary min-h-11"
                 onClick={() => act({ action: "price_override", optionKey: o.optionKey, serviceName: o.serviceName, countryName: o.countryName, sellKobo: Math.round((Number(editSell[o.optionKey] ?? (o.sellKobo / 100)) || 0) * 100) }, "price_override")}>{busy === "price_override" ? "Saving…" : "Save price"}</button>
-              {o.overrideKobo ? <button disabled={busy !== ""} className="btn-ghost min-h-11"
-                onClick={() => act({ action: "price_override", optionKey: o.optionKey, sellKobo: null }, "price_reset")}>Reset</button> : null}
+              {o.overrideKobo ? <button type="button" disabled={busy !== ""} className="btn-ghost min-h-11"
+                onClick={() => act({ action: "price_override", optionKey: o.optionKey, serviceName: o.serviceName, countryName: o.countryName, sellKobo: null }, "price_reset")}>Reset</button> : null}
             </span>
           </li>
         ))}</ul>

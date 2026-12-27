@@ -35,7 +35,7 @@ export async function GET(req: Request) {
     smsVersion: st.version,
     // v12 diagnostic: raw stored override rows straight from DB, so
     // the owner screen itself proves what is persisted.
-    overrideRows: st.overrideRows, overrideRowsError: st.overrideRowsError,
+    overrideRows: st.overrideRows, overrideRowsError: st.overrideRowsError, lastPriceAttempt: st.lastPriceAttempt ?? null,
     orders: orders.map((o) => ({ reference: o.reference, email: o.email, serviceName: o.serviceName,
       countryName: o.countryName || o.countryCode, amountKobo: o.amountKobo, costKobo: o.costKobo,
       refundedKobo: o.refundedKobo, status: o.status, codeReceived: Boolean(o.smsCode),
@@ -64,7 +64,8 @@ export async function POST(req: Request) {
     }
     if (b.action === "price_override") {
       const { settings, diagnostic } = await setSmsPriceOverride(String(b.optionKey ?? ""),
-        b.sellKobo == null ? null : Number(b.sellKobo));
+        b.sellKobo == null ? null : Number(b.sellKobo),
+        { serviceName: String(b.serviceName ?? ""), countryName: String(b.countryName ?? "") });
       await logAdminAudit(req, "sms_price_override", `${diagnostic.priceKey} -> ${diagnostic.readbackKobo ?? "reset"}`).catch(() => {});
       return NextResponse.json({ ok: true, settings, diagnostic,
         overrideCount: diagnostic.overrideCount }, { headers: H });

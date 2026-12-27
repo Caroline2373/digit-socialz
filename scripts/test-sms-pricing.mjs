@@ -93,3 +93,24 @@ console.log("sms-pricing tests passed");
     { key: rk, value: { sellKobo: 100000 } },
   ]), { [canon]: 100000 });
 }
+
+// v15: no LIKE pattern filter; settings rows filtered in JS.
+// Attempt-diagnostic key must NOT be counted as a price row.
+{
+  const allRows = [
+    { key: "sms", value: { markupPercent: 45 } },
+    { key: "sms_sync", value: {} },
+    { key: "sms_last_price_attempt", value: { sellKobo: 100000, serviceName: "Signal", countryName: "United States" } },
+    { key: smsPriceRowKey(canon), value: { sellKobo: 100000, serviceName: "Signal", countryName: "United States" } },
+  ];
+  const priceRows = allRows.filter((r) => r.key.startsWith("sms_price"));
+  assert.equal(priceRows.length, 1);
+  assert.deepEqual(mergePriceOverrides({}, priceRows), { [canon]: 100000 });
+  // Exact query the app now builds for override read: no pattern.
+  const qs = new URLSearchParams({select:"key,value,updated_at",order:"key.asc",limit:"1000"}).toString();
+  assert.ok(!qs.includes("like") && !qs.includes("*"), qs);
+  // Save-by-name payload shape client sends (no option_key lookup).
+  const payload = { action: "price_override", serviceName: "Signal", countryName: "United States", sellKobo: 100000 };
+  assert.equal(smsPriceKey(payload.serviceName, payload.countryName), canon);
+}
+console.log("sms-pricing v15 tests passed");

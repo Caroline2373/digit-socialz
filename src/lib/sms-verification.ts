@@ -31,7 +31,7 @@ export { smsPriceKey, smsOverrideKobo, smsSellKobo } from "./sms-pricing";
  * Hidden by default: section OFF + settings.enabled=false; admin
  * preview may sync catalog and place the one test order while hidden.
  */
-export const SMS_VERSION = 14;
+export const SMS_VERSION = 15;
 export const SMS_ORDER_TTL_MS = 20 * 60_000;
 const BASE = "https://live-api.acctglobe.com/api/v1";
 export const smsConfigured = () => Boolean(cleanEnv(process.env.ACCT_GLOBE_API_KEY));
@@ -173,8 +173,8 @@ const unwrap = (j: any) => j?.data ?? j?.result ?? j;
 const asArray = (v: any): any[] => Array.isArray(v) ? v : Array.isArray(v?.items) ? v.items : Array.isArray(v?.data) ? v.data : Array.isArray(v?.results) ? v.results : [];
 
 export interface SmsOverrideRowDiag { key: string; sellKobo: number | null; updatedAt: string }
-export async function getSmsSettings(): Promise<{ settings: SmsSettings; setupPending: boolean; overrideRows: SmsOverrideRowDiag[]; overrideRowsError: string }> {
-  if (!isSupabaseConfigured()) return { settings: { ...DEFAULT_SMS_SETTINGS }, setupPending: true, overrideRows: [], overrideRowsError: "" };
+export async function getSmsSettings(): Promise<{ settings: SmsSettings; setupPending: boolean; overrideRows: SmsOverrideRowDiag[]; overrideRowsError: string; lastPriceAttempt: any }> {
+  if (!isSupabaseConfigured()) return { settings: { ...DEFAULT_SMS_SETTINGS }, setupPending: true, overrideRows: [], overrideRowsError: "", lastPriceAttempt: null };
   try {
     const rows = await sbSelect("smm_settings", { select: "value", key: "eq.sms", limit: "1" });
     const v = parseSettingsValue(rows[0]?.value);
@@ -192,14 +192,21 @@ export async function getSmsSettings(): Promise<{ settings: SmsSettings; setupPe
     // is indistinguishable from "price reverted". Surface the error
     // in admin diagnostics. Order by key so pagination is stable.
     let overrideRowsError = "";
-    const priceRows = await sbSelect("smm_settings",
-      { select: "key,value,updated_at", key: "like.sms_price*", order: "key.asc", limit: "1000" })
+    // v15: NO PostgREST pattern filter at all. `like.sms_price*`
+    // depends on wildcard/escaping semantics (_ is also a LIKE
+    // wildcard) and silently returned 0 rows on the owner device.
+    // smm_settings is a small key/value table: fetch keys and
+    // filter in JS where startsWith is exact and testable.
+    const allSettingRows = await sbSelect("smm_settings",
+      { select: "key,value,updated_at", order: "key.asc", limit: "1000" })
       .catch((e: any) => { overrideRowsError = String(e?.message ?? e).slice(0, 300); return []; });
+    const priceRows = (allSettingRows as any[]).filter((r: any) => String(r?.key ?? "").startsWith("sms_price"));
     const overrides = mergePriceOverrides(legacy, priceRows);
     const overrideRows: SmsOverrideRowDiag[] = priceRows.map((r: any) => ({
       key: smsCanonFromRowKey(String(r.key ?? ""), r.value) || String(r.key ?? ""), sellKobo: num(parseSettingsValue(r.value)?.sellKobo),
       updatedAt: str(r.updated_at) }));
-    return { setupPending: false, overrideRows, overrideRowsError, settings: {
+    const lastPriceAttempt = parseSettingsValue((allSettingRows as any[]).find((r: any) => r?.key === "sms_last_price_attempt")?.value);
+    return { setupPending: false, overrideRows, overrideRowsError, lastPriceAttempt: Object.keys(lastPriceAttempt).length ? lastPriceAttempt : null, settings: {
       enabled: v.enabled === true,
       // Owner set 45% profit on all orders (2026-12-27): migrate the
       // old untouched 30% default; an explicitly saved markup
@@ -209,7 +216,7 @@ export async function getSmsSettings(): Promise<{ settings: SmsSettings; setupPe
       minPriceKobo: Math.max(0, Math.round(num(v.minPriceKobo) ?? 0)), usdRateNgn: Math.min(10000, Math.max(0, num(v.usdRateNgn) ?? 1700)),
       pricingVersion: Math.max(2, Math.round(num(v.pricingVersion) ?? 2)), priceOverrides: overrides,
     }};
-  } catch (e: any) { return { settings: { ...DEFAULT_SMS_SETTINGS }, setupPending: true, overrideRows: [], overrideRowsError: String(e?.message ?? e).slice(0, 300) }; }
+  } catch (e: any) { return { settings: { ...DEFAULT_SMS_SETTINGS }, setupPending: true, overrideRows: [], overrideRowsError: String(e?.message ?? e).slice(0, 300), lastPriceAttempt: null }; }
 }
 export async function saveSmsSettings(patch: Partial<SmsSettings>): Promise<SmsSettings> {
   const { settings, overrideRows, overrideRowsError } = await getSmsSettings();
@@ -308,14 +315,14 @@ export async function listSmsCountries(): Promise<string[]> {
   return [...new Set(opts.map((o) => o.countryName).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 }
 export async function smsStatus() {
-  const { settings, setupPending, overrideRows, overrideRowsError } = await getSmsSettings();
+  const { settings, setupPending, overrideRows, overrideRowsError, lastPriceAttempt } = await getSmsSettings();
   let ready = false, options = 0;
   if (isSupabaseConfigured()) {
     try { const rows = await sbSelect("sms_orders", { select: "reference", limit: "1" }); void rows; ready = true;
       options = await sbCount("sms_catalog_options", { select: "option_key", available: "eq.true" }).catch(async () => (await listSmsOptions(true).catch(() => [])).length);
     } catch { ready = false; }
   }
-  return { configured: smsConfigured(), ready: ready && !setupPending, enabled: settings.enabled && smsConfigured() && ready, settings, options, overrideRows, overrideRowsError, version: SMS_VERSION };
+  return { configured: smsConfigured(), ready: ready && !setupPending, enabled: settings.enabled && smsConfigured() && ready, settings, options, overrideRows, overrideRowsError, lastPriceAttempt, version: SMS_VERSION };
 }
 
 /** Parse one service object (with nested price options) into options. */
@@ -656,13 +663,31 @@ function applyProviderOrder(o: SmsOrder, jRaw: any): SmsOrder {
  *  price reverted on refresh. Per-override rows win on read;
  *  reset writes a tombstone. Returns a diagnostic (key + DB
  *  readback value) the admin UI shows verbatim. No SQL needed. */
-export async function setSmsPriceOverride(optionKey: string, sellKobo: number | null):
+export async function setSmsPriceOverride(optionKey: string, sellKobo: number | null, names?: { serviceName?: string; countryName?: string }):
   Promise<{ settings: SmsSettings; diagnostic: { priceKey: string; rowKey: string; readbackKobo: number | null; overrideCount: number; serviceName: string; countryName: string } }> {
   const key = String(optionKey || "").trim().slice(0, 500);
-  if (!key) throw new SmsError("Missing service option.", 400);
-  const rows = await sbSelect("sms_catalog_options", { select: "*", option_key: `eq.${key}`, limit: "1" }).catch(() => []);
-  if (!rows[0]) throw new SmsError("That service/country is not in the synced catalog.", 404);
-  const opt = optRow(rows[0]);
+  // v15: client sends serviceName+countryName; use them directly.
+  // The old path required an eq.option_key lookup where option_key
+  // is an opaque provider id pair (svc_...:opt_...) full of
+  // PostgREST-reserved characters — a silent no-match there made
+  // Save fail before any price row was written. Names are the
+  // canonical override identity anyway.
+  let opt: SmsOption;
+  const nameService = str(names?.serviceName); const nameCountry = str(names?.countryName);
+  // Persistent attempt diagnostic FIRST: if this row does not
+  // update when owner taps Save, request never reached API.
+  await sbUpsert("smm_settings", [{ key: "sms_last_price_attempt",
+    value: { at: new Date().toISOString(), stage: "received", serviceName: nameService, countryName: nameCountry, sellKobo, ok: false },
+    updated_at: new Date().toISOString() }], "key").catch(() => {});
+  if (nameService && nameCountry) {
+    opt = { optionKey: key, serviceId: "", priceOptionId: "", serviceName: nameService,
+      countryCode: "", countryName: nameCountry, costKobo: 0, currency: "NGN", available: true };
+  } else {
+    if (!key) throw new SmsError("Missing service option.", 400);
+    const rows = await sbSelect("sms_catalog_options", { select: "*", option_key: `eq.${key}`, limit: "1" }).catch(() => []);
+    if (!rows[0]) throw new SmsError("That service/country is not in the synced catalog.", 404);
+    opt = optRow(rows[0]);
+  }
   const countryName = opt.countryName || opt.countryCode;
   const canon = smsPriceKey(opt.serviceName, countryName);
   const rowKey = smsPriceRowKey(canon);
@@ -670,9 +695,11 @@ export async function setSmsPriceOverride(optionKey: string, sellKobo: number | 
   if (v != null && (!Number.isFinite(v) || v <= 0 || v > 100_000_000))
     throw new SmsError("Enter a sell price above \u20a60.", 400);
   // 1) Durable per-override row (source of truth).
-  await sbUpsert("smm_settings", [{ key: rowKey,
+  const written = await sbUpsert("smm_settings", [{ key: rowKey,
     value: { sellKobo: v, serviceName: opt.serviceName, countryName, updatedAt: new Date().toISOString() },
     updated_at: new Date().toISOString() }], "key");
+  if (!Array.isArray(written) || !written.length || String(written[0]?.key ?? "") !== rowKey)
+    throw new SmsError(`Price write returned no row for ${rowKey} — screenshot this to Muse.`, 500);
   // 2) v12: NO legacy JSON copy write. The per-override row is the
   //    only stored copy; a whole-JSON settings write here was a
   //    clobber/race vector.
@@ -687,6 +714,9 @@ export async function setSmsPriceOverride(optionKey: string, sellKobo: number | 
   const got = smsOverrideKobo(verify, opt);
   if (v == null ? got != null : got !== v)
     throw new SmsError(`Price did not persist: key ${canon} readback ${got ?? "none"} expected ${v ?? "reset"} — screenshot this to Muse. Nothing was charged.`, 500);
+  await sbUpsert("smm_settings", [{ key: "sms_last_price_attempt",
+    value: { at: new Date().toISOString(), stage: "saved", serviceName: opt.serviceName, countryName, sellKobo: v, ok: true, priceKey: canon },
+    updated_at: new Date().toISOString() }], "key").catch(() => {});
   return { settings: verify, diagnostic: { priceKey: canon, rowKey, readbackKobo: got,
     overrideCount: Object.keys(verify.priceOverrides ?? {}).length,
     serviceName: opt.serviceName, countryName } };
