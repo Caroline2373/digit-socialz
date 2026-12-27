@@ -85,49 +85,49 @@ export default function SmsClient() {
 
   const purple="#6D24E4", navy="#161924", alt="#F6F5FA", line="#E4E2EC", orange="#FE6301";
   return (
-    <div className="mt-6 space-y-6" style={{color:navy,fontSize:16}}>
+    <div className="mt-6 min-w-0 space-y-6 pb-28" style={{color:navy,fontSize:16}}>
       {d.adminPreview && <p role="status" className="rounded-2xl p-4 text-base font-semibold" style={{background:alt,border:`1px solid ${line}`}}>Admin preview — hidden from customers. Test here before switching SMS on.</p>}
       <div role="tablist" aria-label="SMS verification" className="grid grid-cols-2 gap-2 rounded-2xl p-2" style={{background:alt,border:`1px solid ${line}`}}>
         {(["buy","orders"] as const).map(t=><button key={t} role="tab" aria-selected={tab===t} onClick={()=>setTab(t)} className="min-h-12 rounded-xl px-4 text-base font-bold" style={tab===t?{background:purple,color:"#fff"}:{background:"#fff",color:navy,border:`1px solid ${line}`}}>{t==="buy"?"Get a number":`My orders${(d.orders??[]).length?` (${d.orders.length})`:""}`}</button>)}
       </div>
-      {tab==="buy" && <section className="card p-5 sm:p-6" style={{background:"#fff",borderColor:line}}>
+      {tab==="buy" && <section className="card min-w-0 p-4 sm:p-6" style={{background:"#fff",borderColor:line}}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h2 className="text-xl font-extrabold">Get a verification number</h2><p className="mt-1 text-base" style={{color:navy}}>Choose country and service. Final price only.</p></div>
           <p className="rounded-xl px-4 py-3 text-base" style={{background:navy,color:"#fff"}}>Wallet <b>{d.balanceKobo == null ? "—" : formatKobo(d.balanceKobo)}</b></p>
         </div>
-        <div className="sticky z-20 mt-5 space-y-4 rounded-2xl p-4" style={{top:72,background:"#fff",border:`1px solid ${line}`}}>
+        <div className="mt-5 min-w-0 space-y-4 rounded-2xl p-4" style={{background:"#fff",border:`1px solid ${line}`}}>
           <div>
             <p className="text-base font-bold">Popular services</p>
-            <div className="mt-2 flex gap-2 overflow-x-auto pb-1">{popular.map(x=><button key={x} onClick={()=>{setQuery(x);setSelected("");remember(x);}} className="min-h-11 shrink-0 rounded-full px-4 text-base font-bold" style={query===x?{background:purple,color:"#fff"}:{background:alt,color:navy,border:`1px solid ${line}`}}>{x}</button>)}</div>
+            <div className="mt-2 flex flex-wrap gap-2 pb-1">{popular.map(x=><button key={x} onClick={()=>{setQuery(x);setSelected("");remember(x);}} className="min-h-11 shrink-0 rounded-full px-4 text-base font-bold" style={query===x?{background:purple,color:"#fff"}:{background:alt,color:navy,border:`1px solid ${line}`}}>{x}</button>)}</div>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block text-base font-bold">Search country
-              <input value={countrySearch} onChange={e=>setCountrySearch(e.target.value)} placeholder="Type USA, United Kingdom…" className="input mt-2 w-full" />
+          <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+            <label className="block min-w-0 text-base font-bold">Search country
+              <input value={countrySearch} onChange={e=>setCountrySearch(e.target.value)} placeholder="Type USA, United Kingdom…" className="input mt-2 w-full min-w-0 max-w-full" />
             </label>
-            <label className="block text-base font-bold">Country
-              <select value={country} onChange={(e) => { setCountry(e.target.value); setSelected(""); }} className="input mt-2 w-full">
+            <label className="block min-w-0 text-base font-bold">Country
+              <select value={country} onChange={(e) => { setCountry(e.target.value); setSelected(""); }} className="input mt-2 w-full min-w-0 max-w-full">
                 <option value="">All countries</option>
                 {visibleCountries.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </label>
-            <label className="block text-base font-bold">Service
-              <input value={query} onChange={(e) => { setQuery(e.target.value); setSelected(""); }} placeholder="Signal, WhatsApp, Telegram, Google…" className="input mt-2 w-full" />
+            <label className="block min-w-0 text-base font-bold">Service
+              <input value={query} onChange={(e) => { setQuery(e.target.value); setSelected(""); }} placeholder="Signal, WhatsApp, Telegram, Google…" className="input mt-2 w-full min-w-0 max-w-full" />
             </label>
-            <label className="block text-base font-bold">Sort
-              <select value={sort} onChange={e=>setSort(e.target.value)} className="input mt-2 w-full">
+            <label className="block min-w-0 text-base font-bold">Sort
+              <select value={sort} onChange={e=>setSort(e.target.value)} className="input mt-2 w-full min-w-0 max-w-full">
                 <option value="price-asc">Price: low to high</option><option value="price-desc">Price: high to low</option><option value="name">Service name A–Z</option>
               </select>
             </label>
           </div>
-          {recents.length>0 && <div><p className="text-base font-bold">Recent</p><div className="mt-2 flex gap-2 overflow-x-auto pb-1">{recents.map(x=><button key={x} onClick={()=>setQuery(x)} className="min-h-11 shrink-0 rounded-full px-4 font-semibold" style={{background:"#fff",border:`1px solid ${line}`}}>{x}</button>)}</div></div>}
-          {popularCountries.length>0 && <div className="flex gap-2 overflow-x-auto pb-1">{popularCountries.map(c=><button key={c} onClick={()=>{setCountry(c);setCountrySearch(c);setSelected("");}} className="min-h-11 shrink-0 rounded-full px-4 text-base font-semibold" style={country===c?{background:purple,color:"#fff"}:{background:"#fff",color:navy,border:`1px solid ${line}`}}>{c}</button>)}</div>}
+          {recents.length>0 && <div><p className="text-base font-bold">Recent</p><div className="mt-2 flex flex-wrap gap-2 pb-1">{recents.map(x=><button key={x} onClick={()=>setQuery(x)} className="min-h-11 shrink-0 rounded-full px-4 font-semibold" style={{background:"#fff",border:`1px solid ${line}`}}>{x}</button>)}</div></div>}
+          {popularCountries.length>0 && <div className="flex flex-wrap gap-2 pb-1">{popularCountries.map(c=><button key={c} onClick={()=>{setCountry(c);setCountrySearch(c);setSelected("");}} className="min-h-11 shrink-0 rounded-full px-4 text-base font-semibold" style={country===c?{background:purple,color:"#fff"}:{background:"#fff",color:navy,border:`1px solid ${line}`}}>{c}</button>)}</div>}
           {(country||query||countrySearch) && <button onClick={()=>{setCountry("");setQuery("");setCountrySearch("");setSelected("");}} className="min-h-11 rounded-xl px-4 text-base font-bold" style={{background:alt,color:purple,border:`1px solid ${line}`}}>Clear search</button>}
         </div>
         <p className="mt-5 text-base font-bold" aria-live="polite">{filtered.length ? `${filtered.length} option${filtered.length===1?"":"s"} found` : "No options found"}</p>
         {!filtered.length && <div className="mt-3 rounded-2xl p-5 text-base" style={{background:alt,border:`1px solid ${line}`}}>No numbers available for that search. Try another country or service, or clear search.</div>}
-        <div className="mt-3 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Number options">
-          {filtered.map(o=>{const activeSel=sel?.optionKey===o.optionKey; return <button key={o.optionKey} role="radio" aria-checked={activeSel} onClick={()=>setSelected(o.optionKey)} className="min-h-24 rounded-2xl p-4 text-left" style={{background:activeSel?alt:"#fff",border:`2px solid ${activeSel?purple:line}`,color:navy}}>
-            <span className="flex items-start justify-between gap-3"><span><b className="block text-lg">{o.serviceName}</b><span className="mt-1 block text-base">{o.countryName}</span></span><b className="shrink-0 text-lg" style={{color:purple}}>{formatKobo(o.priceKobo)}</b></span>
+        <div className="mt-3 grid min-w-0 gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Number options">
+          {filtered.map(o=>{const activeSel=sel?.optionKey===o.optionKey; return <button key={o.optionKey} role="radio" aria-checked={activeSel} onClick={()=>setSelected(o.optionKey)} className="min-h-24 w-full min-w-0 rounded-2xl p-4 text-left" style={{background:activeSel?alt:"#fff",border:`2px solid ${activeSel?purple:line}`,color:navy}}>
+            <span className="flex min-w-0 flex-wrap items-start justify-between gap-3"><span className="min-w-0 break-words"><b className="block text-lg">{o.serviceName}</b><span className="mt-1 block text-base">{o.countryName}</span></span><b className="shrink-0 text-lg" style={{color:purple}}>{formatKobo(o.priceKobo)}</b></span>
             {activeSel && <span className="mt-2 inline-block rounded-full px-3 py-1 text-sm font-bold" style={{background:orange,color:navy}}>Selected</span>}
           </button>;})}
         </div>
@@ -143,7 +143,7 @@ export default function SmsClient() {
         </button>
         <p className="mt-3 text-center text-base">Paid from wallet with your transaction PIN. <Link href="/account/wallet" className="font-bold underline" style={{color:purple}}>Top up wallet</Link></p>
       </section>}
-      {tab==="orders" && <section className="card p-5 sm:p-6" style={{background:"#fff",borderColor:line}}>
+      {tab==="orders" && <section className="card min-w-0 p-4 sm:p-6" style={{background:"#fff",borderColor:line}}>
         <h2 className="text-xl font-extrabold">Your SMS orders</h2>
         {!(d.orders ?? []).length && <div className="mt-4 rounded-2xl p-5 text-base" style={{background:alt,border:`1px solid ${line}`}}>No SMS orders yet. <button onClick={()=>setTab("buy")} className="font-bold underline" style={{color:purple}}>Get a number</button></div>}
         <ul className="mt-4 space-y-4">
@@ -151,8 +151,8 @@ export default function SmsClient() {
             <li key={o.reference} className="rounded-2xl p-4" style={{border:`1px solid ${line}`,background:"#fff"}}>
               <div className="flex flex-wrap justify-between gap-2"><b className="text-lg">{o.serviceName} · {o.countryName}</b><b style={{color:purple}}>{formatKobo(o.amountKobo)}</b></div>
               <p className="mt-2 text-base">{o.reference} · {String(o.status).replace(/_/g, " ")} · {new Date(o.createdAt).toLocaleString("en-GB")}</p>
-              {o.phoneNumber && <div className="mt-3 flex items-center gap-2"><code className="flex-1 break-all rounded-xl p-3 font-bold" style={{background:alt}}>{o.phoneNumber}</code><CopyButton text={o.phoneNumber} /></div>}
-              {o.smsCode && <div className="mt-3 flex items-center gap-2"><code className="flex-1 rounded-xl p-3 text-center text-2xl font-extrabold tracking-widest" style={{background:alt}}>{o.smsCode}</code><CopyButton text={o.smsCode} /></div>}
+              {o.phoneNumber && <div className="mt-3 flex flex-wrap items-center gap-2"><code className="min-w-0 flex-1 break-all rounded-xl p-3 font-bold" style={{background:alt}}>{o.phoneNumber}</code><CopyButton text={o.phoneNumber} /></div>}
+              {o.smsCode && <div className="mt-3 flex flex-wrap items-center gap-2"><code className="min-w-0 flex-1 rounded-xl p-3 text-center text-2xl font-extrabold tracking-widest" style={{background:alt}}>{o.smsCode}</code><CopyButton text={o.smsCode} /></div>}
               {o.smsText && <p className="mt-2 break-words text-base">{o.smsText}</p>}
               {["pending","waiting_code"].includes(o.status) && <p className="mt-2 text-base font-bold" style={{color:purple}}>Waiting for code… check again in a few seconds.</p>}
               {o.message && <p className="mt-2 text-base font-semibold">{o.message}</p>}
@@ -165,7 +165,7 @@ export default function SmsClient() {
           ))}
         </ul>
       </section>}
-      {confirmOpen && sel && <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-end justify-center p-4" style={{background:"rgba(22,25,36,.45)"}}><div className="w-full max-w-lg rounded-3xl p-6" style={{background:"#fff",color:navy}}>
+      {confirmOpen && sel && <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto p-4 pb-24" style={{background:"rgba(22,25,36,.45)"}}><div className="max-h-[calc(100dvh-7rem)] w-full max-w-lg overflow-y-auto rounded-3xl p-5" style={{background:"#fff",color:navy}}>
         <h3 className="text-xl font-extrabold">Confirm number</h3>
         <p className="mt-3 text-lg">{sel.serviceName} · {sel.countryName}</p>
         <p className="mt-2 text-2xl font-extrabold" style={{color:purple}}>{formatKobo(sel.priceKobo)}</p>

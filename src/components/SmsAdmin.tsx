@@ -88,16 +88,16 @@ export default function SmsAdmin() {
     } catch (e) { setErr(e instanceof Error ? e.message : "Failed."); }
     finally { setBusy(""); }
   }
-  if (!d) return <section className="card admin-section-card"><h2>SMS verification</h2><p className="admin-help"><b>SMS v16</b> · Loading stored custom prices…</p></section>;
+  if (!d) return <section className="card admin-section-card min-w-0 overflow-hidden"><h2>SMS verification</h2><p className="admin-help"><b>SMS v17</b> · Loading stored custom prices…</p></section>;
   return (
-    <div className="space-y-4" style={{color:"#161924",fontSize:16}}>
-      <div role="tablist" aria-label="SMS admin" className="sticky z-20 flex gap-2 overflow-x-auto rounded-2xl p-2" style={{top:72,background:"#F6F5FA",border:"1px solid #E4E2EC"}}>
-        {(["overview","orders","pricing","providers","users"] as const).map(t=><button key={t} role="tab" aria-selected={tab===t} onClick={()=>setTab(t)} className="min-h-12 shrink-0 rounded-xl px-4 text-base font-bold capitalize" style={tab===t?{background:"#6D24E4",color:"#fff"}:{background:"#fff",color:"#161924",border:"1px solid #E4E2EC"}}>{t==="overview"?"Overview":t==="pricing"?"Pricing":"Orders"}</button>)}
+    <div className="min-w-0 space-y-4 pb-28" style={{color:"#161924",fontSize:16}}>
+      <div role="tablist" aria-label="SMS admin" className="flex flex-wrap gap-2 rounded-2xl p-2" style={{background:"#F6F5FA",border:"1px solid #E4E2EC"}}>
+        {(["overview","orders","pricing","providers","users"] as const).map(t=><button key={t} role="tab" aria-selected={tab===t} onClick={()=>setTab(t)} className="min-h-12 shrink-0 rounded-xl px-4 text-base font-bold capitalize" style={tab===t?{background:"#6D24E4",color:"#fff"}:{background:"#fff",color:"#161924",border:"1px solid #E4E2EC"}}>{t==="overview"?"Overview":t==="pricing"?"Pricing":t==="providers"?"Providers":t==="users"?"Users":"Orders"}</button>)}
       </div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid min-w-0 grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:grid-cols-4">
         {[["Catalog",`${d.optionsAvailable ?? 0}`],["Countries",d.syncProgress?`${d.syncProgress.cursor}/${d.syncProgress.total}`:"—"],["Provider wallet",d.providerBalanceKobo!=null?formatKobo(d.providerBalanceKobo):"—"],["Profit",`${d.settings?.markupPercent ?? 45}%`]].map(([k,v])=><div key={k} className="rounded-2xl p-4" style={{background:"#fff",border:"1px solid #E4E2EC"}}><p className="text-sm font-bold">{k}</p><p className="mt-1 break-words text-lg font-extrabold" style={{color:"#6D24E4"}}>{v}</p></div>)}
       </div>
-      {(tab==="overview"||tab==="providers") && <section className="card admin-section-card">
+      {(tab==="overview"||tab==="providers") && <section className="card admin-section-card min-w-0 overflow-hidden">
         <h2>SMS verification (AcctGlobe)</h2>
         <p role="status" className="admin-help" style={{border:"2px solid #6D24E4",borderRadius:12,padding:"10px 12px",fontWeight:700}}>SMS v{d.smsVersion ?? "?"} · Stored custom prices: {(d.overrideRows ?? []).length} row(s){(d.overrideRows ?? []).map((r: any) => <span key={r.key}> · {r.key} = {r.sellKobo != null ? formatKobo(r.sellKobo) : "reset"}</span>)}{d.overrideRowsError ? ` · READ ERROR: ${d.overrideRowsError}` : ""}{d.lastPriceAttempt ? ` · Last save attempt: ${d.lastPriceAttempt.serviceName ?? "?"} (${d.lastPriceAttempt.countryName ?? "?"}) ${d.lastPriceAttempt.sellKobo != null ? formatKobo(d.lastPriceAttempt.sellKobo) : "reset"} · ${d.lastPriceAttempt.ok ? "✓ saved" : d.lastPriceAttempt.stage ?? "pending"} · ${d.lastPriceAttempt.at ?? ""}` : " · Last save attempt: none recorded — if you tapped Save and this stays none, the tap never reached the server"}</p>
         <p className="admin-help">
@@ -125,22 +125,22 @@ export default function SmsAdmin() {
         <AdminToggle label="SMS orders ON" help="Master switch. Keep OFF until the cheapest test order proves number + code + refund. Website section visibility is separate (Settings)."
           checked={Boolean(d.settings?.enabled)} disabled={busy !== ""}
           onChange={(v) => act({ action: "settings", enabled: v }, "settings")} />
-        <div className="mt-4 grid gap-3 sm:grid-cols-4">
+        <div className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="block text-sm font-bold">Your profit markup % (all orders)
-            <input value={markup} onChange={(e) => setMarkup(e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" className="input mt-1 w-full" />
+            <input value={markup} onChange={(e) => setMarkup(e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" className="input mt-1 w-full min-w-0 max-w-full" />
           </label>
           <label className="block text-sm font-bold">Minimum price ₦
-            <input value={minPrice} onChange={(e) => setMinPrice(e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" className="input mt-1 w-full" />
+            <input value={minPrice} onChange={(e) => setMinPrice(e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" className="input mt-1 w-full min-w-0 max-w-full" />
           </label>
           <label className="block text-sm font-bold">USD→₦ rate (if provider prices USD)
-            <input value={fx} onChange={(e) => setFx(e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" className="input mt-1 w-full" />
+            <input value={fx} onChange={(e) => setFx(e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" className="input mt-1 w-full min-w-0 max-w-full" />
           </label>
           <div className="flex items-end"><button disabled={busy !== ""} className="btn-primary min-h-11 w-full"
             onClick={() => act({ action: "settings", markupPercent: Number(markup) || 0, minPriceKobo: Math.round((Number(minPrice) || 0) * 100), usdRateNgn: Number(fx) || 1700 }, "settings")}>Save pricing</button></div>
         </div>
         <p className="admin-help">Sell price = real provider cost + your profit markup % (45% = cost × 1.45, never below minimum), applied instantly when you save — no re-sync needed. Per-service prices below override the global markup. NGN provider prices are never currency-converted. Customers see final price only. One tap syncs all countries automatically — keep this page open until it finishes.</p>
       </section>}
-      {tab==="pricing" && <section className="card admin-section-card">
+      {tab==="pricing" && <section className="card admin-section-card min-w-0 overflow-hidden">
         <h2>Update prices yourself</h2>
         {msg && <p role="status" className="admin-help" style={{fontWeight:700}}>{msg}</p>}
         {err && <p role="alert" className="admin-help" style={{fontWeight:700}}>{err}</p>}
@@ -148,23 +148,23 @@ export default function SmsAdmin() {
         <p className="admin-help"><b>Stored custom prices (read from database just now):</b> {(d.overrideRows ?? []).length} row(s)
           {(d.overrideRows ?? []).map((r: any) => <span key={r.key}> · {r.key} = {r.sellKobo != null ? formatKobo(r.sellKobo) : "reset"}</span>)}
           {d.overrideRowsError ? ` · READ ERROR: ${d.overrideRowsError} — screenshot this to Muse.` : ""}</p>
-        <div className="mt-3 flex gap-2 overflow-x-auto pb-1">{["WhatsApp","Telegram","Signal","Google","Facebook","Instagram"].map(x=><button key={x} type="button" onClick={()=>setPriceQ(x)} className="min-h-11 shrink-0 rounded-full px-4 text-base font-bold" style={priceQ===x?{background:"#6D24E4",color:"#fff"}:{background:"#F6F5FA",color:"#161924",border:"1px solid #E4E2EC"}}>{x}</button>)}</div>
-        <div className="mt-3 flex gap-2 overflow-x-auto pb-1">{["United States","United Kingdom","Canada","Nigeria"].map(x=><button key={x} type="button" onClick={()=>setPriceCountry(x)} className="min-h-11 shrink-0 rounded-full px-4 text-base font-semibold" style={priceCountry===x?{background:"#6D24E4",color:"#fff"}:{background:"#fff",color:"#161924",border:"1px solid #E4E2EC"}}>{x}</button>)}</div>
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        <div className="mt-3 flex flex-wrap gap-2 pb-1">{["WhatsApp","Telegram","Signal","Google","Facebook","Instagram"].map(x=><button key={x} type="button" onClick={()=>setPriceQ(x)} className="min-h-11 shrink-0 rounded-full px-4 text-base font-bold" style={priceQ===x?{background:"#6D24E4",color:"#fff"}:{background:"#F6F5FA",color:"#161924",border:"1px solid #E4E2EC"}}>{x}</button>)}</div>
+        <div className="mt-3 flex flex-wrap gap-2 pb-1">{["United States","United Kingdom","Canada","Nigeria"].map(x=><button key={x} type="button" onClick={()=>setPriceCountry(x)} className="min-h-11 shrink-0 rounded-full px-4 text-base font-semibold" style={priceCountry===x?{background:"#6D24E4",color:"#fff"}:{background:"#fff",color:"#161924",border:"1px solid #E4E2EC"}}>{x}</button>)}</div>
+        <div className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <label className="block text-base font-bold">Service (e.g. WhatsApp, Signal)
-            <input value={priceQ} onChange={(e) => setPriceQ(e.target.value)} placeholder="Search service" className="input mt-1 w-full" /></label>
+            <input value={priceQ} onChange={(e) => setPriceQ(e.target.value)} placeholder="Search service" className="input mt-1 w-full min-w-0 max-w-full" /></label>
           <label className="block text-sm font-bold">Country (e.g. United States)
-            <input value={priceCountry} onChange={(e) => setPriceCountry(e.target.value)} placeholder="Any country" className="input mt-1 w-full" /></label>
+            <input value={priceCountry} onChange={(e) => setPriceCountry(e.target.value)} placeholder="Any country" className="input mt-1 w-full min-w-0 max-w-full" /></label>
           <div className="flex items-end"><button type="button" disabled={busy !== ""} onClick={searchPrices} className="btn-primary min-h-11 w-full">{busy === "price_search" ? "Searching…" : "Search prices"}</button></div>
         </div>
         {!priceRows.length && <p className="admin-help">Cheapest synced prices load here — or search a service/country above.</p>}
         <ul className="admin-mini-list">{(priceRows.length ? priceRows : (d.cheapest ?? [])).map((o: any) => (
           <li key={o.optionKey} style={{flexWrap:"wrap",gap:8}}>
-            <span className="flex-1" style={{minWidth:160}}><b className="text-cream">{o.serviceName}</b><p>{o.countryName}{o.overrideKobo ? ` · ✓ custom price saved (${o.priceKey ?? ""})` : ""}</p>
+            <span className="min-w-0 flex-1 break-words" style={{minWidth:0}}><b className="text-cream">{o.serviceName}</b><p>{o.countryName}{o.overrideKobo ? ` · ✓ custom price saved (${o.priceKey ?? ""})` : ""}</p>
             <p>cost {formatKobo(o.costKobo)} → sell {formatKobo(o.sellKobo)} · profit {formatKobo(o.profitKobo)}</p></span>
             <span style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>
               <label className="text-sm font-bold">Sell ₦
-                <input inputMode="decimal" style={{width:110,marginLeft:6}} className="input"
+                <input inputMode="decimal" style={{width:"100%",maxWidth:160,marginLeft:0}} className="input"
                   value={editSell[o.optionKey] ?? String((o.sellKobo ?? 0) / 100)}
                   onChange={(e) => setEditSell((m) => ({ ...m, [o.optionKey]: e.target.value.replace(/[^\d.]/g, "") }))} /></label>
               <button type="button" disabled={busy !== ""} className="btn-primary min-h-11"
@@ -175,11 +175,11 @@ export default function SmsAdmin() {
           </li>
         ))}</ul>
       </section>}
-      {(tab==="orders"||tab==="users") && <section className="card admin-section-card">
+      {(tab==="orders"||tab==="users") && <section className="card admin-section-card min-w-0 overflow-hidden">
         <h2>Recent SMS orders</h2>
         {!(d.orders ?? []).length && <p className="admin-help">No SMS orders yet.</p>}
         <ul className="admin-mini-list">{(d.orders ?? []).map((o: any) => (
-          <li key={o.reference}><span className="flex-1"><b className="text-cream">{o.serviceName} · {o.countryName}</b>
+          <li key={o.reference}><span className="min-w-0 flex-1 break-words"><b className="text-cream">{o.serviceName} · {o.countryName}</b>
             <p>{o.reference} · {o.email} · {o.status} · code {o.codeReceived ? "received" : "not yet"} · {o.phoneMasked ?? ""}</p></span>
             <span className="text-right"><b className="money text-cream">{formatKobo(o.amountKobo)}</b><p>cost {formatKobo(o.costKobo)}</p>
             <button disabled={busy !== ""} onClick={() => act({ action: "refresh", reference: o.reference }, "refresh")} className="btn-ghost min-h-11">Refresh</button>
