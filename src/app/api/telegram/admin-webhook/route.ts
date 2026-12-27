@@ -7,8 +7,7 @@ import { logAdminAuditEvent } from "@/lib/admin-audit";
 import {
   AdminTelegramSetupError, addStockFromBot, adminAgentText, adminAgentsText,
   adminDashboardText, adminOrderDetailText, adminOrdersText, adminProductDetailText,
-  adminProductEditText, adminProductsText, adminSellerDetailText, adminSellersText,
-  adminSectionsText, adminSettingsText, adminStockText, adminSupportText, adminTicketAssignText,
+  adminProductEditText, adminProductsText, adminSectionsText, adminSettingsText, adminStockText, adminSupportText, adminTicketAssignText,
   adminTicketText, adminVariantText, adminVtuPlanText, adminVtuSettingsText,
   adminVtuText, adminWalletText, adminSmmText, answerAdminCallback, claimAdminTelegramUpdate,
   deleteAdminTelegramMessage, executeAdminAction, getAdminTelegramState,
@@ -40,13 +39,14 @@ const helpText = (alerts: boolean) => [
   "🛍️ Products — create/edit/hide/feature/delete, plans & prices", "",
   "📦 Stock — add stock here (authenticator first, paste one per line), remove unsold", "",
   "🧾 Orders — detail, fulfil, refund to wallet", "",
+  "👛 Wallet — wallet owed to customers", "",
   "📶 Data & airtime — plans, prices, toggles, catalogue sync, requery", "",
   "🎧 Support — tickets, reply, assign, agents", "",
   "🚀 Boost — status, balance, orders, turn ON/OFF", "",
   "🧩 /sections — hide/unhide any website section (Products, Data & airtime, Boost, Support)", "",
   "⚙️ Settings — website sections, alerts, audit, unlink", "",
   `Alerts are ${alerts ? "ON" : "OFF"}. /cancel stops any step.`,
-  "Sensitive actions ask confirm + authenticator code.",
+  "Sensitive actions ask for confirmation and, when 2FA is on, an authenticator code.",
 ].join("\n");
 
 async function setPending(action: Record<string, unknown>, mins = 10) {
@@ -54,18 +54,18 @@ async function setPending(action: Record<string, unknown>, mins = 10) {
   await patchAdminTelegramState({ pendingAction: { ...action, nonce }, pendingActionExpiresAt: new Date(Date.now() + mins * 60_000).toISOString() });
   return nonce;
 }
-const SENSITIVE = new Set(["product-delete","variant-delete","stock-remove","order-refund","order-fulfil","order-fail","seller-bank","seller-approve","seller-reject","seller-suspend","agent-reset","agent-create","vtu-sync-ck","vtu-sync-vy","boost-on","boost-off","section-toggle"]);
+const SENSITIVE = new Set(["product-delete","variant-delete","stock-remove","order-refund","order-fulfil","order-fail","vtu-toggle","vtu-setting","vtu-requery","agent-active","agent-unlink","agent-logout","ticket-message","agent-reset","agent-create","vtu-sync-ck","vtu-sync-vy","boost-on","boost-off","section-toggle"]);
 const isSensitive = (action: string, p: any) =>
   SENSITIVE.has(action) ||
   (action === "variant-field" && ["priceNgn","compareAtNgn"].includes(p?.field)) ||
-  (action === "vtu-field" && ["priceKobo","costKobo"].includes(p?.field)) ||
+  action === "vtu-field" ||
   action === "variant-add" || action === "product-create";
 
 async function askConfirm(chatId: string, label: string, action: string, payload: Record<string, unknown>) {
   const nonce = await setPending({ type: "confirm", action, payload, label });
   const totp = isSensitive(action, payload) && isTotpConfigured();
   await reply(chatId, `Confirm:\n\n${label}\n\n${totp ? "After confirming, you will type your authenticator code." : "This takes effect immediately."}`,
-    [[{ text: "✅ Yes, do it", callback_data: `confirm:${nonce}` }, { text: "✖️ Cancel", callback_data: "cancel-pending" }]]);
+    [[{ text: "✅ Confirm", callback_data: `confirm:${nonce}` }, { text: "✖️ Cancel", callback_data: "cancel-pending" }]]);
 }
 async function runAction(chatId: string, action: string, payload: any) {
   try { await show(chatId, await executeAdminAction(action, payload)); }
@@ -177,7 +177,7 @@ async function showView(chatId: string, view: string, alerts: boolean) {
     : name === "stock" ? await adminStockText(page)
     : name === "orders" ? await adminOrdersText(page)
     : name === "wallet" ? await adminWalletText()
-    : name === "sellers" ? await adminSellersText(page)
+    : name === "sellers" ? {text:"Seller stores were removed.",buttons:[[{text:"🏠 Dashboard",callback_data:"view:dashboard"}]]}
     : name === "vtu" ? await adminVtuText(page)
     : name === "support" ? await adminSupportText(page)
     : name === "boost" ? await adminSmmText(page)
@@ -239,7 +239,7 @@ export async function POST(req: Request) {
         else if (head === "product-edit") { await ack(); await show(chatId, await adminProductEditText(arg)); }
         else if (head === "variant") { const [slug, vid] = arg.split("|"); await ack(); await show(chatId, await adminVariantText(slug, vid)); }
         else if (head === "order") { await ack(); await show(chatId, await adminOrderDetailText(arg)); }
-        else if (head === "seller") { await ack(); const d = await adminSellerDetailText(arg); await show(chatId, d); }
+        else if (head === "seller" || arg.startsWith("seller-")) { await ack("Removed"); await reply(chatId, "Seller stores were removed.", [[{text:"🏠 Dashboard",callback_data:"view:dashboard"}]], true); }
         else if (head === "vtu-plan") { await ack(); await show(chatId, await adminVtuPlanText(arg)); }
         else if (head === "vtu-settings") { await ack(); await show(chatId, await adminVtuSettingsText()); }
         else if (head === "agent") { await ack(); await show(chatId, await adminAgentText(arg)); }
@@ -262,7 +262,7 @@ export async function POST(req: Request) {
             action.startsWith("product-") && action !== "product-create" ? { slug: rest[0] }
             : action.startsWith("variant-") ? { slug: rest[0], variantId: rest[1] }
             : action.startsWith("order-") ? { id: rest[0] }
-            : action.startsWith("seller-") ? { id: rest[0] }
+            
             : action.startsWith("vtu-") && action !== "vtu-toggle" ? { id: rest[0] }
             : action === "vtu-toggle" || action === "section-toggle" ? { key: rest[0] }
             : action.startsWith("agent-") ? { id: rest[0] }
@@ -312,11 +312,11 @@ export async function POST(req: Request) {
               await reply(chatId, "🔐 Type your 6-digit authenticator code to finish this action.", undefined, false, "6-digit code…");
             } else {
               await patchAdminTelegramState({ pendingAction: null, pendingActionExpiresAt: null });
-              await ack("Doing it…"); await runAction(chatId, action, payload);
+              await ack("Working…"); await runAction(chatId, action, payload);
             }
-          } else await ack("Unknown action.");
+          } else { await ack("That button is old."); await reply(chatId,"That button is no longer available.",[[{text:"🏠 Dashboard",callback_data:"view:dashboard"}]],true); }
         }
-        else await ack("Unknown action.");
+        else { await ack("That button is old."); await reply(chatId,"That button is no longer available.",[[{text:"🏠 Dashboard",callback_data:"view:dashboard"}]],true); }
       } catch (e) {
         await ack("Could not do that.").catch(() => {});
         await reply(chatId, `⚠️ ${e instanceof Error ? e.message : "Something went wrong."}`, undefined, true);

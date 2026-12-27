@@ -153,10 +153,8 @@ export const TELEGRAM_CUSTOMER_COMMANDS = [
  * Tapping a button sends its label as a message; the webhook
  * maps those labels to /tickets, /online, /offline and /help. */
 export const TELEGRAM_REPLY_KEYBOARD = [
-  [{ text: "🏠 Dashboard" }, { text: "🎫 My tickets" }],
-  [{ text: "🔔 Needs reply" }, { text: "📥 Unassigned" }],
-  [{ text: "🔎 Lookup" }, { text: "⚙️ Settings" }],
-  [{ text: "🟢 Online" }, { text: "🔴 Offline" }],
+  [{ text: "🔔 Needs reply" }, { text: "🎫 My tickets" }],
+  [{ text: "📥 Unassigned" }, { text: "🏠 Dashboard" }],
 ] as const;
 
 async function callTelegramBotApiResult(
@@ -244,11 +242,12 @@ export async function registerTelegramBotProfile(
 const agentCommandsScoped = new Set<string>();
 export async function registerAgentCommandsForChat(chatId: string): Promise<boolean> {
   if (!telegramConfigured() || agentCommandsScoped.has(chatId)) return false;
-  agentCommandsScoped.add(chatId);
-  return callTelegramBotApi("setMyCommands", {
+  const ok = await callTelegramBotApi("setMyCommands", {
     commands: TELEGRAM_BOT_COMMANDS.map((c) => ({ ...c })),
     scope: { type: "chat", chat_id: Number(chatId) || chatId },
   });
+  if (ok) agentCommandsScoped.add(chatId);
+  return ok;
 }
 
 /** Central relay: agent/admin reply -> customer Telegram.

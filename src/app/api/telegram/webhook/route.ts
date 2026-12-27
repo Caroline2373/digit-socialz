@@ -105,14 +105,9 @@ async function openAssignedTickets(agentId: string): Promise<TicketSummary[]> {
 }
 async function fallbackTicketRef(chatId: string, agentId: string) {
   const active = await activeTicketRef(chatId);
-  if (active) {
-    const t = await getTicket(active).catch(() => null);
-    if (t && t.status !== "resolved" && agentCanAccessTicket(t, agentId)) return t.ref;
-  }
-  const mine = await openAssignedTickets(agentId);
-  if (mine[0]) return mine[0].ref;
-  const { tickets } = await listTickets({ assignedAgentId: null, limit: 20 });
-  return tickets.find((t) => t.status !== "resolved")?.ref;
+  if (!active) return undefined;
+  const t = await getTicket(active).catch(() => null);
+  return t && t.status !== "resolved" && agentCanAccessTicket(t, agentId) ? t.ref : undefined;
 }
 
 /* Force-reply prompts carry their target in the prompt text, so
@@ -136,7 +131,7 @@ async function prompt(
 }
 const promptReply = (chatId: string, agent: AgentRecord, ticket: SupportTicket) =>
   prompt(chatId, agent,
-    `${PROMPTS.reply}${ticket.ref} · ${ticket.customerName}\n${ticket.subject}\n\nType your reply now — the customer sees it in My support and by email:`,
+    `${PROMPTS.reply}${ticket.ref} · ${ticket.customerName}\n${ticket.subject}\n\nType your reply now — the customer receives it in Telegram and by email:`,
     `Reply to ${ticket.customerName}…`, ticket.ref);
 const promptNote = (chatId: string, agent: AgentRecord, ticket: SupportTicket) =>
   prompt(chatId, agent,
@@ -166,6 +161,7 @@ async function promptClose(chatId: string, agent: AgentRecord, ticket: SupportTi
 }
 
 async function doEscalate(chatId: string, agent: AgentRecord, ticket: SupportTicket) {
+  if (ticket.status === "resolved" || ticket.escalated) { await reply(chatId, ticket.status === "resolved" ? `${ticket.ref} is already closed.` : `${ticket.ref} is already escalated.`); return; }
   const updated = await escalateTicket(ticket.ref);
   await addMessage({
     ticket: updated, senderType: "agent",
@@ -197,14 +193,16 @@ async function sendCustomerReply(
   chatId: string, agent: AgentRecord, ticket: SupportTicket, body: string, origin: string, via: string,
   media?: TelegramMedia | null
 ) {
+  let current = ticket;
+  if (!current.assignedAgentId) current = await claimTicket(current.ref, agent.id);
+  if (!agentCanAccessTicket(current, agent.id) || current.status === "resolved")
+    throw new SupportError(`This ticket was just assigned to ${current.assignedAgentId || "another agent"}. Your reply was not sent.`);
   const result = await addMessage({
-    ticket, senderType: "agent",
+    ticket: current, senderType: "agent",
     senderName: `${agent.name} (${agent.id})`, agentId: agent.id,
     body: body.slice(0, 4000), internal: false, nextStatus: "waiting",
   });
   let updated = result.ticket;
-  if (!updated.assignedAgentId)
-    updated = await claimTicket(updated.ref, agent.id).catch(() => updated);
   await setActiveTicket(chatId, agent.id, updated.ref);
   await logSupportAudit(agent.id, "ticket_reply", ticket.ref, via);
   const url = await ticketUrl(origin, updated).catch(() => "");
@@ -286,7 +284,7 @@ export async function POST(req: Request) {
         if (arg === "dashboard") await sendView(chatId, await supportDashboardView(agent, origin));
         else if (arg === "settings") await sendView(chatId, supportSettingsView(agent, origin));
         else if (arg === "help") await sendView(chatId, supportHelpView(agent, origin, await activeTicketRef(chatId)));
-        else if (arg === "lookup") await prompt(chatId, agent, `${PROMPTS.lookup}\n\nType an order ID, service reference, customer email or phone number:`, "Order ID / reference / email / phone…");
+        else if (arg === "lookup") await prompt(chatId, agent, `${PROMPTS.lookup}\n\nType an order ID or service reference:`, "Order ID / reference…");
         else if (["mine", "needs", "unassigned", "resolved", "all"].includes(arg))
           await sendView(chatId, await supportTicketListView(agent, arg as TicketListFilter, 0));
         else await sendView(chatId, await supportDashboardView(agent, origin));
@@ -303,7 +301,7 @@ export async function POST(req: Request) {
         if (arg === "ticket-search")
           await prompt(chatId, agent, `${PROMPTS.search}\n\nType a ticket ref, customer name, subject or order reference:`, "Search tickets…");
         else if (arg === "lookup")
-          await prompt(chatId, agent, `${PROMPTS.lookup}\n\nType an order ID, service reference, customer email or phone number:`, "Order ID / reference / email / phone…");
+          await prompt(chatId, agent, `${PROMPTS.lookup}\n\nType an order ID or service reference:`, "Order ID / reference…");
         return NextResponse.json({ ok: true });
       }
       if (action === "act" && (arg === "online" || arg === "offline")) {
@@ -472,17 +470,17 @@ export async function POST(req: Request) {
     if (chatType !== "private") return NextResponse.json({ ok: true }); // private chats only
 
     const keyboardCommand: Record<string, string> = {
-      "🏠 dashboard": "/dashboard", dashboard: "/dashboard",
-      "🎫 my tickets": "/tickets", "my tickets": "/tickets",
-      "🔔 needs reply": "/needs", "needs reply": "/needs",
-      "📥 unassigned": "/unassigned", unassigned: "/unassigned",
-      "🔎 lookup": "/lookup", lookup: "/lookup",
-      "⚙️ settings": "/settings", settings: "/settings",
-      "🟢 online": "/online", online: "/online",
-      "🔴 offline": "/offline", offline: "/offline",
-      help: "/help",
+      "🏠 dashboard": "/dashboard", 
+      "🎫 my tickets": "/tickets", 
+      "🔔 needs reply": "/needs", 
+      "📥 unassigned": "/unassigned", 
+      "🔎 lookup": "/lookup", 
+      "⚙️ settings": "/settings", 
+      "🟢 online": "/online", 
+      "🔴 offline": "/offline", 
+      
     };
-    if (msg.text && !msg.reply_to_message && keyboardCommand[text.toLowerCase()])
+    if (msg.text && !extractTelegramMedia(msg) && !msg.reply_to_message && keyboardCommand[text.toLowerCase()])
       text = keyboardCommand[text.toLowerCase()];
     const username = msg.from?.username ? String(msg.from.username) : null;
     if (enforceRateLimits([{ key: `telegram:${chatId}`, rule: { limit: 60, windowMs: 60_000 } }]))
@@ -506,7 +504,7 @@ export async function POST(req: Request) {
     const agent = await findAgentByTelegramChat(chatId);
     if (!agent) {
       if (enforceRateLimits([{ key: `telegram-cust:${chatId}`, rule: { limit: 20, windowMs: 60_000 } }]))
-        return NextResponse.json({ ok: true });
+        await sendTelegramMessage({chatId,text:"Please wait a moment before sending more messages."}).catch(()=>{}); return NextResponse.json({ ok: true });
       await handleCustomerMessage({
         chatId, text, username,
         displayName: [msg.from?.first_name, msg.from?.last_name].filter(Boolean).join(" "),
@@ -574,7 +572,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true });
     }
     if (cmd("lookup")) {
-      await prompt(chatId, agent, `${PROMPTS.lookup}\n\nType an order ID, service reference, customer email or phone number:`, "Order ID / reference / email / phone…");
+      await prompt(chatId, agent, `${PROMPTS.lookup}\n\nType an order ID or service reference:`, "Order ID / reference…");
       return NextResponse.json({ ok: true });
     }
     const lookupMatch = text.match(/^\/lookup(?:@\S+)?\s+([\s\S]+)$/i);
@@ -685,7 +683,7 @@ export async function POST(req: Request) {
 
     let ticketRef: string | null = null;
     let body = agentMedia
-      ? [text, telegramMediaLabel(agentMedia, "Agent")].filter(Boolean).join("\n")
+      ? (text || "I’ve sent the file here.")
       : text;
     const replyToId = Number(msg.reply_to_message?.message_id);
     if (Number.isFinite(replyToId) && replyToId > 0) {

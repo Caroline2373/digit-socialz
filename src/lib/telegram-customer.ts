@@ -39,7 +39,7 @@ const SKIP_BUTTONS: TelegramButton[][] = [
 const send = (chatId: string, text: string, buttons: TelegramButton[][] = []) =>
   sendTelegramMessage({ chatId, text, buttons });
 
-const GREETING = "Hi 👋 How can we help you?";
+const GREETING = "Hi, how can we help you today?";
 const EMAIL_PROMPT =
   "First, what email should we use for updates?\n" +
   "Send your email, or tap Skip — you can still chat here either way.";
@@ -182,8 +182,7 @@ async function showMyTicket(chatId: string) {
   }
   await send(
     chatId,
-    `🎫 Ticket ${t.ref} — ${t.status === "waiting" ? "we replied, check above" : "open"}.\n` +
-      "You'll be assigned to an agent shortly if you haven't been already — replies come here in Telegram.",
+    t.status === "waiting" ? `Ticket ${t.ref} is waiting for your reply.` : `Ticket ${t.ref} is open. An agent will reply here shortly.`,
     MAIN_BUTTONS
   );
 }
@@ -221,29 +220,30 @@ export async function handleCustomerCallback(
 ): Promise<boolean> {
   if (!data.startsWith("cust:")) return false;
   const action = data.slice(5);
-  const ready = await telegramCustomersReady();
-  const sections = await getSections().catch(() => null);
+  const [ready, sections] = await Promise.all([telegramCustomersReady(), getSections().catch(() => null)]);
   if (ready === false || sections?.support === false) {
     await send(chatId, `Hi 👋 Please message us here: ${origin}/contact`);
     return true;
   }
   if (action === "new") await startNew(chatId, from);
   else if (action === "my") await showMyTicket(chatId);
-  else if (action === "close") await closeTicket(chatId);
+  else if (action === "close") { const t=await activeTicket(chatId); if(t&&t.status!=="resolved") await send(chatId,`Close ticket ${t.ref}?`,[[{text:"Yes, close",callback_data:"cust:close-confirm"},{text:"Keep open",callback_data:"cust:my"}]]); else await closeTicket(chatId); }
+  else if (action === "close-confirm") await closeTicket(chatId);
   else if (action === "skip-email") await skipEmail(chatId);
   else await send(chatId, GREETING, MAIN_BUTTONS);
   return true;
 }
 
 export async function handleCustomerMessage(m: CustomerMsg, origin: string): Promise<void> {
-  const ready = await telegramCustomersReady();
-  const sections = await getSections().catch(() => null);
+  const [ready, sections] = await Promise.all([telegramCustomersReady(), getSections().catch(() => null)]);
   if (ready === false || sections?.support === false) {
     await send(m.chatId, `Hi 👋 Please message us here: ${origin}/contact`);
     return;
   }
 
-  const text = (m.text || m.caption || "").trim();
+  const early = await getTelegramCustomer(m.chatId).catch(() => null);
+  if (early?.blockedAt) { await send(m.chatId, `Support is currently unavailable in Telegram. Please contact us here: ${origin}/contact`); return; }
+  const text = (m.media ? "" : m.text || "").trim();
   const from: From = { username: m.username, displayName: m.displayName, userId: m.userId };
   const start = text.match(/^\/start(?:@\S+)?(?:\s+(\S+))?$/i);
   if (start) {
@@ -271,7 +271,7 @@ export async function handleCustomerMessage(m: CustomerMsg, origin: string): Pro
 
   void sendTelegramTyping(m.chatId).catch(() => {});
   const body = (m.media
-    ? [text, telegramMediaLabel(m.media, "Customer")].filter(Boolean).join("\n")
+    ? [(m.caption || "").trim(), telegramMediaLabel(m.media, "Customer")].filter(Boolean).join("\n")
     : text).slice(0, 4000);
 
   // Email step (New ticket flow, or after a direct first message).
@@ -306,11 +306,11 @@ export async function handleCustomerMessage(m: CustomerMsg, origin: string): Pro
       await createFromMessage(m, body, origin);
       return;
     }
-    await send(
-      m.chatId,
-      "That email doesn't look right — send it again, or tap Skip and chat here either way.",
-      SKIP_BUTTONS
-    );
+    if (text.includes("@") && text.length < 80) {
+      await send(m.chatId, "That email doesn't look right — send it again, or tap Skip and chat here either way.", SKIP_BUTTONS);
+      return;
+    }
+    await createFromMessage(m, body, origin, { askEmailAfter: true });
     return;
   }
 

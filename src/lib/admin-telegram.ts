@@ -16,7 +16,7 @@ const when = (iso?: string | null) => iso ? new Intl.DateTimeFormat("en-GB",{tim
 const maskPhone=(p:string)=>p?`••••${p.replace(/\D/g,"").slice(-4)}`:"—";
 const settled=async<T,>(p:Promise<T>,f:T):Promise<T>=>p.catch(()=>f);
 const btn=(text:string,callback_data:string):AdminButton=>({text:text.slice(0,60),callback_data:callback_data.slice(0,64)});
-const nav=(back="view:dashboard",label="🏠 Home"):AdminButton[]=>[btn("⬅️ Back",back),btn(label,"view:dashboard")];
+const nav=(back="view:dashboard",label="🏠 Home"):AdminButton[]=>back==="view:dashboard"?[btn(label,"view:dashboard")]:[btn("⬅️ Back",back),btn(label,"view:dashboard")];
 const pageBtns=(base:string,page:number,total:number,per=6):AdminButton[]=>{
   const pages=Math.max(1,Math.ceil(total/per)); const row:AdminButton[]=[];
   if(page>0)row.push(btn("⬅️ Prev",`${base}:${page-1}`));
@@ -128,7 +128,7 @@ export async function adminOrderDetailText(id:string):Promise<BotView>{
   const o=await getOrder(id).catch(()=>undefined);
   if(!o)return{text:"Order not found.",buttons:[nav("view:orders")]};
   return{text:[head(`Order ${o.id}`),"",`Status: ${o.status.replace(/_/g," ")}`,`Total: ${formatNgn(o.totalNgn)}`,`Paid via: ${o.paymentMethod==="wallet"?"Wallet":"Paystack"}`,
-    `Customer: ${o.customerName}`,`Email: ${o.email}`,`WhatsApp: ${maskPhone(o.whatsapp)}`,`Placed: ${when(o.createdAt)}`,o.paidAt?`Paid: ${when(o.paidAt)}`:"","",
+    `Customer: ${o.customerName}`,`Email: ${o.email}`,`Placed: ${when(o.createdAt)}`,o.paidAt?`Paid: ${when(o.paidAt)}`:"","",
     "Items:","",...o.items.flatMap(i=>[`• ${i.productName} ${i.variantLabel} ×${i.qty}`,`  ${formatNgn(i.unitPriceNgn)} each`,""]),
     "Delivery credentials are never shown here."].filter(Boolean).join("\n"),
   buttons:[
@@ -195,8 +195,8 @@ export async function adminVtuSettingsText():Promise<BotView>{
   const {settings:s}=await getVtuCatalog();
   const row=(label:string,key:string,on:boolean)=>[btn(`${on?"🟢":"⚪"} ${label}: ${on?"ON":"OFF"}`,`act:vtu-toggle|${key}`)];
   return{text:[head("Data & airtime settings"),"","Tap to toggle. Exam stays locked off until verified.",`Airtime markup: ${s.airtimeMarkupPercent}%`,`Electricity fee: ${formatKobo(s.electricityFeeKobo)}`].join("\n"),
-  buttons:[row("Data","data",s.data),row("Airtime","airtime",s.airtime),row("Electricity","electricity",s.electricity),row("Cable TV","cable",s.cable),
-    [btn("✏️ Airtime markup %","flow:vtu-setting|airtimeMarkupPercent"),btn("✏️ Electricity fee ₦","flow:vtu-setting|electricityFeeKobo")],nav("view:vtu")]};
+  buttons:[row("Data","data",s.data),row("Airtime","airtime",s.airtime),
+    [btn("✏️ Airtime markup %","flow:vtu-setting|airtimeMarkupPercent")],nav("view:vtu")]};
 }
 export async function adminVtuPlanText(id:string):Promise<BotView>{
   const {plans}=await getVtuCatalog(); const p=plans.find(x=>x.id===id);
@@ -270,6 +270,7 @@ export async function adminSectionsText():Promise<BotView>{
 export async function executeAdminAction(action:string,p:any):Promise<BotView>{
   const audit=async(a:string,d:string)=>logAdminAuditEvent(`${a}_telegram`,d).catch(()=>{});
   switch(action){
+    case "seller-approve":case "seller-reject":case "seller-suspend":case "seller-reactivate":case "seller-bank":case "seller-subaccount":throw new Error("Seller stores were removed.");
     case "product-create":{const prod=await createProduct({name:p.name,category:p.category,tagline:p.tagline,active:false,featured:false,variants:[{label:p.planLabel,priceNgn:p.price,durationDays:p.duration,active:true}]});await audit("product_created",`${prod.name} (${prod.slug}) hidden until activated`);return{text:`✅ Product created (hidden for now): ${prod.name}\n\nAdd stock, then show it when ready.`,buttons:[[btn("Open product",`product:${prod.slug}`)],nav("view:products")]};}
     case "product-field":{const prod=await updateProduct(p.slug,{[p.field]:p.field==="features"?String(p.value).split("\n"):p.field==="warrantyDays"?Number(p.value):p.value});await audit("product_updated",`${prod.name} ${p.field}`);return adminProductDetailText(p.slug);}
     case "product-toggle":{const cur=(await listProducts({includeInactive:true})).find(x=>x.slug===p.slug);if(!cur)throw new Error("Product not found.");await updateProduct(p.slug,{active:!cur.active});await audit("product_updated",`${cur.name} active=${!cur.active}`);return adminProductDetailText(p.slug);}
@@ -299,7 +300,7 @@ export async function executeAdminAction(action:string,p:any):Promise<BotView>{
       await audit(action,`${store.name} (${store.slug})`);return{text:`✅ ${store.name}: ${action.replace("seller-","")} done.`,buttons:[[btn("View seller",`seller:${store.id}`)],nav("view:sellers")]};}
     case "seller-bank":{const s=await getStoreById(p.id);if(!s)throw new Error("Store not found.");await audit("seller_bank_revealed",`${s.name} (${s.slug})`);return{text:[head(`${s.name} — payout bank`),"",`Bank: ${s.bankName||"—"}`,`Account name: ${s.bankAccountName||"—"}`,`Account number: ${s.bankAccountNumber||"—"}`,"","Do not forward this. It was audit-logged."].join("\n"),buttons:[nav(`seller:${s.id}`)]};}
     case "seller-subaccount":{const s=await getStoreById(p.id);if(!s)throw new Error("Store not found.");const code=String(p.code||"").trim();if(code&&!/^ACCT_[A-Za-z0-9]+$/.test(code))throw new Error("Subaccount code should look like ACCT_xxxx, or send 'none' to clear.");await updateStore(s,{paystack_subaccount:code});await audit("seller_subaccount",`${s.name} (${s.slug})`);return adminSellerDetailText(p.id);}
-    case "vtu-toggle":{const {settings}=await getVtuCatalog();const next=await adminSaveSettings({...settings,[p.key]:!(settings as any)[p.key]});await audit("vtu_settings",JSON.stringify(next));return adminVtuSettingsText();}
+    case "vtu-toggle":{if(!["data","airtime"].includes(p.key))throw new Error("Electricity, Cable and Exam are locked off until tested.");const {settings}=await getVtuCatalog();const next=await adminSaveSettings({...settings,[p.key]:!(settings as any)[p.key]});await audit("vtu_settings",JSON.stringify(next));return adminVtuSettingsText();}
     case "vtu-setting":{const {settings}=await getVtuCatalog();const val=p.field==="electricityFeeKobo"?Number(p.value)*100:Number(p.value);const next=await adminSaveSettings({...settings,[p.field]:val});await audit("vtu_settings",JSON.stringify(next));return adminVtuSettingsText();}
     case "vtu-field":{const {plans}=await getVtuCatalog();const plan=plans.find(x=>x.id===p.id);if(!plan)throw new Error("Plan not found.");const val=["priceKobo","costKobo"].includes(p.field)?Number(p.value)*100:p.value;const saved=await adminSavePlan({...plan,[p.field]:val});await audit("vtu_plan_saved",`${saved.id} ${p.field}`);return adminVtuPlanText(p.id);}
     case "vtu-plan-toggle":{const {plans}=await getVtuCatalog();const plan=plans.find(x=>x.id===p.id);if(!plan)throw new Error("Plan not found.");await adminSavePlan({...plan,active:!plan.active});await audit("vtu_plan_saved",`${plan.id} active=${!plan.active}`);return adminVtuPlanText(p.id);}
@@ -351,7 +352,7 @@ export async function adminSmmText(page=0):Promise<BotView>{
     settled(smmProviderBalance(),null)]);
   const per=6,p=Math.min(page,Math.max(0,Math.ceil(services.length/per)-1)),shown=services.slice(p*per,p*per+per);
   const adminOn=Boolean(st?.settings.enabled);
-  return {text:[head("Boost / SMM"),"",
+  return {text:[head("Boost"),"",
     st?`Customers: ${st.enabled?"🟢 ON":"🔴 OFF / hidden"}`:"Status unavailable",
     st?`Admin enable: ${adminOn?"🟢 ON":"🔴 OFF"}`:"",
     st?`Provider key: ${st.configured?"set":"not set"} · Env switch: ${st.envEnabled?"on":"off"} · SQL: ${st.ready?"ready":"pending"}`:"",
