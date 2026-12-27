@@ -7,12 +7,33 @@ import AdminToggle from "./AdminToggle";
 export default function SmsAdmin() {
   const [d, setD] = useState<any>(null);
   const [busy, setBusy] = useState(""); const [msg, setMsg] = useState(""); const [err, setErr] = useState("");
+  const [syncProg, setSyncProg] = useState<{done:number;total:number}|null>(null);
   const [markup, setMarkup] = useState("30"); const [minPrice, setMinPrice] = useState("0"); const [fx, setFx] = useState("1700");
   const load = async () => {
     const j = await fetchWithTimeout("/api/admin/sms", { cache: "no-store" }).then((r) => r.json()).catch(() => null);
     if (j) { setD(j); setMarkup(String(j.settings?.markupPercent ?? 30)); setMinPrice(String((j.settings?.minPriceKobo ?? 0) / 100)); setFx(String(j.settings?.usdRateNgn ?? 1700)); }
   };
   useEffect(() => { load(); }, []);
+  async function syncAll() {
+    setBusy("sync"); setMsg(""); setErr("");
+    let batches=0, inserted=0, services=0, skipped=0; const errs:string[]=[]; let signal="";
+    try {
+      for (;;) {
+        const r = await fetchWithTimeout("/api/admin/sms", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({action:"sync"}) }, 90_000);
+        const j = await r.json().catch(()=>({}));
+        if (!r.ok) throw new Error(j.error || "Sync failed — tap Resume sync to continue from where it stopped.");
+        batches++; inserted += j.inserted ?? 0; services += j.servicesSeen ?? 0; skipped += j.skippedNoPrice ?? 0;
+        if (j.signalUsa) signal=j.signalUsa;
+        errs.push(...(j.countryErrors??[]), ...(j.dbErrors??[]));
+        setSyncProg({done:j.progress ?? 0,total:j.countries ?? 201});
+        setMsg(`Syncing automatically… ${j.progress ?? "?"}/${j.countries ?? 201} countries done${j.remaining?`, ${j.remaining} left — keep this page open`:""}.`);
+        if (!j.remaining) { setMsg(`Catalog fully synced: ${j.progress}/${j.countries} countries, ${inserted} rows saved this run, ${services} services seen (${skipped} skipped).${signal?" "+signal+".":""}${errs.length?" Errors: "+errs.join(" | "):""}`); break; }
+        if (batches>40) throw new Error("Sync paused after 40 batches — tap Resume sync to continue.");
+      }
+      await load();
+    } catch(e){ setErr((e instanceof Error?e.message:"Sync failed.")+" Progress is saved — tap Resume sync to continue, no need to start over."); await load().catch(()=>{}); }
+    finally{ setBusy(""); }
+  }
   async function act(body: any, label: string) {
     setBusy(label); setMsg(""); setErr("");
     try {
@@ -42,9 +63,11 @@ export default function SmsAdmin() {
         )}
         <p className="admin-help">Order of launch: run SQL → Sync catalog → check cheapest cost below → admin-preview test order on /sms-verification (sign in as customer + admin) → only then switch SMS on here AND in Settings → Website sections.</p>
         <div className="admin-quick">
-          <button disabled={busy !== ""} onClick={() => act({ action: "sync" }, "sync")} className="btn-primary min-h-11">{busy === "sync" ? "Syncing…" : "Sync catalog"}</button>
+          <button disabled={busy !== ""} onClick={syncAll} className="btn-primary min-h-11">{busy === "sync" ? `Syncing ${syncProg?`${syncProg.done}/${syncProg.total}`:""}…` : (d.syncProgress && d.syncProgress.cursor>0 && d.syncProgress.cursor<d.syncProgress.total ? "Resume sync" : "Sync catalog")}</button>
           <a href="/sms-verification" className="btn-ghost inline-flex min-h-11 items-center">Open admin preview →</a>
         </div>
+        {syncProg && <div aria-label="Sync progress" style={{height:10,background:"#E4E2EC",borderRadius:999,overflow:"hidden",margin:"8px 0"}}><div style={{height:"100%",width:`${syncProg.total?Math.round(syncProg.done/syncProg.total*100):0}%`,background:"#6D24E4",transition:"width .3s"}} /></div>}
+        {syncProg && <p className="admin-help">{syncProg.done}/{syncProg.total} countries ({syncProg.total?Math.round(syncProg.done/syncProg.total*100):0}%)</p>}
         {msg && <p role="status" className="admin-help">{msg}</p>}
         {err && <p role="alert" className="admin-help">{err}</p>}
         <AdminToggle label="SMS orders ON" help="Master switch. Keep OFF until the cheapest test order proves number + code + refund. Website section visibility is separate (Settings)."
@@ -63,7 +86,7 @@ export default function SmsAdmin() {
           <div className="flex items-end"><button disabled={busy !== ""} className="btn-primary min-h-11 w-full"
             onClick={() => act({ action: "settings", markupPercent: Number(markup) || 0, minPriceKobo: Math.round((Number(minPrice) || 0) * 100), usdRateNgn: Number(fx) || 1700 }, "settings")}>Save pricing</button></div>
         </div>
-        <p className="admin-help">Sell price = real provider cost + your markup % (never below minimum), applied instantly when you save — no re-sync needed. NGN provider prices are never currency-converted. Customers see final price only. Sync in batches: tap Sync catalog repeatedly until progress reaches 201/201 countries.</p>
+        <p className="admin-help">Sell price = real provider cost + your markup % (never below minimum), applied instantly when you save — no re-sync needed. NGN provider prices are never currency-converted. Customers see final price only. One tap syncs all countries automatically — keep this page open until it finishes.</p>
       </section>
       <section className="card admin-section-card">
         <h2>Cheapest: provider cost → your sell price</h2>
