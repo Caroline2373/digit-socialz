@@ -47,7 +47,7 @@ export default function AdminShell({ sections }: { sections: Record<AdminView, R
     <div className="admin-shell admin-app"
       onClick={(e)=>{ const t=(e.target as HTMLElement).closest<HTMLElement>("[data-admin-go]"); if(t) go(t.dataset.adminGo as AdminView); }}>
       <aside className="admin-sidebar" aria-label="Admin navigation">
-        <div className="admin-brand"><LogoLockup className="h-12 w-auto"/><span>ADMIN</span></div>
+        <div className="admin-brand"><LogoLockup className="h-12 w-auto"/><span>ADMIN · SMS v13</span></div>
         <p className="admin-side-note">Control centre<br/><small>Standalone · owner only</small></p>
         <nav>
           {groups.map(g=>(
@@ -63,7 +63,7 @@ export default function AdminShell({ sections }: { sections: Record<AdminView, R
 
       <div className="admin-main">
         <header className="admin-topbar">
-          <div className="admin-mobile-brand"><LogoLockup className="h-11 w-auto"/><span>ADMIN</span></div>
+          <div className="admin-mobile-brand"><LogoLockup className="h-11 w-auto"/><span>ADMIN · SMS v13</span></div>
           <div className="admin-crumb"><span>Digit Socialz</span><b>/</b><strong>{current.label}</strong></div>
           <div className="admin-jump">
             <SearchIcon className="h-4 w-4"/>

@@ -88,11 +88,12 @@ export default function SmsAdmin() {
     } catch (e) { setErr(e instanceof Error ? e.message : "Failed."); }
     finally { setBusy(""); }
   }
-  if (!d) return <section className="card admin-section-card"><h2>SMS verification</h2><p className="admin-help">Loading…</p></section>;
+  if (!d) return <section className="card admin-section-card"><h2>SMS verification</h2><p className="admin-help"><b>SMS v13</b> · Loading stored custom prices…</p></section>;
   return (
     <div className="space-y-4">
       <section className="card admin-section-card">
         <h2>SMS verification (AcctGlobe)</h2>
+        <p role="status" className="admin-help" style={{border:"2px solid #6D24E4",borderRadius:12,padding:"10px 12px",fontWeight:700}}>SMS v{d.smsVersion ?? "?"} · Stored custom prices: {(d.overrideRows ?? []).length} row(s){(d.overrideRows ?? []).map((r: any) => <span key={r.key}> · {r.key} = {r.sellKobo != null ? formatKobo(r.sellKobo) : "reset"}</span>)}{d.overrideRowsError ? ` · READ ERROR: ${d.overrideRowsError}` : ""}</p>
         <p className="admin-help">
           API key {d.configured ? "set in Cloudflare ✓" : "NOT set — add ACCT_GLOBE_API_KEY secret"} ·
           SQL {d.ready ? "ready ✓" : "not run yet — run supabase/sms-verification.sql"} ·
