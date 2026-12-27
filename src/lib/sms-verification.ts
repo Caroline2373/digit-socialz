@@ -8,8 +8,10 @@ import type { Customer } from "./customer-auth";
 /**
  * SMS verification via AcctGlobe API v1.
  * Base https://live-api.acctglobe.com/api/v1, Bearer ACCT_GLOBE_API_KEY.
- * Docs (user screenshots 2026-12-27): POST /sms-orders
- * {service_id, price_option_id} + Idempotency-Key, GET /sms-orders/{id},
+ * OpenAPI (user-provided 2026-12-27): POST /sms-orders
+ * {service_id, price_option_id?} + Idempotency-Key (omit option =
+ * lowest final price), GET /sms/services/{id}/prices,
+ * GET /sms-orders/{id},
  * POST /sms-orders/{id}/cancel (refund policy, idempotent).
  * Catalog routes discovered by unauthenticated route probing:
  * GET /sms/countries and GET /sms/countries/{country}/services exist
@@ -27,7 +29,7 @@ import type { Customer } from "./customer-auth";
  * Hidden by default: section OFF + settings.enabled=false; admin
  * preview may sync catalog and place the one test order while hidden.
  */
-export const SMS_VERSION = 7;
+export const SMS_VERSION = 8;
 export const SMS_ORDER_TTL_MS = 20 * 60_000;
 const BASE = "https://live-api.acctglobe.com/api/v1";
 export const smsConfigured = () => Boolean(cleanEnv(process.env.ACCT_GLOBE_API_KEY));
@@ -139,7 +141,7 @@ async function provider(path: string, opts: { method?: string; body?: any; idemp
   if (!res.ok) {
     const raw = str(json?.error?.message || json?.message || json?.error || text).slice(0, 300);
     const err: any = new SmsError(raw || `provider_${res.status}`, res.status);
-    err.providerStatus = res.status; err.raw = raw;
+    err.providerStatus = res.status; err.raw = raw; err.providerCode = str(json?.error?.code || json?.code);
     // Respect provider rate limiting: Retry-After may be seconds or an
     // HTTP date; body may carry retry_after(_seconds). Default 60s.
     if (res.status === 429) {
@@ -593,6 +595,61 @@ function applyProviderOrder(o: SmsOrder, jRaw: any): SmsOrder {
   return o;
 }
 
+
+/** Free admin dry-run proof (OpenAPI 402): attempt cheapest order
+ * ONLY while fresh provider wallet is strictly below the live lowest
+ * price, so AcctGlobe must reject 402 insufficient balance with no
+ * debit. Guards abort before POST if wallet unknown or >= price.
+ * No Digit Socialz wallet/customer order is created. If a race ever
+ * returned 201, immediately cancel and report loudly. */
+export async function dryRunSmsOrder() {
+  if (!smsConfigured()) throw new SmsError("AcctGlobe API key is not set in Cloudflare.", 503);
+  const cheapest = (await searchSmsOptions({ limit: 1 }))[0];
+  if (!cheapest) throw new SmsError("No synced SMS catalog yet — sync first.", 409);
+  // Live lowest price for this service (schema: SmsPriceOption[]).
+  let liveLowestKobo: number | null = null; let priceOptionsSeen = 0;
+  try {
+    const j = unwrap(await provider(`/sms/services/${encodeURIComponent(cheapest.serviceId)}/prices`, { timeoutMs: 12_000 }));
+    const opts = asArray(j?.prices ?? j?.price_options ?? j);
+    priceOptionsSeen = opts.length;
+    const costs = opts.map((o: any) => moneyToKobo(o)).filter((v: any) => v != null && v > 0) as number[];
+    if (costs.length) liveLowestKobo = Math.min(...costs);
+  } catch (e: any) {
+    throw new SmsError(`Dry-run aborted before any order attempt: live price check failed (HTTP ${e?.providerStatus ?? e?.status ?? "?"}). Nothing was charged.`, 502);
+  }
+  const guardPriceKobo = liveLowestKobo ?? cheapest.costKobo;
+  const before = await smsProviderWallet({ force: true });
+  if (before.balanceKobo == null) throw new SmsError("Dry-run aborted: provider wallet balance could not be confirmed fresh, so safety cannot be proven. Nothing was attempted or charged.", 503);
+  if (before.balanceKobo >= guardPriceKobo) throw new SmsError(`Dry-run aborted safely: provider wallet ${formatKobo(before.balanceKobo)} can cover cheapest ${formatKobo(guardPriceKobo)}, so an attempt could debit. Nothing was attempted or charged.`, 409);
+  const idempotencyKey = `dryrun-${Date.now()}-${randomHex(4)}`;
+  const base = { serviceName: cheapest.serviceName, countryName: cheapest.countryName || cheapest.countryCode,
+    catalogCostKobo: cheapest.costKobo, liveLowestKobo, guardPriceKobo, priceOptionsSeen,
+    walletBeforeKobo: before.balanceKobo, idempotencyKey };
+  try {
+    const j = await provider("/sms-orders", { method: "POST", idempotencyKey, timeoutMs: 15_000,
+      body: { service_id: cheapest.serviceId } });
+    // Unexpected success despite guard (race/top-up): cancel at once.
+    const d = unwrap(j); const oid = str(pick(d?.order ?? d, ["id", "sms_order_id", "order_id"]));
+    let cancelNote = "no order id returned";
+    if (oid) {
+      try { await provider(`/sms-orders/${encodeURIComponent(oid)}/cancel`, { method: "POST", idempotencyKey: `dryrun-cancel-${randomHex(4)}`, body: {} }); cancelNote = "cancel requested immediately"; }
+      catch (e: any) { cancelNote = `cancel failed HTTP ${e?.providerStatus ?? "?"} — check AcctGlobe now`; }
+    }
+    void notifyAdminTelegramAlert({ title: "⚠️ SMS dry-run unexpectedly created order", lines: [`${cheapest.serviceName} ${base.countryName}`, cancelNote] });
+    return { ...base, ok: false, proof: false, httpStatus: 201, providerCode: "", walletAfterKobo: null,
+      message: `Unexpected: provider accepted despite low wallet guard. ${cancelNote}. Check AcctGlobe wallet/orders before anything else.` };
+  } catch (e: any) {
+    const after = await smsProviderWallet({ force: true }).catch(() => ({ balanceKobo: null as number | null }));
+    const status = e?.providerStatus ?? e?.status ?? 0;
+    const proof = status === 402 && after.balanceKobo === before.balanceKobo;
+    return { ...base, ok: proof, proof, httpStatus: status, providerCode: str(e?.providerCode),
+      providerMessage: String(e?.raw || e?.message || "").slice(0, 200), walletAfterKobo: after.balanceKobo,
+      message: proof
+        ? `Free dry-run proof passed: AcctGlobe rejected cheapest ${cheapest.serviceName} (${base.countryName}) with HTTP 402 insufficient balance. Wallet stayed ${formatKobo(before.balanceKobo)} — no debit, no number bought. Auth, scopes, service_id and order endpoint are proven; real code/refund still need a funded test.`
+        : `Dry-run attempt ended HTTP ${status}${e?.providerCode ? ` (${e.providerCode})` : ""}: ${String(e?.raw || e?.message || "").slice(0, 160)}. Wallet before ${formatKobo(before.balanceKobo)}, after ${after.balanceKobo == null ? "unconfirmed" : formatKobo(after.balanceKobo)}. Screenshot this to Muse.` };
+  }
+}
+
 export async function purchaseSms(customer: Customer, input: {
   optionKey: string; idempotencyKey: string; expectedPriceKobo?: number; adminPreview?: boolean;
 }): Promise<SmsOrder> {
@@ -650,7 +707,7 @@ export async function purchaseSms(customer: Customer, input: {
   }
   try {
     const j = await provider("/sms-orders", { method: "POST", idempotencyKey: idem,
-      body: { service_id: opt.serviceId, price_option_id: opt.priceOptionId } });
+      body: { service_id: opt.serviceId } }); // omit derived option: provider picks lowest final price
     applyProviderOrder(order, j);
     if (order.status === "pending") order.status = "waiting_code";
     order.message = order.smsCode ? "Code received." : "Number ready. Waiting for your code…";

@@ -64,7 +64,7 @@ export default function SmsAdmin() {
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || "Failed.");
       setMsg(label === "sync" ? `Catalog synced: ${j.options} sellable options saved (${j.inserted ?? j.options} rows) from ${(j.batchCountries??[]).join(", ") || "batch"}. Progress ${j.progress ?? "?"}/${j.countries} countries${j.remaining ? ` — ${j.remaining} left, tap Sync catalog again to continue` : " — all countries done, next sync refreshes from the start"}. ${j.servicesSeen ?? "?"} services, currencies ${(j.currencies??[]).join("/")||"NGN"} (${j.skippedNoPrice} skipped).${j.signalUsa ? " " + j.signalUsa + "." : ""}${(j.countryErrors??[]).length ? " Country errors: " + j.countryErrors.join(" | ") : ""}${(j.dbErrors??[]).length ? " DB errors: " + j.dbErrors.join(" | ") : ""}`
-        : label === "settings" ? "SMS settings saved." : "Done.");
+        : label === "settings" ? "SMS settings saved." : label === "dry_run" ? (j.message || "Dry-run finished.") : "Done.");
       await load();
     } catch (e) { setErr(e instanceof Error ? e.message : "Failed."); }
     finally { setBusy(""); }
@@ -85,11 +85,12 @@ export default function SmsAdmin() {
         {d.providerBalanceKobo != null && ((d.cheapest ?? [])[0] ? d.providerBalanceKobo < d.cheapest[0].costKobo : d.providerBalanceKobo < 50000) && (
           <p role="alert" className="admin-help"><b>Top up AcctGlobe first:</b> provider wallet is {formatKobo(d.providerBalanceKobo)} — {(d.cheapest ?? [])[0] ? `below the cheapest option (${formatKobo(d.cheapest[0].costKobo)}), so a test order would fail` : "likely below the cheapest number, so a test order would probably fail"}. Fund it before the test order; syncing itself is free.</p>
         )}
-        <p className="admin-help">Order of launch: run SQL → Sync catalog → check cheapest cost below → admin-preview test order on /sms-verification (sign in as customer + admin) → only then switch SMS on here AND in Settings → Website sections.</p>
+        <p className="admin-help">Order of launch: run SQL → Sync catalog → Free dry-run test (402 proof, no money) → check cheapest cost below → funded admin-preview test order on /sms-verification (sign in as customer + admin) → only then switch SMS on here AND in Settings → Website sections.</p>
         <div className="admin-quick">
           <button disabled={busy !== "" || Boolean(d.syncProgress?.completed)} onClick={() => syncAll(false)} className="btn-primary min-h-11">{busy === "sync" ? `Syncing ${syncProg ? `${syncProg.done}/${syncProg.total}` : ""}…` : d.syncProgress?.completed ? `Fully synced ✓ ${d.syncProgress.total}/${d.syncProgress.total}` : (d.syncProgress && d.syncProgress.cursor > 0 && d.syncProgress.cursor < d.syncProgress.total ? "Resume sync" : "Sync catalog")}</button>
           {d.syncProgress?.completed && <button disabled={busy !== ""} onClick={() => { if (confirm("Refresh all prices from the first country? This is slow and rate-limited; the current catalog stays usable meanwhile.")) syncAll(true); }} className="btn-ghost min-h-11">Refresh prices from start</button>}
           <a href="/sms-verification" className="btn-ghost inline-flex min-h-11 items-center">Open admin preview →</a>
+          <button disabled={busy !== ""} onClick={() => { if (confirm("Free dry-run: attempt cheapest SMS order only if AcctGlobe wallet is below its price, expecting HTTP 402 with no debit. It aborts if wallet can cover it. Continue?")) act({ action: "dry_run" }, "dry_run"); }} className="btn-ghost min-h-11">{busy === "dry_run" ? "Dry-running…" : "Free dry-run test (402 proof)"}</button>
         </div>
         {syncProg && <div aria-label="Sync progress" style={{height:10,background:"#E4E2EC",borderRadius:999,overflow:"hidden",margin:"8px 0"}}><div style={{height:"100%",width:`${syncProg.total?Math.round(syncProg.done/syncProg.total*100):0}%`,background:"#6D24E4",transition:"width .3s"}} /></div>}
         {syncProg && <p className="admin-help">{syncProg.done}/{syncProg.total} countries ({syncProg.total?Math.round(syncProg.done/syncProg.total*100):0}%)</p>}

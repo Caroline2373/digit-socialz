@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isAdmin } from "@/lib/admin-auth";
 import { logAdminAudit } from "@/lib/admin-audit";
-import { smsStatus, saveSmsSettings, syncSmsCatalog, smsProviderWallet, listSmsOrders, smsCatalogStats, getSmsSyncState, smsSellKobo, refreshSmsOrder, adminRefundSmsOrder, SmsError } from "@/lib/sms-verification";
+import { smsStatus, saveSmsSettings, syncSmsCatalog, smsProviderWallet, listSmsOrders, smsCatalogStats, getSmsSyncState, smsSellKobo, refreshSmsOrder, adminRefundSmsOrder, dryRunSmsOrder, SmsError } from "@/lib/sms-verification";
 export const dynamic = "force-dynamic";
 const H = { "Cache-Control": "private, no-store" };
 
@@ -48,6 +48,11 @@ export async function POST(req: Request) {
       });
       await logAdminAudit(req, "sms_settings", JSON.stringify(settings)).catch(() => {});
       return NextResponse.json({ ok: true, settings }, { headers: H });
+    }
+    if (b.action === "dry_run") {
+      const r = await dryRunSmsOrder();
+      await logAdminAudit(req, "sms_dry_run", JSON.stringify(r)).catch(() => {});
+      return NextResponse.json({ ...r }, { headers: H });
     }
     if (b.action === "refresh") {
       const o = await refreshSmsOrder(String(b.reference ?? ""));
