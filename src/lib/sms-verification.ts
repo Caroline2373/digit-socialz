@@ -29,7 +29,7 @@ import type { Customer } from "./customer-auth";
  * Hidden by default: section OFF + settings.enabled=false; admin
  * preview may sync catalog and place the one test order while hidden.
  */
-export const SMS_VERSION = 9;
+export const SMS_VERSION = 10;
 export const SMS_ORDER_TTL_MS = 20 * 60_000;
 const BASE = "https://live-api.acctglobe.com/api/v1";
 export const smsConfigured = () => Boolean(cleanEnv(process.env.ACCT_GLOBE_API_KEY));
@@ -115,11 +115,35 @@ export function moneyToKobo(o: any): number | null {
   return null;
 }
 
-export const smsSellKobo = (costKobo: number, s: SmsSettings, optionKey?: string) => {
-  const override = optionKey ? Number(s.priceOverrides?.[optionKey]) : NaN;
-  if (Number.isFinite(override) && override > 0) return Math.round(override);
+export const smsPriceKey = (serviceName: string, countryName: string) =>
+  `svc:${serviceName.trim().toLowerCase().replace(/\s+/g, " ")}|${countryName.trim().toLowerCase().replace(/\s+/g, " ")}`;
+export const smsOverrideKobo = (s: SmsSettings, o: { optionKey?: string; serviceName?: string; countryName?: string }) => {
+  // Canonical service+country key first: provider catalog contains
+  // duplicate rows (e.g. Signal/United States x3, distinct service
+  // ids, same cost). An override saved on one duplicate must apply
+  // to all of them or refresh appears to "lose" the price. Legacy
+  // per-optionKey overrides still honoured.
+  const canon = o.serviceName && o.countryName ? Number(s.priceOverrides?.[smsPriceKey(o.serviceName, o.countryName)]) : NaN;
+  if (Number.isFinite(canon) && canon > 0) return Math.round(canon);
+  const legacy = o.optionKey ? Number(s.priceOverrides?.[o.optionKey]) : NaN;
+  return Number.isFinite(legacy) && legacy > 0 ? Math.round(legacy) : null;
+};
+export const smsSellKobo = (costKobo: number, s: SmsSettings, option?: string | { optionKey?: string; serviceName?: string; countryName?: string }) => {
+  const override = smsOverrideKobo(s, typeof option === "string" ? { optionKey: option } : option ?? {});
+  if (override) return override;
   return Math.max(s.minPriceKobo || 0, Math.ceil(costKobo * (1 + Math.max(0, s.markupPercent) / 100)) + Math.max(0, s.markupFixedKobo || 0));
 };
+/** One row per service+country (cheapest cost wins): duplicates are
+ *  provider variants of the same offer, not separate choices. */
+export function dedupeSmsOptions(opts: SmsOption[]): SmsOption[] {
+  const by = new Map<string, SmsOption>();
+  for (const o of opts) {
+    const k = smsPriceKey(o.serviceName, o.countryName || o.countryCode);
+    const cur = by.get(k);
+    if (!cur || o.costKobo < cur.costKobo) by.set(k, o);
+  }
+  return [...by.values()].sort((a, b) => a.costKobo - b.costKobo || a.serviceName.localeCompare(b.serviceName));
+}
 
 async function provider(path: string, opts: { method?: string; body?: any; idempotencyKey?: string; timeoutMs?: number } = {}) {
   const key = cleanEnv(process.env.ACCT_GLOBE_API_KEY);
@@ -227,14 +251,14 @@ const ilikeSafe = (v: string) => v.replace(/[,()*%\\]/g, " ").trim().slice(0, 60
 export async function searchSmsOptions(input: { country?: string; q?: string; limit?: number } = {}): Promise<SmsOption[]> {
   if (!isSupabaseConfigured()) return [];
   const q: Record<string, string> = { select: "*", available: "eq.true",
-    order: "cost_kobo.asc,service_name.asc", limit: String(Math.min(500, Math.max(1, input.limit ?? 300))) };
+    order: "cost_kobo.asc,service_name.asc", limit: String(Math.min(1000, Math.max(1, (input.limit ?? 300) * 3))) };
   const country = ilikeSafe(String(input.country ?? ""));
   const query = ilikeSafe(String(input.q ?? ""));
   const alias = /^(usa|us|u\.s\.a?\.?|america|united states( of america)?)$/i.test(query) ? "United States" : "";
   if (country) q.country_name = `ilike.*${country}*`;
   if (alias && !country) q.or = `(country_name.ilike.*${alias}*,service_name.ilike.*${query}*)`;
   else if (query) q.service_name = `ilike.*${query}*`;
-  return (await sbSelect("sms_catalog_options", q)).map(optRow);
+  return dedupeSmsOptions((await sbSelect("sms_catalog_options", q)).map(optRow)).slice(0, Math.min(500, Math.max(1, input.limit ?? 300)));
 }
 export async function smsCatalogStats(): Promise<{ total: number; available: number; cheapest: SmsOption[] }> {
   if (!isSupabaseConfigured()) return { total: 0, available: 0, cheapest: [] };
@@ -617,17 +641,26 @@ function applyProviderOrder(o: SmsOrder, jRaw: any): SmsOrder {
 export async function setSmsPriceOverride(optionKey: string, sellKobo: number | null): Promise<SmsSettings> {
   const key = String(optionKey || "").trim().slice(0, 500);
   if (!key) throw new SmsError("Missing service option.", 400);
-  const rows = await sbSelect("sms_catalog_options", { select: "option_key", option_key: `eq.${key}`, limit: "1" }).catch(() => []);
+  const rows = await sbSelect("sms_catalog_options", { select: "*", option_key: `eq.${key}`, limit: "1" }).catch(() => []);
   if (!rows[0]) throw new SmsError("That service/country is not in the synced catalog.", 404);
+  const opt = optRow(rows[0]);
+  const canon = smsPriceKey(opt.serviceName, opt.countryName || opt.countryCode);
   const { settings } = await getSmsSettings();
   const priceOverrides = { ...(settings.priceOverrides ?? {}) };
-  if (sellKobo == null) delete priceOverrides[key];
+  delete priceOverrides[key]; // legacy per-duplicate key
+  if (sellKobo == null) delete priceOverrides[canon];
   else {
     const v = Math.round(Number(sellKobo));
     if (!Number.isFinite(v) || v <= 0 || v > 100_000_000) throw new SmsError("Enter a sell price above ₦0.", 400);
-    priceOverrides[key] = v;
+    priceOverrides[canon] = v;
   }
-  return saveSmsSettings({ priceOverrides });
+  const saved = await saveSmsSettings({ priceOverrides });
+  // Read back from DB: only report success if it truly persisted.
+  const { settings: verify } = await getSmsSettings();
+  const got = smsOverrideKobo(verify, opt);
+  if (sellKobo == null ? got != null : got !== Math.round(Number(sellKobo)))
+    throw new SmsError("Price did not save in the database — screenshot this to Muse. Nothing was charged.", 500);
+  return { ...saved, priceOverrides: verify.priceOverrides };
 }
 
 /** Free admin dry-run proof (OpenAPI 402): attempt cheapest order
@@ -703,7 +736,7 @@ export async function purchaseSms(customer: Customer, input: {
   const rows = await sbSelect("sms_catalog_options", { select: "*", option_key: `eq.${input.optionKey}`, limit: "1" });
   const opt = rows[0] ? optRow(rows[0]) : null;
   if (!opt || !opt.available) throw new SmsError("That number option is not available right now. Pick another.", 409);
-  const amountKobo = smsSellKobo(opt.costKobo, settings, opt.optionKey);
+  const amountKobo = smsSellKobo(opt.costKobo, settings, opt);
   if (input.expectedPriceKobo != null && Number(input.expectedPriceKobo) !== amountKobo)
     throw new SmsError(`Price updated to ${formatKobo(amountKobo)}. Review and confirm again — nothing was charged.`, 409);
   // Pre-debit float check: never take wallet money the provider
@@ -844,7 +877,7 @@ export async function adminRefundSmsOrder(reference: string): Promise<SmsOrder> 
 
 export const publicSmsOption = (o: SmsOption, s: SmsSettings) => ({
   optionKey: o.optionKey, serviceName: o.serviceName, countryCode: o.countryCode,
-  countryName: o.countryName || o.countryCode, priceKobo: smsSellKobo(o.costKobo, s, o.optionKey),
+  countryName: o.countryName || o.countryCode, priceKobo: smsSellKobo(o.costKobo, s, o),
 });
 export const publicSmsOrder = (o: SmsOrder) => ({
   reference: o.reference, serviceName: o.serviceName, countryName: o.countryName || o.countryCode,

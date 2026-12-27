@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isAdmin } from "@/lib/admin-auth";
 import { logAdminAudit } from "@/lib/admin-audit";
-import { smsStatus, saveSmsSettings, syncSmsCatalog, smsProviderWallet, listSmsOrders, smsCatalogStats, getSmsSyncState, smsSellKobo, refreshSmsOrder, adminRefundSmsOrder, dryRunSmsOrder, searchSmsOptions, setSmsPriceOverride, SmsError } from "@/lib/sms-verification";
+import { smsStatus, saveSmsSettings, syncSmsCatalog, smsProviderWallet, listSmsOrders, smsCatalogStats, getSmsSyncState, smsSellKobo, smsOverrideKobo, refreshSmsOrder, adminRefundSmsOrder, dryRunSmsOrder, searchSmsOptions, setSmsPriceOverride, SmsError } from "@/lib/sms-verification";
 export const dynamic = "force-dynamic";
 const H = { "Cache-Control": "private, no-store" };
 
@@ -16,8 +16,8 @@ export async function GET(req: Request) {
     getSmsSyncState().catch(() => null),
     searchSmsOptions({ q: priceQ, country: priceCountry, limit: 50 }).catch(() => []),
   ]);
-  const priceRow = (o: any) => { const sellKobo = smsSellKobo(o.costKobo, st.settings, o.optionKey);
-    const overrideKobo = st.settings.priceOverrides?.[o.optionKey] ?? null;
+  const priceRow = (o: any) => { const sellKobo = smsSellKobo(o.costKobo, st.settings, o);
+    const overrideKobo = smsOverrideKobo(st.settings, o);
     return { optionKey: o.optionKey, serviceName: o.serviceName, countryName: o.countryName || o.countryCode,
       costKobo: o.costKobo, sellKobo, profitKobo: sellKobo - o.costKobo, overrideKobo }; };
   return NextResponse.json({
