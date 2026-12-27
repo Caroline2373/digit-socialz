@@ -11,28 +11,51 @@ export default function SmsAdmin() {
   const [markup, setMarkup] = useState("30"); const [minPrice, setMinPrice] = useState("0"); const [fx, setFx] = useState("1700");
   const load = async () => {
     const j = await fetchWithTimeout("/api/admin/sms", { cache: "no-store" }).then((r) => r.json()).catch(() => null);
-    if (j) { setD(j); setMarkup(String(j.settings?.markupPercent ?? 30)); setMinPrice(String((j.settings?.minPriceKobo ?? 0) / 100)); setFx(String(j.settings?.usdRateNgn ?? 1700)); }
+    if (j) { setD(j); setMarkup(String(j.settings?.markupPercent ?? 30)); setMinPrice(String((j.settings?.minPriceKobo ?? 0) / 100)); setFx(String(j.settings?.usdRateNgn ?? 1700));
+      if (j.syncProgress?.total) setSyncProg({ done: j.syncProgress.cursor, total: j.syncProgress.total }); }
   };
   useEffect(() => { load(); }, []);
-  async function syncAll() {
+  async function syncAll(restart = false) {
     setBusy("sync"); setMsg(""); setErr("");
-    let batches=0, inserted=0, services=0, skipped=0; const errs:string[]=[]; let signal="";
+    let batches = 0, inserted = 0, services = 0, skipped = 0, skippedRecent = 0;
+    const errs: string[] = []; let signal = "";
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
     try {
       for (;;) {
-        const r = await fetchWithTimeout("/api/admin/sms", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({action:"sync"}) }, 90_000);
-        const j = await r.json().catch(()=>({}));
+        const r = await fetchWithTimeout("/api/admin/sms", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "sync", restart: restart && batches === 0 }) }, 90_000);
+        const j = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(j.error || "Sync failed — tap Resume sync to continue from where it stopped.");
-        batches++; inserted += j.inserted ?? 0; services += j.servicesSeen ?? 0; skipped += j.skippedNoPrice ?? 0;
-        if (j.signalUsa) signal=j.signalUsa;
-        errs.push(...(j.countryErrors??[]), ...(j.dbErrors??[]));
-        setSyncProg({done:j.progress ?? 0,total:j.countries ?? 201});
-        setMsg(`Syncing automatically… ${j.progress ?? "?"}/${j.countries ?? 201} countries done${j.remaining?`, ${j.remaining} left — keep this page open`:""}.`);
-        if (!j.remaining) { setMsg(`Catalog fully synced: ${j.progress}/${j.countries} countries, ${inserted} rows saved this run, ${services} services seen (${skipped} skipped).${signal?" "+signal+".":""}${errs.length?" Errors: "+errs.join(" | "):""}`); break; }
-        if (batches>40) throw new Error("Sync paused after 40 batches — tap Resume sync to continue.");
+        batches++; inserted += j.inserted ?? 0; services += j.servicesSeen ?? 0;
+        skipped += j.skippedNoPrice ?? 0; skippedRecent += j.skippedRecent ?? 0;
+        if (j.signalUsa) signal = j.signalUsa;
+        errs.push(...(j.countryErrors ?? []).filter((e: string) => !/rate limit/i.test(e)), ...(j.dbErrors ?? []));
+        setSyncProg({ done: j.progress ?? 0, total: j.countries ?? 201 });
+        if (j.completed || !j.remaining) {
+          setMsg(`Catalog fully synced: ${j.progress}/${j.countries} countries — it will NOT restart by itself. ${inserted} rows saved this run, ${services} services seen (${skipped} skipped${skippedRecent ? `, ${skippedRecent} countries already fresh` : ""}).${signal ? " " + signal + "." : ""}${errs.length ? " Errors: " + errs.join(" | ") : ""}`);
+          break;
+        }
+        if (j.rateLimited) {
+          // Respect AcctGlobe's cooldown: count down on screen, then
+          // auto-resume from the exact same country — no tap needed.
+          let left = Math.max(5, j.retryAfterSeconds || 60);
+          while (left > 0) {
+            setMsg(`AcctGlobe rate limit — pausing ${left}s, then auto-resuming at ${j.nextCountry || "the next country"}. Progress ${j.progress}/${j.countries} is saved; keep this page open, do not tap again.`);
+            await wait(1000); left--;
+          }
+          continue;
+        }
+        if ((j.countryErrors ?? []).length || (j.dbErrors ?? []).length) {
+          throw new Error([...(j.countryErrors ?? []), ...(j.dbErrors ?? [])].join(" | "));
+        }
+        setMsg(`Syncing automatically… ${j.progress}/${j.countries} countries done, ${j.remaining} left${j.nextCountry ? ` — next: ${j.nextCountry}` : ""}. Keep this page open.`);
+        if (batches > 200) throw new Error("Sync paused after 200 batches — tap Resume sync to continue.");
+        await wait(2500); // pace batches so the provider is not hammered
       }
       await load();
-    } catch(e){ setErr((e instanceof Error?e.message:"Sync failed.")+" Progress is saved — tap Resume sync to continue, no need to start over."); await load().catch(()=>{}); }
-    finally{ setBusy(""); }
+    } catch (e) {
+      setErr((e instanceof Error ? e.message : "Sync failed.") + " Progress is saved at the exact country — tap Resume sync to continue, it will not start over.");
+      await load().catch(() => {});
+    } finally { setBusy(""); }
   }
   async function act(body: any, label: string) {
     setBusy(label); setMsg(""); setErr("");
@@ -54,16 +77,18 @@ export default function SmsAdmin() {
         <p className="admin-help">
           API key {d.configured ? "set in Cloudflare ✓" : "NOT set — add ACCT_GLOBE_API_KEY secret"} ·
           SQL {d.ready ? "ready ✓" : "not run yet — run supabase/sms-verification.sql"} ·
-          Provider wallet {d.providerBalanceKobo != null ? formatKobo(d.providerBalanceKobo) : d.providerBalanceRaw} ·
+          Provider wallet {d.providerBalanceKobo != null ? formatKobo(d.providerBalanceKobo) : d.providerBalanceRaw}
+          {d.providerWalletNote ? ` (${d.providerWalletNote})` : ""} ·
           Catalog {d.optionsAvailable} sellable / {d.optionsTotal} total.
-          {d.syncProgress ? ` Sync progress ${d.syncProgress.cursor}/${d.syncProgress.total} countries.` : ""}
+          {d.syncProgress ? ` Sync progress ${d.syncProgress.cursor}/${d.syncProgress.total} countries${d.syncProgress.completed ? " — complete ✓ (will not restart by itself)" : d.syncProgress.nextCountry ? ` — next: ${d.syncProgress.nextCountry}` : ""}.` : ""}
         </p>
         {d.providerBalanceKobo != null && ((d.cheapest ?? [])[0] ? d.providerBalanceKobo < d.cheapest[0].costKobo : d.providerBalanceKobo < 50000) && (
           <p role="alert" className="admin-help"><b>Top up AcctGlobe first:</b> provider wallet is {formatKobo(d.providerBalanceKobo)} — {(d.cheapest ?? [])[0] ? `below the cheapest option (${formatKobo(d.cheapest[0].costKobo)}), so a test order would fail` : "likely below the cheapest number, so a test order would probably fail"}. Fund it before the test order; syncing itself is free.</p>
         )}
         <p className="admin-help">Order of launch: run SQL → Sync catalog → check cheapest cost below → admin-preview test order on /sms-verification (sign in as customer + admin) → only then switch SMS on here AND in Settings → Website sections.</p>
         <div className="admin-quick">
-          <button disabled={busy !== ""} onClick={syncAll} className="btn-primary min-h-11">{busy === "sync" ? `Syncing ${syncProg?`${syncProg.done}/${syncProg.total}`:""}…` : (d.syncProgress && d.syncProgress.cursor>0 && d.syncProgress.cursor<d.syncProgress.total ? "Resume sync" : "Sync catalog")}</button>
+          <button disabled={busy !== "" || Boolean(d.syncProgress?.completed)} onClick={() => syncAll(false)} className="btn-primary min-h-11">{busy === "sync" ? `Syncing ${syncProg ? `${syncProg.done}/${syncProg.total}` : ""}…` : d.syncProgress?.completed ? `Fully synced ✓ ${d.syncProgress.total}/${d.syncProgress.total}` : (d.syncProgress && d.syncProgress.cursor > 0 && d.syncProgress.cursor < d.syncProgress.total ? "Resume sync" : "Sync catalog")}</button>
+          {d.syncProgress?.completed && <button disabled={busy !== ""} onClick={() => { if (confirm("Refresh all prices from the first country? This is slow and rate-limited; the current catalog stays usable meanwhile.")) syncAll(true); }} className="btn-ghost min-h-11">Refresh prices from start</button>}
           <a href="/sms-verification" className="btn-ghost inline-flex min-h-11 items-center">Open admin preview →</a>
         </div>
         {syncProg && <div aria-label="Sync progress" style={{height:10,background:"#E4E2EC",borderRadius:999,overflow:"hidden",margin:"8px 0"}}><div style={{height:"100%",width:`${syncProg.total?Math.round(syncProg.done/syncProg.total*100):0}%`,background:"#6D24E4",transition:"width .3s"}} /></div>}

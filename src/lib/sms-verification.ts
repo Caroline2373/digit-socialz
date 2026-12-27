@@ -27,7 +27,7 @@ import type { Customer } from "./customer-auth";
  * Hidden by default: section OFF + settings.enabled=false; admin
  * preview may sync catalog and place the one test order while hidden.
  */
-export const SMS_VERSION = 6;
+export const SMS_VERSION = 7;
 export const SMS_ORDER_TTL_MS = 20 * 60_000;
 const BASE = "https://live-api.acctglobe.com/api/v1";
 export const smsConfigured = () => Boolean(cleanEnv(process.env.ACCT_GLOBE_API_KEY));
@@ -140,6 +140,16 @@ async function provider(path: string, opts: { method?: string; body?: any; idemp
     const raw = str(json?.error?.message || json?.message || json?.error || text).slice(0, 300);
     const err: any = new SmsError(raw || `provider_${res.status}`, res.status);
     err.providerStatus = res.status; err.raw = raw;
+    // Respect provider rate limiting: Retry-After may be seconds or an
+    // HTTP date; body may carry retry_after(_seconds). Default 60s.
+    if (res.status === 429) {
+      err.rateLimited = true;
+      const ra = res.headers.get("retry-after") || "";
+      const raSec = /^\d+$/.test(ra.trim()) ? Number(ra) : ra ? Math.max(0, Math.round((Date.parse(ra) - Date.now()) / 1000)) : NaN;
+      const bodySec = num(pick(json ?? {}, ["retry_after_seconds", "retry_after", "retryAfterSeconds"]))
+        ?? num(pick(json?.error ?? {}, ["retry_after_seconds", "retry_after"]));
+      err.retryAfterSeconds = Math.min(600, Math.max(5, Math.round(Number.isFinite(raSec) && raSec > 0 ? raSec : bodySec && bodySec > 0 ? bodySec : 60)));
+    }
     // 5xx / 429 after a mutation may have applied: unknown outcome.
     if (res.status >= 500 || res.status === 429) err.unknown = true;
     throw err;
@@ -218,7 +228,7 @@ export async function smsCatalogStats(): Promise<{ total: number; available: num
   ]);
   return { total, available, cheapest };
 }
-export interface SmsSyncState { cursor: number; total: number; countries: { code: string; name: string }[]; updatedAt: string; version: number }
+export interface SmsSyncState { cursor: number; total: number; countries: { code: string; name: string }[]; updatedAt: string; version: number; completed?: boolean; nextCountryCode?: string; nextCountryName?: string; retryAfterUntil?: string }
 export async function getSmsSyncState(): Promise<SmsSyncState | null> {
   if (!isSupabaseConfigured()) return null;
   try {
@@ -227,7 +237,9 @@ export async function getSmsSyncState(): Promise<SmsSyncState | null> {
     if (!v || typeof v !== "object") return null;
     return { cursor: Math.max(0, Math.round(num(v.cursor) ?? 0)), total: Math.max(0, Math.round(num(v.total) ?? 0)),
       countries: Array.isArray(v.countries) ? v.countries.filter((c: any) => c?.name).map((c: any) => ({ code: str(c.code), name: str(c.name) })) : [],
-      updatedAt: str(v.updatedAt), version: Math.round(num(v.version) ?? 0) };
+      updatedAt: str(v.updatedAt), version: Math.round(num(v.version) ?? 0),
+      completed: v.completed === true, nextCountryCode: str(v.nextCountryCode), nextCountryName: str(v.nextCountryName),
+      retryAfterUntil: str(v.retryAfterUntil) };
   } catch { return null; }
 }
 async function saveSmsSyncState(st: SmsSyncState) {
@@ -291,118 +303,234 @@ export function parseServiceOptions(svc: any, country: { code: string; name: str
   return out;
 }
 
-export async function syncSmsCatalog(): Promise<{ countries: number; countriesSynced: number; options: number; inserted: number; skippedNoPrice: number; sampleFields: string[]; samples: string[]; currencies: string[]; servicesSeen: number; countryErrors: string[]; dbErrors: string[]; partial: boolean; progress: number; remaining: number; batchCountries: string[]; signalUsa: string }> {
-  if (!smsConfigured()) throw new SmsError("AcctGlobe API key is not set in Cloudflare (ACCT_GLOBE_API_KEY).", 503);
-  // Bounded sync (v4): Workers free plan caps subrequests per request
-  // (~50) and the admin client aborts at 90s. v3 fetched 60 countries
-  // (25s timeouts, concurrency 3) then upserted thousands of rows with
-  // return=representation — that blew the budget and surfaced only a
-  // generic admin error. Now: 15 priority countries, 55s deadline,
-  // per-country insert-as-you-go in chunks of 100 (return=minimal),
-  // partial results are kept and reported with full diagnostics.
-  const startedAt = Date.now();
-  const DEADLINE_MS = 55_000;
-  const remaining = () => DEADLINE_MS - (Date.now() - startedAt);
-  const { settings } = await getSmsSettings();
-  let countriesJson: any;
-  try { countriesJson = unwrap(await provider("/sms/countries", { timeoutMs: 12_000 })); }
-  catch (e:any) { throw new SmsError(`AcctGlobe catalog failed at /sms/countries: HTTP ${e?.providerStatus ?? e?.status ?? "?"} ${String(e?.raw||e?.message||"").slice(0,200)} — check key scopes include catalog:read + sms:read/create/cancel, key not expired.`, 502); }
-  const countriesRaw = asArray(countriesJson?.countries ?? countriesJson);
-  const countries = countriesRaw.map((c: any) => {
-    if (typeof c === "string") return { code: c, name: c };
-    return { code: str(pick(c, ["code","country_code","iso","iso_code","id","country_id"])),
-      name: str(pick(c, ["name","country_name","label","title"])) || str(pick(c, ["code","country_code"])) };
-  }).filter((c: any) => c.code);
-  if (!countries.length) throw new SmsError(`Provider returned no countries. Top-level fields: ${Object.keys(countriesJson ?? {}).join(", ") || "none"}. Check key scopes (catalog:read, sms).`, 502);
-  const PRIORITY = ["united states","usa","united kingdom","canada","nigeria","germany","france","netherlands","india","indonesia","philippines","brazil","mexico","spain","italy","australia","south africa","ghana","kenya","pakistan","bangladesh","vietnam","thailand","turkey","poland","ukraine","russia","china","japan","south korea","egypt","morocco","algeria","cameroon","senegal","ivory coast","ethiopia","tanzania","uganda","angola","zambia","zimbabwe","mozambique","mali","burkina faso","niger","chad","sudan","libya","tunisia"];
-  const rank = (c:any) => { const n = String(c.name||"").toLowerCase(); const i = PRIORITY.findIndex(x=>n.includes(x)); return i<0?999:i; };
-  // v5 resumable sync: v4 always re-synced the same first 15 priority
-  // countries, so the other 186 never arrived. Order ALL countries
-  // (priority first, then A-Z), persist a cursor in smm_settings
-  // (sms_sync), and advance it each tap until the full 201 are done,
-  // then wrap for refresh. First v5 sync restarts at 0 so USA is
-  // re-synced first with the higher per-country cap.
-  const allOrdered = [...countries].sort((a:any,b:any)=>rank(a)-rank(b) || String(a.name).localeCompare(String(b.name)));
-  const prevState = await getSmsSyncState();
-  let cursor = prevState && prevState.version >= 5 && prevState.total === allOrdered.length ? prevState.cursor : 0;
-  if (cursor >= allOrdered.length) cursor = 0;
-  const BATCH = 10;
-  const ordered = allOrdered.slice(cursor, cursor + BATCH);
-  let skipped = 0, servicesSeen = 0, inserted = 0, insertedAvailable = 0, countriesSynced = 0;
-  const fields = new Set<string>(); const currencies = new Set<string>();
-  const countryErrors: string[] = []; const dbErrors: string[] = []; const samples: string[] = []; let signalUsa = ""; let attempted = 0;
-  const now = new Date().toISOString();
-  const MAX_PER_COUNTRY = 600, MAX_TOTAL = 6000;
-  for (let i = 0; i < ordered.length; i += 3) {
-    if (remaining() < 8_000 || inserted >= MAX_TOTAL) {
-      countryErrors.push(`stopped early (${Math.round((Date.now()-startedAt)/1000)}s budget) — re-run Sync to continue`);
-      break;
-    }
-    attempted += ordered.slice(i, i + 3).length;
-    await Promise.all(ordered.slice(i, i + 3).map(async (c: any) => {
-      try {
-        const j = unwrap(await provider(`/sms/countries/${encodeURIComponent(c.code)}/services`,
-          { timeoutMs: Math.max(5_000, Math.min(12_000, remaining() - 5_000)) }));
-        const services = asArray(j?.services ?? j);
-        servicesSeen += services.length;
-        const parsedAll: SmsOption[] = [];
-        for (const svc of services) {
-          Object.keys(svc ?? {}).forEach((k) => fields.add(k));
-          const nested = asArray(pick(svc, ["price_options","priceOptions","options","prices","variants"]));
-          nested.forEach((o:any)=>Object.keys(o??{}).forEach((k)=>fields.add("opt."+k)));
-          if (samples.length < 4 && svc?.price !== undefined) samples.push(`${c.name}:${svc.name}=${JSON.stringify(svc.price)}/${svc.currency ?? "null"}`);
-          const parsed = parseServiceOptions(svc, c, settings.usdRateNgn, currencies);
-          if (/united states/i.test(c.name) && /signal/i.test(str(svc?.name))) {
-            const hit = parsed[0];
-            signalUsa = hit ? `Signal (United States) cost ${formatKobo(hit.costKobo)}` : `Signal (United States) seen but unpriced price=${JSON.stringify(svc?.price)}/${svc?.currency ?? "null"}`;
-          }
-          if (!parsed.length) skipped++;
-          parsedAll.push(...parsed);
-        }
-        // Cheapest first, capped — keeps inserts + subrequests bounded.
-        const dedup = [...new Map(parsedAll.map(o=>[o.optionKey,o])).values()]
-          .sort((a,b)=>a.costKobo-b.costKobo).slice(0, MAX_PER_COUNTRY);
-        let countryInserted = 0;
-        for (let k = 0; k < dedup.length; k += 200) {
-          const chunk = dedup.slice(k, k + 200);
-          try {
-            await sbUpsertMinimal("sms_catalog_options", chunk.map((o) => ({
-              option_key: o.optionKey, service_id: o.serviceId, price_option_id: o.priceOptionId,
-              service_name: o.serviceName, country_code: o.countryCode, country_name: o.countryName,
-              cost_kobo: o.costKobo, currency: "NGN", available: o.available, raw: {}, synced_at: now, updated_at: now,
-            })), "option_key");
-            countryInserted += chunk.length;
-            insertedAvailable += chunk.filter((o) => o.available).length;
-          } catch (e:any) {
-            if (dbErrors.length < 3) dbErrors.push(`${c.name}: ${String(e?.message||e).slice(0,180)}`);
-          }
-        }
-        inserted += countryInserted;
-        if (countryInserted > 0 || dedup.length === 0) countriesSynced++;
-      } catch (e:any) { if (countryErrors.length < 5) countryErrors.push(`${c.name}: HTTP ${e?.providerStatus ?? e?.status ?? "?"}`); }
-    }));
-  }
-  const nextCursor = cursor + attempted;
-  const doneAll = nextCursor >= allOrdered.length;
-  await saveSmsSyncState({ cursor: doneAll ? 0 : nextCursor, total: allOrdered.length,
-    countries: allOrdered.map((c: any) => ({ code: c.code, name: c.name })),
-    updatedAt: new Date().toISOString(), version: 5 });
-  const partial = !doneAll || dbErrors.length > 0;
-  const diag = `countries=${countriesSynced}/${ordered.length} synced (of ${countries.length} total) services=${servicesSeen} inserted=${inserted} skipped=${skipped} currencies=${[...currencies].join("/")||"none"} fields=${[...fields].slice(0,20).join(",")||"none"} samples=${samples.join(" ; ")||"none"} countryErrors=${countryErrors.slice(0,5).join(" | ")||"none"} dbErrors=${dbErrors.join(" | ")||"none"}`;
-  if (!inserted) throw new SmsError(`Sync reached AcctGlobe but saved 0 options. ${diag}. Screenshot this exact message to Muse — nothing switched on, no money spent.`, 502);
-  return { countries: countries.length, countriesSynced, options: insertedAvailable, inserted,
-    skippedNoPrice: skipped, sampleFields: [...fields].slice(0, 40), samples,
-    currencies: [...currencies], servicesSeen, countryErrors, dbErrors, partial,
-    progress: Math.min(nextCursor, allOrdered.length), remaining: Math.max(0, allOrdered.length - nextCursor),
-    batchCountries: ordered.map((c: any) => c.name), signalUsa };
+export interface SmsSyncResult {
+  countries: number; countriesSynced: number; options: number; inserted: number;
+  skippedNoPrice: number; sampleFields: string[]; samples: string[]; currencies: string[];
+  servicesSeen: number; countryErrors: string[]; dbErrors: string[]; partial: boolean;
+  progress: number; remaining: number; batchCountries: string[]; signalUsa: string;
+  rateLimited: boolean; retryAfterSeconds: number; completed: boolean;
+  skippedRecent: number; providerFetches: number; nextCountry: string;
 }
 
-export async function smsProviderWallet(): Promise<{ balanceKobo: number | null; raw: string }> {
+export async function syncSmsCatalog(opts: { restart?: boolean } = {}): Promise<SmsSyncResult> {
+  if (!smsConfigured()) throw new SmsError("AcctGlobe API key is not set in Cloudflare (ACCT_GLOBE_API_KEY).", 503);
+  // v7 rate-limit-safe sync. v6 re-fetched /sms/countries on EVERY
+  // batch plus 3 parallel country calls with no pause between batches,
+  // so AcctGlobe returned HTTP 429; the cursor also advanced past
+  // failed countries and wrapped to 0 after completion, so a finished
+  // catalog appeared to "restart". Now:
+  // - country list is cached in sync state (fetched once per cycle);
+  // - countries are fetched SEQUENTIALLY, max 3 provider fetches per
+  //   request, with a pause between them;
+  // - countries already synced in the last 12h are skipped without a
+  //   provider call (resume after a restart/429 is fast and cheap);
+  // - the cursor advances ONLY past countries that actually synced
+  //   (or were already fresh) and is persisted after every batch; it
+  //   never resets on error/refresh, and completion sticks at
+  //   total/total until the admin explicitly restarts a refresh;
+  // - HTTP 429 stops the batch immediately, keeps the exact cursor,
+  //   and returns retryAfterSeconds so the client counts down and
+  //   auto-resumes from the same country.
+  const startedAt = Date.now();
+  const DEADLINE_MS = 50_000;
+  const remainingMs = () => DEADLINE_MS - (Date.now() - startedAt);
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const { settings } = await getSmsSettings();
+  const prevState = await getSmsSyncState();
+  const base = (over: Partial<SmsSyncResult>): SmsSyncResult => ({
+    countries: 0, countriesSynced: 0, options: 0, inserted: 0, skippedNoPrice: 0,
+    sampleFields: [], samples: [], currencies: [], servicesSeen: 0, countryErrors: [],
+    dbErrors: [], partial: true, progress: 0, remaining: 0, batchCountries: [],
+    signalUsa: "", rateLimited: false, retryAfterSeconds: 0, completed: false,
+    skippedRecent: 0, providerFetches: 0, nextCountry: "", ...over,
+  });
+
+  // Completed stays completed — no silent wrap to 0 / restart.
+  if (prevState?.completed && !opts.restart && prevState.total > 0) {
+    return base({ countries: prevState.total, progress: prevState.total, remaining: 0,
+      partial: false, completed: true });
+  }
+
+  // Country list: reuse cached list; only call provider when we have
+  // none (or on explicit restart). A 429 here is a cooldown, not a
+  // reset: report saved progress and let the client auto-retry.
+  let allOrdered: { code: string; name: string }[] =
+    !opts.restart && prevState?.countries?.length ? prevState.countries : [];
+  if (!allOrdered.length) {
+    let countriesJson: any;
+    try { countriesJson = unwrap(await provider("/sms/countries", { timeoutMs: 12_000 })); }
+    catch (e: any) {
+      if (e?.rateLimited) {
+        const wait = e.retryAfterSeconds ?? 60;
+        if (prevState) await saveSmsSyncState({ ...prevState, version: 7,
+          retryAfterUntil: new Date(Date.now() + wait * 1000).toISOString(),
+          updatedAt: new Date().toISOString() });
+        return base({ countries: prevState?.total ?? 0, progress: prevState?.cursor ?? 0,
+          remaining: Math.max(0, (prevState?.total ?? 0) - (prevState?.cursor ?? 0)),
+          rateLimited: true, retryAfterSeconds: wait,
+          nextCountry: prevState?.nextCountryName ?? "",
+          countryErrors: [`AcctGlobe rate limit (HTTP 429) — auto-retrying in ${wait}s, progress kept.`] });
+      }
+      throw new SmsError(`AcctGlobe catalog failed at /sms/countries: HTTP ${e?.providerStatus ?? e?.status ?? "?"} ${String(e?.raw || e?.message || "").slice(0, 200)} — check key scopes include catalog:read + sms:read/create/cancel, key not expired. Progress kept at ${prevState?.cursor ?? 0}/${prevState?.total ?? "?"} — tap Resume sync to continue.`, 502);
+    }
+    const countriesRaw = asArray(countriesJson?.countries ?? countriesJson);
+    const countries = countriesRaw.map((c: any) => {
+      if (typeof c === "string") return { code: c, name: c };
+      return { code: str(pick(c, ["code", "country_code", "iso", "iso_code", "id", "country_id"])),
+        name: str(pick(c, ["name", "country_name", "label", "title"])) || str(pick(c, ["code", "country_code"])) };
+    }).filter((c: any) => c.code);
+    if (!countries.length) throw new SmsError(`Provider returned no countries. Top-level fields: ${Object.keys(countriesJson ?? {}).join(", ") || "none"}. Check key scopes (catalog:read, sms).`, 502);
+    const PRIORITY = ["united states", "usa", "united kingdom", "canada", "nigeria", "germany", "france", "netherlands", "india", "indonesia", "philippines", "brazil", "mexico", "spain", "italy", "australia", "south africa", "ghana", "kenya", "pakistan", "bangladesh", "vietnam", "thailand", "turkey", "poland", "ukraine", "russia", "china", "japan", "south korea", "egypt", "morocco", "algeria", "cameroon", "senegal", "ivory coast", "ethiopia", "tanzania", "uganda", "angola", "zambia", "zimbabwe", "mozambique", "mali", "burkina faso", "niger", "chad", "sudan", "libya", "tunisia"];
+    const rank = (c: any) => { const n = String(c.name || "").toLowerCase(); const i = PRIORITY.findIndex((x) => n.includes(x)); return i < 0 ? 999 : i; };
+    allOrdered = [...countries].sort((a: any, b: any) => rank(a) - rank(b) || String(a.name).localeCompare(String(b.name)));
+  }
+
+  // Exact resume point: prefer the saved next-country identity so a
+  // changed country count can never silently reset progress to 0.
+  let cursor = 0;
+  if (!opts.restart && prevState && prevState.version >= 5) {
+    const byCode = prevState.nextCountryCode
+      ? allOrdered.findIndex((c) => c.code === prevState.nextCountryCode) : -1;
+    const byName = byCode < 0 && prevState.nextCountryName
+      ? allOrdered.findIndex((c) => c.name === prevState.nextCountryName) : -1;
+    cursor = byCode >= 0 ? byCode : byName >= 0 ? byName
+      : Math.min(Math.max(0, prevState.cursor), allOrdered.length);
+  }
+
+  let skipped = 0, servicesSeen = 0, inserted = 0, insertedAvailable = 0;
+  let countriesSynced = 0, skippedRecent = 0, providerFetches = 0, processed = 0;
+  let rateLimited = false, retryAfterSeconds = 0;
+  const fields = new Set<string>(); const currencies = new Set<string>();
+  const countryErrors: string[] = []; const dbErrors: string[] = []; const samples: string[] = [];
+  const batchCountries: string[] = []; let signalUsa = "";
+  const now = new Date().toISOString();
+  const freshSince = new Date(Date.now() - 12 * 3600_000).toISOString();
+  const MAX_PER_COUNTRY = 600, MAX_PROVIDER_FETCHES = 3, MAX_PROCESSED = 25;
+
+  while (cursor < allOrdered.length && processed < MAX_PROCESSED
+      && providerFetches < MAX_PROVIDER_FETCHES && remainingMs() > 10_000) {
+    const c = allOrdered[cursor];
+    // Already synced recently? Skip without touching the provider.
+    if (!opts.restart) {
+      const fresh = await sbCount("sms_catalog_options",
+        { select: "option_key", country_name: `eq.${c.name}`, synced_at: `gt.${freshSince}` })
+        .catch(() => 0);
+      if (fresh > 0) {
+        skippedRecent++; processed++; batchCountries.push(c.name); cursor++;
+        continue;
+      }
+    }
+    if (providerFetches > 0) await sleep(1_500); // pace provider calls
+    providerFetches++;
+    try {
+      const j = unwrap(await provider(`/sms/countries/${encodeURIComponent(c.code)}/services`,
+        { timeoutMs: Math.max(5_000, Math.min(15_000, remainingMs() - 5_000)) }));
+      const services = asArray(j?.services ?? j);
+      servicesSeen += services.length;
+      const parsedAll: SmsOption[] = [];
+      for (const svc of services) {
+        Object.keys(svc ?? {}).forEach((k) => fields.add(k));
+        const nested = asArray(pick(svc, ["price_options", "priceOptions", "options", "prices", "variants"]));
+        nested.forEach((o: any) => Object.keys(o ?? {}).forEach((k) => fields.add("opt." + k)));
+        if (samples.length < 4 && svc?.price !== undefined) samples.push(`${c.name}:${svc.name}=${JSON.stringify(svc.price)}/${svc.currency ?? "null"}`);
+        const parsed = parseServiceOptions(svc, c, settings.usdRateNgn, currencies);
+        if (/united states/i.test(c.name) && /signal/i.test(str(svc?.name))) {
+          const hit = parsed[0];
+          signalUsa = hit ? `Signal (United States) cost ${formatKobo(hit.costKobo)}` : `Signal (United States) seen but unpriced price=${JSON.stringify(svc?.price)}/${svc?.currency ?? "null"}`;
+        }
+        if (!parsed.length) skipped++;
+        parsedAll.push(...parsed);
+      }
+      const dedup = [...new Map(parsedAll.map((o) => [o.optionKey, o])).values()]
+        .sort((a, b) => a.costKobo - b.costKobo).slice(0, MAX_PER_COUNTRY);
+      let countryInserted = 0, countryDbFailed = false;
+      for (let k = 0; k < dedup.length; k += 200) {
+        const chunk = dedup.slice(k, k + 200);
+        try {
+          await sbUpsertMinimal("sms_catalog_options", chunk.map((o) => ({
+            option_key: o.optionKey, service_id: o.serviceId, price_option_id: o.priceOptionId,
+            service_name: o.serviceName, country_code: o.countryCode, country_name: o.countryName,
+            cost_kobo: o.costKobo, currency: "NGN", available: o.available, raw: {}, synced_at: now, updated_at: now,
+          })), "option_key");
+          countryInserted += chunk.length;
+          insertedAvailable += chunk.filter((o) => o.available).length;
+        } catch (e: any) {
+          countryDbFailed = true;
+          if (dbErrors.length < 3) dbErrors.push(`${c.name}: ${String(e?.message || e).slice(0, 180)}`);
+        }
+      }
+      inserted += countryInserted;
+      batchCountries.push(c.name); processed++;
+      if (countryDbFailed) break; // do not advance past a failed save
+      countriesSynced++; cursor++; // advance only on real success
+    } catch (e: any) {
+      if (e?.rateLimited) {
+        rateLimited = true; retryAfterSeconds = e.retryAfterSeconds ?? 60;
+        countryErrors.push(`AcctGlobe rate limit (HTTP 429) at ${c.name} — auto-retrying in ${retryAfterSeconds}s from this exact country, progress kept.`);
+      } else {
+        countryErrors.push(`${c.name}: HTTP ${e?.providerStatus ?? e?.status ?? "?"} — progress kept at this country, tap Resume sync to retry it.`);
+      }
+      break; // never skip/advance past a failed country
+    }
+  }
+
+  const completed = cursor >= allOrdered.length;
+  const next = completed ? null : allOrdered[cursor];
+  await saveSmsSyncState({
+    cursor: Math.min(cursor, allOrdered.length), total: allOrdered.length,
+    countries: allOrdered, updatedAt: new Date().toISOString(), version: 7,
+    completed, nextCountryCode: next?.code ?? "", nextCountryName: next?.name ?? "",
+    retryAfterUntil: rateLimited ? new Date(Date.now() + retryAfterSeconds * 1000).toISOString() : "",
+  });
+  return base({
+    countries: allOrdered.length, countriesSynced, options: insertedAvailable, inserted,
+    skippedNoPrice: skipped, sampleFields: [...fields].slice(0, 40), samples,
+    currencies: [...currencies], servicesSeen, countryErrors, dbErrors,
+    partial: !completed, progress: Math.min(cursor, allOrdered.length),
+    remaining: Math.max(0, allOrdered.length - cursor), batchCountries, signalUsa,
+    rateLimited, retryAfterSeconds, completed, skippedRecent, providerFetches,
+    nextCountry: next?.name ?? "",
+  });
+}
+
+/** Provider wallet with a 10-minute cache (smm_settings sms_wallet).
+ *  v6 called /wallet on every admin page load, so a sync 429 also
+ *  turned the balance display into "Too Many Attempts". Now a
+ *  rate-limited check shows the last known balance, clearly labelled,
+ *  and admin loads inside the cache window make no provider call.
+ *  Purchase float checks pass force=true for a fresh balance. */
+export async function smsProviderWallet(opts: { force?: boolean } = {}): Promise<{ balanceKobo: number | null; raw: string; note: string; rateLimited: boolean; retryAfterSeconds: number }> {
+  let cached: { balanceKobo: number; updatedAt: string } | null = null;
+  if (isSupabaseConfigured()) {
+    try {
+      const rows = await sbSelect("smm_settings", { select: "value", key: "eq.sms_wallet", limit: "1" });
+      const v = rows[0]?.value;
+      if (v && num(v.balanceKobo) != null) cached = { balanceKobo: Math.round(num(v.balanceKobo)!), updatedAt: str(v.updatedAt) };
+    } catch {}
+  }
+  if (!opts.force && cached && Date.now() - Date.parse(cached.updatedAt) < 10 * 60_000) {
+    return { balanceKobo: cached.balanceKobo, raw: formatKobo(cached.balanceKobo),
+      note: "last checked within 10 min", rateLimited: false, retryAfterSeconds: 0 };
+  }
   try {
-    const j = unwrap(await provider("/wallet"));
+    const j = unwrap(await provider("/wallet", { timeoutMs: 12_000 }));
     const kobo = moneyToKobo(j) ?? moneyToKobo(j?.wallet) ?? moneyToKobo(j?.balance);
-    return { balanceKobo: kobo, raw: kobo == null ? "Balance shape not recognised yet" : formatKobo(kobo) };
-  } catch (e: any) { return { balanceKobo: null, raw: e?.raw || e?.message || "unavailable" }; }
+    if (kobo != null && isSupabaseConfigured()) {
+      await sbUpsert("smm_settings", [{ key: "sms_wallet",
+        value: { balanceKobo: kobo, updatedAt: new Date().toISOString() },
+        updated_at: new Date().toISOString() }], "key").catch(() => {});
+    }
+    return { balanceKobo: kobo, raw: kobo == null ? "Balance shape not recognised yet" : formatKobo(kobo),
+      note: "", rateLimited: false, retryAfterSeconds: 0 };
+  } catch (e: any) {
+    const wait = e?.rateLimited ? (e.retryAfterSeconds ?? 60) : 0;
+    if (cached) return { balanceKobo: cached.balanceKobo, raw: formatKobo(cached.balanceKobo),
+      note: e?.rateLimited ? `last known — provider check rate-limited, retry in ~${wait}s` : "last known — provider check failed",
+      rateLimited: Boolean(e?.rateLimited), retryAfterSeconds: wait };
+    return { balanceKobo: null,
+      raw: e?.rateLimited ? `check paused (provider rate limit, retry in ~${wait}s)` : "unavailable",
+      note: "", rateLimited: Boolean(e?.rateLimited), retryAfterSeconds: wait };
+  }
 }
 
 const ordRow = (r: any): SmsOrder => ({
@@ -490,7 +618,7 @@ export async function purchaseSms(customer: Customer, input: {
   // Pre-debit float check: never take wallet money the provider
   // cannot fulfil. Unknown balance shape does not block (first test
   // proves it), but a known-short balance stops before debit.
-  const wallet = await smsProviderWallet().catch(() => ({ balanceKobo: null, raw: "" }));
+  const wallet = await smsProviderWallet({ force: true }).catch(() => ({ balanceKobo: null, raw: "" }));
   if (wallet.balanceKobo != null && wallet.balanceKobo < opt.costKobo) {
     void alertProviderFloatLow({ service: `SMS ${opt.serviceName} ${opt.countryName}`, provider: "AcctGlobe",
       amountNeededKobo: opt.costKobo, customerEmail: customer.email, rawReason: "Provider wallet below cost before debit" });

@@ -8,7 +8,7 @@ const H = { "Cache-Control": "private, no-store" };
 export async function GET() {
   if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const [st, wallet, orders, stats, syncState] = await Promise.all([
-    smsStatus(), smsProviderWallet().catch(() => ({ balanceKobo: null, raw: "unavailable" })),
+    smsStatus(), smsProviderWallet().catch(() => ({ balanceKobo: null, raw: "unavailable", note: "", rateLimited: false, retryAfterSeconds: 0 })),
     listSmsOrders(undefined, 50).catch(() => []),
     smsCatalogStats().catch(() => ({ total: 0, available: 0, cheapest: [] })),
     getSmsSyncState().catch(() => null),
@@ -16,8 +16,11 @@ export async function GET() {
   return NextResponse.json({
     configured: st.configured, ready: st.ready, enabled: st.enabled, settings: st.settings,
     providerBalanceKobo: wallet.balanceKobo, providerBalanceRaw: wallet.raw,
+    providerWalletNote: wallet.note ?? "", providerWalletRateLimited: Boolean(wallet.rateLimited),
     optionsTotal: stats.total, optionsAvailable: stats.available,
-    syncProgress: syncState ? { cursor: syncState.cursor, total: syncState.total, updatedAt: syncState.updatedAt } : null,
+    syncProgress: syncState ? { cursor: syncState.completed ? syncState.total : syncState.cursor,
+      total: syncState.total, updatedAt: syncState.updatedAt, completed: Boolean(syncState.completed),
+      nextCountry: syncState.nextCountryName ?? "" } : null,
     cheapest: stats.cheapest
       .map((o) => { const sellKobo = smsSellKobo(o.costKobo, st.settings); return { serviceName: o.serviceName, countryName: o.countryName || o.countryCode, costKobo: o.costKobo, sellKobo, profitKobo: sellKobo - o.costKobo }; }),
     orders: orders.map((o) => ({ reference: o.reference, email: o.email, serviceName: o.serviceName,
@@ -32,7 +35,7 @@ export async function POST(req: Request) {
   const b = await req.json().catch(() => ({}));
   try {
     if (b.action === "sync") {
-      const r = await syncSmsCatalog();
+      const r = await syncSmsCatalog({ restart: b.restart === true });
       await logAdminAudit(req, "sms_catalog_sync", JSON.stringify(r)).catch(() => {});
       return NextResponse.json({ ok: true, ...r }, { headers: H });
     }
