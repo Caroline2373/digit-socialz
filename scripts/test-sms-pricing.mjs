@@ -1,7 +1,7 @@
 // Unit tests: SMS canonical price keys + override merge.
 // Run: node --experimental-strip-types scripts/test-sms-pricing.mjs
 import assert from "node:assert";
-import { smsPriceKey, smsOverrideKobo, smsSellKobo, mergePriceOverrides, smsPriceRowKey, parseSettingsValue }
+import { smsPriceKey, smsOverrideKobo, smsSellKobo, mergePriceOverrides, smsPriceRowKey, smsCanonFromRowKey, parseSettingsValue }
   from "../src/lib/sms-pricing.ts";
 
 // Canonical key: casing/spacing variants of duplicates collide.
@@ -62,7 +62,7 @@ assert.deepEqual(
   const db = new Map();
   db.set(smsPriceRowKey(canon), { sellKobo: 100000 });
   db.set("sms", { markupPercent: 45 }); // settings save, no overrides
-  const rows = [...db.entries()].filter(([k]) => k.startsWith("sms_price:"))
+  const rows = [...db.entries()].filter(([k]) => k.startsWith("sms_price"))
     .map(([key, value]) => ({ key, value }));
   const fresh = { markupPercent: 45, markupFixedKobo: 0, minPriceKobo: 0,
     priceOverrides: mergePriceOverrides({}, rows) };
@@ -71,3 +71,25 @@ assert.deepEqual(
 }
 
 console.log("sms-pricing tests passed");
+
+// v14 ROOT CAUSE regression: PostgREST reserved chars (: | space)
+// in the old row key made like/eq filters match nothing (0 rows).
+// New row key must be filter-safe and round-trip; legacy rows read.
+{
+  const rk = smsPriceRowKey(canon);
+  assert.match(rk, /^[a-z0-9_]+$/, `row key not filter-safe: ${rk}`);
+  assert.equal(smsCanonFromRowKey(rk), canon);
+  // Mock PostgREST: capture exact query strings the app builds.
+  const likeQs = new URLSearchParams({select:"key,value,updated_at",key:"like.sms_price*",order:"key.asc",limit:"1000"}).toString();
+  const eqQs = new URLSearchParams({select:"key,value,updated_at",key:`eq.${rk}`,limit:"1"}).toString();
+  assert.ok(!likeQs.includes("%3A") && !eqQs.includes("%3A") && !eqQs.includes("%7C") && !eqQs.includes("+"), likeQs+" "+eqQs);
+  // Legacy row (written by v11-v13, invisible to old filters) merges.
+  assert.deepEqual(mergePriceOverrides({}, [
+    { key: "sms_price:svc:signal|united states", value: { sellKobo: 100000, serviceName: "Signal", countryName: "United States" } },
+  ]), { [canon]: 100000 });
+  // New row wins over legacy row for same canon.
+  assert.deepEqual(mergePriceOverrides({}, [
+    { key: "sms_price:svc:signal|united states", value: { sellKobo: 90000, serviceName: "Signal", countryName: "United States" } },
+    { key: rk, value: { sellKobo: 100000 } },
+  ]), { [canon]: 100000 });
+}

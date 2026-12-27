@@ -74,7 +74,7 @@ export default function SmsAdmin() {
     try {
       const r = await fetchWithTimeout("/api/admin/sms", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, 90_000);
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error || "Failed.");
+      if (!r.ok) throw new Error(`HTTP ${r.status}: ${j.error || JSON.stringify(j).slice(0,300) || "Failed."}`);
       setMsg(label === "sync" ? `Catalog synced: ${j.options} sellable options saved (${j.inserted ?? j.options} rows) from ${(j.batchCountries??[]).join(", ") || "batch"}. Progress ${j.progress ?? "?"}/${j.countries} countries${j.remaining ? ` — ${j.remaining} left, tap Sync catalog again to continue` : " — all countries done, next sync refreshes from the start"}. ${j.servicesSeen ?? "?"} services, currencies ${(j.currencies??[]).join("/")||"NGN"} (${j.skippedNoPrice} skipped).${j.signalUsa ? " " + j.signalUsa + "." : ""}${(j.countryErrors??[]).length ? " Country errors: " + j.countryErrors.join(" | ") : ""}${(j.dbErrors??[]).length ? " DB errors: " + j.dbErrors.join(" | ") : ""}`
         : label === "settings" ? "SMS pricing saved — applies to all orders instantly."
         : label === "price_override" ? `✓ Sell price saved — DB readback ${j.diagnostic?.readbackKobo != null ? formatKobo(j.diagnostic.readbackKobo) : "?"} for ${j.diagnostic?.serviceName ?? body.serviceName} (${j.diagnostic?.countryName ?? body.countryName}), key ${j.diagnostic?.priceKey ?? "?"}, ${j.diagnostic?.overrideCount ?? "?"} custom price(s) active. Refresh the page and search again — it must stay; screenshot this message if it does not.`
@@ -88,7 +88,7 @@ export default function SmsAdmin() {
     } catch (e) { setErr(e instanceof Error ? e.message : "Failed."); }
     finally { setBusy(""); }
   }
-  if (!d) return <section className="card admin-section-card"><h2>SMS verification</h2><p className="admin-help"><b>SMS v13</b> · Loading stored custom prices…</p></section>;
+  if (!d) return <section className="card admin-section-card"><h2>SMS verification</h2><p className="admin-help"><b>SMS v14</b> · Loading stored custom prices…</p></section>;
   return (
     <div className="space-y-4">
       <section className="card admin-section-card">
@@ -136,6 +136,8 @@ export default function SmsAdmin() {
       </section>
       <section className="card admin-section-card">
         <h2>Update prices yourself</h2>
+        {msg && <p role="status" className="admin-help" style={{fontWeight:700}}>{msg}</p>}
+        {err && <p role="alert" className="admin-help" style={{fontWeight:700}}>{err}</p>}
         <p className="admin-help">Global profit is <b>{d.settings?.markupPercent ?? 45}%</b> on every order. To set a special price for one service/country, search it, type your sell price in ₦, tap Save price. Reset returns it to the global %. {d.overrideCount ? `${d.overrideCount} custom price(s) active.` : "No custom prices yet."} Cost/profit show here only — customers see final price only. (SMS v{d.smsVersion ?? "?"})</p>
         <p className="admin-help"><b>Stored custom prices (read from database just now):</b> {(d.overrideRows ?? []).length} row(s)
           {(d.overrideRows ?? []).map((r: any) => <span key={r.key}> · {r.key} = {r.sellKobo != null ? formatKobo(r.sellKobo) : "reset"}</span>)}

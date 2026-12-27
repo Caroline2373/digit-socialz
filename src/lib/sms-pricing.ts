@@ -51,8 +51,33 @@ export const smsSellKobo = (
  *  silently reverted on refresh. A per-override row cannot be
  *  clobbered by a settings save. Reset writes a tombstone
  *  ({sellKobo:null}) so a stale legacy JSON copy cannot resurrect it. */
-export const SMS_PRICE_ROW_PREFIX = "sms_price:";
-export const smsPriceRowKey = (canonKey: string) => `${SMS_PRICE_ROW_PREFIX}${canonKey}`;
+export const SMS_PRICE_ROW_PREFIX = "sms_price__";
+export const SMS_PRICE_ROW_LEGACY_PREFIX = "sms_price:";
+/** v14 ROOT CAUSE: the old row key `sms_price:svc:signal|united states`
+ *  contains PostgREST reserved characters (`:` `|` space). Writes
+ *  (JSON body) succeeded, but every read filter
+ *  (`key=like.sms_price:*`, `key=eq.sms_price:svc:...`) silently
+ *  matched NOTHING — Stored custom prices: 0 rows, price reverted
+ *  to markup on refresh, save readback failed. New row keys are
+ *  hex-encoded canon: only [a-z0-9_], safe in any PostgREST filter.
+ *  Legacy rows are still read (query prefix `sms_price*` catches
+ *  both; canon recovered from value.serviceName/countryName). */
+export const smsPriceRowKey = (canonKey: string) =>
+  SMS_PRICE_ROW_PREFIX + [...new TextEncoder().encode(canonKey)]
+    .map((b) => b.toString(16).padStart(2, "0")).join("");
+export function smsCanonFromRowKey(key: string, value?: any): string {
+  const v = parseSettingsValue(value);
+  if (v?.serviceName && v?.countryName) return smsPriceKey(String(v.serviceName), String(v.countryName));
+  if (key.startsWith(SMS_PRICE_ROW_PREFIX)) {
+    const hex = key.slice(SMS_PRICE_ROW_PREFIX.length);
+    if (/^[0-9a-f]+$/i.test(hex) && hex.length % 2 === 0) {
+      try { return new TextDecoder().decode(Uint8Array.from(hex.match(/../g)!.map((h) => parseInt(h, 16)))); } catch {}
+    }
+    return "";
+  }
+  if (key.startsWith(SMS_PRICE_ROW_LEGACY_PREFIX)) return key.slice(SMS_PRICE_ROW_LEGACY_PREFIX.length);
+  return "";
+}
 
 /** smm_settings.value is jsonb, but parse defensively: if a row ever
  *  comes back as a JSON string (text column / double-encoded write),
@@ -74,8 +99,8 @@ export function mergePriceOverrides(
 ): Record<string, number> {
   const out: Record<string, number> = { ...(legacy ?? {}) };
   for (const r of rows ?? []) {
-    if (!r?.key?.startsWith(SMS_PRICE_ROW_PREFIX)) continue;
-    const canon = r.key.slice(SMS_PRICE_ROW_PREFIX.length);
+    if (!r?.key?.startsWith("sms_price")) continue;
+    const canon = smsCanonFromRowKey(r.key, r.value);
     if (!canon) continue;
     const v = parseSettingsValue(r.value)?.sellKobo;
     if (v == null) { delete out[canon]; continue; }

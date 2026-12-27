@@ -4,7 +4,7 @@ import { randomHex } from "./crypto-util";
 import { notifyAdminTelegramAlert } from "./admin-telegram-core";
 import { alertProviderFloatLow } from "./provider-float-alert";
 import type { Customer } from "./customer-auth";
-import { smsPriceKey, smsOverrideKobo, smsSellKobo, mergePriceOverrides, smsPriceRowKey, SMS_PRICE_ROW_PREFIX, parseSettingsValue } from "./sms-pricing";
+import { smsPriceKey, smsOverrideKobo, smsSellKobo, mergePriceOverrides, smsPriceRowKey, smsCanonFromRowKey, parseSettingsValue } from "./sms-pricing";
 export { smsPriceKey, smsOverrideKobo, smsSellKobo } from "./sms-pricing";
 
 /**
@@ -31,7 +31,7 @@ export { smsPriceKey, smsOverrideKobo, smsSellKobo } from "./sms-pricing";
  * Hidden by default: section OFF + settings.enabled=false; admin
  * preview may sync catalog and place the one test order while hidden.
  */
-export const SMS_VERSION = 13;
+export const SMS_VERSION = 14;
 export const SMS_ORDER_TTL_MS = 20 * 60_000;
 const BASE = "https://live-api.acctglobe.com/api/v1";
 export const smsConfigured = () => Boolean(cleanEnv(process.env.ACCT_GLOBE_API_KEY));
@@ -193,11 +193,11 @@ export async function getSmsSettings(): Promise<{ settings: SmsSettings; setupPe
     // in admin diagnostics. Order by key so pagination is stable.
     let overrideRowsError = "";
     const priceRows = await sbSelect("smm_settings",
-      { select: "key,value,updated_at", key: `like.${SMS_PRICE_ROW_PREFIX}*`, order: "key.asc", limit: "1000" })
+      { select: "key,value,updated_at", key: "like.sms_price*", order: "key.asc", limit: "1000" })
       .catch((e: any) => { overrideRowsError = String(e?.message ?? e).slice(0, 300); return []; });
     const overrides = mergePriceOverrides(legacy, priceRows);
     const overrideRows: SmsOverrideRowDiag[] = priceRows.map((r: any) => ({
-      key: String(r.key ?? ""), sellKobo: num(parseSettingsValue(r.value)?.sellKobo),
+      key: smsCanonFromRowKey(String(r.key ?? ""), r.value) || String(r.key ?? ""), sellKobo: num(parseSettingsValue(r.value)?.sellKobo),
       updatedAt: str(r.updated_at) }));
     return { setupPending: false, overrideRows, overrideRowsError, settings: {
       enabled: v.enabled === true,
@@ -222,9 +222,9 @@ export async function saveSmsSettings(patch: Partial<SmsSettings>): Promise<SmsS
   // legacy-JSON-only overrides into rows first, then write the sms
   // settings JSON WITHOUT priceOverrides, so no whole-JSON save can
   // ever clobber or resurrect a custom price again.
-  const rowKeys = new Set(overrideRows.map((r) => r.key));
+  const rowKeys = new Set(overrideRows.map((r) => r.key)); // canon keys (v14 diag)
   const canonOverrides = overrideRowsError ? [] : Object.entries(next.priceOverrides ?? {})
-    .filter(([k, val]) => k.startsWith("svc:") && Number(val) > 0 && !rowKeys.has(smsPriceRowKey(k)));
+    .filter(([k, val]) => k.startsWith("svc:") && Number(val) > 0 && !rowKeys.has(k));
   if (canonOverrides.length) {
     await sbUpsert("smm_settings", canonOverrides.map(([k, val]) => ({
       key: smsPriceRowKey(k), value: { sellKobo: Math.round(Number(val)), migratedAt: new Date().toISOString() },
