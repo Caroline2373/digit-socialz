@@ -12,7 +12,7 @@ export default function SmsAdmin() {
   const [priceQ, setPriceQ] = useState(""); const [priceCountry, setPriceCountry] = useState("");
   const [priceRows, setPriceRows] = useState<any[]>([]); const [editSell, setEditSell] = useState<Record<string,string>>({});
   const load = async (qs = "") => {
-    const j = await fetchWithTimeout(`/api/admin/sms${qs ? `?${qs}` : ""}`, { cache: "no-store" }).then((r) => r.json()).catch(() => null);
+    const j = await fetchWithTimeout(`/api/admin/sms?${qs ? `${qs}&` : ""}_=${Date.now()}`, { cache: "no-store" }).then((r) => r.json()).catch(() => null);
     if (j) { setD(j); if (Array.isArray(j.priceRows)) setPriceRows(j.priceRows); setMarkup(String(j.settings?.markupPercent ?? 45)); setMinPrice(String((j.settings?.minPriceKobo ?? 0) / 100)); setFx(String(j.settings?.usdRateNgn ?? 1700));
       if (j.syncProgress?.total) setSyncProg({ done: j.syncProgress.cursor, total: j.syncProgress.total }); }
   };
@@ -77,8 +77,8 @@ export default function SmsAdmin() {
       if (!r.ok) throw new Error(j.error || "Failed.");
       setMsg(label === "sync" ? `Catalog synced: ${j.options} sellable options saved (${j.inserted ?? j.options} rows) from ${(j.batchCountries??[]).join(", ") || "batch"}. Progress ${j.progress ?? "?"}/${j.countries} countries${j.remaining ? ` — ${j.remaining} left, tap Sync catalog again to continue` : " — all countries done, next sync refreshes from the start"}. ${j.servicesSeen ?? "?"} services, currencies ${(j.currencies??[]).join("/")||"NGN"} (${j.skippedNoPrice} skipped).${j.signalUsa ? " " + j.signalUsa + "." : ""}${(j.countryErrors??[]).length ? " Country errors: " + j.countryErrors.join(" | ") : ""}${(j.dbErrors??[]).length ? " DB errors: " + j.dbErrors.join(" | ") : ""}`
         : label === "settings" ? "SMS pricing saved — applies to all orders instantly."
-        : label === "price_override" ? `✓ Sell price saved and verified in database${body.serviceName ? ` — ${body.serviceName} (${body.countryName}) now ${formatKobo(body.sellKobo)} for customers` : ""}. Refresh to confirm; it will stay.`
-        : label === "price_reset" ? "✓ Custom price removed — global markup applies again." : label === "dry_run" ? (j.message || "Dry-run finished.") : "Done.");
+        : label === "price_override" ? `✓ Sell price saved — DB readback ${j.diagnostic?.readbackKobo != null ? formatKobo(j.diagnostic.readbackKobo) : "?"} for ${j.diagnostic?.serviceName ?? body.serviceName} (${j.diagnostic?.countryName ?? body.countryName}), key ${j.diagnostic?.priceKey ?? "?"}, ${j.diagnostic?.overrideCount ?? "?"} custom price(s) active. Refresh the page and search again — it must stay; screenshot this message if it does not.`
+        : label === "price_reset" ? `✓ Custom price removed (key ${j.diagnostic?.priceKey ?? "?"}, readback none) — global markup applies again.` : label === "dry_run" ? (j.message || "Dry-run finished.") : "Done.");
       if (label === "price_override" || label === "price_reset") {
         setEditSell({});
         // Reload WITH the current search so saved rows stay on screen
@@ -146,7 +146,7 @@ export default function SmsAdmin() {
         {!priceRows.length && <p className="admin-help">Cheapest synced prices load here — or search a service/country above.</p>}
         <ul className="admin-mini-list">{(priceRows.length ? priceRows : (d.cheapest ?? [])).map((o: any) => (
           <li key={o.optionKey} style={{flexWrap:"wrap",gap:8}}>
-            <span className="flex-1" style={{minWidth:160}}><b className="text-cream">{o.serviceName}</b><p>{o.countryName}{o.overrideKobo ? " · ✓ custom price saved" : ""}</p>
+            <span className="flex-1" style={{minWidth:160}}><b className="text-cream">{o.serviceName}</b><p>{o.countryName}{o.overrideKobo ? ` · ✓ custom price saved (${o.priceKey ?? ""})` : ""}</p>
             <p>cost {formatKobo(o.costKobo)} → sell {formatKobo(o.sellKobo)} · profit {formatKobo(o.profitKobo)}</p></span>
             <span style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>
               <label className="text-sm font-bold">Sell ₦

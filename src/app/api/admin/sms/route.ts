@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isAdmin } from "@/lib/admin-auth";
 import { logAdminAudit } from "@/lib/admin-audit";
-import { smsStatus, saveSmsSettings, syncSmsCatalog, smsProviderWallet, listSmsOrders, smsCatalogStats, getSmsSyncState, smsSellKobo, smsOverrideKobo, refreshSmsOrder, adminRefundSmsOrder, dryRunSmsOrder, searchSmsOptions, setSmsPriceOverride, SmsError } from "@/lib/sms-verification";
+import { smsStatus, saveSmsSettings, syncSmsCatalog, smsProviderWallet, listSmsOrders, smsCatalogStats, getSmsSyncState, smsSellKobo, smsOverrideKobo, smsPriceKey, refreshSmsOrder, adminRefundSmsOrder, dryRunSmsOrder, searchSmsOptions, setSmsPriceOverride, SmsError } from "@/lib/sms-verification";
 export const dynamic = "force-dynamic";
 const H = { "Cache-Control": "private, no-store" };
 
@@ -19,6 +19,7 @@ export async function GET(req: Request) {
   const priceRow = (o: any) => { const sellKobo = smsSellKobo(o.costKobo, st.settings, o);
     const overrideKobo = smsOverrideKobo(st.settings, o);
     return { optionKey: o.optionKey, serviceName: o.serviceName, countryName: o.countryName || o.countryCode,
+      priceKey: smsPriceKey(o.serviceName, o.countryName || o.countryCode),
       costKobo: o.costKobo, sellKobo, profitKobo: sellKobo - o.costKobo, overrideKobo }; };
   return NextResponse.json({
     configured: st.configured, ready: st.ready, enabled: st.enabled, settings: st.settings,
@@ -58,10 +59,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, settings }, { headers: H });
     }
     if (b.action === "price_override") {
-      const settings = await setSmsPriceOverride(String(b.optionKey ?? ""),
+      const { settings, diagnostic } = await setSmsPriceOverride(String(b.optionKey ?? ""),
         b.sellKobo == null ? null : Number(b.sellKobo));
-      await logAdminAudit(req, "sms_price_override", `${b.optionKey} -> ${b.sellKobo ?? "reset"}`).catch(() => {});
-      return NextResponse.json({ ok: true, settings, overrideCount: Object.keys(settings.priceOverrides ?? {}).length }, { headers: H });
+      await logAdminAudit(req, "sms_price_override", `${diagnostic.priceKey} -> ${diagnostic.readbackKobo ?? "reset"}`).catch(() => {});
+      return NextResponse.json({ ok: true, settings, diagnostic,
+        overrideCount: diagnostic.overrideCount }, { headers: H });
     }
     if (b.action === "dry_run") {
       const r = await dryRunSmsOrder();

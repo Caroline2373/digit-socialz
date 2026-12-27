@@ -1,0 +1,50 @@
+// Unit tests: SMS canonical price keys + override merge.
+// Run: node --experimental-strip-types scripts/test-sms-pricing.mjs
+import assert from "node:assert";
+import { smsPriceKey, smsOverrideKobo, smsSellKobo, mergePriceOverrides, smsPriceRowKey }
+  from "../src/lib/sms-pricing.ts";
+
+// Canonical key: casing/spacing variants of duplicates collide.
+assert.equal(smsPriceKey("Signal", "United States"), "svc:signal|united states");
+assert.equal(smsPriceKey("  SIGNAL ", "United   States"), smsPriceKey("Signal", "United States"));
+assert.notEqual(smsPriceKey("Signal", "United States"), smsPriceKey("Signal", "South Africa"));
+
+// Override saved via one duplicate applies to every duplicate row.
+const settings = { markupPercent: 45, markupFixedKobo: 0, minPriceKobo: 0,
+  priceOverrides: { [smsPriceKey("Signal", "United States")]: 150000 } };
+for (const dup of [
+  { optionKey: "svc_a:opt_a", serviceName: "Signal", countryName: "United States" },
+  { optionKey: "svc_b:opt_b", serviceName: "SIGNAL", countryName: "United  States" },
+  { optionKey: "svc_c:opt_c", serviceName: "Signal", countryName: "United States" },
+]) {
+  assert.equal(smsOverrideKobo(settings, dup), 150000);
+  assert.equal(smsSellKobo(60000, settings, dup), 150000);
+}
+// No override -> 45% markup; other country unaffected.
+assert.equal(smsSellKobo(60000, settings,
+  { optionKey: "x", serviceName: "Signal", countryName: "South Africa" }), 87000);
+assert.equal(smsSellKobo(60000, { ...settings, priceOverrides: {} }), 87000);
+
+// Merge: per-override row wins over legacy JSON; tombstone deletes
+// even if a stale legacy JSON copy still carries the price (the
+// v9/v10 revert path); unrelated rows ignored.
+const canon = smsPriceKey("Signal", "United States");
+assert.deepEqual(
+  mergePriceOverrides({ [canon]: 87000 },
+    [{ key: smsPriceRowKey(canon), value: { sellKobo: 150000 } }]),
+  { [canon]: 150000 });
+assert.deepEqual(
+  mergePriceOverrides({ [canon]: 150000 },
+    [{ key: smsPriceRowKey(canon), value: { sellKobo: null } }]),
+  {});
+assert.deepEqual(
+  mergePriceOverrides({ [canon]: 87000 },
+    [{ key: "sms", value: { sellKobo: 1 } }, { key: "sms_sync", value: {} }]),
+  { [canon]: 87000 });
+// Settings-save clobber simulation: legacy JSON loses overrides
+// entirely, per-override row still restores the custom price.
+assert.deepEqual(
+  mergePriceOverrides({}, [{ key: smsPriceRowKey(canon), value: { sellKobo: 150000 } }]),
+  { [canon]: 150000 });
+
+console.log("sms-pricing tests passed");
