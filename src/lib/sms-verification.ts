@@ -1,0 +1,491 @@
+import { cleanEnv, isSupabaseConfigured, sbInsert, sbSelect, sbUpdate, sbUpsert } from "./supabase";
+import { creditWallet, debitWallet, walletOwnerId, InsufficientBalanceError, formatKobo } from "./wallet";
+import { randomHex } from "./crypto-util";
+import { notifyAdminTelegramAlert } from "./admin-telegram-core";
+import { alertProviderFloatLow } from "./provider-float-alert";
+import type { Customer } from "./customer-auth";
+
+/**
+ * SMS verification via AcctGlobe API v1.
+ * Base https://live-api.acctglobe.com/api/v1, Bearer ACCT_GLOBE_API_KEY.
+ * Docs (user screenshots 2026-12-27): POST /sms-orders
+ * {service_id, price_option_id} + Idempotency-Key, GET /sms-orders/{id},
+ * POST /sms-orders/{id}/cancel (refund policy, idempotent).
+ * Catalog routes discovered by unauthenticated route probing:
+ * GET /sms/countries and GET /sms/countries/{country}/services exist
+ * (401 without key, vs 404 for invented routes). Response shapes were
+ * not in screenshots, so parsing is deliberately tolerant AND fail-
+ * closed: an option is only sellable when service_id + price_option_id
+ * + an unambiguous NGN cost are all present. USD/unknown money is
+ * never guessed into naira.
+ *
+ * Money: pending row -> idempotent wallet debit -> provider order
+ * (same idempotency key) -> poll for code. Definite provider reject
+ * -> full auto-refund. Timeout/unknown -> pending_review, no refund,
+ * no resend. No code by expiry / eligible cancel -> provider cancel
+ * then full wallet refund once. Customer sees final price only.
+ * Hidden by default: section OFF + settings.enabled=false; admin
+ * preview may sync catalog and place the one test order while hidden.
+ */
+export const SMS_VERSION = 1;
+export const SMS_ORDER_TTL_MS = 20 * 60_000;
+const BASE = "https://live-api.acctglobe.com/api/v1";
+export const smsConfigured = () => Boolean(cleanEnv(process.env.ACCT_GLOBE_API_KEY));
+
+export interface SmsSettings { enabled: boolean; markupPercent: number; markupFixedKobo: number; minPriceKobo: number }
+export const DEFAULT_SMS_SETTINGS: SmsSettings = { enabled: false, markupPercent: 30, markupFixedKobo: 0, minPriceKobo: 0 };
+
+export interface SmsOption {
+  optionKey: string; serviceId: string; priceOptionId: string; serviceName: string;
+  countryCode: string; countryName: string; costKobo: number; currency: string; available: boolean; syncedAt?: string;
+}
+export interface SmsOrder {
+  reference: string; idempotencyKey: string | null; userId: string; email: string;
+  serviceId: string; priceOptionId: string; serviceName: string; countryCode: string; countryName: string;
+  amountKobo: number; costKobo: number; refundedKobo: number; status: string;
+  providerOrderId: string | null; phoneNumber: string | null; smsCode: string | null; smsText: string | null;
+  expiresAt: string | null; message: string | null; createdAt: string; updatedAt: string;
+}
+export class SmsError extends Error { status: number; constructor(m: string, s = 400) { super(m); this.status = s; } }
+const BUSY = "Service busy, please try again shortly. You were not charged.";
+const BUSY_REFUNDED = "Service busy, please try again shortly. Your wallet was refunded in full.";
+
+const num = (v: any): number | null => {
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  if (typeof v === "string" && v.trim() && Number.isFinite(Number(v.replace(/,/g, "")))) return Number(v.replace(/,/g, ""));
+  return null;
+};
+const str = (v: any): string => typeof v === "string" ? v.trim() : typeof v === "number" ? String(v) : "";
+const pick = (o: any, keys: string[]) => { for (const k of keys) if (o?.[k] !== undefined && o?.[k] !== null && o?.[k] !== "") return o[k]; return undefined; };
+
+/** Extract unambiguous NGN cost in kobo from many possible money shapes. */
+export function moneyToKobo(o: any): number | null {
+  if (!o || typeof o !== "object") return null;
+  // Explicit kobo / minor units
+  for (const k of ["price_kobo", "amount_kobo", "cost_kobo", "price_minor", "amount_minor", "minor_amount"]) {
+    const v = num(o[k]); if (v != null && v > 0) {
+      const cur = str(pick(o, ["currency", "currency_code"])).toUpperCase();
+      if (!cur || cur === "NGN") return Math.round(v);
+    }
+  }
+  // Explicit naira fields
+  for (const k of ["price_ngn", "amount_ngn", "cost_ngn", "ngn_price", "price_naira", "amount_naira"]) {
+    const v = num(o[k]); if (v != null && v > 0) return Math.round(v * 100);
+  }
+  // Nested money object {amount, currency} / {value, currency} / {minor, currency}
+  for (const k of ["price", "amount", "cost", "money", "charge", "total"]) {
+    const m = o[k];
+    if (m && typeof m === "object") {
+      const cur = str(pick(m, ["currency", "currency_code", "code"])).toUpperCase();
+      if (cur && cur !== "NGN") continue;
+      const minor = num(pick(m, ["minor", "amount_minor", "kobo"]));
+      if (minor != null && minor > 0) return Math.round(minor);
+      const major = num(pick(m, ["amount", "value", "major"]));
+      if (major != null && major > 0 && cur === "NGN") return Math.round(major * 100);
+    }
+  }
+  // Flat price + currency NGN (major units)
+  const cur = str(pick(o, ["currency", "currency_code"])).toUpperCase();
+  if (cur === "NGN") {
+    const v = num(pick(o, ["price", "amount", "cost", "charge"]));
+    if (v != null && v > 0) return Math.round(v * 100);
+  }
+  return null;
+}
+
+export const smsSellKobo = (costKobo: number, s: SmsSettings) =>
+  Math.max(s.minPriceKobo || 0, Math.ceil(costKobo * (1 + Math.max(0, s.markupPercent) / 100)) + Math.max(0, s.markupFixedKobo || 0));
+
+async function provider(path: string, opts: { method?: string; body?: any; idempotencyKey?: string; timeoutMs?: number } = {}) {
+  const key = cleanEnv(process.env.ACCT_GLOBE_API_KEY);
+  if (!key) throw new SmsError(BUSY, 503);
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}${path}`, {
+      method: opts.method ?? "GET",
+      headers: {
+        Accept: "application/json", Authorization: `Bearer ${key}`,
+        ...(opts.body ? { "Content-Type": "application/json" } : {}),
+        ...(opts.idempotencyKey ? { "Idempotency-Key": opts.idempotencyKey } : {}),
+      },
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+      cache: "no-store", signal: AbortSignal.timeout(opts.timeoutMs ?? 20_000),
+    });
+  } catch (e) {
+    const err: any = new SmsError("provider_timeout", 504); err.unknown = true; throw err;
+  }
+  const text = await res.text().catch(() => "");
+  let json: any = null; try { json = text ? JSON.parse(text) : null; } catch {}
+  if (!res.ok) {
+    const raw = str(json?.error?.message || json?.message || json?.error || text).slice(0, 300);
+    const err: any = new SmsError(raw || `provider_${res.status}`, res.status);
+    err.providerStatus = res.status; err.raw = raw;
+    // 5xx / 429 after a mutation may have applied: unknown outcome.
+    if (res.status >= 500 || res.status === 429) err.unknown = true;
+    throw err;
+  }
+  return json;
+}
+const unwrap = (j: any) => j?.data ?? j?.result ?? j;
+const asArray = (v: any): any[] => Array.isArray(v) ? v : Array.isArray(v?.items) ? v.items : Array.isArray(v?.data) ? v.data : Array.isArray(v?.results) ? v.results : [];
+
+export async function getSmsSettings(): Promise<{ settings: SmsSettings; setupPending: boolean }> {
+  if (!isSupabaseConfigured()) return { settings: { ...DEFAULT_SMS_SETTINGS }, setupPending: true };
+  try {
+    const rows = await sbSelect("smm_settings", { select: "value", key: "eq.sms", limit: "1" });
+    const v = rows[0]?.value ?? {};
+    return { setupPending: false, settings: {
+      enabled: v.enabled === true,
+      markupPercent: Math.min(500, Math.max(0, num(v.markupPercent) ?? 30)),
+      markupFixedKobo: Math.max(0, Math.round(num(v.markupFixedKobo) ?? 0)),
+      minPriceKobo: Math.max(0, Math.round(num(v.minPriceKobo) ?? 0)),
+    }};
+  } catch { return { settings: { ...DEFAULT_SMS_SETTINGS }, setupPending: true }; }
+}
+export async function saveSmsSettings(patch: Partial<SmsSettings>): Promise<SmsSettings> {
+  const { settings } = await getSmsSettings();
+  const next: SmsSettings = { ...settings, ...patch,
+    markupPercent: Math.min(500, Math.max(0, Number(patch.markupPercent ?? settings.markupPercent))),
+    markupFixedKobo: Math.max(0, Math.round(Number(patch.markupFixedKobo ?? settings.markupFixedKobo))),
+    minPriceKobo: Math.max(0, Math.round(Number(patch.minPriceKobo ?? settings.minPriceKobo))) };
+  await sbUpsert("smm_settings", [{ key: "sms", value: next, updated_at: new Date().toISOString() }], "key");
+  return next;
+}
+
+const optRow = (r: any): SmsOption => ({
+  optionKey: r.option_key, serviceId: r.service_id, priceOptionId: r.price_option_id,
+  serviceName: r.service_name, countryCode: r.country_code ?? "", countryName: r.country_name ?? "",
+  costKobo: Number(r.cost_kobo), currency: r.currency ?? "NGN", available: r.available !== false, syncedAt: r.synced_at,
+});
+export async function listSmsOptions(availableOnly = true): Promise<SmsOption[]> {
+  if (!isSupabaseConfigured()) return [];
+  const q: Record<string, string> = { select: "*", order: "country_name.asc,service_name.asc,cost_kobo.asc", limit: "2000" };
+  if (availableOnly) q.available = "eq.true";
+  return (await sbSelect("sms_catalog_options", q)).map(optRow);
+}
+export async function smsStatus() {
+  const { settings, setupPending } = await getSmsSettings();
+  let ready = false, options = 0;
+  if (isSupabaseConfigured()) {
+    try { const rows = await sbSelect("sms_orders", { select: "reference", limit: "1" }); void rows; ready = true;
+      options = (await listSmsOptions(true).catch(() => [])).length;
+    } catch { ready = false; }
+  }
+  return { configured: smsConfigured(), ready: ready && !setupPending, enabled: settings.enabled && smsConfigured() && ready, settings, options };
+}
+
+/** Parse one service object (with nested price options) into options. */
+export function parseServiceOptions(svc: any, country: { code: string; name: string }): SmsOption[] {
+  const serviceId = str(pick(svc, ["service_id", "id", "svc_id"]));
+  const serviceName = str(pick(svc, ["name", "service_name", "title", "label"])) || "SMS verification";
+  if (!serviceId) return [];
+  const cCode = str(pick(svc, ["country_code", "countryCode", "iso", "code"])) || country.code;
+  const cName = str(pick(svc?.country, ["name", "country_name"])) || str(pick(svc, ["country_name", "country"])) || country.name;
+  const nested = asArray(pick(svc, ["price_options", "priceOptions", "options", "prices", "variants"]));
+  const out: SmsOption[] = [];
+  const push = (o: any) => {
+    const priceOptionId = str(pick(o, ["price_option_id", "option_id", "id", "opt_id"]));
+    const costKobo = moneyToKobo(o) ?? moneyToKobo(svc);
+    if (!priceOptionId || !costKobo) return;
+    const availRaw = pick(o, ["available", "is_available", "in_stock", "active"]);
+    const stock = num(pick(o, ["stock", "available_count", "count", "quantity"]));
+    out.push({ optionKey: `${serviceId}:${priceOptionId}`, serviceId, priceOptionId, serviceName,
+      countryCode: cCode, countryName: cName, costKobo, currency: "NGN",
+      available: availRaw === false || availRaw === 0 || (stock != null && stock <= 0) ? false : true });
+  };
+  if (nested.length) nested.forEach(push);
+  else if (pick(svc, ["price_option_id", "option_id"])) push(svc);
+  return out;
+}
+
+export async function syncSmsCatalog(): Promise<{ countries: number; options: number; skippedNoPrice: number; sampleFields: string[] }> {
+  if (!smsConfigured()) throw new SmsError("AcctGlobe API key is not set in Cloudflare (ACCT_GLOBE_API_KEY).", 503);
+  const countriesJson = unwrap(await provider("/sms/countries"));
+  const countriesRaw = asArray(countriesJson?.countries ?? countriesJson);
+  const countries = countriesRaw.map((c: any) => ({
+    code: str(pick(c, ["code", "country_code", "iso", "iso_code", "id"])),
+    name: str(pick(c, ["name", "country_name", "label", "title"])) || str(pick(c, ["code", "country_code"])),
+  })).filter((c: any) => c.code);
+  if (!countries.length) throw new SmsError("Provider catalog returned no countries. Check the API key scopes (catalog:read, sms).", 502);
+  const all: SmsOption[] = []; let skipped = 0; const fields = new Set<string>();
+  // Bounded concurrency; catalogs can be large.
+  for (let i = 0; i < countries.length; i += 6) {
+    await Promise.all(countries.slice(i, i + 6).map(async (c: any) => {
+      try {
+        const j = unwrap(await provider(`/sms/countries/${encodeURIComponent(c.code)}/services`));
+        const services = asArray(j?.services ?? j);
+        for (const svc of services) {
+          Object.keys(svc ?? {}).forEach((k) => fields.add(k));
+          const parsed = parseServiceOptions(svc, c);
+          if (!parsed.length) skipped++;
+          all.push(...parsed);
+        }
+      } catch { /* one country failing must not sink the sync */ }
+    }));
+  }
+  if (!all.length) throw new SmsError("Provider catalog returned services but no sellable NGN price options were recognised. Send admin the sample fields from this sync to fix parsing — nothing was switched on.", 502);
+  const now = new Date().toISOString();
+  // Mark everything unavailable first, then upsert fresh options.
+  await sbUpdate("sms_catalog_options", { available: "eq.true" }, { available: false, updated_at: now }).catch(() => {});
+  for (let i = 0; i < all.length; i += 200) {
+    await sbUpsert("sms_catalog_options", all.slice(i, i + 200).map((o) => ({
+      option_key: o.optionKey, service_id: o.serviceId, price_option_id: o.priceOptionId,
+      service_name: o.serviceName, country_code: o.countryCode, country_name: o.countryName,
+      cost_kobo: o.costKobo, currency: "NGN", available: o.available, raw: {}, synced_at: now, updated_at: now,
+    })), "option_key");
+  }
+  return { countries: countries.length, options: all.filter((o) => o.available).length, skippedNoPrice: skipped, sampleFields: [...fields].slice(0, 40) };
+}
+
+export async function smsProviderWallet(): Promise<{ balanceKobo: number | null; raw: string }> {
+  try {
+    const j = unwrap(await provider("/wallet"));
+    const kobo = moneyToKobo(j) ?? moneyToKobo(j?.wallet) ?? moneyToKobo(j?.balance);
+    return { balanceKobo: kobo, raw: kobo == null ? "Balance shape not recognised yet" : formatKobo(kobo) };
+  } catch (e: any) { return { balanceKobo: null, raw: e?.raw || e?.message || "unavailable" }; }
+}
+
+const ordRow = (r: any): SmsOrder => ({
+  reference: r.reference, idempotencyKey: r.idempotency_key ?? null, userId: r.user_id, email: r.email,
+  serviceId: r.service_id, priceOptionId: r.price_option_id, serviceName: r.service_name,
+  countryCode: r.country_code ?? "", countryName: r.country_name ?? "",
+  amountKobo: Number(r.amount_kobo), costKobo: Number(r.cost_kobo ?? 0), refundedKobo: Number(r.refunded_kobo ?? 0),
+  status: r.status, providerOrderId: r.provider_order_id ?? null, phoneNumber: r.phone_number ?? null,
+  smsCode: r.sms_code ?? null, smsText: r.sms_text ?? null, expiresAt: r.expires_at ?? null,
+  message: r.message ?? null, createdAt: r.created_at, updatedAt: r.updated_at,
+});
+export async function listSmsOrders(userId?: string, limit = 30): Promise<SmsOrder[]> {
+  if (!isSupabaseConfigured()) return [];
+  const q: Record<string, string> = { select: "*", order: "created_at.desc", limit: String(limit) };
+  if (userId) q.user_id = `eq.${userId}`;
+  return (await sbSelect("sms_orders", q)).map(ordRow);
+}
+async function findOrder(reference: string): Promise<SmsOrder | null> {
+  const rows = await sbSelect("sms_orders", { select: "*", reference: `eq.${reference}`, limit: "1" });
+  return rows[0] ? ordRow(rows[0]) : null;
+}
+async function saveOrder(o: SmsOrder, raw?: any): Promise<SmsOrder> {
+  await sbUpdate("sms_orders", { reference: `eq.${o.reference}` }, {
+    status: o.status, provider_order_id: o.providerOrderId, phone_number: o.phoneNumber,
+    sms_code: o.smsCode, sms_text: o.smsText, expires_at: o.expiresAt, message: o.message,
+    refunded_kobo: o.refundedKobo, ...(raw !== undefined ? { provider_raw: raw ?? {} } : {}),
+    updated_at: new Date().toISOString(),
+  });
+  return o;
+}
+async function refundFull(o: SmsOrder, reason: string): Promise<SmsOrder> {
+  const due = Math.max(0, o.amountKobo - o.refundedKobo);
+  if (due > 0) {
+    await creditWallet({ ownerId: o.userId, email: o.email, amountKobo: due,
+      reference: `sms-refund:${o.reference}`, type: "refund",
+      description: `SMS verification refund — ${o.serviceName} (${reason})` });
+    o.refundedKobo += due;
+  }
+  return o;
+}
+
+function applyProviderOrder(o: SmsOrder, jRaw: any): SmsOrder {
+  const j = unwrap(jRaw); const d = j?.order ?? j?.sms_order ?? j;
+  o.providerOrderId = str(pick(d, ["id", "sms_order_id", "order_id", "reference"])) || o.providerOrderId;
+  o.phoneNumber = str(pick(d, ["phone_number", "phone", "number", "msisdn", "assigned_number"])) || o.phoneNumber;
+  const code = str(pick(d, ["sms_code", "code", "otp", "verification_code", "pin"]));
+  const text = str(pick(d, ["sms_text", "sms", "message", "text", "body"]));
+  if (code) o.smsCode = code;
+  if (text) o.smsText = text;
+  if (!o.smsCode && o.smsText) { const m = o.smsText.match(/\b(\d{4,8})\b/); if (m) o.smsCode = m[1]; }
+  const exp = str(pick(d, ["expires_at", "expiry", "expires", "valid_until"]));
+  if (exp && !Number.isNaN(Date.parse(exp))) o.expiresAt = new Date(exp).toISOString();
+  const st = str(pick(d, ["status", "state"])).toLowerCase();
+  if (o.smsCode) o.status = "completed";
+  else if (/cancel/.test(st)) o.status = o.refundedKobo >= o.amountKobo ? "refunded" : "cancelled";
+  else if (/expir/.test(st)) o.status = "expired";
+  else if (/fail|reject|error/.test(st)) o.status = "failed";
+  else if (/complete|deliver|received|success/.test(st)) o.status = o.smsCode ? "completed" : "waiting_code";
+  else if (o.providerOrderId || o.phoneNumber) o.status = "waiting_code";
+  return o;
+}
+
+export async function purchaseSms(customer: Customer, input: {
+  optionKey: string; idempotencyKey: string; expectedPriceKobo?: number; adminPreview?: boolean;
+}): Promise<SmsOrder> {
+  const ownerId = walletOwnerId(customer);
+  if (!ownerId) throw new SmsError("Your wallet is being set up. Try again shortly.", 503);
+  const { settings } = await getSmsSettings();
+  if (!settings.enabled && !input.adminPreview) throw new SmsError(BUSY, 503);
+  if (!smsConfigured()) throw new SmsError(BUSY, 503);
+  const idem = String(input.idempotencyKey || "").trim().slice(0, 100);
+  if (idem.length < 8) throw new SmsError("Please refresh and try again.", 400);
+  const existing = await sbSelect("sms_orders", { select: "*", idempotency_key: `eq.${idem}`, limit: "1" }).catch(() => []);
+  if (existing[0]) {
+    const o = ordRow(existing[0]);
+    if (o.userId !== ownerId) throw new SmsError("Please refresh and try again.", 409);
+    return o;
+  }
+  const rows = await sbSelect("sms_catalog_options", { select: "*", option_key: `eq.${input.optionKey}`, limit: "1" });
+  const opt = rows[0] ? optRow(rows[0]) : null;
+  if (!opt || !opt.available) throw new SmsError("That number option is not available right now. Pick another.", 409);
+  const amountKobo = smsSellKobo(opt.costKobo, settings);
+  if (input.expectedPriceKobo != null && Number(input.expectedPriceKobo) !== amountKobo)
+    throw new SmsError(`Price updated to ${formatKobo(amountKobo)}. Review and confirm again — nothing was charged.`, 409);
+  // Pre-debit float check: never take wallet money the provider
+  // cannot fulfil. Unknown balance shape does not block (first test
+  // proves it), but a known-short balance stops before debit.
+  const wallet = await smsProviderWallet().catch(() => ({ balanceKobo: null, raw: "" }));
+  if (wallet.balanceKobo != null && wallet.balanceKobo < opt.costKobo) {
+    void alertProviderFloatLow({ service: `SMS ${opt.serviceName} ${opt.countryName}`, provider: "AcctGlobe",
+      amountNeededKobo: opt.costKobo, customerEmail: customer.email, rawReason: "Provider wallet below cost before debit" });
+    throw new SmsError(BUSY, 503);
+  }
+  const reference = `SMS-${randomHex(5).toUpperCase()}`;
+  const order: SmsOrder = {
+    reference, idempotencyKey: idem, userId: ownerId, email: customer.email,
+    serviceId: opt.serviceId, priceOptionId: opt.priceOptionId, serviceName: opt.serviceName,
+    countryCode: opt.countryCode, countryName: opt.countryName,
+    amountKobo, costKobo: opt.costKobo, refundedKobo: 0, status: "pending",
+    providerOrderId: null, phoneNumber: null, smsCode: null, smsText: null,
+    expiresAt: new Date(Date.now() + SMS_ORDER_TTL_MS).toISOString(), message: null,
+    createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+  };
+  await sbInsert("sms_orders", [{
+    reference, idempotency_key: idem, user_id: ownerId, email: customer.email,
+    service_id: opt.serviceId, price_option_id: opt.priceOptionId, service_name: opt.serviceName,
+    country_code: opt.countryCode, country_name: opt.countryName,
+    amount_kobo: amountKobo, cost_kobo: opt.costKobo, status: "pending", expires_at: order.expiresAt,
+  }]);
+  try {
+    await debitWallet({ ownerId, email: customer.email, amountKobo, reference: `sms-debit:${reference}`,
+      description: `SMS verification — ${opt.serviceName} (${opt.countryName || opt.countryCode})` });
+  } catch (e) {
+    order.status = "failed"; order.message = e instanceof InsufficientBalanceError ? "Insufficient wallet balance." : "Wallet debit failed.";
+    await saveOrder(order).catch(() => {});
+    throw e;
+  }
+  try {
+    const j = await provider("/sms-orders", { method: "POST", idempotencyKey: idem,
+      body: { service_id: opt.serviceId, price_option_id: opt.priceOptionId } });
+    applyProviderOrder(order, j);
+    if (order.status === "pending") order.status = "waiting_code";
+    order.message = order.smsCode ? "Code received." : "Number ready. Waiting for your code…";
+    await saveOrder(order, unwrap(j));
+    return order;
+  } catch (e: any) {
+    if (e?.unknown) {
+      order.status = "pending_review";
+      order.message = "Confirming your number — do not pay again. Support can check this reference.";
+      await saveOrder(order).catch(() => {});
+      void notifyAdminTelegramAlert({ title: "⚠️ SMS order needs review", lines: [`${opt.serviceName} ${opt.countryName}`, `Ref: ${reference}`, "Provider did not respond — check before refunding."] });
+      return order;
+    }
+    const raw = String(e?.raw || e?.message || "");
+    const floatLow = /insufficient|balance|wallet|fund/i.test(raw);
+    order.status = "refunded"; order.message = BUSY_REFUNDED;
+    await refundFull(order, "provider rejected").catch(() => {});
+    await saveOrder(order).catch(() => {});
+    if (floatLow) void alertProviderFloatLow({ service: `SMS ${opt.serviceName} ${opt.countryName}`, provider: "AcctGlobe",
+      amountNeededKobo: opt.costKobo, customerEmail: customer.email, reference, rawReason: raw });
+    else void notifyAdminTelegramAlert({ title: "🔴 SMS order failed + refunded", lines: [`${opt.serviceName} ${opt.countryName}`, `Ref: ${reference}`, raw.slice(0, 200)] });
+    return order;
+  }
+}
+
+export async function refreshSmsOrder(reference: string, ownerId?: string): Promise<SmsOrder> {
+  const o = await findOrder(reference);
+  if (!o || (ownerId && o.userId !== ownerId)) throw new SmsError("Order not found.", 404);
+  if (["completed", "refunded", "failed", "cancelled"].includes(o.status)) return o;
+  const expired = o.expiresAt ? Date.parse(o.expiresAt) < Date.now() : Date.now() - Date.parse(o.createdAt) > SMS_ORDER_TTL_MS;
+  if (o.providerOrderId) {
+    try {
+      const j = await provider(`/sms-orders/${encodeURIComponent(o.providerOrderId)}`, { timeoutMs: 12_000 });
+      applyProviderOrder(o, j);
+      if (o.status === "completed") { o.message = "Code received."; return saveOrder(o, unwrap(j)); }
+      if (["cancelled", "expired", "failed"].includes(o.status) && !o.smsCode) {
+        await refundFull(o, "no code received"); o.status = "refunded"; o.message = "No code arrived. Your wallet was refunded in full.";
+        return saveOrder(o, unwrap(j));
+      }
+      await saveOrder(o, unwrap(j)).catch(() => {});
+    } catch { /* keep last state; expiry handling below still runs */ }
+  }
+  if (expired && !o.smsCode && o.status !== "pending_review") {
+    // No code in time: provider cancel (refund policy) then refund.
+    if (o.providerOrderId) {
+      try { await provider(`/sms-orders/${encodeURIComponent(o.providerOrderId)}/cancel`,
+        { method: "POST", idempotencyKey: `cancel-${o.reference}`, body: {} }); }
+      catch (e: any) {
+        if (e?.unknown) { o.status = "pending_review"; o.message = "Confirming cancellation — support can check this reference.";
+          void notifyAdminTelegramAlert({ title: "⚠️ SMS cancel needs review", lines: [`Ref: ${o.reference}`] });
+          return saveOrder(o); }
+        // Definite reject (e.g. already expired/refunded provider-side):
+        // customer still gets wallet refund; admin claims provider side.
+        void notifyAdminTelegramAlert({ title: "🟠 SMS expiry refund — check provider", lines: [`Ref: ${o.reference}`, String(e?.raw || e?.message || "").slice(0, 200)] });
+      }
+    }
+    await refundFull(o, "no code before expiry");
+    o.status = "refunded"; o.message = "No code arrived in time. Your wallet was refunded in full.";
+    return saveOrder(o);
+  }
+  return o;
+}
+
+export async function cancelSmsOrder(reference: string, ownerId?: string): Promise<SmsOrder> {
+  const o = await findOrder(reference);
+  if (!o || (ownerId && o.userId !== ownerId)) throw new SmsError("Order not found.", 404);
+  if (o.smsCode || o.status === "completed") throw new SmsError("Code already received — this order cannot be cancelled.", 409);
+  if (["refunded", "cancelled", "failed"].includes(o.status)) return o;
+  if (o.providerOrderId) {
+    try {
+      const j = await provider(`/sms-orders/${encodeURIComponent(o.providerOrderId)}/cancel`,
+        { method: "POST", idempotencyKey: `cancel-${o.reference}`, body: {} });
+      applyProviderOrder(o, j);
+      if (o.smsCode) { o.status = "completed"; o.message = "Code received."; return saveOrder(o, unwrap(j)); }
+    } catch (e: any) {
+      if (e?.unknown) { o.status = "pending_review"; o.message = "Confirming cancellation — support can check this reference.";
+        void notifyAdminTelegramAlert({ title: "⚠️ SMS cancel needs review", lines: [`Ref: ${o.reference}`] });
+        return saveOrder(o); }
+      // Not eligible yet / already closed provider-side: tell customer
+      // plainly, keep waiting (expiry auto-refund still protects them).
+      throw new SmsError("This number cannot be cancelled yet. If no code arrives before it expires, your wallet refunds automatically.", 409);
+    }
+  }
+  await refundFull(o, "cancelled, no code");
+  o.status = "refunded"; o.message = "Cancelled. Your wallet was refunded in full.";
+  return saveOrder(o);
+}
+
+/** Admin force refund (provider already checked by admin). */
+export async function adminRefundSmsOrder(reference: string): Promise<SmsOrder> {
+  const o = await findOrder(reference);
+  if (!o) throw new SmsError("Order not found.", 404);
+  if (o.smsCode) throw new SmsError("Code was received — do not refund.", 409);
+  if (o.providerOrderId) await provider(`/sms-orders/${encodeURIComponent(o.providerOrderId)}/cancel`,
+    { method: "POST", idempotencyKey: `cancel-${o.reference}`, body: {} }).catch(() => {});
+  await refundFull(o, "admin refund");
+  o.status = "refunded"; o.message = "Refunded to your wallet in full.";
+  return saveOrder(o);
+}
+
+export const publicSmsOption = (o: SmsOption, s: SmsSettings) => ({
+  optionKey: o.optionKey, serviceName: o.serviceName, countryCode: o.countryCode,
+  countryName: o.countryName || o.countryCode, priceKobo: smsSellKobo(o.costKobo, s),
+});
+export const publicSmsOrder = (o: SmsOrder) => ({
+  reference: o.reference, serviceName: o.serviceName, countryName: o.countryName || o.countryCode,
+  amountKobo: o.amountKobo, refundedKobo: o.refundedKobo, status: o.status,
+  phoneNumber: o.phoneNumber, smsCode: o.smsCode, smsText: o.smsText,
+  expiresAt: o.expiresAt, message: o.message, createdAt: o.createdAt,
+});
+export const safeSupportSms = (o: SmsOrder) => ({
+  kind: "sms", reference: o.reference, serviceName: o.serviceName,
+  countryName: o.countryName || o.countryCode, status: o.status,
+  amountKobo: o.amountKobo, refundedKobo: o.refundedKobo,
+  phoneMasked: o.phoneNumber ? `••••${o.phoneNumber.slice(-4)}` : null,
+  codeReceived: Boolean(o.smsCode), createdAt: o.createdAt,
+});
+export async function findSmsOrderForSupport(q: string): Promise<SmsOrder | null> {
+  if (!isSupabaseConfigured()) return null;
+  return findOrder(q.trim().toUpperCase()).catch(() => null);
+}
+export async function listSmsOrdersByEmail(email: string, limit = 10): Promise<SmsOrder[]> {
+  if (!isSupabaseConfigured()) return [];
+  const rows = await sbSelect("sms_orders", { select: "*", email: `eq.${email.toLowerCase()}`, order: "created_at.desc", limit: String(limit) }).catch(() => []);
+  return rows.map(ordRow);
+}

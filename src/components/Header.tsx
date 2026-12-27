@@ -59,7 +59,7 @@ export default function Header() {
   // Auth/wallet/support-unread come from the ONE shared bootstrap
   // fetch (HeaderBootstrap) — no per-component or per-navigation
   // auth/wallet/support requests from the header any more.
-  const { loaded, email, name, avatarUrl, balanceNgn: balance, supportUnread, boostEnabled, sections, authHint } =
+  const { loaded, email, name, avatarUrl, balanceNgn: balance, supportUnread, boostEnabled, smsEnabled, sections, authHint } =
     useHeaderState();
   /* Guest first page = portfolio landing, not the app: no bottom
      nav, search, bag, avatar or More. authHint (server cookie
@@ -73,6 +73,7 @@ export default function Header() {
     if (path === "/shop" || path === "/cart" || path === "/checkout" || path.startsWith("/product")) return sections.products;
     if (path === "/services") return sections.vtu;
     if (path === "/boost") return sections.boost;
+    if (path === "/sms-verification") return sections.sms;
     if (path === "/sell" || path === "/account/store" || path.startsWith("/storefront")) return false;
     if (path === "/contact" || path === "/account/support") return sections.support;
     if (href.startsWith("/#categories")) return sections.products;
@@ -270,6 +271,7 @@ export default function Header() {
       { href: "/shop", label: "Shop products", icon: GridIcon },
       { href: "/services", label: "Data & airtime", icon: BoltIcon },
       ...(email && boostEnabled ? [{ href: "/boost", label: "Boost", icon: BoltIcon }] : []),
+      ...(email && smsEnabled ? [{ href: "/sms-verification", label: "SMS verification", icon: ChatIcon }] : []),
     ]},
     { label: "My account", links: [
       { href: "/account/profile", label: "My profile", icon: UserIcon },
@@ -344,6 +346,7 @@ export default function Header() {
                   ...(sections.products ? [{ href: "/shop", label: "All products" }] : []),
                   ...(sections.vtu ? [{ href: "/services", label: "Data & airtime" }] : []),
                   ...(sections.boost ? [{ href: "/boost", label: "Boost" }] : []),
+                  ...(sections.sms ? [{ href: "/sms-verification", label: "SMS verification" }] : []),
                   { href: "/account/wallet", label: "Add fund" },
                   ...(sections.support ? [{ href: "/contact", label: "Support" }] : []),
                 ].map((l) => (
@@ -499,6 +502,7 @@ export default function Header() {
             ...(sections.products ? [{ href: "/shop", label: "All products" }] : []),
             ...(sections.vtu ? [{ href: "/services", label: "Data & airtime" }] : []),
             ...(sections.boost ? [{ href: "/boost", label: "Boost" }] : []),
+                  ...(sections.sms ? [{ href: "/sms-verification", label: "SMS verification" }] : []),
             { href: "/account/wallet", label: "Add fund" },
             { href: "/account/purchases", label: "Orders" },
             ...(sections.support ? [{ href: "/contact", label: "Support" }] : []),
@@ -518,6 +522,7 @@ export default function Header() {
               ...(sections.vtu ? [{ href: "/services", label: "Data & airtime" }] : []),
               { href: "/account/wallet", label: "Add fund" },
               ...(sections.boost ? [{ href: "/boost", label: "Boost" }] : []),
+                  ...(sections.sms ? [{ href: "/sms-verification", label: "SMS verification" }] : []),
               ...(sections.support ? [{ href: "/contact", label: "Contact" }] : []),
             ].map((n) => (
               <Link key={n.href} href={gate(n.href)} onClick={() => noteNavClick(n.href)} aria-current={isActive(n.href) ? "page" : undefined} className="inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm font-bold transition duration-150">
@@ -533,6 +538,7 @@ export default function Header() {
             ...(sections.products ? [{ href: "/shop", label: "All products" }] : []),
             ...(sections.vtu ? [{ href: "/services", label: "Data & airtime" }] : []),
             ...(sections.boost ? [{ href: "/boost", label: "Boost" }] : []),
+                  ...(sections.sms ? [{ href: "/sms-verification", label: "SMS verification" }] : []),
             { href: "/account/wallet", label: "Wallet" },
             ...(sections.support ? [{ href: "/contact", label: "Support" }] : []),
           ].map((c, i) => (
@@ -729,6 +735,7 @@ export default function Header() {
         <div className="grid grid-cols-2 gap-2.5">
           {[
             ...(email && boostEnabled ? [{ href: "/boost", label: "Boost", icon: BoltIcon }] : []),
+            ...(email && smsEnabled ? [{ href: "/sms-verification", label: "SMS verification", icon: ChatIcon }] : []),
             { href: "/services", label: "Data & airtime", icon: BoltIcon },
             { href: "/track", label: "Track an order", icon: PackageIcon },
             { href: "/account/profile", label: "My profile", icon: UserIcon },

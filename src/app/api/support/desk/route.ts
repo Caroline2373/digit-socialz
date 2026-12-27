@@ -28,6 +28,7 @@ import {
   listOrdersByEmail,
 } from "@/lib/store";
 import { listVtuTxns, resolvePendingVtu, type VtuTxn } from "@/lib/vtu";
+import { findSmsOrderForSupport, listSmsOrdersByEmail, safeSupportSms } from "@/lib/sms-verification";
 import {
   closeSupportTicket,
   customerRecentTransactions,
@@ -90,19 +91,21 @@ async function lookup(qRaw: string, allowBrowse = false) {
   if (!q) throw new SupportError("Enter an order ID, service reference or customer email.");
   const orders: ReturnType<typeof safeOrder>[] = [];
   const vtu: ReturnType<typeof safeVtu>[] = [];
+  const sms: ReturnType<typeof safeSupportSms>[] = [];
 
   if (q.includes("@")) {
     // Scoped (Batch 1): email/phone browsing only inside an
     // accessible ticket for that same customer; standalone lookup
     // is exact order ID / reference only.
-    if (!allowBrowse) return { orders, vtu };
+    if (!allowBrowse) return { orders, vtu, sms };
     const email = q.toLowerCase();
     for (const o of await listOrdersByEmail(email, { limit: 10 }))
       orders.push(safeOrder(o));
     const { txns } = await listVtuTxns(undefined, 200);
     for (const t of txns.filter((t) => t.email.toLowerCase() === email).slice(0, 10))
       vtu.push(safeVtu(t));
-    return { orders, vtu };
+    for (const o of await listSmsOrdersByEmail(email, 10).catch(() => [])) sms.push(safeSupportSms(o));
+    return { orders, vtu, sms };
   }
 
   const order =
@@ -121,7 +124,9 @@ async function lookup(qRaw: string, allowBrowse = false) {
       .filter((t) => t.recipient.replace(/\D/g, "").replace(/^234/, "0") === phone)
       .slice(0, 5))
       vtu.push(safeVtu(t));
-  return { orders, vtu };
+  const smsOrder = await findSmsOrderForSupport(q).catch(() => null);
+  if (smsOrder) sms.push(safeSupportSms(smsOrder));
+  return { orders, vtu, sms };
 }
 
 async function customerPanel(ticket: SupportTicket) {

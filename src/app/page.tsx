@@ -7,6 +7,7 @@ import { listProducts, stockByVariant } from "@/lib/store";
 import { getCurrentCustomer } from "@/lib/customer-auth";
 import { getWalletBalanceKobo, walletOwnerId } from "@/lib/wallet";
 import { smmStatus } from "@/lib/smm";
+import { smsStatus } from "@/lib/sms-verification";
 import { getSections, sectionVisible } from "@/lib/sections";
 import { ArrowRightIcon, BoltIcon, GridIcon, HeadsetIcon, PackageIcon, ReceiptIcon, ShieldIcon, SparklesIcon, WalletIcon } from "@/components/icons";
 import ProductLogo from "@/components/ProductLogo";
@@ -38,11 +39,13 @@ function HomeSkeleton() {
 export default function Home(){return <Suspense fallback={<HomeSkeleton/>}><HomeContent/></Suspense>;}
 
 async function HomeContent(){
-  const [sections, productsVisible, customer, boostRaw] = await Promise.all([
+  const [sections, productsVisible, customer, boostRaw, smsRaw] = await Promise.all([
     getSections(), sectionVisible("products"), getCurrentCustomer(),
     smmStatus().then(s=>s.enabled).catch(()=>false),
+    smsStatus().then(s=>s.enabled).catch(()=>false),
   ]);
   const boostEnabled = boostRaw && sections.boost;
+  const smsEnabled = smsRaw && sections.sms;
   const [products, stock] = productsVisible ? await Promise.all([listProducts(), stockByVariant()]) : [[], {} as Record<string,number>];
   const locked = !customer;
   const walletBalanceKobo = customer ? await getWalletBalanceKobo(walletOwnerId(customer)).catch(()=>null) : null;
@@ -118,6 +121,13 @@ async function HomeContent(){
         <section aria-label="Boost" className="mt-10 space-y-3">
           {sectionHead("Boost","/boost")}
           {["Instagram","TikTok","YouTube","X / Twitter","Facebook","Telegram"].map(n=>row("/boost",<SparklesIcon className="h-6 w-6"/>,`${n} boost`,`Followers, likes and views for ${n}. Public link only, never your password.`,locked?"Sign in to see services and final prices":"Available now",locked?"Login":"Boost now"))}
+        </section>
+      )}
+
+      {smsEnabled && (
+        <section aria-label="SMS verification" className="mt-10 space-y-3">
+          {sectionHead("SMS verification","/sms-verification")}
+          {row("/sms-verification",<HeadsetIcon className="h-6 w-6"/>,"Verification numbers","Pick a country and service, get a number, receive your code here.",locked?"Sign in to see final prices":"Available now",locked?"Login":"Get number")}
         </section>
       )}
 

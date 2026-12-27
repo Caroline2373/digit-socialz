@@ -17,6 +17,7 @@ import { ADMIN_BOT_VERSION, adminTelegramConfigured, adminTelegramStatus } from 
 import { smmStatus, SMM_VERSION, listSmmServices, smmServiceOrderable } from "@/lib/smm";
 import { pinReady, PIN_VERSION } from "@/lib/transaction-pin";
 import { getSections, DEFAULT_SECTIONS } from "@/lib/sections";
+import { smsStatus, SMS_VERSION } from "@/lib/sms-verification";
 
 export const dynamic = "force-dynamic";
 
@@ -338,6 +339,9 @@ export async function GET() {
           smmOrderableTotal: services.filter((x) => smmServiceOrderable(x)).length,
           smmAutoOffCount: Object.keys(s.settings.stability?.autoOff ?? {}).length };
       }).catch(() => ({ smmConfigured: false, smmReady: false, smmEnabled: false }))),
+      smsVersion: SMS_VERSION,
+      ...(await smsStatus().then((s) => ({ smsConfigured: s.configured, smsReady: s.ready, smsEnabled: s.enabled, smsOptions: s.options }))
+        .catch(() => ({ smsConfigured: false, smsReady: false, smsEnabled: false, smsOptions: 0 }))),
       ...(await adminTelegramStatus()
         .then((s) => ({ adminTelegramReady: s.ready, adminTelegramErrorCode: s.errorCode }))
         .catch(() => ({ adminTelegramReady: false, adminTelegramErrorCode: "unknown" }))),

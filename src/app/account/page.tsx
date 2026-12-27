@@ -12,6 +12,7 @@ import { listOrdersForCustomer } from "@/lib/store";
 import { getWallet, walletOwnerId } from "@/lib/wallet";
 import { listTicketsForCustomer } from "@/lib/support";
 import { smmStatus } from "@/lib/smm";
+import { smsStatus } from "@/lib/sms-verification";
 import { getSections } from "@/lib/sections";
 import type { Order } from "@/lib/types";
 import {
@@ -40,7 +41,7 @@ export default async function AccountPage() {
   const ownerId = walletOwnerId(customer);
   // Orders + wallet summary in parallel (was sequential round trips).
   // Each fails independently: wallet trouble never blocks purchases.
-  const [ordersResult, wallet, support, boostRaw, sections] = await Promise.all([
+  const [ordersResult, wallet, support, boostRaw, smsRaw, sections] = await Promise.all([
     // Account-id orders + legacy guest orders for this email only.
     listOrdersForCustomer({ id: ownerId, email: customer.email })
       .then((orders) => ({ orders, loadError: false }))
@@ -62,9 +63,11 @@ export default async function AccountPage() {
     // sequential round trip after orders + wallet).
     listTicketsForCustomer(customer).catch(() => ({ tickets: [], setupPending: true })),
     smmStatus().then((s) => s.enabled).catch(() => false),
+    smsStatus().then((s) => s.enabled).catch(() => false),
     getSections(),
   ]);
   const boostEnabled = boostRaw && sections.boost;
+  const smsEnabled = smsRaw && sections.sms;
   const { orders } = ordersResult;
   const unreadSupport = support.tickets.filter((t) => t.unreadForCustomer).length;
 
@@ -130,6 +133,15 @@ export default async function AccountPage() {
             <span className="block font-extrabold tracking-tight text-cream">Boost</span>
             <span className="mt-0.5 block text-xs text-muted">Followers, likes &amp; views</span>
           </span>
+          <ArrowRightIcon className="h-4 w-4 shrink-0 text-faint" />
+        </Link>
+      )}
+
+      {smsEnabled && (
+        <Link href="/sms-verification" className="card mt-3 flex min-h-[64px] min-w-0 items-center gap-3 p-4 transition-colors duration-150 hover:border-accent/60 sm:p-5">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-accent/30 bg-accent/10 text-accent"><HeadsetIcon className="h-5 w-5" /></span>
+          <span className="min-w-0 flex-1"><span className="block font-extrabold tracking-tight text-cream">SMS verification</span>
+          <span className="mt-0.5 block text-xs text-muted">Numbers and codes, full refund if no code</span></span>
           <ArrowRightIcon className="h-4 w-4 shrink-0 text-faint" />
         </Link>
       )}

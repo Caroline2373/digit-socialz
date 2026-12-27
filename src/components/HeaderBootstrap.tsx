@@ -38,6 +38,7 @@ export interface HeaderState {
   supportUnread: number;
   /** SMM/Boost customer switch — entry points render only when true. */
   boostEnabled: boolean;
+  smsEnabled: boolean;
   /** Admin section visibility — hidden sections render no entry points. */
   sections: SectionVisibility;
   /** Server cookie hint (ds_user presence only, never trusted for
@@ -56,6 +57,7 @@ const HeaderContext = createContext<HeaderState>({
   balanceNgn: null,
   supportUnread: 0,
   boostEnabled: false,
+  smsEnabled: false,
   sections: DEFAULT_SECTIONS,
   authHint: false,
   refresh: () => {},
@@ -84,6 +86,7 @@ export default function HeaderBootstrap({
     balanceNgn: null,
     supportUnread: 0,
     boostEnabled: false,
+  smsEnabled: false,
     sections: initialSections ?? DEFAULT_SECTIONS,
   });
   const inFlight = useRef<Promise<void> | null>(null);
@@ -106,6 +109,7 @@ export default function HeaderBootstrap({
           supportUnread:
             typeof j?.supportUnread === "number" ? j.supportUnread : 0,
           boostEnabled: j?.boostEnabled === true,
+          smsEnabled: j?.smsEnabled === true,
           sections: j?.sections ? { ...DEFAULT_SECTIONS, ...j.sections } : (initialSections ?? DEFAULT_SECTIONS),
         });
       })

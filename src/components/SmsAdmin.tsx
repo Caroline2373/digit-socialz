@@ -1,0 +1,82 @@
+"use client";
+import { useEffect, useState } from "react";
+import { formatKobo } from "@/lib/data";
+import { fetchWithTimeout } from "./fetchWithTimeout";
+import AdminToggle from "./AdminToggle";
+
+export default function SmsAdmin() {
+  const [d, setD] = useState<any>(null);
+  const [busy, setBusy] = useState(""); const [msg, setMsg] = useState(""); const [err, setErr] = useState("");
+  const [markup, setMarkup] = useState("30"); const [minPrice, setMinPrice] = useState("0");
+  const load = async () => {
+    const j = await fetchWithTimeout("/api/admin/sms", { cache: "no-store" }).then((r) => r.json()).catch(() => null);
+    if (j) { setD(j); setMarkup(String(j.settings?.markupPercent ?? 30)); setMinPrice(String((j.settings?.minPriceKobo ?? 0) / 100)); }
+  };
+  useEffect(() => { load(); }, []);
+  async function act(body: any, label: string) {
+    setBusy(label); setMsg(""); setErr("");
+    try {
+      const r = await fetchWithTimeout("/api/admin/sms", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, 90_000);
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || "Failed.");
+      setMsg(label === "sync" ? `Catalog synced: ${j.options} sellable options across ${j.countries} countries (${j.skippedNoPrice} services skipped — no recognised NGN price).`
+        : label === "settings" ? "SMS settings saved." : "Done.");
+      await load();
+    } catch (e) { setErr(e instanceof Error ? e.message : "Failed."); }
+    finally { setBusy(""); }
+  }
+  if (!d) return <section className="card admin-section-card"><h2>SMS verification</h2><p className="admin-help">Loading…</p></section>;
+  return (
+    <div className="space-y-4">
+      <section className="card admin-section-card">
+        <h2>SMS verification (AcctGlobe)</h2>
+        <p className="admin-help">
+          API key {d.configured ? "set in Cloudflare ✓" : "NOT set — add ACCT_GLOBE_API_KEY secret"} ·
+          SQL {d.ready ? "ready ✓" : "not run yet — run supabase/sms-verification.sql"} ·
+          Provider wallet {d.providerBalanceKobo != null ? formatKobo(d.providerBalanceKobo) : d.providerBalanceRaw} ·
+          Catalog {d.optionsAvailable} sellable / {d.optionsTotal} total.
+        </p>
+        <p className="admin-help">Order of launch: run SQL → Sync catalog → check cheapest cost below → admin-preview test order on /sms-verification (sign in as customer + admin) → only then switch SMS on here AND in Settings → Website sections.</p>
+        <div className="admin-quick">
+          <button disabled={busy !== ""} onClick={() => act({ action: "sync" }, "sync")} className="btn-primary min-h-11">{busy === "sync" ? "Syncing…" : "Sync catalog"}</button>
+          <a href="/sms-verification" className="btn-ghost inline-flex min-h-11 items-center">Open admin preview →</a>
+        </div>
+        {msg && <p role="status" className="admin-help">{msg}</p>}
+        {err && <p role="alert" className="admin-help">{err}</p>}
+        <AdminToggle label="SMS orders ON" help="Master switch. Keep OFF until the cheapest test order proves number + code + refund. Website section visibility is separate (Settings)."
+          checked={Boolean(d.settings?.enabled)} disabled={busy !== ""}
+          onChange={(v) => act({ action: "settings", enabled: v }, "settings")} />
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <label className="block text-sm font-bold">Markup %
+            <input value={markup} onChange={(e) => setMarkup(e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" className="input mt-1 w-full" />
+          </label>
+          <label className="block text-sm font-bold">Minimum price ₦
+            <input value={minPrice} onChange={(e) => setMinPrice(e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" className="input mt-1 w-full" />
+          </label>
+          <div className="flex items-end"><button disabled={busy !== ""} className="btn-primary min-h-11 w-full"
+            onClick={() => act({ action: "settings", markupPercent: Number(markup) || 0, minPriceKobo: Math.round((Number(minPrice) || 0) * 100) }, "settings")}>Save pricing</button></div>
+        </div>
+        <p className="admin-help">Sell price = provider cost + markup % (never below minimum). Customers see final price only.</p>
+      </section>
+      <section className="card admin-section-card">
+        <h2>Cheapest provider costs</h2>
+        {!(d.cheapest ?? []).length && <p className="admin-help">No catalog yet — sync first.</p>}
+        <ul className="admin-mini-list">{(d.cheapest ?? []).map((o: any, i: number) => (
+          <li key={i}><span className="flex-1"><b className="text-cream">{o.serviceName}</b><p>{o.countryName}</p></span><b className="money text-cream">{formatKobo(o.costKobo)}</b></li>
+        ))}</ul>
+      </section>
+      <section className="card admin-section-card">
+        <h2>Recent SMS orders</h2>
+        {!(d.orders ?? []).length && <p className="admin-help">No SMS orders yet.</p>}
+        <ul className="admin-mini-list">{(d.orders ?? []).map((o: any) => (
+          <li key={o.reference}><span className="flex-1"><b className="text-cream">{o.serviceName} · {o.countryName}</b>
+            <p>{o.reference} · {o.email} · {o.status} · code {o.codeReceived ? "received" : "not yet"} · {o.phoneMasked ?? ""}</p></span>
+            <span className="text-right"><b className="money text-cream">{formatKobo(o.amountKobo)}</b><p>cost {formatKobo(o.costKobo)}</p>
+            <button disabled={busy !== ""} onClick={() => act({ action: "refresh", reference: o.reference }, "refresh")} className="btn-ghost min-h-11">Refresh</button>
+            {!o.codeReceived && o.refundedKobo < o.amountKobo && <button disabled={busy !== ""} onClick={() => { if (confirm(`Refund ${o.reference} in full?`)) act({ action: "refund", reference: o.reference }, "refund"); }} className="btn-ghost min-h-11">Refund</button>}
+            </span></li>
+        ))}</ul>
+      </section>
+    </div>
+  );
+}

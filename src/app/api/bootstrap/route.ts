@@ -3,6 +3,7 @@ import { getCurrentCustomer, isDemoAuth } from "@/lib/customer-auth";
 import { getWalletBalanceKobo, walletOwnerId } from "@/lib/wallet";
 import { countUnreadForCustomer } from "@/lib/support";
 import { smmStatus } from "@/lib/smm";
+import { smsStatus } from "@/lib/sms-verification";
 import { getSections, DEFAULT_SECTIONS } from "@/lib/sections";
 
 export const dynamic = "force-dynamic";
@@ -32,13 +33,14 @@ export async function GET() {
     ]);
     if (!user)
       return NextResponse.json(
-        { user: null, demo: isDemoAuth(), balanceNgn: null, walletSetupPending: false, supportUnread: 0, boostEnabled: false, sections },
+        { user: null, demo: isDemoAuth(), balanceNgn: null, walletSetupPending: false, supportUnread: 0, boostEnabled: false, smsEnabled: false, sections },
         { headers },
       );
-    const [balanceKobo, supportUnread, boostEnabled] = await Promise.all([
+    const [balanceKobo, supportUnread, boostEnabled, smsEnabled] = await Promise.all([
       getWalletBalanceKobo(walletOwnerId(user)).catch(() => null),
       countUnreadForCustomer(user).catch(() => 0),
       smmStatus().then((s) => s.enabled).catch(() => false),
+      smsStatus().then((s) => s.enabled).catch(() => false),
     ]);
     return NextResponse.json(
       {
@@ -48,6 +50,7 @@ export async function GET() {
         walletSetupPending: balanceKobo === null,
         supportUnread,
         boostEnabled: boostEnabled && sections.boost,
+        smsEnabled: smsEnabled && sections.sms,
         sections,
       },
       { headers },
@@ -55,7 +58,7 @@ export async function GET() {
   } catch (e) {
     console.error("[bootstrap] failed:", e instanceof Error ? e.message : e);
     return NextResponse.json(
-      { user: null, demo: isDemoAuth(), balanceNgn: null, walletSetupPending: false, supportUnread: 0, boostEnabled: false, sections: DEFAULT_SECTIONS, error: "Could not check your session." },
+      { user: null, demo: isDemoAuth(), balanceNgn: null, walletSetupPending: false, supportUnread: 0, boostEnabled: false, smsEnabled: false, sections: DEFAULT_SECTIONS, error: "Could not check your session." },
       { status: 500, headers },
     );
   }

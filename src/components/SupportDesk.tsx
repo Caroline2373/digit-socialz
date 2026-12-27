@@ -1043,7 +1043,8 @@ function LookupResults({
 }) {
   const orders = result.orders ?? [];
   const vtu = result.vtu ?? [];
-  if (!orders.length && !vtu.length)
+  const sms = result.sms ?? [];
+  if (!orders.length && !vtu.length && !sms.length)
     return <p className="mt-3 text-sm text-muted">Nothing found for that search.</p>;
   return (
     <div className="mt-4 space-y-3">
@@ -1091,6 +1092,17 @@ function LookupResults({
               Recheck with provider
             </button>
           )}
+        </div>
+      ))}
+      {sms.map((o: any) => (
+        <div key={o.reference} className="min-w-0 rounded-lg border border-line bg-raised p-4 text-sm">
+          <p className="flex flex-wrap gap-x-2">
+            <span className="font-mono font-extrabold text-cream">{o.reference}</span>
+            <span className="capitalize text-muted">{String(o.status).replace(/_/g, " ")}</span>
+          </p>
+          <p className="mt-1 break-words text-muted">
+            SMS verification · {o.serviceName} · {o.countryName} · number {o.phoneMasked ?? "—"} · code {o.codeReceived ? "received" : "not yet"}
+          </p>
         </div>
       ))}
     </div>
