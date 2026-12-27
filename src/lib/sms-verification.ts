@@ -1,4 +1,4 @@
-import { cleanEnv, isSupabaseConfigured, sbInsert, sbSelect, sbUpdate, sbUpsert, sbUpsertMinimal } from "./supabase";
+import { cleanEnv, isSupabaseConfigured, sbInsert, sbSelect, sbUpdate, sbUpsert, sbUpsertMinimal, sbCount } from "./supabase";
 import { creditWallet, debitWallet, walletOwnerId, InsufficientBalanceError, formatKobo } from "./wallet";
 import { randomHex } from "./crypto-util";
 import { notifyAdminTelegramAlert } from "./admin-telegram-core";
@@ -27,7 +27,7 @@ import type { Customer } from "./customer-auth";
  * Hidden by default: section OFF + settings.enabled=false; admin
  * preview may sync catalog and place the one test order while hidden.
  */
-export const SMS_VERSION = 4;
+export const SMS_VERSION = 5;
 export const SMS_ORDER_TTL_MS = 20 * 60_000;
 const BASE = "https://live-api.acctglobe.com/api/v1";
 export const smsConfigured = () => Boolean(cleanEnv(process.env.ACCT_GLOBE_API_KEY));
@@ -179,16 +179,74 @@ const optRow = (r: any): SmsOption => ({
 });
 export async function listSmsOptions(availableOnly = true): Promise<SmsOption[]> {
   if (!isSupabaseConfigured()) return [];
-  const q: Record<string, string> = { select: "*", order: "country_name.asc,service_name.asc,cost_kobo.asc", limit: "2000" };
-  if (availableOnly) q.available = "eq.true";
+  // PostgREST caps a response at 1000 rows: v4 ordered by country_name
+  // with limit=2000, so with 2135 rows everything alphabetically after
+  // ~"M" (incl. United States) was silently cut from customer/admin
+  // lists and "cheapest" was wrong. Page through with stable order.
+  const out: SmsOption[] = [];
+  for (let offset = 0; offset < 20000; offset += 1000) {
+    const q: Record<string, string> = { select: "*", order: "option_key.asc", limit: "1000", offset: String(offset) };
+    if (availableOnly) q.available = "eq.true";
+    const rows = await sbSelect("sms_catalog_options", q);
+    out.push(...rows.map(optRow));
+    if (rows.length < 1000) break;
+  }
+  return out;
+}
+const ilikeSafe = (v: string) => v.replace(/[,()*%\\]/g, " ").trim().slice(0, 60);
+/** Server-side catalog search: cheapest first, DB-filtered, so USA /
+ *  Signal are findable however large the catalog grows. Aliases:
+ *  USA/US/America -> United States. */
+export async function searchSmsOptions(input: { country?: string; q?: string; limit?: number } = {}): Promise<SmsOption[]> {
+  if (!isSupabaseConfigured()) return [];
+  const q: Record<string, string> = { select: "*", available: "eq.true",
+    order: "cost_kobo.asc,service_name.asc", limit: String(Math.min(500, Math.max(1, input.limit ?? 300))) };
+  const country = ilikeSafe(String(input.country ?? ""));
+  const query = ilikeSafe(String(input.q ?? ""));
+  const alias = /^(usa|us|u\.s\.a?\.?|america|united states( of america)?)$/i.test(query) ? "United States" : "";
+  if (country) q.country_name = `ilike.*${country}*`;
+  if (alias && !country) q.or = `(country_name.ilike.*${alias}*,service_name.ilike.*${query}*)`;
+  else if (query) q.service_name = `ilike.*${query}*`;
   return (await sbSelect("sms_catalog_options", q)).map(optRow);
+}
+export async function smsCatalogStats(): Promise<{ total: number; available: number; cheapest: SmsOption[] }> {
+  if (!isSupabaseConfigured()) return { total: 0, available: 0, cheapest: [] };
+  const [total, available, cheapest] = await Promise.all([
+    sbCount("sms_catalog_options", { select: "option_key" }).catch(() => 0),
+    sbCount("sms_catalog_options", { select: "option_key", available: "eq.true" }).catch(() => 0),
+    searchSmsOptions({ limit: 10 }).catch(() => []),
+  ]);
+  return { total, available, cheapest };
+}
+export interface SmsSyncState { cursor: number; total: number; countries: { code: string; name: string }[]; updatedAt: string; version: number }
+export async function getSmsSyncState(): Promise<SmsSyncState | null> {
+  if (!isSupabaseConfigured()) return null;
+  try {
+    const rows = await sbSelect("smm_settings", { select: "value", key: "eq.sms_sync", limit: "1" });
+    const v = rows[0]?.value;
+    if (!v || typeof v !== "object") return null;
+    return { cursor: Math.max(0, Math.round(num(v.cursor) ?? 0)), total: Math.max(0, Math.round(num(v.total) ?? 0)),
+      countries: Array.isArray(v.countries) ? v.countries.filter((c: any) => c?.name).map((c: any) => ({ code: str(c.code), name: str(c.name) })) : [],
+      updatedAt: str(v.updatedAt), version: Math.round(num(v.version) ?? 0) };
+  } catch { return null; }
+}
+async function saveSmsSyncState(st: SmsSyncState) {
+  await sbUpsert("smm_settings", [{ key: "sms_sync", value: st, updated_at: new Date().toISOString() }], "key").catch(() => {});
+}
+/** Country names for the customer dropdown: provider list saved at
+ *  sync time (all 201), falling back to distinct synced names. */
+export async function listSmsCountries(): Promise<string[]> {
+  const st = await getSmsSyncState();
+  if (st?.countries.length) return [...new Set(st.countries.map((c) => c.name))].sort((a, b) => a.localeCompare(b));
+  const opts = await listSmsOptions(true).catch(() => []);
+  return [...new Set(opts.map((o) => o.countryName).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 }
 export async function smsStatus() {
   const { settings, setupPending } = await getSmsSettings();
   let ready = false, options = 0;
   if (isSupabaseConfigured()) {
     try { const rows = await sbSelect("sms_orders", { select: "reference", limit: "1" }); void rows; ready = true;
-      options = (await listSmsOptions(true).catch(() => [])).length;
+      options = await sbCount("sms_catalog_options", { select: "option_key", available: "eq.true" }).catch(async () => (await listSmsOptions(true).catch(() => [])).length);
     } catch { ready = false; }
   }
   return { configured: smsConfigured(), ready: ready && !setupPending, enabled: settings.enabled && smsConfigured() && ready, settings, options };
@@ -221,16 +279,19 @@ export function parseServiceOptions(svc: any, country: { code: string; name: str
     // Missing-currency price is only accepted as USD major when small
     // (0<price<20, plausible SMS $ range); larger = ambiguous, skipped.
     const price = num(svc?.price); const cur = str(svc?.currency).toUpperCase();
-    if (price != null && price > 0 && (cur || price < 20)) {
+    // Real provider prices only: explicit NGN is used as-is (never
+    // FX-converted); explicit USD converts at the admin rate; missing
+    // currency is ambiguous and skipped, never guessed.
+    if (price != null && price > 0 && (cur === "NGN" || cur === "USD")) {
       const derived = serviceId.startsWith("svc_") ? "opt_" + serviceId.slice(4) : "";
       push({ ...svc, price_option_id: str(pick(svc, ["price_option_id","option_id"])) || derived,
-        currency: cur || "USD" });
+        currency: cur });
     }
   }
   return out;
 }
 
-export async function syncSmsCatalog(): Promise<{ countries: number; countriesSynced: number; options: number; inserted: number; skippedNoPrice: number; sampleFields: string[]; samples: string[]; currencies: string[]; servicesSeen: number; countryErrors: string[]; dbErrors: string[]; partial: boolean }> {
+export async function syncSmsCatalog(): Promise<{ countries: number; countriesSynced: number; options: number; inserted: number; skippedNoPrice: number; sampleFields: string[]; samples: string[]; currencies: string[]; servicesSeen: number; countryErrors: string[]; dbErrors: string[]; partial: boolean; progress: number; remaining: number; batchCountries: string[]; signalUsa: string }> {
   if (!smsConfigured()) throw new SmsError("AcctGlobe API key is not set in Cloudflare (ACCT_GLOBE_API_KEY).", 503);
   // Bounded sync (v4): Workers free plan caps subrequests per request
   // (~50) and the admin client aborts at 90s. v3 fetched 60 countries
@@ -255,21 +316,33 @@ export async function syncSmsCatalog(): Promise<{ countries: number; countriesSy
   if (!countries.length) throw new SmsError(`Provider returned no countries. Top-level fields: ${Object.keys(countriesJson ?? {}).join(", ") || "none"}. Check key scopes (catalog:read, sms).`, 502);
   const PRIORITY = ["united states","usa","united kingdom","canada","nigeria","germany","france","netherlands","india","indonesia","philippines","brazil","mexico","spain","italy","australia","south africa","ghana","kenya","pakistan","bangladesh","vietnam","thailand","turkey","poland","ukraine","russia","china","japan","south korea","egypt","morocco","algeria","cameroon","senegal","ivory coast","ethiopia","tanzania","uganda","angola","zambia","zimbabwe","mozambique","mali","burkina faso","niger","chad","sudan","libya","tunisia"];
   const rank = (c:any) => { const n = String(c.name||"").toLowerCase(); const i = PRIORITY.findIndex(x=>n.includes(x)); return i<0?999:i; };
-  const ordered = [...countries].sort((a:any,b:any)=>rank(a)-rank(b)).slice(0, 15);
+  // v5 resumable sync: v4 always re-synced the same first 15 priority
+  // countries, so the other 186 never arrived. Order ALL countries
+  // (priority first, then A-Z), persist a cursor in smm_settings
+  // (sms_sync), and advance it each tap until the full 201 are done,
+  // then wrap for refresh. First v5 sync restarts at 0 so USA is
+  // re-synced first with the higher per-country cap.
+  const allOrdered = [...countries].sort((a:any,b:any)=>rank(a)-rank(b) || String(a.name).localeCompare(String(b.name)));
+  const prevState = await getSmsSyncState();
+  let cursor = prevState && prevState.version >= 5 && prevState.total === allOrdered.length ? prevState.cursor : 0;
+  if (cursor >= allOrdered.length) cursor = 0;
+  const BATCH = 10;
+  const ordered = allOrdered.slice(cursor, cursor + BATCH);
   let skipped = 0, servicesSeen = 0, inserted = 0, insertedAvailable = 0, countriesSynced = 0;
   const fields = new Set<string>(); const currencies = new Set<string>();
-  const countryErrors: string[] = []; const dbErrors: string[] = []; const samples: string[] = [];
+  const countryErrors: string[] = []; const dbErrors: string[] = []; const samples: string[] = []; let signalUsa = ""; let attempted = 0;
   const now = new Date().toISOString();
-  const MAX_PER_COUNTRY = 250, MAX_TOTAL = 2000;
+  const MAX_PER_COUNTRY = 600, MAX_TOTAL = 6000;
   for (let i = 0; i < ordered.length; i += 3) {
     if (remaining() < 8_000 || inserted >= MAX_TOTAL) {
       countryErrors.push(`stopped early (${Math.round((Date.now()-startedAt)/1000)}s budget) — re-run Sync to continue`);
       break;
     }
+    attempted += ordered.slice(i, i + 3).length;
     await Promise.all(ordered.slice(i, i + 3).map(async (c: any) => {
       try {
         const j = unwrap(await provider(`/sms/countries/${encodeURIComponent(c.code)}/services`,
-          { timeoutMs: Math.max(5_000, Math.min(15_000, remaining() - 5_000)) }));
+          { timeoutMs: Math.max(5_000, Math.min(12_000, remaining() - 5_000)) }));
         const services = asArray(j?.services ?? j);
         servicesSeen += services.length;
         const parsedAll: SmsOption[] = [];
@@ -279,6 +352,10 @@ export async function syncSmsCatalog(): Promise<{ countries: number; countriesSy
           nested.forEach((o:any)=>Object.keys(o??{}).forEach((k)=>fields.add("opt."+k)));
           if (samples.length < 4 && svc?.price !== undefined) samples.push(`${c.name}:${svc.name}=${JSON.stringify(svc.price)}/${svc.currency ?? "null"}`);
           const parsed = parseServiceOptions(svc, c, settings.usdRateNgn, currencies);
+          if (/united states/i.test(c.name) && /signal/i.test(str(svc?.name))) {
+            const hit = parsed[0];
+            signalUsa = hit ? `Signal (United States) cost ${formatKobo(hit.costKobo)}` : `Signal (United States) seen but unpriced price=${JSON.stringify(svc?.price)}/${svc?.currency ?? "null"}`;
+          }
           if (!parsed.length) skipped++;
           parsedAll.push(...parsed);
         }
@@ -286,8 +363,8 @@ export async function syncSmsCatalog(): Promise<{ countries: number; countriesSy
         const dedup = [...new Map(parsedAll.map(o=>[o.optionKey,o])).values()]
           .sort((a,b)=>a.costKobo-b.costKobo).slice(0, MAX_PER_COUNTRY);
         let countryInserted = 0;
-        for (let k = 0; k < dedup.length; k += 100) {
-          const chunk = dedup.slice(k, k + 100);
+        for (let k = 0; k < dedup.length; k += 200) {
+          const chunk = dedup.slice(k, k + 200);
           try {
             await sbUpsertMinimal("sms_catalog_options", chunk.map((o) => ({
               option_key: o.optionKey, service_id: o.serviceId, price_option_id: o.priceOptionId,
@@ -305,12 +382,19 @@ export async function syncSmsCatalog(): Promise<{ countries: number; countriesSy
       } catch (e:any) { if (countryErrors.length < 5) countryErrors.push(`${c.name}: HTTP ${e?.providerStatus ?? e?.status ?? "?"}`); }
     }));
   }
-  const partial = countriesSynced < ordered.length || dbErrors.length > 0;
+  const nextCursor = cursor + attempted;
+  const doneAll = nextCursor >= allOrdered.length;
+  await saveSmsSyncState({ cursor: doneAll ? 0 : nextCursor, total: allOrdered.length,
+    countries: allOrdered.map((c: any) => ({ code: c.code, name: c.name })),
+    updatedAt: new Date().toISOString(), version: 5 });
+  const partial = !doneAll || dbErrors.length > 0;
   const diag = `countries=${countriesSynced}/${ordered.length} synced (of ${countries.length} total) services=${servicesSeen} inserted=${inserted} skipped=${skipped} currencies=${[...currencies].join("/")||"none"} fields=${[...fields].slice(0,20).join(",")||"none"} samples=${samples.join(" ; ")||"none"} countryErrors=${countryErrors.slice(0,5).join(" | ")||"none"} dbErrors=${dbErrors.join(" | ")||"none"}`;
   if (!inserted) throw new SmsError(`Sync reached AcctGlobe but saved 0 options. ${diag}. Screenshot this exact message to Muse — nothing switched on, no money spent.`, 502);
   return { countries: countries.length, countriesSynced, options: insertedAvailable, inserted,
     skippedNoPrice: skipped, sampleFields: [...fields].slice(0, 40), samples,
-    currencies: [...currencies], servicesSeen, countryErrors, dbErrors, partial };
+    currencies: [...currencies], servicesSeen, countryErrors, dbErrors, partial,
+    progress: Math.min(nextCursor, allOrdered.length), remaining: Math.max(0, allOrdered.length - nextCursor),
+    batchCountries: ordered.map((c: any) => c.name), signalUsa };
 }
 
 export async function smsProviderWallet(): Promise<{ balanceKobo: number | null; raw: string }> {

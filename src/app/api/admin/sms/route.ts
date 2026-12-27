@@ -1,22 +1,25 @@
 import { NextResponse } from "next/server";
 import { isAdmin } from "@/lib/admin-auth";
 import { logAdminAudit } from "@/lib/admin-audit";
-import { smsStatus, saveSmsSettings, syncSmsCatalog, smsProviderWallet, listSmsOrders, listSmsOptions, refreshSmsOrder, adminRefundSmsOrder, SmsError } from "@/lib/sms-verification";
+import { smsStatus, saveSmsSettings, syncSmsCatalog, smsProviderWallet, listSmsOrders, smsCatalogStats, getSmsSyncState, smsSellKobo, refreshSmsOrder, adminRefundSmsOrder, SmsError } from "@/lib/sms-verification";
 export const dynamic = "force-dynamic";
 const H = { "Cache-Control": "private, no-store" };
 
 export async function GET() {
   if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const [st, wallet, orders, options] = await Promise.all([
+  const [st, wallet, orders, stats, syncState] = await Promise.all([
     smsStatus(), smsProviderWallet().catch(() => ({ balanceKobo: null, raw: "unavailable" })),
-    listSmsOrders(undefined, 50).catch(() => []), listSmsOptions(false).catch(() => []),
+    listSmsOrders(undefined, 50).catch(() => []),
+    smsCatalogStats().catch(() => ({ total: 0, available: 0, cheapest: [] })),
+    getSmsSyncState().catch(() => null),
   ]);
   return NextResponse.json({
     configured: st.configured, ready: st.ready, enabled: st.enabled, settings: st.settings,
     providerBalanceKobo: wallet.balanceKobo, providerBalanceRaw: wallet.raw,
-    optionsTotal: options.length, optionsAvailable: options.filter((o) => o.available).length,
-    cheapest: options.filter((o) => o.available).sort((a, b) => a.costKobo - b.costKobo).slice(0, 10)
-      .map((o) => ({ serviceName: o.serviceName, countryName: o.countryName || o.countryCode, costKobo: o.costKobo })),
+    optionsTotal: stats.total, optionsAvailable: stats.available,
+    syncProgress: syncState ? { cursor: syncState.cursor, total: syncState.total, updatedAt: syncState.updatedAt } : null,
+    cheapest: stats.cheapest
+      .map((o) => { const sellKobo = smsSellKobo(o.costKobo, st.settings); return { serviceName: o.serviceName, countryName: o.countryName || o.countryCode, costKobo: o.costKobo, sellKobo, profitKobo: sellKobo - o.costKobo }; }),
     orders: orders.map((o) => ({ reference: o.reference, email: o.email, serviceName: o.serviceName,
       countryName: o.countryName || o.countryCode, amountKobo: o.amountKobo, costKobo: o.costKobo,
       refundedKobo: o.refundedKobo, status: o.status, codeReceived: Boolean(o.smsCode),

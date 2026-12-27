@@ -19,7 +19,7 @@ export default function SmsAdmin() {
       const r = await fetchWithTimeout("/api/admin/sms", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, 90_000);
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || "Failed.");
-      setMsg(label === "sync" ? `Catalog synced${j.partial ? " (partial — tap Sync again to continue)" : ""}: ${j.options} sellable options saved (${j.inserted ?? j.options} rows), ${j.countriesSynced ?? "?"}/${j.countries} countries, ${j.servicesSeen ?? "?"} services, currencies ${(j.currencies??[]).join("/")||"NGN"} (${j.skippedNoPrice} skipped).${(j.countryErrors??[]).length ? " Country errors: " + j.countryErrors.join(" | ") : ""}${(j.dbErrors??[]).length ? " DB errors: " + j.dbErrors.join(" | ") : ""}${(j.samples??[]).length ? " Samples: " + j.samples.join(" ; ") : ""}`
+      setMsg(label === "sync" ? `Catalog synced: ${j.options} sellable options saved (${j.inserted ?? j.options} rows) from ${(j.batchCountries??[]).join(", ") || "batch"}. Progress ${j.progress ?? "?"}/${j.countries} countries${j.remaining ? ` — ${j.remaining} left, tap Sync catalog again to continue` : " — all countries done, next sync refreshes from the start"}. ${j.servicesSeen ?? "?"} services, currencies ${(j.currencies??[]).join("/")||"NGN"} (${j.skippedNoPrice} skipped).${j.signalUsa ? " " + j.signalUsa + "." : ""}${(j.countryErrors??[]).length ? " Country errors: " + j.countryErrors.join(" | ") : ""}${(j.dbErrors??[]).length ? " DB errors: " + j.dbErrors.join(" | ") : ""}`
         : label === "settings" ? "SMS settings saved." : "Done.");
       await load();
     } catch (e) { setErr(e instanceof Error ? e.message : "Failed."); }
@@ -35,6 +35,7 @@ export default function SmsAdmin() {
           SQL {d.ready ? "ready ✓" : "not run yet — run supabase/sms-verification.sql"} ·
           Provider wallet {d.providerBalanceKobo != null ? formatKobo(d.providerBalanceKobo) : d.providerBalanceRaw} ·
           Catalog {d.optionsAvailable} sellable / {d.optionsTotal} total.
+          {d.syncProgress ? ` Sync progress ${d.syncProgress.cursor}/${d.syncProgress.total} countries.` : ""}
         </p>
         {d.providerBalanceKobo != null && ((d.cheapest ?? [])[0] ? d.providerBalanceKobo < d.cheapest[0].costKobo : d.providerBalanceKobo < 50000) && (
           <p role="alert" className="admin-help"><b>Top up AcctGlobe first:</b> provider wallet is {formatKobo(d.providerBalanceKobo)} — {(d.cheapest ?? [])[0] ? `below the cheapest option (${formatKobo(d.cheapest[0].costKobo)}), so a test order would fail` : "likely below the cheapest number, so a test order would probably fail"}. Fund it before the test order; syncing itself is free.</p>
@@ -62,13 +63,13 @@ export default function SmsAdmin() {
           <div className="flex items-end"><button disabled={busy !== ""} className="btn-primary min-h-11 w-full"
             onClick={() => act({ action: "settings", markupPercent: Number(markup) || 0, minPriceKobo: Math.round((Number(minPrice) || 0) * 100), usdRateNgn: Number(fx) || 1700 }, "settings")}>Save pricing</button></div>
         </div>
-        <p className="admin-help">Sell price = provider cost + markup % (never below minimum). Customers see final price only.</p>
+        <p className="admin-help">Sell price = real provider cost + your markup % (never below minimum), applied instantly when you save — no re-sync needed. NGN provider prices are never currency-converted. Customers see final price only. Sync in batches: tap Sync catalog repeatedly until progress reaches 201/201 countries.</p>
       </section>
       <section className="card admin-section-card">
-        <h2>Cheapest provider costs</h2>
+        <h2>Cheapest: provider cost → your sell price</h2>
         {!(d.cheapest ?? []).length && <p className="admin-help">No catalog yet — sync first.</p>}
         <ul className="admin-mini-list">{(d.cheapest ?? []).map((o: any, i: number) => (
-          <li key={i}><span className="flex-1"><b className="text-cream">{o.serviceName}</b><p>{o.countryName}</p></span><b className="money text-cream">{formatKobo(o.costKobo)}</b></li>
+          <li key={i}><span className="flex-1"><b className="text-cream">{o.serviceName}</b><p>{o.countryName}</p></span><span className="text-right"><b className="money text-cream">cost {formatKobo(o.costKobo)} → sell {formatKobo(o.sellKobo ?? o.costKobo)}</b><p>profit {formatKobo(o.profitKobo ?? 0)} at {d.settings?.markupPercent ?? 30}% markup</p></span></li>
         ))}</ul>
       </section>
       <section className="card admin-section-card">

@@ -124,6 +124,25 @@ export async function sb<T = any>(path: string, opts: SbOptions = {}): Promise<T
 export const sbSelect = <T = any>(table: string, query: Record<string, string> = {}) =>
   sb<T[]>(table, { query });
 
+/** Exact row count via PostgREST count=exact (HEAD, no rows transferred).
+ *  Needed because PostgREST caps row responses at 1000 by default, so
+ *  counting a fetched page silently undercounts large catalogs. */
+export async function sbCount(table: string, query: Record<string, string> = {}): Promise<number> {
+  const qs = new URLSearchParams({ ...query, select: query.select ?? "*" }).toString();
+  const key = serviceKey();
+  const isNewStyleKey = key.startsWith("sb_secret_") || key.startsWith("sb_publishable_");
+  const res = await fetch(`${url()}/rest/v1/${table}?${qs}`, {
+    method: "HEAD",
+    headers: { apikey: key, ...(isNewStyleKey ? {} : { Authorization: `Bearer ${key}` }),
+      Prefer: "count=exact", Range: "0-0" },
+    cache: "no-store", signal: AbortSignal.timeout(15_000),
+  });
+  const range = res.headers.get("content-range") ?? "";
+  const total = Number(range.split("/")[1]);
+  if (!res.ok || !Number.isFinite(total)) throw new SupabaseError(`Count failed (${res.status})`, res.status);
+  return total;
+}
+
 /** INSERT one or more rows, returning the inserted rows. */
 export const sbInsert = <T = any>(table: string, rows: unknown, query: Record<string, string> = {}, prefer = "return=representation") =>
   sb<T[]>(table, { method: "POST", query, body: rows, prefer });

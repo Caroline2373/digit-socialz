@@ -3,20 +3,25 @@ import { sectionApiGate } from "@/lib/sections";
 import { getCurrentCustomer } from "@/lib/customer-auth";
 import { isAdmin } from "@/lib/admin-auth";
 import { getWallet, walletOwnerId, InsufficientBalanceError } from "@/lib/wallet";
-import { smsStatus, listSmsOptions, listSmsOrders, purchaseSms, refreshSmsOrder, cancelSmsOrder, publicSmsOption, publicSmsOrder, SmsError } from "@/lib/sms-verification";
+import { smsStatus, searchSmsOptions, listSmsCountries, listSmsOrders, purchaseSms, refreshSmsOrder, cancelSmsOrder, publicSmsOption, publicSmsOrder, SmsError } from "@/lib/sms-verification";
 import { clientIp, enforceRateLimits, rateLimitedResponse } from "@/lib/rate-limit";
 import { verifyTransactionPin, PinError } from "@/lib/transaction-pin";
 export const dynamic = "force-dynamic";
 const H = { "Cache-Control": "private, no-store" };
 
-export async function GET() {
+export async function GET(req: Request) {
   const gate = await sectionApiGate("sms"); if (gate) return gate;
   const st = await smsStatus();
   const customer = await getCurrentCustomer({ allowRefresh: true }).catch(() => null);
   const admin = await isAdmin().catch(() => false);
   if (!st.enabled && !admin) return NextResponse.json({ enabled: false, signedIn: Boolean(customer) }, { headers: H });
   if (!customer && !admin) return NextResponse.json({ enabled: st.enabled, signedIn: false }, { headers: H });
-  const options = (await listSmsOptions(true).catch(() => [])).map((o) => publicSmsOption(o, st.settings));
+  const sp = new URL(req.url).searchParams;
+  const [found, countries] = await Promise.all([
+    searchSmsOptions({ country: sp.get("country") ?? "", q: sp.get("q") ?? "", limit: 300 }).catch(() => []),
+    listSmsCountries().catch(() => []),
+  ]);
+  const options = found.map((o) => publicSmsOption(o, st.settings));
   let orders: any[] = []; let balanceKobo: number | null = null;
   if (customer) {
     const ownerId = walletOwnerId(customer);
@@ -29,7 +34,7 @@ export async function GET() {
     const wallet = await getWallet(walletOwnerId(customer), customer.email, { limit: 1 }).catch(() => null);
     balanceKobo = wallet?.balanceKobo ?? null;
   }
-  return NextResponse.json({ enabled: st.enabled, adminPreview: admin && !st.enabled, signedIn: Boolean(customer), options, orders, balanceKobo }, { headers: H });
+  return NextResponse.json({ enabled: st.enabled, adminPreview: admin && !st.enabled, signedIn: Boolean(customer), options, countries, orders, balanceKobo }, { headers: H });
 }
 
 export async function POST(req: Request) {

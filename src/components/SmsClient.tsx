@@ -15,8 +15,18 @@ export default function SmsClient() {
   const [msg, setMsg] = useState(""); const [err, setErr] = useState("");
   const [pinOpen, setPinOpen] = useState(false);
   const idem = useRef("");
-  const load = () => fetchWithTimeout("/api/sms", { cache: "no-store" }).then((r) => r.json()).then(setD).catch(() => setErr("Could not load SMS verification."));
-  useEffect(() => { load(); }, []);
+  const load = (c = country, q = query) => fetchWithTimeout(`/api/sms?country=${encodeURIComponent(c)}&q=${encodeURIComponent(q)}`, { cache: "no-store" })
+    .then((r) => r.json()).then((j) => setD((p: any) => ({ ...j, countries: j.countries?.length ? j.countries : p?.countries })))
+    .catch(() => setErr("Could not load SMS verification."));
+  useEffect(() => { load("", ""); }, []);
+  // Server-side search (debounced): catalog is thousands of rows, so
+  // filtering only the first page hid USA/Signal. USA/US/America work.
+  useEffect(() => {
+    if (!d) return;
+    const t = setTimeout(() => load(country, query), 400);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [country, query]);
   const active = (d?.orders ?? []).some((o: any) => ["pending", "waiting_code", "cancelling"].includes(o.status));
   useEffect(() => {
     if (!active) return;
@@ -27,11 +37,9 @@ export default function SmsClient() {
     return () => clearInterval(t);
   }, [active]);
   const options: any[] = d?.options ?? [];
-  const countries = useMemo(() => [...new Map(options.map((o) => [o.countryName, o])).keys()].sort(), [options]);
-  const filtered = options.filter((o) =>
-    (!country || o.countryName === country) &&
-    (!query.trim() || `${o.serviceName} ${o.countryName}`.toLowerCase().includes(query.trim().toLowerCase()))
-  ).sort((a, b) => a.priceKobo - b.priceKobo);
+  const countries: string[] = d?.countries?.length ? d.countries
+    : [...new Set(options.map((o) => o.countryName).filter(Boolean))].sort();
+  const filtered = [...options].sort((a, b) => a.priceKobo - b.priceKobo);
   const sel = filtered.find((o) => o.optionKey === selected) ?? filtered[0];
 
   async function buy(pin: string | null) {
@@ -81,15 +89,16 @@ export default function SmsClient() {
             </select>
           </label>
           <label className="block text-sm font-bold">Service
-            <input value={query} onChange={(e) => { setQuery(e.target.value); setSelected(""); }} placeholder="WhatsApp, Telegram, Google…" className="input mt-1 w-full" />
+            <input value={query} onChange={(e) => { setQuery(e.target.value); setSelected(""); }} placeholder="Signal, WhatsApp, Telegram, Google… (or USA)" className="input mt-1 w-full" />
           </label>
         </div>
         <label className="mt-3 block text-sm font-bold">Number option — final price
           <select value={sel?.optionKey ?? ""} onChange={(e) => setSelected(e.target.value)} className="input mt-1 w-full">
-            {filtered.slice(0, 300).map((o) => <option key={o.optionKey} value={o.optionKey}>{o.serviceName} · {o.countryName} · {formatKobo(o.priceKobo)}</option>)}
+            {filtered.map((o) => <option key={o.optionKey} value={o.optionKey}>{o.serviceName} · {o.countryName} · {formatKobo(o.priceKobo)}</option>)}
           </select>
         </label>
         {!filtered.length && <p className="mt-3 text-sm text-muted">No numbers available for that search right now.</p>}
+        {filtered.length > 0 && <p className="mt-2 text-xs text-muted">{filtered.length} cheapest options shown — search a service (e.g. Signal) or pick a country (e.g. United States) to narrow down.</p>}
         {sel && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-surface p-4">
           <div><p className="font-extrabold">{sel.serviceName} · {sel.countryName}</p>
           <p className="text-sm text-muted">Final price. No code before expiry = full wallet refund.</p></div>
