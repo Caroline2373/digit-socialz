@@ -88,7 +88,7 @@ export default function SmsAdmin() {
     } catch (e) { setErr(e instanceof Error ? e.message : "Failed."); }
     finally { setBusy(""); }
   }
-  if (!d) return <section className="card admin-section-card min-w-0 overflow-hidden"><h2>SMS verification</h2><p className="admin-help"><b>SMS v17</b> · Loading stored custom prices…</p></section>;
+  if (!d) return <section className="card admin-section-card min-w-0 overflow-hidden"><h2>SMS verification</h2><p className="admin-help"><b>SMS v19</b> · Loading stored custom prices…</p></section>;
   return (
     <div className="min-w-0 space-y-4 pb-28" style={{color:"#161924",fontSize:16}}>
       <div role="tablist" aria-label="SMS admin" className="flex flex-wrap gap-2 rounded-2xl p-2" style={{background:"#F6F5FA",border:"1px solid #E4E2EC"}}>

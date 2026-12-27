@@ -1211,3 +1211,30 @@ footer.pro-footer h2,footer.pro-footer h3{color:#FFFFFF!important}
   .ds-topbar .ds-mobile-tools .pro-search{height:40px}
   .ds-topbar .ds-mobile-tools .ds-category-btn{min-height:40px;height:40px}
 }
+
+/* v34 overnight: visibility/overlap final layer */
+:root{--c-muted:22 25 36;--c-faint:22 25 36;--c-success:21 128 61;--c-error:185 28 28;--c-pending:254 99 1;--success:#15803D;--error:#B91C1C}
+.text-muted,.text-faint{color:rgb(22 25 36/.74)!important}
+footer.pro-footer .text-muted,footer.pro-footer .text-faint,.ds-drawer .text-muted,.ds-drawer .text-faint,.ds-navbar .text-muted,.ds-navbar .text-faint{color:#E4E2EC!important}
+.ds-banner .text-muted,.ds-banner .text-faint{color:#FFFFFF!important}
+.text-success{color:#15803D!important}.text-error{color:#B91C1C!important}.text-pending{color:#161924!important}
+.bg-success{background-color:#15803D!important}.bg-error{background-color:#B91C1C!important}.bg-pending{background-color:#FE6301!important}
+main p,main li,.admin-shell p,.admin-shell li{font-size:16px;line-height:1.6}
+.text-xs{font-size:12px!important;line-height:1.45!important}
+input,select,textarea{font-size:16px!important;color:#161924}
+select option{background:#FFFFFF;color:#161924}
+table{max-width:100%}
+th,td{overflow-wrap:anywhere}
+.grid>* ,.flex>*{min-width:0}
+img,video{height:auto}
+.ds-topbar{isolation:isolate}
+main{padding-bottom:calc(112px + env(safe-area-inset-bottom))}
+@media(max-width:640px){.grid-cols-3,.grid-cols-4{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+
+:root{--font-body:var(--font-display)}
+body,button,input,select,textarea{font-family:var(--font-display),"Plus Jakarta Sans",system-ui,sans-serif!important}
+.font-mono{font-family:var(--font-display),"Plus Jakarta Sans",system-ui,sans-serif!important;letter-spacing:.01em}
+.admin-help{font-size:14px!important;line-height:1.55!important}
+.admin-mobile-brand,.admin-brand{flex-wrap:wrap;min-width:0}
+@media(max-width:412px){.admin-topbar{flex-wrap:wrap}.admin-jump{order:3;flex-basis:100%}}
+iframe[src*="challenges.cloudflare.com"]{max-width:100%!important}

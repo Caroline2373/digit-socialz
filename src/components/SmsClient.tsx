@@ -49,7 +49,7 @@ function SearchSelect({ label, placeholder, value, display, items, onPick, disab
       <button type="button" disabled={disabled} aria-expanded={open}
         onClick={() => { setOpen((o) => !o); setFilter(""); }}
         className="mt-2 flex min-h-12 w-full min-w-0 items-center justify-between gap-3 rounded-md bg-white px-3 text-left text-base disabled:opacity-60"
-        style={{ border: `1px solid ${LINE}`, color: value ? NAVY : "#6b7280" }}>
+        style={{ border: `1px solid ${LINE}`, color: value ? NAVY : "rgb(22 25 36/.66)" }}>
         <span className="min-w-0 truncate">{loading ? "Loading…" : display || placeholder}</span>
         <span aria-hidden="true" className="shrink-0">▾</span>
       </button>
@@ -229,7 +229,7 @@ export default function SmsClient() {
                   <td className="px-4 py-3">{formatKobo(o.amountKobo)}</td>
                   <td className="px-4 py-3">
                     <span className="inline-block rounded-md px-3 py-1 text-sm font-bold"
-                      style={o.status === "completed" ? { background: "#dcfce7", color: "#166534" } : { background: ALT, color: NAVY }}>
+                      style={o.status === "completed" ? { background: "#FFFFFF", color: "#15803D", border: "1px solid #15803D" } : { background: ALT, color: NAVY }}>
                       {statusLabel(o.status)}
                     </span>
                   </td>
@@ -237,9 +237,9 @@ export default function SmsClient() {
                     {["pending", "waiting_code"].includes(o.status) ? (
                       <button type="button" disabled={busy} onClick={() => cancel(o.reference)} aria-label={`Cancel order ${o.reference}`}
                         className="flex h-10 w-10 items-center justify-center rounded-md text-lg font-extrabold text-white disabled:opacity-50"
-                        style={{ background: "#dc2626" }}>✕</button>
+                        style={{ background: "#B91C1C" }}>✕</button>
                     ) : o.status === "completed" ? (
-                      <span aria-label="Completed" className="flex h-10 w-10 items-center justify-center rounded-md text-lg font-extrabold text-white" style={{ background: "#16a34a" }}>✓</span>
+                      <span aria-label="Completed" className="flex h-10 w-10 items-center justify-center rounded-md text-lg font-extrabold text-white" style={{ background: "#15803D" }}>✓</span>
                     ) : "—"}
                   </td>
                 </tr>
@@ -248,7 +248,7 @@ export default function SmsClient() {
           </table>
         </div>
         <p className="mt-4 text-base leading-relaxed" style={{ color: NAVY }}>
-          No need to refresh the page to get the code. Click <span className="inline-flex h-6 w-6 items-center justify-center rounded text-sm font-extrabold text-white" style={{ background: "#dc2626" }}>✕</span> to cancel order. If your network is bad you may refresh.
+          No need to refresh the page to get the code. Click <span className="inline-flex h-6 w-6 items-center justify-center rounded text-sm font-extrabold text-white" style={{ background: "#B91C1C" }}>✕</span> to cancel order. If your network is bad you may refresh.
         </p>
       </section>
 
