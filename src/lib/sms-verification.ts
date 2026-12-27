@@ -4,7 +4,7 @@ import { randomHex } from "./crypto-util";
 import { notifyAdminTelegramAlert } from "./admin-telegram-core";
 import { alertProviderFloatLow } from "./provider-float-alert";
 import type { Customer } from "./customer-auth";
-import { smsPriceKey, smsOverrideKobo, smsSellKobo, mergePriceOverrides, smsPriceRowKey, SMS_PRICE_ROW_PREFIX } from "./sms-pricing";
+import { smsPriceKey, smsOverrideKobo, smsSellKobo, mergePriceOverrides, smsPriceRowKey, SMS_PRICE_ROW_PREFIX, parseSettingsValue } from "./sms-pricing";
 export { smsPriceKey, smsOverrideKobo, smsSellKobo } from "./sms-pricing";
 
 /**
@@ -31,7 +31,7 @@ export { smsPriceKey, smsOverrideKobo, smsSellKobo } from "./sms-pricing";
  * Hidden by default: section OFF + settings.enabled=false; admin
  * preview may sync catalog and place the one test order while hidden.
  */
-export const SMS_VERSION = 11;
+export const SMS_VERSION = 12;
 export const SMS_ORDER_TTL_MS = 20 * 60_000;
 const BASE = "https://live-api.acctglobe.com/api/v1";
 export const smsConfigured = () => Boolean(cleanEnv(process.env.ACCT_GLOBE_API_KEY));
@@ -172,11 +172,12 @@ async function provider(path: string, opts: { method?: string; body?: any; idemp
 const unwrap = (j: any) => j?.data ?? j?.result ?? j;
 const asArray = (v: any): any[] => Array.isArray(v) ? v : Array.isArray(v?.items) ? v.items : Array.isArray(v?.data) ? v.data : Array.isArray(v?.results) ? v.results : [];
 
-export async function getSmsSettings(): Promise<{ settings: SmsSettings; setupPending: boolean }> {
-  if (!isSupabaseConfigured()) return { settings: { ...DEFAULT_SMS_SETTINGS }, setupPending: true };
+export interface SmsOverrideRowDiag { key: string; sellKobo: number | null; updatedAt: string }
+export async function getSmsSettings(): Promise<{ settings: SmsSettings; setupPending: boolean; overrideRows: SmsOverrideRowDiag[]; overrideRowsError: string }> {
+  if (!isSupabaseConfigured()) return { settings: { ...DEFAULT_SMS_SETTINGS }, setupPending: true, overrideRows: [], overrideRowsError: "" };
   try {
     const rows = await sbSelect("smm_settings", { select: "value", key: "eq.sms", limit: "1" });
-    const v = rows[0]?.value ?? {};
+    const v = parseSettingsValue(rows[0]?.value);
     const storedMarkup = num(v.markupPercent);
     const legacy: Record<string, number> = {};
     if (v.priceOverrides && typeof v.priceOverrides === "object") {
@@ -187,10 +188,18 @@ export async function getSmsSettings(): Promise<{ settings: SmsSettings; setupPe
     // Per-override rows (sms_price:<canon>) are the source of truth:
     // they cannot be clobbered by a whole-JSON settings save. Legacy
     // JSON overrides still honoured underneath; tombstones delete.
+    // v12: do NOT swallow a failed override-row read silently — that
+    // is indistinguishable from "price reverted". Surface the error
+    // in admin diagnostics. Order by key so pagination is stable.
+    let overrideRowsError = "";
     const priceRows = await sbSelect("smm_settings",
-      { select: "key,value", key: `like.${SMS_PRICE_ROW_PREFIX}*`, limit: "1000" }).catch(() => []);
+      { select: "key,value,updated_at", key: `like.${SMS_PRICE_ROW_PREFIX}*`, order: "key.asc", limit: "1000" })
+      .catch((e: any) => { overrideRowsError = String(e?.message ?? e).slice(0, 300); return []; });
     const overrides = mergePriceOverrides(legacy, priceRows);
-    return { setupPending: false, settings: {
+    const overrideRows: SmsOverrideRowDiag[] = priceRows.map((r: any) => ({
+      key: String(r.key ?? ""), sellKobo: num(parseSettingsValue(r.value)?.sellKobo),
+      updatedAt: str(r.updated_at) }));
+    return { setupPending: false, overrideRows, overrideRowsError, settings: {
       enabled: v.enabled === true,
       // Owner set 45% profit on all orders (2026-12-27): migrate the
       // old untouched 30% default; an explicitly saved markup
@@ -200,16 +209,30 @@ export async function getSmsSettings(): Promise<{ settings: SmsSettings; setupPe
       minPriceKobo: Math.max(0, Math.round(num(v.minPriceKobo) ?? 0)), usdRateNgn: Math.min(10000, Math.max(0, num(v.usdRateNgn) ?? 1700)),
       pricingVersion: Math.max(2, Math.round(num(v.pricingVersion) ?? 2)), priceOverrides: overrides,
     }};
-  } catch { return { settings: { ...DEFAULT_SMS_SETTINGS }, setupPending: true }; }
+  } catch (e: any) { return { settings: { ...DEFAULT_SMS_SETTINGS }, setupPending: true, overrideRows: [], overrideRowsError: String(e?.message ?? e).slice(0, 300) }; }
 }
 export async function saveSmsSettings(patch: Partial<SmsSettings>): Promise<SmsSettings> {
-  const { settings } = await getSmsSettings();
+  const { settings, overrideRows, overrideRowsError } = await getSmsSettings();
   const next: SmsSettings = { ...settings, ...patch, pricingVersion: 2,
-    priceOverrides: patch.priceOverrides ?? settings.priceOverrides ?? {},
+    priceOverrides: settings.priceOverrides ?? {},
     markupPercent: Math.min(500, Math.max(0, Number(patch.markupPercent ?? settings.markupPercent))),
     markupFixedKobo: Math.max(0, Math.round(Number(patch.markupFixedKobo ?? settings.markupFixedKobo))),
     minPriceKobo: Math.max(0, Math.round(Number(patch.minPriceKobo ?? settings.minPriceKobo))), usdRateNgn: Math.min(10000, Math.max(0, Number(patch.usdRateNgn ?? settings.usdRateNgn))) };
-  await sbUpsert("smm_settings", [{ key: "sms", value: next, updated_at: new Date().toISOString() }], "key");
+  // v12: per-override rows are the ONLY stored copy. Migrate any
+  // legacy-JSON-only overrides into rows first, then write the sms
+  // settings JSON WITHOUT priceOverrides, so no whole-JSON save can
+  // ever clobber or resurrect a custom price again.
+  const rowKeys = new Set(overrideRows.map((r) => r.key));
+  const canonOverrides = overrideRowsError ? [] : Object.entries(next.priceOverrides ?? {})
+    .filter(([k, val]) => k.startsWith("svc:") && Number(val) > 0 && !rowKeys.has(smsPriceRowKey(k)));
+  if (canonOverrides.length) {
+    await sbUpsert("smm_settings", canonOverrides.map(([k, val]) => ({
+      key: smsPriceRowKey(k), value: { sellKobo: Math.round(Number(val)), migratedAt: new Date().toISOString() },
+      updated_at: new Date().toISOString() })), "key").catch(() => {});
+  }
+  const { priceOverrides: _omit, ...rest } = next;
+  const stored = overrideRowsError ? next : rest;
+  await sbUpsert("smm_settings", [{ key: "sms", value: stored, updated_at: new Date().toISOString() }], "key");
   return next;
 }
 
@@ -285,14 +308,14 @@ export async function listSmsCountries(): Promise<string[]> {
   return [...new Set(opts.map((o) => o.countryName).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 }
 export async function smsStatus() {
-  const { settings, setupPending } = await getSmsSettings();
+  const { settings, setupPending, overrideRows, overrideRowsError } = await getSmsSettings();
   let ready = false, options = 0;
   if (isSupabaseConfigured()) {
     try { const rows = await sbSelect("sms_orders", { select: "reference", limit: "1" }); void rows; ready = true;
       options = await sbCount("sms_catalog_options", { select: "option_key", available: "eq.true" }).catch(async () => (await listSmsOptions(true).catch(() => [])).length);
     } catch { ready = false; }
   }
-  return { configured: smsConfigured(), ready: ready && !setupPending, enabled: settings.enabled && smsConfigured() && ready, settings, options };
+  return { configured: smsConfigured(), ready: ready && !setupPending, enabled: settings.enabled && smsConfigured() && ready, settings, options, overrideRows, overrideRowsError, version: SMS_VERSION };
 }
 
 /** Parse one service object (with nested price options) into options. */
@@ -650,15 +673,16 @@ export async function setSmsPriceOverride(optionKey: string, sellKobo: number | 
   await sbUpsert("smm_settings", [{ key: rowKey,
     value: { sellKobo: v, serviceName: opt.serviceName, countryName, updatedAt: new Date().toISOString() },
     updated_at: new Date().toISOString() }], "key");
-  // 2) Legacy JSON copy kept in step (older readers / audit), but a
-  //    failure/clobber here can no longer lose the price.
-  const { settings } = await getSmsSettings();
-  const priceOverrides = { ...(settings.priceOverrides ?? {}) };
-  delete priceOverrides[key]; // legacy per-duplicate key
-  if (v == null) delete priceOverrides[canon]; else priceOverrides[canon] = v;
-  await saveSmsSettings({ priceOverrides }).catch(() => {});
-  // 3) Read back fresh from DB (per-override row included): only
-  //    report success if the exact value persisted.
+  // 2) v12: NO legacy JSON copy write. The per-override row is the
+  //    only stored copy; a whole-JSON settings write here was a
+  //    clobber/race vector.
+  // 3) Read back the exact row by exact key, then the merged view:
+  //    only report success if both show the exact value.
+  const direct = await sbSelect("smm_settings",
+    { select: "key,value,updated_at", key: `eq.${rowKey}`, limit: "1" }).catch(() => []);
+  const directKobo = num(parseSettingsValue(direct[0]?.value)?.sellKobo);
+  if (v == null ? directKobo != null : directKobo !== v)
+    throw new SmsError(`Price row did not persist: row ${rowKey} direct readback ${directKobo ?? "none"} expected ${v ?? "reset"} — screenshot this to Muse. Nothing was charged.`, 500);
   const { settings: verify } = await getSmsSettings();
   const got = smsOverrideKobo(verify, opt);
   if (v == null ? got != null : got !== v)

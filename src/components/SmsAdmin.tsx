@@ -135,7 +135,10 @@ export default function SmsAdmin() {
       </section>
       <section className="card admin-section-card">
         <h2>Update prices yourself</h2>
-        <p className="admin-help">Global profit is <b>{d.settings?.markupPercent ?? 45}%</b> on every order. To set a special price for one service/country, search it, type your sell price in ₦, tap Save price. Reset returns it to the global %. {d.overrideCount ? `${d.overrideCount} custom price(s) active.` : "No custom prices yet."} Cost/profit show here only — customers see final price only.</p>
+        <p className="admin-help">Global profit is <b>{d.settings?.markupPercent ?? 45}%</b> on every order. To set a special price for one service/country, search it, type your sell price in ₦, tap Save price. Reset returns it to the global %. {d.overrideCount ? `${d.overrideCount} custom price(s) active.` : "No custom prices yet."} Cost/profit show here only — customers see final price only. (SMS v{d.smsVersion ?? "?"})</p>
+        <p className="admin-help"><b>Stored custom prices (read from database just now):</b> {(d.overrideRows ?? []).length} row(s)
+          {(d.overrideRows ?? []).map((r: any) => <span key={r.key}> · {r.key} = {r.sellKobo != null ? formatKobo(r.sellKobo) : "reset"}</span>)}
+          {d.overrideRowsError ? ` · READ ERROR: ${d.overrideRowsError} — screenshot this to Muse.` : ""}</p>
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="block text-sm font-bold">Service (e.g. WhatsApp, Signal)
             <input value={priceQ} onChange={(e) => setPriceQ(e.target.value)} placeholder="Search service" className="input mt-1 w-full" /></label>

@@ -1,7 +1,7 @@
 // Unit tests: SMS canonical price keys + override merge.
 // Run: node --experimental-strip-types scripts/test-sms-pricing.mjs
 import assert from "node:assert";
-import { smsPriceKey, smsOverrideKobo, smsSellKobo, mergePriceOverrides, smsPriceRowKey }
+import { smsPriceKey, smsOverrideKobo, smsSellKobo, mergePriceOverrides, smsPriceRowKey, parseSettingsValue }
   from "../src/lib/sms-pricing.ts";
 
 // Canonical key: casing/spacing variants of duplicates collide.
@@ -46,5 +46,28 @@ assert.deepEqual(
 assert.deepEqual(
   mergePriceOverrides({}, [{ key: smsPriceRowKey(canon), value: { sellKobo: 150000 } }]),
   { [canon]: 150000 });
+
+// v12: value returned as JSON string must not silently delete the
+// override; save(100000) -> fresh search simulation.
+assert.deepEqual(parseSettingsValue('{"sellKobo":100000}'), { sellKobo: 100000 });
+assert.deepEqual(parseSettingsValue({ sellKobo: 5 }), { sellKobo: 5 });
+assert.deepEqual(parseSettingsValue("garbage"), {});
+assert.deepEqual(
+  mergePriceOverrides({}, [{ key: smsPriceRowKey(canon), value: '{"sellKobo":100000}' }]),
+  { [canon]: 100000 });
+{
+  // Simulate DB: rows map; save writes sms_price row only; a later
+  // settings save writes sms JSON without overrides; fresh search
+  // merges legacy({}) + rows and must show ₦1,000 not ₦870.
+  const db = new Map();
+  db.set(smsPriceRowKey(canon), { sellKobo: 100000 });
+  db.set("sms", { markupPercent: 45 }); // settings save, no overrides
+  const rows = [...db.entries()].filter(([k]) => k.startsWith("sms_price:"))
+    .map(([key, value]) => ({ key, value }));
+  const fresh = { markupPercent: 45, markupFixedKobo: 0, minPriceKobo: 0,
+    priceOverrides: mergePriceOverrides({}, rows) };
+  assert.equal(smsSellKobo(60000, fresh,
+    { optionKey: "svc_a:opt_a", serviceName: "Signal", countryName: "United States" }), 100000);
+}
 
 console.log("sms-pricing tests passed");

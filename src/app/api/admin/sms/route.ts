@@ -32,6 +32,10 @@ export async function GET(req: Request) {
     cheapest: stats.cheapest.map(priceRow),
     priceRows: priceFound.map(priceRow),
     overrideCount: Object.keys(st.settings.priceOverrides ?? {}).length,
+    smsVersion: st.version,
+    // v12 diagnostic: raw stored override rows straight from DB, so
+    // the owner screen itself proves what is persisted.
+    overrideRows: st.overrideRows, overrideRowsError: st.overrideRowsError,
     orders: orders.map((o) => ({ reference: o.reference, email: o.email, serviceName: o.serviceName,
       countryName: o.countryName || o.countryCode, amountKobo: o.amountKobo, costKobo: o.costKobo,
       refundedKobo: o.refundedKobo, status: o.status, codeReceived: Boolean(o.smsCode),

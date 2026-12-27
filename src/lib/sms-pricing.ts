@@ -54,6 +54,18 @@ export const smsSellKobo = (
 export const SMS_PRICE_ROW_PREFIX = "sms_price:";
 export const smsPriceRowKey = (canonKey: string) => `${SMS_PRICE_ROW_PREFIX}${canonKey}`;
 
+/** smm_settings.value is jsonb, but parse defensively: if a row ever
+ *  comes back as a JSON string (text column / double-encoded write),
+ *  property access on the string silently yields undefined and every
+ *  override looks deleted. Always normalise to an object. */
+export function parseSettingsValue(v: any): Record<string, any> {
+  if (v && typeof v === "object" && !Array.isArray(v)) return v;
+  if (typeof v === "string" && v.trim()) {
+    try { const p = JSON.parse(v); if (p && typeof p === "object" && !Array.isArray(p)) return p; } catch {}
+  }
+  return {};
+}
+
 /** Merge legacy JSON overrides with per-override rows. Rows win;
  *  tombstones delete. */
 export function mergePriceOverrides(
@@ -65,7 +77,7 @@ export function mergePriceOverrides(
     if (!r?.key?.startsWith(SMS_PRICE_ROW_PREFIX)) continue;
     const canon = r.key.slice(SMS_PRICE_ROW_PREFIX.length);
     if (!canon) continue;
-    const v = r.value?.sellKobo;
+    const v = parseSettingsValue(r.value)?.sellKobo;
     if (v == null) { delete out[canon]; continue; }
     const n = Number(v);
     if (Number.isFinite(n) && n > 0) out[canon] = Math.min(100_000_000, Math.round(n));
