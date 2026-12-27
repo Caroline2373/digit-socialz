@@ -27,7 +27,7 @@ import type { Customer } from "./customer-auth";
  * Hidden by default: section OFF + settings.enabled=false; admin
  * preview may sync catalog and place the one test order while hidden.
  */
-export const SMS_VERSION = 2;
+export const SMS_VERSION = 3;
 export const SMS_ORDER_TTL_MS = 20 * 60_000;
 const BASE = "https://live-api.acctglobe.com/api/v1";
 export const smsConfigured = () => Boolean(cleanEnv(process.env.ACCT_GLOBE_API_KEY));
@@ -214,7 +214,19 @@ export function parseServiceOptions(svc: any, country: { code: string; name: str
       available: availRaw === false || availRaw === 0 || (stock != null && stock <= 0) ? false : true });
   };
   if (nested.length) nested.forEach(push);
-  else if (pick(svc, ["price_option_id", "option_id"])) push(svc);
+  else {
+    // Live catalog shape (2026-12-27): {id,name,price,currency} with
+    // currency often null and no price_option_id. Docs example shows
+    // service_id svc_<x> and price_option_id opt_<same x>, so derive it.
+    // Missing-currency price is only accepted as USD major when small
+    // (0<price<20, plausible SMS $ range); larger = ambiguous, skipped.
+    const price = num(svc?.price); const cur = str(svc?.currency).toUpperCase();
+    if (price != null && price > 0 && (cur || price < 20)) {
+      const derived = serviceId.startsWith("svc_") ? "opt_" + serviceId.slice(4) : "";
+      push({ ...svc, price_option_id: str(pick(svc, ["price_option_id","option_id"])) || derived,
+        currency: cur || "USD" });
+    }
+  }
   return out;
 }
 
@@ -231,28 +243,32 @@ export async function syncSmsCatalog(): Promise<{ countries: number; options: nu
       name: str(pick(c, ["name","country_name","label","title"])) || str(pick(c, ["code","country_code"])) };
   }).filter((c: any) => c.code);
   if (!countries.length) throw new SmsError(`Provider returned no countries. Top-level fields: ${Object.keys(countriesJson ?? {}).join(", ") || "none"}. Check key scopes (catalog:read, sms).`, 502);
-  const all: SmsOption[] = []; let skipped = 0, servicesSeen = 0; const fields = new Set<string>(); const currencies = new Set<string>(); const countryErrors: string[] = [];
-  for (let i = 0; i < countries.length; i += 12) {
-    await Promise.all(countries.slice(i, i + 12).map(async (c: any) => {
+  const PRIORITY = ["united states","usa","united kingdom","canada","nigeria","germany","france","netherlands","india","indonesia","philippines","brazil","mexico","spain","italy","australia","south africa","ghana","kenya","pakistan","bangladesh","vietnam","thailand","turkey","poland","ukraine","russia","china","japan","south korea","egypt","morocco","algeria","cameroon","senegal","ivory coast","ethiopia","tanzania","uganda","angola","zambia","zimbabwe","mozambique","mali","burkina faso","niger","chad","sudan","libya","tunisia"];
+  const rank = (c:any) => { const n = String(c.name||"").toLowerCase(); const i = PRIORITY.findIndex(x=>n.includes(x)); return i<0?999:i; };
+  const ordered = [...countries].sort((a:any,b:any)=>rank(a)-rank(b)).slice(0, 60);
+  const all: SmsOption[] = []; let skipped = 0, servicesSeen = 0; const fields = new Set<string>(); const currencies = new Set<string>(); const countryErrors: string[] = []; const samples: string[] = [];
+  for (let i = 0; i < ordered.length; i += 3) {
+    await Promise.all(ordered.slice(i, i + 3).map(async (c: any) => {
       try {
-        const j = unwrap(await provider(`/sms/countries/${encodeURIComponent(c.code)}/services`, { timeoutMs: 10_000 }));
+        const j = unwrap(await provider(`/sms/countries/${encodeURIComponent(c.code)}/services`, { timeoutMs: 25_000 }));
         const services = asArray(j?.services ?? j);
         servicesSeen += services.length;
         for (const svc of services) {
           Object.keys(svc ?? {}).forEach((k) => fields.add(k));
           const nested = asArray(pick(svc, ["price_options","priceOptions","options","prices","variants"]));
           nested.forEach((o:any)=>Object.keys(o??{}).forEach((k)=>fields.add("opt."+k)));
+          if (samples.length < 4 && svc?.price !== undefined) samples.push(`${c.name}:${svc.name}=${JSON.stringify(svc.price)}/${svc.currency ?? "null"}/id:${String(svc.id||"").slice(0,12)}`);
           const parsed = parseServiceOptions(svc, c, settings.usdRateNgn, currencies);
           if (!parsed.length) skipped++;
           all.push(...parsed);
         }
-      } catch (e:any) { if (countryErrors.length < 5) countryErrors.push(`${c.code}: HTTP ${e?.providerStatus ?? e?.status ?? "?"} ${String(e?.raw||e?.message||"").slice(0,120)}`); }
+      } catch (e:any) { if (countryErrors.length < 5) countryErrors.push(`${c.name}: HTTP ${e?.providerStatus ?? e?.status ?? "?"}`); }
     }));
   }
-  const diag = `countries=${countries.length} services=${servicesSeen} sellable=${all.length} skipped=${skipped} currencies=${[...currencies].join("/")||"none"} fields=${[...fields].slice(0,40).join(",")||"none"} errors=${countryErrors.join(" | ")||"none"}`;
+  const diag = `countries=${ordered.length}/${countries.length} services=${servicesSeen} sellable=${all.length} skipped=${skipped} currencies=${[...currencies].join("/")||"none"} fields=${[...fields].slice(0,20).join(",")||"none"} samples=${samples.join(" ; ")||"none"} errors=${countryErrors.slice(0,5).join(" | ")||"none"}`;
   if (!all.length) throw new SmsError(`Sync reached AcctGlobe but recognised 0 sellable options. ${diag}. Screenshot this exact message to Muse — parser fix needed, nothing switched on, no money spent.`, 502);
   const now = new Date().toISOString();
-  await sbUpdate("sms_catalog_options", { available: "eq.true" }, { available: false, updated_at: now }).catch(() => {});
+  // Partial sync: only refresh synced countries, keep the rest cached.
   const dedup = [...new Map(all.map(o=>[o.optionKey,o])).values()];
   for (let i = 0; i < dedup.length; i += 200) {
     await sbUpsert("sms_catalog_options", dedup.slice(i, i + 200).map((o) => ({
