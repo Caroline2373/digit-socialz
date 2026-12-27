@@ -7,10 +7,10 @@ import AdminToggle from "./AdminToggle";
 export default function SmsAdmin() {
   const [d, setD] = useState<any>(null);
   const [busy, setBusy] = useState(""); const [msg, setMsg] = useState(""); const [err, setErr] = useState("");
-  const [markup, setMarkup] = useState("30"); const [minPrice, setMinPrice] = useState("0");
+  const [markup, setMarkup] = useState("30"); const [minPrice, setMinPrice] = useState("0"); const [fx, setFx] = useState("1700");
   const load = async () => {
     const j = await fetchWithTimeout("/api/admin/sms", { cache: "no-store" }).then((r) => r.json()).catch(() => null);
-    if (j) { setD(j); setMarkup(String(j.settings?.markupPercent ?? 30)); setMinPrice(String((j.settings?.minPriceKobo ?? 0) / 100)); }
+    if (j) { setD(j); setMarkup(String(j.settings?.markupPercent ?? 30)); setMinPrice(String((j.settings?.minPriceKobo ?? 0) / 100)); setFx(String(j.settings?.usdRateNgn ?? 1700)); }
   };
   useEffect(() => { load(); }, []);
   async function act(body: any, label: string) {
@@ -19,7 +19,7 @@ export default function SmsAdmin() {
       const r = await fetchWithTimeout("/api/admin/sms", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, 90_000);
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || "Failed.");
-      setMsg(label === "sync" ? `Catalog synced: ${j.options} sellable options across ${j.countries} countries (${j.skippedNoPrice} services skipped — no recognised NGN price).`
+      setMsg(label === "sync" ? `Catalog synced: ${j.options} sellable options, ${j.servicesSeen ?? "?"} services, ${j.countries} countries, currencies ${(j.currencies??[]).join("/")||"NGN"} (${j.skippedNoPrice} skipped).`
         : label === "settings" ? "SMS settings saved." : "Done.");
       await load();
     } catch (e) { setErr(e instanceof Error ? e.message : "Failed."); }
@@ -46,15 +46,18 @@ export default function SmsAdmin() {
         <AdminToggle label="SMS orders ON" help="Master switch. Keep OFF until the cheapest test order proves number + code + refund. Website section visibility is separate (Settings)."
           checked={Boolean(d.settings?.enabled)} disabled={busy !== ""}
           onChange={(v) => act({ action: "settings", enabled: v }, "settings")} />
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        <div className="mt-4 grid gap-3 sm:grid-cols-4">
           <label className="block text-sm font-bold">Markup %
             <input value={markup} onChange={(e) => setMarkup(e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" className="input mt-1 w-full" />
           </label>
           <label className="block text-sm font-bold">Minimum price ₦
             <input value={minPrice} onChange={(e) => setMinPrice(e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" className="input mt-1 w-full" />
           </label>
+          <label className="block text-sm font-bold">USD→₦ rate (if provider prices USD)
+            <input value={fx} onChange={(e) => setFx(e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" className="input mt-1 w-full" />
+          </label>
           <div className="flex items-end"><button disabled={busy !== ""} className="btn-primary min-h-11 w-full"
-            onClick={() => act({ action: "settings", markupPercent: Number(markup) || 0, minPriceKobo: Math.round((Number(minPrice) || 0) * 100) }, "settings")}>Save pricing</button></div>
+            onClick={() => act({ action: "settings", markupPercent: Number(markup) || 0, minPriceKobo: Math.round((Number(minPrice) || 0) * 100), usdRateNgn: Number(fx) || 1700 }, "settings")}>Save pricing</button></div>
         </div>
         <p className="admin-help">Sell price = provider cost + markup % (never below minimum). Customers see final price only.</p>
       </section>

@@ -27,13 +27,13 @@ import type { Customer } from "./customer-auth";
  * Hidden by default: section OFF + settings.enabled=false; admin
  * preview may sync catalog and place the one test order while hidden.
  */
-export const SMS_VERSION = 1;
+export const SMS_VERSION = 2;
 export const SMS_ORDER_TTL_MS = 20 * 60_000;
 const BASE = "https://live-api.acctglobe.com/api/v1";
 export const smsConfigured = () => Boolean(cleanEnv(process.env.ACCT_GLOBE_API_KEY));
 
-export interface SmsSettings { enabled: boolean; markupPercent: number; markupFixedKobo: number; minPriceKobo: number }
-export const DEFAULT_SMS_SETTINGS: SmsSettings = { enabled: false, markupPercent: 30, markupFixedKobo: 0, minPriceKobo: 0 };
+export interface SmsSettings { enabled: boolean; markupPercent: number; markupFixedKobo: number; minPriceKobo: number; usdRateNgn: number }
+export const DEFAULT_SMS_SETTINGS: SmsSettings = { enabled: false, markupPercent: 30, markupFixedKobo: 0, minPriceKobo: 0, usdRateNgn: 1700 };
 
 export interface SmsOption {
   optionKey: string; serviceId: string; priceOptionId: string; serviceName: string;
@@ -58,6 +58,26 @@ const num = (v: any): number | null => {
 const str = (v: any): string => typeof v === "string" ? v.trim() : typeof v === "number" ? String(v) : "";
 const pick = (o: any, keys: string[]) => { for (const k of keys) if (o?.[k] !== undefined && o?.[k] !== null && o?.[k] !== "") return o[k]; return undefined; };
 
+/** Money in minor units + currency, many shapes. USD converted at admin rate. */
+export function moneyMinor(o:any): {minor:number,currency:string}|null {
+  if(!o||typeof o!=="object") return null;
+  const cur0=str(pick(o,["currency","currency_code","currencyCode"])).toUpperCase();
+  for(const k of ["price_minor","amount_minor","minor_amount","minor","price_kobo","amount_kobo","cost_kobo"]){const v=num(o[k]); if(v!=null&&v>0) return {minor:Math.round(v),currency:cur0||(k.includes("kobo")?"NGN":"")};}
+  for(const k of ["price","amount","cost","money","charge","total"]){const m=o[k];
+    if(m&&typeof m==="object"){const cur=str(pick(m,["currency","currency_code","code"])).toUpperCase()||cur0;
+      const minor=num(pick(m,["minor","amount_minor","minor_amount","kobo"])); if(minor!=null&&minor>0) return {minor:Math.round(minor),currency:cur};
+      const major=num(pick(m,["amount","value","major"])); if(major!=null&&major>0&&cur) return {minor:Math.round(major*100),currency:cur};}
+    const v=num(m); if(v!=null&&v>0&&cur0) return {minor:Math.round(v*100),currency:cur0};}
+  for(const k of ["price_ngn","amount_ngn","cost_ngn","ngn_price"]){const v=num(o[k]); if(v!=null&&v>0) return {minor:Math.round(v*100),currency:"NGN"};}
+  for(const k of ["price_usd","amount_usd","cost_usd","usd_price"]){const v=num(o[k]); if(v!=null&&v>0) return {minor:Math.round(v*100),currency:"USD"};}
+  return null;
+}
+export function moneyToKoboRate(o:any, usdRateNgn:number): number|null {
+  const m=moneyMinor(o); if(!m) return null;
+  if(m.currency==="NGN"||!m.currency) return m.minor;
+  if(m.currency==="USD"&&usdRateNgn>0) return Math.round(m.minor/100*usdRateNgn*100);
+  return null;
+}
 /** Extract unambiguous NGN cost in kobo from many possible money shapes. */
 export function moneyToKobo(o: any): number | null {
   if (!o || typeof o !== "object") return null;
@@ -138,7 +158,7 @@ export async function getSmsSettings(): Promise<{ settings: SmsSettings; setupPe
       enabled: v.enabled === true,
       markupPercent: Math.min(500, Math.max(0, num(v.markupPercent) ?? 30)),
       markupFixedKobo: Math.max(0, Math.round(num(v.markupFixedKobo) ?? 0)),
-      minPriceKobo: Math.max(0, Math.round(num(v.minPriceKobo) ?? 0)),
+      minPriceKobo: Math.max(0, Math.round(num(v.minPriceKobo) ?? 0)), usdRateNgn: Math.min(10000, Math.max(0, num(v.usdRateNgn) ?? 1700)),
     }};
   } catch { return { settings: { ...DEFAULT_SMS_SETTINGS }, setupPending: true }; }
 }
@@ -147,7 +167,7 @@ export async function saveSmsSettings(patch: Partial<SmsSettings>): Promise<SmsS
   const next: SmsSettings = { ...settings, ...patch,
     markupPercent: Math.min(500, Math.max(0, Number(patch.markupPercent ?? settings.markupPercent))),
     markupFixedKobo: Math.max(0, Math.round(Number(patch.markupFixedKobo ?? settings.markupFixedKobo))),
-    minPriceKobo: Math.max(0, Math.round(Number(patch.minPriceKobo ?? settings.minPriceKobo))) };
+    minPriceKobo: Math.max(0, Math.round(Number(patch.minPriceKobo ?? settings.minPriceKobo))), usdRateNgn: Math.min(10000, Math.max(0, Number(patch.usdRateNgn ?? settings.usdRateNgn))) };
   await sbUpsert("smm_settings", [{ key: "sms", value: next, updated_at: new Date().toISOString() }], "key");
   return next;
 }
@@ -175,7 +195,7 @@ export async function smsStatus() {
 }
 
 /** Parse one service object (with nested price options) into options. */
-export function parseServiceOptions(svc: any, country: { code: string; name: string }): SmsOption[] {
+export function parseServiceOptions(svc: any, country: { code: string; name: string }, usdRateNgn = 1700, seenCurrencies?: Set<string>): SmsOption[] {
   const serviceId = str(pick(svc, ["service_id", "id", "svc_id"]));
   const serviceName = str(pick(svc, ["name", "service_name", "title", "label"])) || "SMS verification";
   if (!serviceId) return [];
@@ -185,7 +205,7 @@ export function parseServiceOptions(svc: any, country: { code: string; name: str
   const out: SmsOption[] = [];
   const push = (o: any) => {
     const priceOptionId = str(pick(o, ["price_option_id", "option_id", "id", "opt_id"]));
-    const costKobo = moneyToKobo(o) ?? moneyToKobo(svc);
+    const mm = moneyMinor(o) ?? moneyMinor(svc); if (mm?.currency) seenCurrencies?.add(mm.currency); const costKobo = moneyToKoboRate(o, usdRateNgn) ?? moneyToKoboRate(svc, usdRateNgn);
     if (!priceOptionId || !costKobo) return;
     const availRaw = pick(o, ["available", "is_available", "in_stock", "active"]);
     const stock = num(pick(o, ["stock", "available_count", "count", "quantity"]));
@@ -198,43 +218,50 @@ export function parseServiceOptions(svc: any, country: { code: string; name: str
   return out;
 }
 
-export async function syncSmsCatalog(): Promise<{ countries: number; options: number; skippedNoPrice: number; sampleFields: string[] }> {
+export async function syncSmsCatalog(): Promise<{ countries: number; options: number; skippedNoPrice: number; sampleFields: string[]; currencies: string[]; servicesSeen: number; countryErrors: string[] }> {
   if (!smsConfigured()) throw new SmsError("AcctGlobe API key is not set in Cloudflare (ACCT_GLOBE_API_KEY).", 503);
-  const countriesJson = unwrap(await provider("/sms/countries"));
+  const { settings } = await getSmsSettings();
+  let countriesJson: any;
+  try { countriesJson = unwrap(await provider("/sms/countries", { timeoutMs: 15_000 })); }
+  catch (e:any) { throw new SmsError(`AcctGlobe catalog failed at /sms/countries: HTTP ${e?.providerStatus ?? e?.status ?? "?"} ${String(e?.raw||e?.message||"").slice(0,200)} — check key scopes include catalog:read + sms:read/create/cancel, key not expired.`, 502); }
   const countriesRaw = asArray(countriesJson?.countries ?? countriesJson);
-  const countries = countriesRaw.map((c: any) => ({
-    code: str(pick(c, ["code", "country_code", "iso", "iso_code", "id"])),
-    name: str(pick(c, ["name", "country_name", "label", "title"])) || str(pick(c, ["code", "country_code"])),
-  })).filter((c: any) => c.code);
-  if (!countries.length) throw new SmsError("Provider catalog returned no countries. Check the API key scopes (catalog:read, sms).", 502);
-  const all: SmsOption[] = []; let skipped = 0; const fields = new Set<string>();
-  // Bounded concurrency; catalogs can be large.
-  for (let i = 0; i < countries.length; i += 6) {
-    await Promise.all(countries.slice(i, i + 6).map(async (c: any) => {
+  const countries = countriesRaw.map((c: any) => {
+    if (typeof c === "string") return { code: c, name: c };
+    return { code: str(pick(c, ["code","country_code","iso","iso_code","id","country_id"])),
+      name: str(pick(c, ["name","country_name","label","title"])) || str(pick(c, ["code","country_code"])) };
+  }).filter((c: any) => c.code);
+  if (!countries.length) throw new SmsError(`Provider returned no countries. Top-level fields: ${Object.keys(countriesJson ?? {}).join(", ") || "none"}. Check key scopes (catalog:read, sms).`, 502);
+  const all: SmsOption[] = []; let skipped = 0, servicesSeen = 0; const fields = new Set<string>(); const currencies = new Set<string>(); const countryErrors: string[] = [];
+  for (let i = 0; i < countries.length; i += 12) {
+    await Promise.all(countries.slice(i, i + 12).map(async (c: any) => {
       try {
-        const j = unwrap(await provider(`/sms/countries/${encodeURIComponent(c.code)}/services`));
+        const j = unwrap(await provider(`/sms/countries/${encodeURIComponent(c.code)}/services`, { timeoutMs: 10_000 }));
         const services = asArray(j?.services ?? j);
+        servicesSeen += services.length;
         for (const svc of services) {
           Object.keys(svc ?? {}).forEach((k) => fields.add(k));
-          const parsed = parseServiceOptions(svc, c);
+          const nested = asArray(pick(svc, ["price_options","priceOptions","options","prices","variants"]));
+          nested.forEach((o:any)=>Object.keys(o??{}).forEach((k)=>fields.add("opt."+k)));
+          const parsed = parseServiceOptions(svc, c, settings.usdRateNgn, currencies);
           if (!parsed.length) skipped++;
           all.push(...parsed);
         }
-      } catch { /* one country failing must not sink the sync */ }
+      } catch (e:any) { if (countryErrors.length < 5) countryErrors.push(`${c.code}: HTTP ${e?.providerStatus ?? e?.status ?? "?"} ${String(e?.raw||e?.message||"").slice(0,120)}`); }
     }));
   }
-  if (!all.length) throw new SmsError("Provider catalog returned services but no sellable NGN price options were recognised. Send admin the sample fields from this sync to fix parsing — nothing was switched on.", 502);
+  const diag = `countries=${countries.length} services=${servicesSeen} sellable=${all.length} skipped=${skipped} currencies=${[...currencies].join("/")||"none"} fields=${[...fields].slice(0,40).join(",")||"none"} errors=${countryErrors.join(" | ")||"none"}`;
+  if (!all.length) throw new SmsError(`Sync reached AcctGlobe but recognised 0 sellable options. ${diag}. Screenshot this exact message to Muse — parser fix needed, nothing switched on, no money spent.`, 502);
   const now = new Date().toISOString();
-  // Mark everything unavailable first, then upsert fresh options.
   await sbUpdate("sms_catalog_options", { available: "eq.true" }, { available: false, updated_at: now }).catch(() => {});
-  for (let i = 0; i < all.length; i += 200) {
-    await sbUpsert("sms_catalog_options", all.slice(i, i + 200).map((o) => ({
+  const dedup = [...new Map(all.map(o=>[o.optionKey,o])).values()];
+  for (let i = 0; i < dedup.length; i += 200) {
+    await sbUpsert("sms_catalog_options", dedup.slice(i, i + 200).map((o) => ({
       option_key: o.optionKey, service_id: o.serviceId, price_option_id: o.priceOptionId,
       service_name: o.serviceName, country_code: o.countryCode, country_name: o.countryName,
       cost_kobo: o.costKobo, currency: "NGN", available: o.available, raw: {}, synced_at: now, updated_at: now,
     })), "option_key");
   }
-  return { countries: countries.length, options: all.filter((o) => o.available).length, skippedNoPrice: skipped, sampleFields: [...fields].slice(0, 40) };
+  return { countries: countries.length, options: dedup.filter((o) => o.available).length, skippedNoPrice: skipped, sampleFields: [...fields].slice(0, 40), currencies: [...currencies], servicesSeen, countryErrors };
 }
 
 export async function smsProviderWallet(): Promise<{ balanceKobo: number | null; raw: string }> {

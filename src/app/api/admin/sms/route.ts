@@ -38,7 +38,7 @@ export async function POST(req: Request) {
         ...(typeof b.enabled === "boolean" ? { enabled: b.enabled } : {}),
         ...(b.markupPercent != null ? { markupPercent: Number(b.markupPercent) } : {}),
         ...(b.markupFixedKobo != null ? { markupFixedKobo: Number(b.markupFixedKobo) } : {}),
-        ...(b.minPriceKobo != null ? { minPriceKobo: Number(b.minPriceKobo) } : {}),
+        ...(b.minPriceKobo != null ? { minPriceKobo: Number(b.minPriceKobo) } : {}), ...(b.usdRateNgn != null ? { usdRateNgn: Number(b.usdRateNgn) } : {}),
       });
       await logAdminAudit(req, "sms_settings", JSON.stringify(settings)).catch(() => {});
       return NextResponse.json({ ok: true, settings }, { headers: H });
