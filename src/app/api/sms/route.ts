@@ -18,7 +18,7 @@ export async function GET(req: Request) {
   if (!customer && !admin) return NextResponse.json({ enabled: st.enabled, signedIn: false }, { headers: H });
   const sp = new URL(req.url).searchParams;
   const [found, countries] = await Promise.all([
-    searchSmsOptions({ country: sp.get("country") ?? "", q: sp.get("q") ?? "", limit: 300 }).catch(() => []),
+    searchSmsOptions({ country: sp.get("country") ?? "", q: sp.get("q") ?? "", limit: 1000 }).catch(() => []),
     listSmsCountries().catch(() => []),
   ]);
   const options = found.map((o) => publicSmsOption(o, st.settings));

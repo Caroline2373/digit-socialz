@@ -4,36 +4,112 @@ import Link from "next/link";
 import { formatKobo } from "@/lib/data";
 import { fetchWithTimeout } from "./fetchWithTimeout";
 import TransactionPinPrompt from "./TransactionPinPrompt";
-import CopyButton from "./CopyButton";
+
+const PURPLE = "#6D24E4", NAVY = "#161924", ALT = "#F6F5FA", LINE = "#E4E2EC", ORANGE = "#FE6301";
+
+/** Flag emoji from a country name (ISO lookup via Intl), globe fallback. */
+function flagFor(name: string): string {
+  try {
+    const dn = new Intl.DisplayNames(["en"], { type: "region" });
+    const target = name.trim().toLowerCase();
+    const alias: Record<string, string> = { "united states": "US", "usa": "US", "united kingdom": "GB", "south korea": "KR", "north korea": "KP", "russia": "RU", "vietnam": "VN", "iran": "IR", "syria": "SY", "laos": "LA", "bolivia": "BO", "venezuela": "VE", "moldova": "MD", "tanzania": "TZ", "brunei": "BN", "palestine": "PS", "czech republic": "CZ", "ivory coast": "CI", "cape verde": "CV", "swaziland": "SZ", "macedonia": "MK", "east timor": "TL" };
+    let code = alias[target] ?? "";
+    if (!code) {
+      for (let a = 65; a <= 90 && !code; a++) for (let b = 65; b <= 90; b++) {
+        const c = String.fromCharCode(a, b);
+        try { if (dn.of(c)?.toLowerCase() === target) { code = c; break; } } catch { /* skip */ }
+      }
+    }
+    if (!code) return "🌐";
+    return String.fromCodePoint(...[...code].map((ch) => 127397 + ch.charCodeAt(0)));
+  } catch { return "🌐"; }
+}
+
+type Opt = { optionKey: string; serviceName: string; countryName: string; priceKobo: number };
+
+/** Searchable dropdown exactly like the reference: closed box, tap to open,
+ *  type to filter, tap an option to select. */
+function SearchSelect({ label, placeholder, value, display, items, onPick, disabled, loading }: {
+  label: string; placeholder: string; value: string; display: string;
+  items: { key: string; label: string }[]; onPick: (key: string, label: string) => void;
+  disabled?: boolean; loading?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [filter, setFilter] = useState("");
+  const boxRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const close = (e: MouseEvent) => { if (boxRef.current && !boxRef.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, []);
+  const shown = items.filter((i) => i.label.toLowerCase().includes(filter.trim().toLowerCase())).slice(0, 200);
+  return (
+    <div ref={boxRef} className="relative min-w-0">
+      <p className="text-base" style={{ color: NAVY }}>{label}</p>
+      <button type="button" disabled={disabled} aria-expanded={open}
+        onClick={() => { setOpen((o) => !o); setFilter(""); }}
+        className="mt-2 flex min-h-12 w-full min-w-0 items-center justify-between gap-3 rounded-md bg-white px-3 text-left text-base disabled:opacity-60"
+        style={{ border: `1px solid ${LINE}`, color: value ? NAVY : "#6b7280" }}>
+        <span className="min-w-0 truncate">{loading ? "Loading…" : display || placeholder}</span>
+        <span aria-hidden="true" className="shrink-0">▾</span>
+      </button>
+      {open && !disabled && (
+        <div className="absolute left-0 right-0 top-full z-30 mt-1 overflow-hidden rounded-md bg-white shadow-lg" style={{ border: `1px solid ${LINE}` }}>
+          <input autoFocus value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={placeholder}
+            className="min-h-12 w-full px-3 text-base outline-none" style={{ borderBottom: `1px solid ${LINE}`, color: NAVY }} />
+          <ul className="max-h-64 overflow-y-auto" role="listbox">
+            {shown.length === 0 && <li className="px-3 py-3 text-base" style={{ color: NAVY }}>No match found</li>}
+            {shown.map((i) => (
+              <li key={i.key}>
+                <button type="button" role="option" aria-selected={i.key === value}
+                  onClick={() => { onPick(i.key, i.label); setOpen(false); }}
+                  className="block min-h-11 w-full px-3 py-2 text-left text-base"
+                  style={i.key === value ? { background: PURPLE, color: "#fff" } : { color: NAVY }}>
+                  {i.label}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function SmsClient() {
   const [d, setD] = useState<any>(null);
+  const [mode, setMode] = useState<"usa" | "other">("usa");
   const [country, setCountry] = useState("");
-  const [query, setQuery] = useState("");
+  const [options, setOptions] = useState<Opt[]>([]);
+  const [loadingServices, setLoadingServices] = useState(false);
   const [selected, setSelected] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(""); const [err, setErr] = useState("");
   const [pinOpen, setPinOpen] = useState(false);
-  const [tab, setTab] = useState<"buy"|"orders">("buy");
-  const [sort, setSort] = useState("price-asc");
-  const [countrySearch, setCountrySearch] = useState("");
-  const [confirmOpen,setConfirmOpen]=useState(false);
-  const [recents,setRecents]=useState<string[]>(()=>{try{return JSON.parse(localStorage.getItem("sms-recents")||"[]")}catch{return[]}});
   const idem = useRef("");
-  const load = (c = country, q = query) => fetchWithTimeout(`/api/sms?country=${encodeURIComponent(c)}&q=${encodeURIComponent(q)}`, { cache: "no-store" })
-    .then((r) => r.json()).then((j) => setD((p: any) => ({ ...j, countries: j.countries?.length ? j.countries : p?.countries })))
+
+  const loadBase = () => fetchWithTimeout(`/api/sms?country=${encodeURIComponent("United States")}`, { cache: "no-store" })
+    .then((r) => r.json()).then((j) => { setD(j); setOptions(j.options ?? []); })
     .catch(() => setErr("Could not load SMS verification."));
-  useEffect(() => { load("", ""); }, []);
-  // Server-side search (debounced): catalog is thousands of rows, so
-  // filtering only the first page hid USA/Signal. USA/US/America work.
-  useEffect(() => {
-    if (!d) return;
-    const t = setTimeout(() => load(country, query), 400);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [country, query]);
-  useEffect(()=>{ const q=query.toLowerCase(); const hit=countries.find(c=>q.includes(c.toLowerCase())) || (q.includes("+234")||q.includes("nigeria")?"Nigeria":q.includes("usa")||q.includes("america")?"United States":""); if(hit && countries.includes(hit) && country!==hit){setCountry(hit); setCountrySearch(hit);} },[query]);
-  const remember=(x:string)=>{const n=[x,...recents.filter(r=>r!==x)].slice(0,5);setRecents(n);try{localStorage.setItem("sms-recents",JSON.stringify(n))}catch{}};
+  useEffect(() => { loadBase(); }, []);
+
+  const activeCountry = mode === "usa" ? "United States" : country;
+  async function loadServices(c: string) {
+    if (!c) { setOptions([]); return; }
+    setLoadingServices(true); setSelected("");
+    try {
+      const j = await fetchWithTimeout(`/api/sms?country=${encodeURIComponent(c)}`, { cache: "no-store" }).then((r) => r.json());
+      setOptions(j.options ?? []);
+      if (j.orders) setD((p: any) => ({ ...p, orders: j.orders, balanceKobo: j.balanceKobo ?? p?.balanceKobo, countries: j.countries?.length ? j.countries : p?.countries }));
+    } catch { setErr("Could not load services. Try again."); }
+    finally { setLoadingServices(false); }
+  }
+  const switchMode = (m: "usa" | "other") => {
+    setMode(m); setSelected(""); setErr(""); setMsg("");
+    if (m === "usa") loadServices("United States");
+    else { setCountry(""); setOptions([]); }
+  };
+
   const active = (d?.orders ?? []).some((o: any) => ["pending", "waiting_code", "cancelling"].includes(o.status));
   useEffect(() => {
     if (!active) return;
@@ -43,14 +119,9 @@ export default function SmsClient() {
     }, 8000);
     return () => clearInterval(t);
   }, [active]);
-  const options: any[] = d?.options ?? [];
-  const countries: string[] = d?.countries?.length ? d.countries
-    : [...new Set(options.map((o) => o.countryName).filter(Boolean))].sort();
-  const filtered = [...options].sort((a,b)=> sort==="price-desc"?b.priceKobo-a.priceKobo:sort==="name"?String(a.serviceName).localeCompare(String(b.serviceName)):a.priceKobo-b.priceKobo);
-  const visibleCountries = countries.filter(c=>c.toLowerCase().includes(countrySearch.trim().toLowerCase()));
-  const popular = ["WhatsApp","Telegram","Signal","Google","Facebook","Instagram"];
-  const popularCountries = ["United States","United Kingdom","Canada","Nigeria","Germany","France"].filter(c=>countries.includes(c));
-  const sel = filtered.find((o) => o.optionKey === selected) ?? filtered[0];
+
+  const countries: string[] = useMemo(() => (d?.countries ?? []).filter((c: string) => c !== "United States"), [d]);
+  const sel = options.find((o) => o.optionKey === selected);
 
   async function buy(pin: string | null) {
     setPinOpen(false);
@@ -64,115 +135,123 @@ export default function SmsClient() {
       if (!r.ok && !j.order) throw new Error(j.error || "Could not get your number.");
       idem.current = "";
       setMsg(j.order?.message || "Number ready. Waiting for your code…");
-      await load();
+      await loadServices(activeCountry);
     } catch (e) { setErr(e instanceof Error ? e.message : "Could not get your number."); }
     finally { setBusy(false); }
   }
-  async function act(kind: string, reference: string) {
+  async function cancel(reference: string) {
+    if (busy) return;
     setBusy(true); setErr("");
     try {
-      const r = await fetchWithTimeout("/api/sms", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, reference }) }, 30_000);
+      const r = await fetchWithTimeout("/api/sms", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "cancel", reference }) }, 30_000);
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error || "Action failed.");
+      if (!r.ok) throw new Error(j.error || "Cancel failed.");
       if (j.orders) setD((p: any) => ({ ...p, orders: j.orders, balanceKobo: j.balanceKobo ?? p.balanceKobo }));
-    } catch (e) { setErr(e instanceof Error ? e.message : "Action failed."); }
+    } catch (e) { setErr(e instanceof Error ? e.message : "Cancel failed."); }
     finally { setBusy(false); }
   }
 
-  if (!d) return <p className="mt-6 text-sm text-muted">Loading…</p>;
-  if (!d.enabled && !d.adminPreview) return <section className="card mt-6 p-5"><h2 className="font-extrabold">Coming soon</h2><p className="mt-2 text-sm text-muted">SMS verification is being tested and is not open yet.</p></section>;
-  if (!d.signedIn) return <section className="card mt-6 p-5"><h2 className="font-extrabold">Sign in first</h2><p className="mt-2 text-sm text-muted">Sign in to see countries, services and final prices.</p><Link href="/login?next=/sms-verification" className="btn-primary mt-4 inline-flex">Sign in</Link></section>;
+  if (!d) return <p className="mt-6 text-base" style={{ color: NAVY }}>Loading…</p>;
+  if (!d.enabled && !d.adminPreview) return <section className="card mt-6 p-5"><h2 className="font-extrabold">Coming soon</h2><p className="mt-2 text-base">SMS verification is being tested and is not open yet.</p></section>;
+  if (!d.signedIn) return <section className="card mt-6 p-5"><h2 className="font-extrabold">Sign in first</h2><p className="mt-2 text-base">Sign in to see countries, services and final prices.</p><Link href="/login?next=/sms-verification" className="btn-primary mt-4 inline-flex">Sign in</Link></section>;
 
-  const purple="#6D24E4", navy="#161924", alt="#F6F5FA", line="#E4E2EC", orange="#FE6301";
+  const orders: any[] = d.orders ?? [];
+  const statusLabel = (s: string) => s === "completed" ? "Completed" : s === "cancelled" ? "Cancelled" : s === "refunded" ? "Refunded" : s === "expired" ? "Expired" : "Pending";
+
   return (
-    <div className="mt-6 min-w-0 space-y-6 pb-28" style={{color:navy,fontSize:16}}>
-      {d.adminPreview && <p role="status" className="rounded-2xl p-4 text-base font-semibold" style={{background:alt,border:`1px solid ${line}`}}>Admin preview — hidden from customers. Test here before switching SMS on.</p>}
-      <div role="tablist" aria-label="SMS verification" className="grid grid-cols-2 gap-2 rounded-2xl p-2" style={{background:alt,border:`1px solid ${line}`}}>
-        {(["buy","orders"] as const).map(t=><button key={t} role="tab" aria-selected={tab===t} onClick={()=>setTab(t)} className="min-h-12 rounded-xl px-4 text-base font-bold" style={tab===t?{background:purple,color:"#fff"}:{background:"#fff",color:navy,border:`1px solid ${line}`}}>{t==="buy"?"Get a number":`My orders${(d.orders??[]).length?` (${d.orders.length})`:""}`}</button>)}
-      </div>
-      {tab==="buy" && <section className="card min-w-0 p-4 sm:p-6" style={{background:"#fff",borderColor:line}}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h2 className="text-xl font-extrabold">Get a verification number</h2><p className="mt-1 text-base" style={{color:navy}}>Choose country and service. Final price only.</p></div>
-          <p className="rounded-xl px-4 py-3 text-base" style={{background:navy,color:"#fff"}}>Wallet <b>{d.balanceKobo == null ? "—" : formatKobo(d.balanceKobo)}</b></p>
+    <div className="mt-6 min-w-0 pb-28" style={{ color: NAVY, fontSize: 16 }}>
+      {d.adminPreview && <p role="status" className="mb-4 rounded-xl p-4 text-base font-semibold" style={{ background: ALT, border: `1px solid ${LINE}` }}>Admin preview — hidden from customers. Test here before switching SMS on.</p>}
+
+      <section className="rounded-2xl bg-white p-5 sm:p-6" style={{ border: `1px solid ${LINE}` }}>
+        <h2 className="text-center text-lg font-bold" style={{ color: NAVY }}>Choose your service</h2>
+
+        <p className="mt-6 text-base" style={{ color: NAVY }}>Select country <span aria-hidden="true">🌐</span></p>
+        <div className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-2" role="radiogroup" aria-label="Country group">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-base">
+            <input type="radio" name="sms-mode" checked={mode === "usa"} onChange={() => switchMode("usa")} className="h-5 w-5" style={{ accentColor: PURPLE }} />
+            <span aria-hidden="true">🇺🇸</span> USA
+          </label>
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-base">
+            <input type="radio" name="sms-mode" checked={mode === "other"} onChange={() => switchMode("other")} className="h-5 w-5" style={{ accentColor: PURPLE }} />
+            <span aria-hidden="true">🌐</span> Other Countries
+          </label>
         </div>
-        <div className="mt-5 min-w-0 space-y-4 rounded-2xl p-4" style={{background:"#fff",border:`1px solid ${line}`}}>
-          <div>
-            <p className="text-base font-bold">Popular services</p>
-            <div className="mt-2 flex flex-wrap gap-2 pb-1">{popular.map(x=><button key={x} onClick={()=>{setQuery(x);setSelected("");remember(x);}} className="min-h-11 shrink-0 rounded-full px-4 text-base font-bold" style={query===x?{background:purple,color:"#fff"}:{background:alt,color:navy,border:`1px solid ${line}`}}>{x}</button>)}</div>
-          </div>
-          <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-            <label className="block min-w-0 text-base font-bold">Search country
-              <input value={countrySearch} onChange={e=>setCountrySearch(e.target.value)} placeholder="Type USA, United Kingdom…" className="input mt-2 w-full min-w-0 max-w-full" />
-            </label>
-            <label className="block min-w-0 text-base font-bold">Country
-              <select value={country} onChange={(e) => { setCountry(e.target.value); setSelected(""); }} className="input mt-2 w-full min-w-0 max-w-full">
-                <option value="">All countries</option>
-                {visibleCountries.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
-            </label>
-            <label className="block min-w-0 text-base font-bold">Service
-              <input value={query} onChange={(e) => { setQuery(e.target.value); setSelected(""); }} placeholder="Signal, WhatsApp, Telegram, Google…" className="input mt-2 w-full min-w-0 max-w-full" />
-            </label>
-            <label className="block min-w-0 text-base font-bold">Sort
-              <select value={sort} onChange={e=>setSort(e.target.value)} className="input mt-2 w-full min-w-0 max-w-full">
-                <option value="price-asc">Price: low to high</option><option value="price-desc">Price: high to low</option><option value="name">Service name A–Z</option>
-              </select>
-            </label>
-          </div>
-          {recents.length>0 && <div><p className="text-base font-bold">Recent</p><div className="mt-2 flex flex-wrap gap-2 pb-1">{recents.map(x=><button key={x} onClick={()=>setQuery(x)} className="min-h-11 shrink-0 rounded-full px-4 font-semibold" style={{background:"#fff",border:`1px solid ${line}`}}>{x}</button>)}</div></div>}
-          {popularCountries.length>0 && <div className="flex flex-wrap gap-2 pb-1">{popularCountries.map(c=><button key={c} onClick={()=>{setCountry(c);setCountrySearch(c);setSelected("");}} className="min-h-11 shrink-0 rounded-full px-4 text-base font-semibold" style={country===c?{background:purple,color:"#fff"}:{background:"#fff",color:navy,border:`1px solid ${line}`}}>{c}</button>)}</div>}
-          {(country||query||countrySearch) && <button onClick={()=>{setCountry("");setQuery("");setCountrySearch("");setSelected("");}} className="min-h-11 rounded-xl px-4 text-base font-bold" style={{background:alt,color:purple,border:`1px solid ${line}`}}>Clear search</button>}
+
+        <div className="mt-4 space-y-4">
+          {mode === "other" && (
+            <SearchSelect label="Select country" placeholder="Select country"
+              value={country} display={country ? `${flagFor(country)} ${country}` : ""}
+              items={countries.map((c) => ({ key: c, label: `${flagFor(c)} ${c}` }))}
+              onPick={(key) => { setCountry(key); loadServices(key); }} />
+          )}
+          <SearchSelect label="Select service 📱" placeholder={mode === "other" && !country ? "Select a country first" : "Select service to purchase"}
+            value={selected} display={sel ? `${sel.serviceName} — ${formatKobo(sel.priceKobo)}` : ""}
+            items={[...options].sort((a,b)=>a.serviceName.localeCompare(b.serviceName)).map((o) => ({ key: o.optionKey, label: `${o.serviceName} — ${formatKobo(o.priceKobo)}` }))}
+            onPick={(key) => setSelected(key)}
+            disabled={mode === "other" && !country} loading={loadingServices} />
         </div>
-        <p className="mt-5 text-base font-bold" aria-live="polite">{filtered.length ? `${filtered.length} option${filtered.length===1?"":"s"} found` : "No options found"}</p>
-        {!filtered.length && <div className="mt-3 rounded-2xl p-5 text-base" style={{background:alt,border:`1px solid ${line}`}}>No numbers available for that search. Try another country or service, or clear search.</div>}
-        <div className="mt-3 grid min-w-0 gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Number options">
-          {filtered.map(o=>{const activeSel=sel?.optionKey===o.optionKey; return <button key={o.optionKey} role="radio" aria-checked={activeSel} onClick={()=>setSelected(o.optionKey)} className="min-h-24 w-full min-w-0 rounded-2xl p-4 text-left" style={{background:activeSel?alt:"#fff",border:`2px solid ${activeSel?purple:line}`,color:navy}}>
-            <span className="flex min-w-0 flex-wrap items-start justify-between gap-3"><span className="min-w-0 break-words"><b className="block text-lg">{o.serviceName}</b><span className="mt-1 block text-base">{o.countryName}</span></span><b className="shrink-0 text-lg" style={{color:purple}}>{formatKobo(o.priceKobo)}</b></span>
-            {activeSel && <span className="mt-2 inline-block rounded-full px-3 py-1 text-sm font-bold" style={{background:orange,color:navy}}>Selected</span>}
-          </button>;})}
-        </div>
-        {sel && <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4" style={{background:alt,border:`1px solid ${line}`}}>
-          <div><p className="text-lg font-extrabold">{sel.serviceName} · {sel.countryName}</p>
-          <p className="mt-1 text-base">Final price. No code before expiry = full wallet refund.</p></div>
-          <b className="text-xl" style={{color:purple}}>{formatKobo(sel.priceKobo)}</b>
-        </div>}
-        {msg && <p role="status" className="mt-4 rounded-xl p-4 text-base font-semibold" style={{background:alt}}>{msg}</p>}
-        {err && <p role="alert" className="mt-4 rounded-xl p-4 text-base font-semibold" style={{background:alt}}>{err}</p>}
-        <button disabled={!sel || busy} onClick={() => setConfirmOpen(true)} className="mt-5 min-h-14 w-full rounded-xl px-5 text-base font-extrabold disabled:opacity-50" style={{background:purple,color:"#fff"}}>
-          {busy ? "Getting your number…" : sel ? `Get number — ${formatKobo(sel.priceKobo)}` : "Get number"}
+
+        {msg && <p role="status" className="mt-4 rounded-xl p-4 text-base font-semibold" style={{ background: ALT }}>{msg}</p>}
+        {err && <p role="alert" className="mt-4 rounded-xl p-4 text-base font-semibold" style={{ background: ALT }}>{err}</p>}
+
+        <button type="button" disabled={!sel || busy} onClick={() => setPinOpen(true)}
+          className="mt-5 flex min-h-14 w-full items-center justify-center gap-2 rounded-md text-base font-bold text-white disabled:opacity-50"
+          style={{ background: PURPLE }}>
+          {busy ? "Purchasing…" : <>Purchase <span aria-hidden="true">🛒</span></>}
         </button>
-        <p className="mt-3 text-center text-base">Paid from wallet with your transaction PIN. <Link href="/account/wallet" className="font-bold underline" style={{color:purple}}>Top up wallet</Link></p>
-      </section>}
-      {tab==="orders" && <section className="card min-w-0 p-4 sm:p-6" style={{background:"#fff",borderColor:line}}>
-        <h2 className="text-xl font-extrabold">Your SMS orders</h2>
-        {!(d.orders ?? []).length && <div className="mt-4 rounded-2xl p-5 text-base" style={{background:alt,border:`1px solid ${line}`}}>No SMS orders yet. <button onClick={()=>setTab("buy")} className="font-bold underline" style={{color:purple}}>Get a number</button></div>}
-        <ul className="mt-4 space-y-4">
-          {(d.orders ?? []).map((o: any) => (
-            <li key={o.reference} className="rounded-2xl p-4" style={{border:`1px solid ${line}`,background:"#fff"}}>
-              <div className="flex flex-wrap justify-between gap-2"><b className="text-lg">{o.serviceName} · {o.countryName}</b><b style={{color:purple}}>{formatKobo(o.amountKobo)}</b></div>
-              <p className="mt-2 text-base">{o.reference} · {String(o.status).replace(/_/g, " ")} · {new Date(o.createdAt).toLocaleString("en-GB")}</p>
-              {o.phoneNumber && <div className="mt-3 flex flex-wrap items-center gap-2"><code className="min-w-0 flex-1 break-all rounded-xl p-3 font-bold" style={{background:alt}}>{o.phoneNumber}</code><CopyButton text={o.phoneNumber} /></div>}
-              {o.smsCode && <div className="mt-3 flex flex-wrap items-center gap-2"><code className="min-w-0 flex-1 rounded-xl p-3 text-center text-2xl font-extrabold tracking-widest" style={{background:alt}}>{o.smsCode}</code><CopyButton text={o.smsCode} /></div>}
-              {o.smsText && <p className="mt-2 break-words text-base">{o.smsText}</p>}
-              {["pending","waiting_code"].includes(o.status) && <p className="mt-2 text-base font-bold" style={{color:purple}}>Waiting for code… check again in a few seconds.</p>}
-              {o.message && <p className="mt-2 text-base font-semibold">{o.message}</p>}
-              {o.refundedKobo > 0 && <p className="mt-1 text-base font-semibold">Refunded {formatKobo(o.refundedKobo)} to wallet.</p>}
-              {["pending", "waiting_code"].includes(o.status) && <div className="mt-3 flex flex-wrap gap-2">
-                <button disabled={busy} onClick={() => act("refresh", o.reference)} className="min-h-12 rounded-xl px-4 font-bold" style={{background:purple,color:"#fff"}}>Check for code</button>
-                <button disabled={busy} onClick={() => act("cancel", o.reference)} className="min-h-12 rounded-xl px-4 font-bold" style={{background:"#fff",color:navy,border:`1px solid ${line}`}}>Cancel & refund</button>
-              </div>}
-            </li>
-          ))}
-        </ul>
-      </section>}
-      {confirmOpen && sel && <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto p-4 pb-24" style={{background:"rgba(22,25,36,.45)"}}><div className="max-h-[calc(100dvh-7rem)] w-full max-w-lg overflow-y-auto rounded-3xl p-5" style={{background:"#fff",color:navy}}>
-        <h3 className="text-xl font-extrabold">Confirm number</h3>
-        <p className="mt-3 text-lg">{sel.serviceName} · {sel.countryName}</p>
-        <p className="mt-2 text-2xl font-extrabold" style={{color:purple}}>{formatKobo(sel.priceKobo)}</p>
-        <p className="mt-2 text-base">Wallet payment with PIN. No code before expiry = full refund.</p>
-        <button onClick={()=>{setConfirmOpen(false);setPinOpen(true);}} className="mt-5 min-h-14 w-full rounded-xl font-extrabold" style={{background:purple,color:"#fff"}}>Continue to PIN</button>
-        <button onClick={()=>setConfirmOpen(false)} className="mt-3 min-h-12 w-full rounded-xl font-bold" style={{background:alt,border:`1px solid ${line}`}}>Cancel</button>
-      </div></div>}
+        <p className="mt-4 text-base leading-relaxed" style={{ color: NAVY }}>
+          Your wallet is debited when you purchase a number. If the SMS code does not arrive, the amount is automatically refunded to your wallet.
+        </p>
+        <p className="mt-2 text-base">Wallet balance: <b>{d.balanceKobo == null ? "—" : formatKobo(d.balanceKobo)}</b> · <Link href="/account/wallet" className="font-bold underline" style={{ color: PURPLE }}>Top up wallet</Link></p>
+      </section>
+
+      <section className="mt-8 min-w-0">
+        <h2 className="text-lg font-bold" style={{ color: NAVY }}>Latest Orders</h2>
+        <div className="mt-3 overflow-x-auto rounded-xl" style={{ border: `1px solid ${LINE}` }}>
+          <table className="w-full min-w-[720px] border-collapse bg-white text-left text-base">
+            <thead>
+              <tr style={{ background: NAVY, color: "#fff" }}>
+                {["Order ID", "Phone number", "Service", "Code", "Amount", "Status", "Action"].map((h) => (
+                  <th key={h} className="px-4 py-3 font-bold">{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {orders.length === 0 && (
+                <tr><td colSpan={7} className="px-4 py-5" style={{ color: NAVY }}>No orders yet. Choose a service above to purchase a number.</td></tr>
+              )}
+              {orders.map((o) => (
+                <tr key={o.reference} style={{ borderTop: `1px solid ${LINE}` }}>
+                  <td className="break-all px-4 py-3 font-semibold">{o.reference}</td>
+                  <td className="px-4 py-3">{o.phoneNumber || "—"}</td>
+                  <td className="px-4 py-3">{o.serviceName} ({o.countryName === "United States" ? "USA" : o.countryName})</td>
+                  <td className="px-4 py-3 font-bold">{o.smsCode || "—"}</td>
+                  <td className="px-4 py-3">{formatKobo(o.amountKobo)}</td>
+                  <td className="px-4 py-3">
+                    <span className="inline-block rounded-md px-3 py-1 text-sm font-bold"
+                      style={o.status === "completed" ? { background: "#dcfce7", color: "#166534" } : { background: ALT, color: NAVY }}>
+                      {statusLabel(o.status)}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3">
+                    {["pending", "waiting_code"].includes(o.status) ? (
+                      <button type="button" disabled={busy} onClick={() => cancel(o.reference)} aria-label={`Cancel order ${o.reference}`}
+                        className="flex h-10 w-10 items-center justify-center rounded-md text-lg font-extrabold text-white disabled:opacity-50"
+                        style={{ background: "#dc2626" }}>✕</button>
+                    ) : o.status === "completed" ? (
+                      <span aria-label="Completed" className="flex h-10 w-10 items-center justify-center rounded-md text-lg font-extrabold text-white" style={{ background: "#16a34a" }}>✓</span>
+                    ) : "—"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-4 text-base leading-relaxed" style={{ color: NAVY }}>
+          No need to refresh the page to get the code. Click <span className="inline-flex h-6 w-6 items-center justify-center rounded text-sm font-extrabold text-white" style={{ background: "#dc2626" }}>✕</span> to cancel order. If your network is bad you may refresh.
+        </p>
+      </section>
+
       <TransactionPinPrompt open={pinOpen} title={sel ? `SMS verification ${formatKobo(sel.priceKobo)}` : "SMS verification"} onPin={buy} onClose={() => setPinOpen(false)} />
     </div>
   );

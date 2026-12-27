@@ -31,7 +31,7 @@ export { smsPriceKey, smsOverrideKobo, smsSellKobo } from "./sms-pricing";
  * Hidden by default: section OFF + settings.enabled=false; admin
  * preview may sync catalog and place the one test order while hidden.
  */
-export const SMS_VERSION = 17;
+export const SMS_VERSION = 18;
 export const SMS_ORDER_TTL_MS = 20 * 60_000;
 const BASE = "https://live-api.acctglobe.com/api/v1";
 export const smsConfigured = () => Boolean(cleanEnv(process.env.ACCT_GLOBE_API_KEY));
@@ -278,7 +278,7 @@ export async function searchSmsOptions(input: { country?: string; q?: string; li
   if (country) q.country_name = `ilike.*${country}*`;
   if (alias && !country) q.or = `(country_name.ilike.*${alias}*,service_name.ilike.*${query}*)`;
   else if (query) q.service_name = `ilike.*${query}*`;
-  return dedupeSmsOptions((await sbSelect("sms_catalog_options", q)).map(optRow)).slice(0, Math.min(500, Math.max(1, input.limit ?? 300)));
+  return dedupeSmsOptions((await sbSelect("sms_catalog_options", q)).map(optRow)).slice(0, Math.min(1000, Math.max(1, input.limit ?? 300)));
 }
 export async function smsCatalogStats(): Promise<{ total: number; available: number; cheapest: SmsOption[] }> {
   if (!isSupabaseConfigured()) return { total: 0, available: 0, cheapest: [] };
