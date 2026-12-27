@@ -1,18 +1,25 @@
 import { NextResponse } from "next/server";
 import { isAdmin } from "@/lib/admin-auth";
 import { logAdminAudit } from "@/lib/admin-audit";
-import { smsStatus, saveSmsSettings, syncSmsCatalog, smsProviderWallet, listSmsOrders, smsCatalogStats, getSmsSyncState, smsSellKobo, refreshSmsOrder, adminRefundSmsOrder, dryRunSmsOrder, SmsError } from "@/lib/sms-verification";
+import { smsStatus, saveSmsSettings, syncSmsCatalog, smsProviderWallet, listSmsOrders, smsCatalogStats, getSmsSyncState, smsSellKobo, refreshSmsOrder, adminRefundSmsOrder, dryRunSmsOrder, searchSmsOptions, setSmsPriceOverride, SmsError } from "@/lib/sms-verification";
 export const dynamic = "force-dynamic";
 const H = { "Cache-Control": "private, no-store" };
 
-export async function GET() {
+export async function GET(req: Request) {
   if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const [st, wallet, orders, stats, syncState] = await Promise.all([
+  const sp = new URL(req.url).searchParams;
+  const priceQ = sp.get("q") ?? ""; const priceCountry = sp.get("country") ?? "";
+  const [st, wallet, orders, stats, syncState, priceFound] = await Promise.all([
     smsStatus(), smsProviderWallet().catch(() => ({ balanceKobo: null, raw: "unavailable", note: "", rateLimited: false, retryAfterSeconds: 0 })),
     listSmsOrders(undefined, 50).catch(() => []),
     smsCatalogStats().catch(() => ({ total: 0, available: 0, cheapest: [] })),
     getSmsSyncState().catch(() => null),
+    searchSmsOptions({ q: priceQ, country: priceCountry, limit: 50 }).catch(() => []),
   ]);
+  const priceRow = (o: any) => { const sellKobo = smsSellKobo(o.costKobo, st.settings, o.optionKey);
+    const overrideKobo = st.settings.priceOverrides?.[o.optionKey] ?? null;
+    return { optionKey: o.optionKey, serviceName: o.serviceName, countryName: o.countryName || o.countryCode,
+      costKobo: o.costKobo, sellKobo, profitKobo: sellKobo - o.costKobo, overrideKobo }; };
   return NextResponse.json({
     configured: st.configured, ready: st.ready, enabled: st.enabled, settings: st.settings,
     providerBalanceKobo: wallet.balanceKobo, providerBalanceRaw: wallet.raw,
@@ -21,8 +28,9 @@ export async function GET() {
     syncProgress: syncState ? { cursor: syncState.completed ? syncState.total : syncState.cursor,
       total: syncState.total, updatedAt: syncState.updatedAt, completed: Boolean(syncState.completed),
       nextCountry: syncState.nextCountryName ?? "" } : null,
-    cheapest: stats.cheapest
-      .map((o) => { const sellKobo = smsSellKobo(o.costKobo, st.settings); return { serviceName: o.serviceName, countryName: o.countryName || o.countryCode, costKobo: o.costKobo, sellKobo, profitKobo: sellKobo - o.costKobo }; }),
+    cheapest: stats.cheapest.map(priceRow),
+    priceRows: priceFound.map(priceRow),
+    overrideCount: Object.keys(st.settings.priceOverrides ?? {}).length,
     orders: orders.map((o) => ({ reference: o.reference, email: o.email, serviceName: o.serviceName,
       countryName: o.countryName || o.countryCode, amountKobo: o.amountKobo, costKobo: o.costKobo,
       refundedKobo: o.refundedKobo, status: o.status, codeReceived: Boolean(o.smsCode),
@@ -48,6 +56,12 @@ export async function POST(req: Request) {
       });
       await logAdminAudit(req, "sms_settings", JSON.stringify(settings)).catch(() => {});
       return NextResponse.json({ ok: true, settings }, { headers: H });
+    }
+    if (b.action === "price_override") {
+      const settings = await setSmsPriceOverride(String(b.optionKey ?? ""),
+        b.sellKobo == null ? null : Number(b.sellKobo));
+      await logAdminAudit(req, "sms_price_override", `${b.optionKey} -> ${b.sellKobo ?? "reset"}`).catch(() => {});
+      return NextResponse.json({ ok: true, settings, overrideCount: Object.keys(settings.priceOverrides ?? {}).length }, { headers: H });
     }
     if (b.action === "dry_run") {
       const r = await dryRunSmsOrder();

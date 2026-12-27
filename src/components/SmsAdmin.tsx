@@ -8,10 +8,12 @@ export default function SmsAdmin() {
   const [d, setD] = useState<any>(null);
   const [busy, setBusy] = useState(""); const [msg, setMsg] = useState(""); const [err, setErr] = useState("");
   const [syncProg, setSyncProg] = useState<{done:number;total:number}|null>(null);
-  const [markup, setMarkup] = useState("30"); const [minPrice, setMinPrice] = useState("0"); const [fx, setFx] = useState("1700");
+  const [markup, setMarkup] = useState("45"); const [minPrice, setMinPrice] = useState("0"); const [fx, setFx] = useState("1700");
+  const [priceQ, setPriceQ] = useState(""); const [priceCountry, setPriceCountry] = useState("");
+  const [priceRows, setPriceRows] = useState<any[]>([]); const [editSell, setEditSell] = useState<Record<string,string>>({});
   const load = async () => {
     const j = await fetchWithTimeout("/api/admin/sms", { cache: "no-store" }).then((r) => r.json()).catch(() => null);
-    if (j) { setD(j); setMarkup(String(j.settings?.markupPercent ?? 30)); setMinPrice(String((j.settings?.minPriceKobo ?? 0) / 100)); setFx(String(j.settings?.usdRateNgn ?? 1700));
+    if (j) { setD(j); if (Array.isArray(j.priceRows)) setPriceRows(j.priceRows); setMarkup(String(j.settings?.markupPercent ?? 45)); setMinPrice(String((j.settings?.minPriceKobo ?? 0) / 100)); setFx(String(j.settings?.usdRateNgn ?? 1700));
       if (j.syncProgress?.total) setSyncProg({ done: j.syncProgress.cursor, total: j.syncProgress.total }); }
   };
   useEffect(() => { load(); }, []);
@@ -57,6 +59,16 @@ export default function SmsAdmin() {
       await load().catch(() => {});
     } finally { setBusy(""); }
   }
+  async function searchPrices() {
+    setBusy("price_search"); setErr("");
+    try {
+      const qs = new URLSearchParams({ q: priceQ.trim(), country: priceCountry.trim() });
+      const j = await fetchWithTimeout(`/api/admin/sms?${qs}`, { cache: "no-store" }).then((r) => r.json());
+      setPriceRows(j.priceRows ?? []); setEditSell({});
+      setMsg(`Found ${(j.priceRows ?? []).length} price rows (cheapest first, max 50). Edit sell price ₦ then Save price.`);
+    } catch { setErr("Price search failed — try again."); }
+    finally { setBusy(""); }
+  }
   async function act(body: any, label: string) {
     setBusy(label); setMsg(""); setErr("");
     try {
@@ -64,7 +76,9 @@ export default function SmsAdmin() {
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || "Failed.");
       setMsg(label === "sync" ? `Catalog synced: ${j.options} sellable options saved (${j.inserted ?? j.options} rows) from ${(j.batchCountries??[]).join(", ") || "batch"}. Progress ${j.progress ?? "?"}/${j.countries} countries${j.remaining ? ` — ${j.remaining} left, tap Sync catalog again to continue` : " — all countries done, next sync refreshes from the start"}. ${j.servicesSeen ?? "?"} services, currencies ${(j.currencies??[]).join("/")||"NGN"} (${j.skippedNoPrice} skipped).${j.signalUsa ? " " + j.signalUsa + "." : ""}${(j.countryErrors??[]).length ? " Country errors: " + j.countryErrors.join(" | ") : ""}${(j.dbErrors??[]).length ? " DB errors: " + j.dbErrors.join(" | ") : ""}`
-        : label === "settings" ? "SMS settings saved." : label === "dry_run" ? (j.message || "Dry-run finished.") : "Done.");
+        : label === "settings" ? "SMS pricing saved — applies to all orders instantly."
+        : label === "price_override" ? "Sell price saved — customers now see this price."
+        : label === "price_reset" ? "Override removed — global markup applies again." : label === "dry_run" ? (j.message || "Dry-run finished.") : "Done.");
       await load();
     } catch (e) { setErr(e instanceof Error ? e.message : "Failed."); }
     finally { setBusy(""); }
@@ -100,7 +114,7 @@ export default function SmsAdmin() {
           checked={Boolean(d.settings?.enabled)} disabled={busy !== ""}
           onChange={(v) => act({ action: "settings", enabled: v }, "settings")} />
         <div className="mt-4 grid gap-3 sm:grid-cols-4">
-          <label className="block text-sm font-bold">Markup %
+          <label className="block text-sm font-bold">Your profit markup % (all orders)
             <input value={markup} onChange={(e) => setMarkup(e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" className="input mt-1 w-full" />
           </label>
           <label className="block text-sm font-bold">Minimum price ₦
@@ -112,13 +126,34 @@ export default function SmsAdmin() {
           <div className="flex items-end"><button disabled={busy !== ""} className="btn-primary min-h-11 w-full"
             onClick={() => act({ action: "settings", markupPercent: Number(markup) || 0, minPriceKobo: Math.round((Number(minPrice) || 0) * 100), usdRateNgn: Number(fx) || 1700 }, "settings")}>Save pricing</button></div>
         </div>
-        <p className="admin-help">Sell price = real provider cost + your markup % (never below minimum), applied instantly when you save — no re-sync needed. NGN provider prices are never currency-converted. Customers see final price only. One tap syncs all countries automatically — keep this page open until it finishes.</p>
+        <p className="admin-help">Sell price = real provider cost + your profit markup % (45% = cost × 1.45, never below minimum), applied instantly when you save — no re-sync needed. Per-service prices below override the global markup. NGN provider prices are never currency-converted. Customers see final price only. One tap syncs all countries automatically — keep this page open until it finishes.</p>
       </section>
       <section className="card admin-section-card">
-        <h2>Cheapest: provider cost → your sell price</h2>
-        {!(d.cheapest ?? []).length && <p className="admin-help">No catalog yet — sync first.</p>}
-        <ul className="admin-mini-list">{(d.cheapest ?? []).map((o: any, i: number) => (
-          <li key={i}><span className="flex-1"><b className="text-cream">{o.serviceName}</b><p>{o.countryName}</p></span><span className="text-right"><b className="money text-cream">cost {formatKobo(o.costKobo)} → sell {formatKobo(o.sellKobo ?? o.costKobo)}</b><p>profit {formatKobo(o.profitKobo ?? 0)} at {d.settings?.markupPercent ?? 30}% markup</p></span></li>
+        <h2>Update prices yourself</h2>
+        <p className="admin-help">Global profit is <b>{d.settings?.markupPercent ?? 45}%</b> on every order. To set a special price for one service/country, search it, type your sell price in ₦, tap Save price. Reset returns it to the global %. {d.overrideCount ? `${d.overrideCount} custom price(s) active.` : "No custom prices yet."} Cost/profit show here only — customers see final price only.</p>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className="block text-sm font-bold">Service (e.g. WhatsApp, Signal)
+            <input value={priceQ} onChange={(e) => setPriceQ(e.target.value)} placeholder="Search service" className="input mt-1 w-full" /></label>
+          <label className="block text-sm font-bold">Country (e.g. United States)
+            <input value={priceCountry} onChange={(e) => setPriceCountry(e.target.value)} placeholder="Any country" className="input mt-1 w-full" /></label>
+          <div className="flex items-end"><button disabled={busy !== ""} onClick={searchPrices} className="btn-primary min-h-11 w-full">{busy === "price_search" ? "Searching…" : "Search prices"}</button></div>
+        </div>
+        {!priceRows.length && <p className="admin-help">Cheapest synced prices load here — or search a service/country above.</p>}
+        <ul className="admin-mini-list">{(priceRows.length ? priceRows : (d.cheapest ?? [])).map((o: any) => (
+          <li key={o.optionKey} style={{flexWrap:"wrap",gap:8}}>
+            <span className="flex-1" style={{minWidth:160}}><b className="text-cream">{o.serviceName}</b><p>{o.countryName}{o.overrideKobo ? " · custom price" : ""}</p>
+            <p>cost {formatKobo(o.costKobo)} → sell {formatKobo(o.sellKobo)} · profit {formatKobo(o.profitKobo)}</p></span>
+            <span style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>
+              <label className="text-sm font-bold">Sell ₦
+                <input inputMode="decimal" style={{width:110,marginLeft:6}} className="input"
+                  value={editSell[o.optionKey] ?? String((o.sellKobo ?? 0) / 100)}
+                  onChange={(e) => setEditSell((m) => ({ ...m, [o.optionKey]: e.target.value.replace(/[^\d.]/g, "") }))} /></label>
+              <button disabled={busy !== ""} className="btn-primary min-h-11"
+                onClick={() => act({ action: "price_override", optionKey: o.optionKey, sellKobo: Math.round((Number(editSell[o.optionKey] ?? (o.sellKobo / 100)) || 0) * 100) }, "price_override")}>Save price</button>
+              {o.overrideKobo ? <button disabled={busy !== ""} className="btn-ghost min-h-11"
+                onClick={() => act({ action: "price_override", optionKey: o.optionKey, sellKobo: null }, "price_reset")}>Reset</button> : null}
+            </span>
+          </li>
         ))}</ul>
       </section>
       <section className="card admin-section-card">

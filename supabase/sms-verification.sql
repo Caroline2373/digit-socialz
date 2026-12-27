@@ -54,6 +54,6 @@ revoke all on public.sms_catalog_options, public.sms_orders from anon, authentic
 grant all on public.sms_catalog_options, public.sms_orders to service_role;
 -- Settings live in existing smm_settings key/value table (service-role only).
 insert into public.smm_settings(key, value) values
-  ('sms', '{"enabled":false,"markupPercent":30,"markupFixedKobo":0,"minPriceKobo":0}'::jsonb)
+  ('sms', '{"enabled":false,"markupPercent":45,"pricingVersion":2,"markupFixedKobo":0,"minPriceKobo":0}'::jsonb)
 on conflict (key) do nothing;
 notify pgrst, 'reload schema';

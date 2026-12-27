@@ -29,13 +29,13 @@ import type { Customer } from "./customer-auth";
  * Hidden by default: section OFF + settings.enabled=false; admin
  * preview may sync catalog and place the one test order while hidden.
  */
-export const SMS_VERSION = 8;
+export const SMS_VERSION = 9;
 export const SMS_ORDER_TTL_MS = 20 * 60_000;
 const BASE = "https://live-api.acctglobe.com/api/v1";
 export const smsConfigured = () => Boolean(cleanEnv(process.env.ACCT_GLOBE_API_KEY));
 
-export interface SmsSettings { enabled: boolean; markupPercent: number; markupFixedKobo: number; minPriceKobo: number; usdRateNgn: number }
-export const DEFAULT_SMS_SETTINGS: SmsSettings = { enabled: false, markupPercent: 30, markupFixedKobo: 0, minPriceKobo: 0, usdRateNgn: 1700 };
+export interface SmsSettings { enabled: boolean; markupPercent: number; markupFixedKobo: number; minPriceKobo: number; usdRateNgn: number; pricingVersion?: number; priceOverrides?: Record<string, number> }
+export const DEFAULT_SMS_SETTINGS: SmsSettings = { enabled: false, markupPercent: 45, markupFixedKobo: 0, minPriceKobo: 0, usdRateNgn: 1700, pricingVersion: 2, priceOverrides: {} };
 
 export interface SmsOption {
   optionKey: string; serviceId: string; priceOptionId: string; serviceName: string;
@@ -115,8 +115,11 @@ export function moneyToKobo(o: any): number | null {
   return null;
 }
 
-export const smsSellKobo = (costKobo: number, s: SmsSettings) =>
-  Math.max(s.minPriceKobo || 0, Math.ceil(costKobo * (1 + Math.max(0, s.markupPercent) / 100)) + Math.max(0, s.markupFixedKobo || 0));
+export const smsSellKobo = (costKobo: number, s: SmsSettings, optionKey?: string) => {
+  const override = optionKey ? Number(s.priceOverrides?.[optionKey]) : NaN;
+  if (Number.isFinite(override) && override > 0) return Math.round(override);
+  return Math.max(s.minPriceKobo || 0, Math.ceil(costKobo * (1 + Math.max(0, s.markupPercent) / 100)) + Math.max(0, s.markupFixedKobo || 0));
+};
 
 async function provider(path: string, opts: { method?: string; body?: any; idempotencyKey?: string; timeoutMs?: number } = {}) {
   const key = cleanEnv(process.env.ACCT_GLOBE_API_KEY);
@@ -166,17 +169,29 @@ export async function getSmsSettings(): Promise<{ settings: SmsSettings; setupPe
   try {
     const rows = await sbSelect("smm_settings", { select: "value", key: "eq.sms", limit: "1" });
     const v = rows[0]?.value ?? {};
+    const storedMarkup = num(v.markupPercent);
+    const overrides: Record<string, number> = {};
+    if (v.priceOverrides && typeof v.priceOverrides === "object") {
+      for (const [k, val] of Object.entries(v.priceOverrides)) {
+        const n = num(val); if (k && n != null && n > 0) overrides[k.slice(0, 500)] = Math.min(100_000_000, Math.round(n));
+      }
+    }
     return { setupPending: false, settings: {
       enabled: v.enabled === true,
-      markupPercent: Math.min(500, Math.max(0, num(v.markupPercent) ?? 30)),
+      // Owner set 45% profit on all orders (2026-12-27): migrate the
+      // old untouched 30% default; an explicitly saved markup
+      // (pricingVersion>=2) is always respected.
+      markupPercent: Math.min(500, Math.max(0, (num(v.pricingVersion) ?? 0) < 2 && (storedMarkup == null || storedMarkup === 30) ? 45 : storedMarkup ?? 45)),
       markupFixedKobo: Math.max(0, Math.round(num(v.markupFixedKobo) ?? 0)),
       minPriceKobo: Math.max(0, Math.round(num(v.minPriceKobo) ?? 0)), usdRateNgn: Math.min(10000, Math.max(0, num(v.usdRateNgn) ?? 1700)),
+      pricingVersion: Math.max(2, Math.round(num(v.pricingVersion) ?? 2)), priceOverrides: overrides,
     }};
   } catch { return { settings: { ...DEFAULT_SMS_SETTINGS }, setupPending: true }; }
 }
 export async function saveSmsSettings(patch: Partial<SmsSettings>): Promise<SmsSettings> {
   const { settings } = await getSmsSettings();
-  const next: SmsSettings = { ...settings, ...patch,
+  const next: SmsSettings = { ...settings, ...patch, pricingVersion: 2,
+    priceOverrides: patch.priceOverrides ?? settings.priceOverrides ?? {},
     markupPercent: Math.min(500, Math.max(0, Number(patch.markupPercent ?? settings.markupPercent))),
     markupFixedKobo: Math.max(0, Math.round(Number(patch.markupFixedKobo ?? settings.markupFixedKobo))),
     minPriceKobo: Math.max(0, Math.round(Number(patch.minPriceKobo ?? settings.minPriceKobo))), usdRateNgn: Math.min(10000, Math.max(0, Number(patch.usdRateNgn ?? settings.usdRateNgn))) };
@@ -596,6 +611,25 @@ function applyProviderOrder(o: SmsOrder, jRaw: any): SmsOrder {
 }
 
 
+/** Per-service/country sell-price override (admin only). Stored in
+ *  the sms settings JSON — no SQL needed. Reset removes the key so
+ *  the global markup applies again. */
+export async function setSmsPriceOverride(optionKey: string, sellKobo: number | null): Promise<SmsSettings> {
+  const key = String(optionKey || "").trim().slice(0, 500);
+  if (!key) throw new SmsError("Missing service option.", 400);
+  const rows = await sbSelect("sms_catalog_options", { select: "option_key", option_key: `eq.${key}`, limit: "1" }).catch(() => []);
+  if (!rows[0]) throw new SmsError("That service/country is not in the synced catalog.", 404);
+  const { settings } = await getSmsSettings();
+  const priceOverrides = { ...(settings.priceOverrides ?? {}) };
+  if (sellKobo == null) delete priceOverrides[key];
+  else {
+    const v = Math.round(Number(sellKobo));
+    if (!Number.isFinite(v) || v <= 0 || v > 100_000_000) throw new SmsError("Enter a sell price above ₦0.", 400);
+    priceOverrides[key] = v;
+  }
+  return saveSmsSettings({ priceOverrides });
+}
+
 /** Free admin dry-run proof (OpenAPI 402): attempt cheapest order
  * ONLY while fresh provider wallet is strictly below the live lowest
  * price, so AcctGlobe must reject 402 insufficient balance with no
@@ -669,7 +703,7 @@ export async function purchaseSms(customer: Customer, input: {
   const rows = await sbSelect("sms_catalog_options", { select: "*", option_key: `eq.${input.optionKey}`, limit: "1" });
   const opt = rows[0] ? optRow(rows[0]) : null;
   if (!opt || !opt.available) throw new SmsError("That number option is not available right now. Pick another.", 409);
-  const amountKobo = smsSellKobo(opt.costKobo, settings);
+  const amountKobo = smsSellKobo(opt.costKobo, settings, opt.optionKey);
   if (input.expectedPriceKobo != null && Number(input.expectedPriceKobo) !== amountKobo)
     throw new SmsError(`Price updated to ${formatKobo(amountKobo)}. Review and confirm again — nothing was charged.`, 409);
   // Pre-debit float check: never take wallet money the provider
@@ -810,7 +844,7 @@ export async function adminRefundSmsOrder(reference: string): Promise<SmsOrder> 
 
 export const publicSmsOption = (o: SmsOption, s: SmsSettings) => ({
   optionKey: o.optionKey, serviceName: o.serviceName, countryCode: o.countryCode,
-  countryName: o.countryName || o.countryCode, priceKobo: smsSellKobo(o.costKobo, s),
+  countryName: o.countryName || o.countryCode, priceKobo: smsSellKobo(o.costKobo, s, o.optionKey),
 });
 export const publicSmsOrder = (o: SmsOrder) => ({
   reference: o.reference, serviceName: o.serviceName, countryName: o.countryName || o.countryCode,
