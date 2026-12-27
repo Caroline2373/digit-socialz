@@ -14,6 +14,11 @@ export default function SmsClient() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(""); const [err, setErr] = useState("");
   const [pinOpen, setPinOpen] = useState(false);
+  const [tab, setTab] = useState<"buy"|"orders">("buy");
+  const [sort, setSort] = useState("price-asc");
+  const [countrySearch, setCountrySearch] = useState("");
+  const [confirmOpen,setConfirmOpen]=useState(false);
+  const [recents,setRecents]=useState<string[]>(()=>{try{return JSON.parse(localStorage.getItem("sms-recents")||"[]")}catch{return[]}});
   const idem = useRef("");
   const load = (c = country, q = query) => fetchWithTimeout(`/api/sms?country=${encodeURIComponent(c)}&q=${encodeURIComponent(q)}`, { cache: "no-store" })
     .then((r) => r.json()).then((j) => setD((p: any) => ({ ...j, countries: j.countries?.length ? j.countries : p?.countries })))
@@ -27,6 +32,8 @@ export default function SmsClient() {
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [country, query]);
+  useEffect(()=>{ const q=query.toLowerCase(); const hit=countries.find(c=>q.includes(c.toLowerCase())) || (q.includes("+234")||q.includes("nigeria")?"Nigeria":q.includes("usa")||q.includes("america")?"United States":""); if(hit && countries.includes(hit) && country!==hit){setCountry(hit); setCountrySearch(hit);} },[query]);
+  const remember=(x:string)=>{const n=[x,...recents.filter(r=>r!==x)].slice(0,5);setRecents(n);try{localStorage.setItem("sms-recents",JSON.stringify(n))}catch{}};
   const active = (d?.orders ?? []).some((o: any) => ["pending", "waiting_code", "cancelling"].includes(o.status));
   useEffect(() => {
     if (!active) return;
@@ -39,7 +46,10 @@ export default function SmsClient() {
   const options: any[] = d?.options ?? [];
   const countries: string[] = d?.countries?.length ? d.countries
     : [...new Set(options.map((o) => o.countryName).filter(Boolean))].sort();
-  const filtered = [...options].sort((a, b) => a.priceKobo - b.priceKobo);
+  const filtered = [...options].sort((a,b)=> sort==="price-desc"?b.priceKobo-a.priceKobo:sort==="name"?String(a.serviceName).localeCompare(String(b.serviceName)):a.priceKobo-b.priceKobo);
+  const visibleCountries = countries.filter(c=>c.toLowerCase().includes(countrySearch.trim().toLowerCase()));
+  const popular = ["WhatsApp","Telegram","Signal","Google","Facebook","Instagram"];
+  const popularCountries = ["United States","United Kingdom","Canada","Nigeria","Germany","France"].filter(c=>countries.includes(c));
   const sel = filtered.find((o) => o.optionKey === selected) ?? filtered[0];
 
   async function buy(pin: string | null) {
@@ -73,68 +83,96 @@ export default function SmsClient() {
   if (!d.enabled && !d.adminPreview) return <section className="card mt-6 p-5"><h2 className="font-extrabold">Coming soon</h2><p className="mt-2 text-sm text-muted">SMS verification is being tested and is not open yet.</p></section>;
   if (!d.signedIn) return <section className="card mt-6 p-5"><h2 className="font-extrabold">Sign in first</h2><p className="mt-2 text-sm text-muted">Sign in to see countries, services and final prices.</p><Link href="/login?next=/sms-verification" className="btn-primary mt-4 inline-flex">Sign in</Link></section>;
 
+  const purple="#6D24E4", navy="#161924", alt="#F6F5FA", line="#E4E2EC", orange="#FE6301";
   return (
-    <div className="mt-6 space-y-6">
-      {d.adminPreview && <p role="status" className="rounded-xl bg-surface p-4 text-sm font-semibold">Admin preview — hidden from customers. Test here before switching SMS on.</p>}
-      <section className="card p-5">
+    <div className="mt-6 space-y-6" style={{color:navy,fontSize:16}}>
+      {d.adminPreview && <p role="status" className="rounded-2xl p-4 text-base font-semibold" style={{background:alt,border:`1px solid ${line}`}}>Admin preview — hidden from customers. Test here before switching SMS on.</p>}
+      <div role="tablist" aria-label="SMS verification" className="grid grid-cols-2 gap-2 rounded-2xl p-2" style={{background:alt,border:`1px solid ${line}`}}>
+        {(["buy","orders"] as const).map(t=><button key={t} role="tab" aria-selected={tab===t} onClick={()=>setTab(t)} className="min-h-12 rounded-xl px-4 text-base font-bold" style={tab===t?{background:purple,color:"#fff"}:{background:"#fff",color:navy,border:`1px solid ${line}`}}>{t==="buy"?"Get a number":`My orders${(d.orders??[]).length?` (${d.orders.length})`:""}`}</button>)}
+      </div>
+      {tab==="buy" && <section className="card p-5 sm:p-6" style={{background:"#fff",borderColor:line}}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-extrabold">Get a verification number</h2>
-          <p className="text-sm text-muted">Wallet: <b className="text-cream">{d.balanceKobo == null ? "—" : formatKobo(d.balanceKobo)}</b></p>
+          <div><h2 className="text-xl font-extrabold">Get a verification number</h2><p className="mt-1 text-base" style={{color:navy}}>Choose country and service. Final price only.</p></div>
+          <p className="rounded-xl px-4 py-3 text-base" style={{background:navy,color:"#fff"}}>Wallet <b>{d.balanceKobo == null ? "—" : formatKobo(d.balanceKobo)}</b></p>
         </div>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <label className="block text-sm font-bold">Country
-            <select value={country} onChange={(e) => { setCountry(e.target.value); setSelected(""); }} className="input mt-1 w-full">
-              <option value="">All countries</option>
-              {countries.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
-          </label>
-          <label className="block text-sm font-bold">Service
-            <input value={query} onChange={(e) => { setQuery(e.target.value); setSelected(""); }} placeholder="Signal, WhatsApp, Telegram, Google… (or USA)" className="input mt-1 w-full" />
-          </label>
+        <div className="sticky z-20 mt-5 space-y-4 rounded-2xl p-4" style={{top:72,background:"#fff",border:`1px solid ${line}`}}>
+          <div>
+            <p className="text-base font-bold">Popular services</p>
+            <div className="mt-2 flex gap-2 overflow-x-auto pb-1">{popular.map(x=><button key={x} onClick={()=>{setQuery(x);setSelected("");remember(x);}} className="min-h-11 shrink-0 rounded-full px-4 text-base font-bold" style={query===x?{background:purple,color:"#fff"}:{background:alt,color:navy,border:`1px solid ${line}`}}>{x}</button>)}</div>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block text-base font-bold">Search country
+              <input value={countrySearch} onChange={e=>setCountrySearch(e.target.value)} placeholder="Type USA, United Kingdom…" className="input mt-2 w-full" />
+            </label>
+            <label className="block text-base font-bold">Country
+              <select value={country} onChange={(e) => { setCountry(e.target.value); setSelected(""); }} className="input mt-2 w-full">
+                <option value="">All countries</option>
+                {visibleCountries.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </label>
+            <label className="block text-base font-bold">Service
+              <input value={query} onChange={(e) => { setQuery(e.target.value); setSelected(""); }} placeholder="Signal, WhatsApp, Telegram, Google…" className="input mt-2 w-full" />
+            </label>
+            <label className="block text-base font-bold">Sort
+              <select value={sort} onChange={e=>setSort(e.target.value)} className="input mt-2 w-full">
+                <option value="price-asc">Price: low to high</option><option value="price-desc">Price: high to low</option><option value="name">Service name A–Z</option>
+              </select>
+            </label>
+          </div>
+          {recents.length>0 && <div><p className="text-base font-bold">Recent</p><div className="mt-2 flex gap-2 overflow-x-auto pb-1">{recents.map(x=><button key={x} onClick={()=>setQuery(x)} className="min-h-11 shrink-0 rounded-full px-4 font-semibold" style={{background:"#fff",border:`1px solid ${line}`}}>{x}</button>)}</div></div>}
+          {popularCountries.length>0 && <div className="flex gap-2 overflow-x-auto pb-1">{popularCountries.map(c=><button key={c} onClick={()=>{setCountry(c);setCountrySearch(c);setSelected("");}} className="min-h-11 shrink-0 rounded-full px-4 text-base font-semibold" style={country===c?{background:purple,color:"#fff"}:{background:"#fff",color:navy,border:`1px solid ${line}`}}>{c}</button>)}</div>}
+          {(country||query||countrySearch) && <button onClick={()=>{setCountry("");setQuery("");setCountrySearch("");setSelected("");}} className="min-h-11 rounded-xl px-4 text-base font-bold" style={{background:alt,color:purple,border:`1px solid ${line}`}}>Clear search</button>}
         </div>
-        <label className="mt-3 block text-sm font-bold">Number option — final price
-          <select value={sel?.optionKey ?? ""} onChange={(e) => setSelected(e.target.value)} className="input mt-1 w-full">
-            {filtered.map((o) => <option key={o.optionKey} value={o.optionKey}>{o.serviceName} · {o.countryName} · {formatKobo(o.priceKobo)}</option>)}
-          </select>
-        </label>
-        {!filtered.length && <p className="mt-3 text-sm text-muted">No numbers available for that search right now.</p>}
-        {filtered.length > 0 && <p className="mt-2 text-xs text-muted">{filtered.length} cheapest options shown — search a service (e.g. Signal) or pick a country (e.g. United States) to narrow down.</p>}
-        {sel && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-surface p-4">
-          <div><p className="font-extrabold">{sel.serviceName} · {sel.countryName}</p>
-          <p className="text-sm text-muted">Final price. No code before expiry = full wallet refund.</p></div>
-          <b className="text-lg">{formatKobo(sel.priceKobo)}</b>
+        <p className="mt-5 text-base font-bold" aria-live="polite">{filtered.length ? `${filtered.length} option${filtered.length===1?"":"s"} found` : "No options found"}</p>
+        {!filtered.length && <div className="mt-3 rounded-2xl p-5 text-base" style={{background:alt,border:`1px solid ${line}`}}>No numbers available for that search. Try another country or service, or clear search.</div>}
+        <div className="mt-3 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Number options">
+          {filtered.map(o=>{const activeSel=sel?.optionKey===o.optionKey; return <button key={o.optionKey} role="radio" aria-checked={activeSel} onClick={()=>setSelected(o.optionKey)} className="min-h-24 rounded-2xl p-4 text-left" style={{background:activeSel?alt:"#fff",border:`2px solid ${activeSel?purple:line}`,color:navy}}>
+            <span className="flex items-start justify-between gap-3"><span><b className="block text-lg">{o.serviceName}</b><span className="mt-1 block text-base">{o.countryName}</span></span><b className="shrink-0 text-lg" style={{color:purple}}>{formatKobo(o.priceKobo)}</b></span>
+            {activeSel && <span className="mt-2 inline-block rounded-full px-3 py-1 text-sm font-bold" style={{background:orange,color:navy}}>Selected</span>}
+          </button>;})}
+        </div>
+        {sel && <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4" style={{background:alt,border:`1px solid ${line}`}}>
+          <div><p className="text-lg font-extrabold">{sel.serviceName} · {sel.countryName}</p>
+          <p className="mt-1 text-base">Final price. No code before expiry = full wallet refund.</p></div>
+          <b className="text-xl" style={{color:purple}}>{formatKobo(sel.priceKobo)}</b>
         </div>}
-        {msg && <p role="status" className="mt-3 text-sm font-semibold text-success">{msg}</p>}
-        {err && <p role="alert" className="mt-3 text-sm font-semibold text-error">{err}</p>}
-        <button disabled={!sel || busy} onClick={() => setPinOpen(true)} className="btn-primary mt-4 min-h-12 w-full disabled:opacity-50">
+        {msg && <p role="status" className="mt-4 rounded-xl p-4 text-base font-semibold" style={{background:alt}}>{msg}</p>}
+        {err && <p role="alert" className="mt-4 rounded-xl p-4 text-base font-semibold" style={{background:alt}}>{err}</p>}
+        <button disabled={!sel || busy} onClick={() => setConfirmOpen(true)} className="mt-5 min-h-14 w-full rounded-xl px-5 text-base font-extrabold disabled:opacity-50" style={{background:purple,color:"#fff"}}>
           {busy ? "Getting your number…" : sel ? `Get number — ${formatKobo(sel.priceKobo)}` : "Get number"}
         </button>
-        <p className="mt-2 text-center text-xs text-muted">Paid from wallet with your transaction PIN. <Link href="/account/wallet" className="font-bold text-accent underline">Top up wallet</Link></p>
-      </section>
-
-      <section className="card p-5">
-        <h2 className="font-extrabold">Your SMS orders</h2>
-        {!(d.orders ?? []).length && <p className="mt-2 text-sm text-muted">No SMS orders yet.</p>}
+        <p className="mt-3 text-center text-base">Paid from wallet with your transaction PIN. <Link href="/account/wallet" className="font-bold underline" style={{color:purple}}>Top up wallet</Link></p>
+      </section>}
+      {tab==="orders" && <section className="card p-5 sm:p-6" style={{background:"#fff",borderColor:line}}>
+        <h2 className="text-xl font-extrabold">Your SMS orders</h2>
+        {!(d.orders ?? []).length && <div className="mt-4 rounded-2xl p-5 text-base" style={{background:alt,border:`1px solid ${line}`}}>No SMS orders yet. <button onClick={()=>setTab("buy")} className="font-bold underline" style={{color:purple}}>Get a number</button></div>}
         <ul className="mt-4 space-y-4">
           {(d.orders ?? []).map((o: any) => (
-            <li key={o.reference} className="rounded-xl border border-line p-4">
-              <div className="flex flex-wrap justify-between gap-2">
-                <b>{o.serviceName} · {o.countryName}</b><b>{formatKobo(o.amountKobo)}</b>
-              </div>
-              <p className="mt-1 text-sm text-muted">{o.reference} · {String(o.status).replace(/_/g, " ")} · {new Date(o.createdAt).toLocaleString("en-GB")}</p>
-              {o.phoneNumber && <div className="mt-3 flex items-center gap-2"><code className="flex-1 break-all rounded-lg bg-surface p-3 font-bold">{o.phoneNumber}</code><CopyButton text={o.phoneNumber} /></div>}
-              {o.smsCode && <div className="mt-3 flex items-center gap-2"><code className="flex-1 rounded-lg bg-surface p-3 text-center text-2xl font-extrabold tracking-widest">{o.smsCode}</code><CopyButton text={o.smsCode} /></div>}
-              {o.smsText && <p className="mt-2 break-words text-sm text-muted">{o.smsText}</p>}
-              {o.message && <p className="mt-2 text-sm font-semibold">{o.message}</p>}
-              {o.refundedKobo > 0 && <p className="mt-1 text-sm font-semibold text-success">Refunded {formatKobo(o.refundedKobo)} to wallet.</p>}
+            <li key={o.reference} className="rounded-2xl p-4" style={{border:`1px solid ${line}`,background:"#fff"}}>
+              <div className="flex flex-wrap justify-between gap-2"><b className="text-lg">{o.serviceName} · {o.countryName}</b><b style={{color:purple}}>{formatKobo(o.amountKobo)}</b></div>
+              <p className="mt-2 text-base">{o.reference} · {String(o.status).replace(/_/g, " ")} · {new Date(o.createdAt).toLocaleString("en-GB")}</p>
+              {o.phoneNumber && <div className="mt-3 flex items-center gap-2"><code className="flex-1 break-all rounded-xl p-3 font-bold" style={{background:alt}}>{o.phoneNumber}</code><CopyButton text={o.phoneNumber} /></div>}
+              {o.smsCode && <div className="mt-3 flex items-center gap-2"><code className="flex-1 rounded-xl p-3 text-center text-2xl font-extrabold tracking-widest" style={{background:alt}}>{o.smsCode}</code><CopyButton text={o.smsCode} /></div>}
+              {o.smsText && <p className="mt-2 break-words text-base">{o.smsText}</p>}
+              {["pending","waiting_code"].includes(o.status) && <p className="mt-2 text-base font-bold" style={{color:purple}}>Waiting for code… check again in a few seconds.</p>}
+              {o.message && <p className="mt-2 text-base font-semibold">{o.message}</p>}
+              {o.refundedKobo > 0 && <p className="mt-1 text-base font-semibold">Refunded {formatKobo(o.refundedKobo)} to wallet.</p>}
               {["pending", "waiting_code"].includes(o.status) && <div className="mt-3 flex flex-wrap gap-2">
-                <button disabled={busy} onClick={() => act("refresh", o.reference)} className="btn-ghost min-h-11">Check for code</button>
-                <button disabled={busy} onClick={() => act("cancel", o.reference)} className="btn-ghost min-h-11">Cancel & refund</button>
+                <button disabled={busy} onClick={() => act("refresh", o.reference)} className="min-h-12 rounded-xl px-4 font-bold" style={{background:purple,color:"#fff"}}>Check for code</button>
+                <button disabled={busy} onClick={() => act("cancel", o.reference)} className="min-h-12 rounded-xl px-4 font-bold" style={{background:"#fff",color:navy,border:`1px solid ${line}`}}>Cancel & refund</button>
               </div>}
             </li>
           ))}
         </ul>
-      </section>
+      </section>}
+      {confirmOpen && sel && <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-end justify-center p-4" style={{background:"rgba(22,25,36,.45)"}}><div className="w-full max-w-lg rounded-3xl p-6" style={{background:"#fff",color:navy}}>
+        <h3 className="text-xl font-extrabold">Confirm number</h3>
+        <p className="mt-3 text-lg">{sel.serviceName} · {sel.countryName}</p>
+        <p className="mt-2 text-2xl font-extrabold" style={{color:purple}}>{formatKobo(sel.priceKobo)}</p>
+        <p className="mt-2 text-base">Wallet payment with PIN. No code before expiry = full refund.</p>
+        <button onClick={()=>{setConfirmOpen(false);setPinOpen(true);}} className="mt-5 min-h-14 w-full rounded-xl font-extrabold" style={{background:purple,color:"#fff"}}>Continue to PIN</button>
+        <button onClick={()=>setConfirmOpen(false)} className="mt-3 min-h-12 w-full rounded-xl font-bold" style={{background:alt,border:`1px solid ${line}`}}>Cancel</button>
+      </div></div>}
       <TransactionPinPrompt open={pinOpen} title={sel ? `SMS verification ${formatKobo(sel.priceKobo)}` : "SMS verification"} onPin={buy} onClose={() => setPinOpen(false)} />
     </div>
   );

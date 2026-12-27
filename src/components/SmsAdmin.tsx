@@ -9,7 +9,7 @@ export default function SmsAdmin() {
   const [busy, setBusy] = useState(""); const [msg, setMsg] = useState(""); const [err, setErr] = useState("");
   const [syncProg, setSyncProg] = useState<{done:number;total:number}|null>(null);
   const [markup, setMarkup] = useState("45"); const [minPrice, setMinPrice] = useState("0"); const [fx, setFx] = useState("1700");
-  const [priceQ, setPriceQ] = useState(""); const [priceCountry, setPriceCountry] = useState("");
+  const [tab,setTab]=useState<"overview"|"pricing"|"orders"|"providers"|"users">("overview"); const [priceQ, setPriceQ] = useState(""); const [priceCountry, setPriceCountry] = useState("");
   const [priceRows, setPriceRows] = useState<any[]>([]); const [editSell, setEditSell] = useState<Record<string,string>>({});
   const load = async (qs = "") => {
     const j = await fetchWithTimeout(`/api/admin/sms?${qs ? `${qs}&` : ""}_=${Date.now()}`, { cache: "no-store" }).then((r) => r.json()).catch(() => null);
@@ -88,10 +88,16 @@ export default function SmsAdmin() {
     } catch (e) { setErr(e instanceof Error ? e.message : "Failed."); }
     finally { setBusy(""); }
   }
-  if (!d) return <section className="card admin-section-card"><h2>SMS verification</h2><p className="admin-help"><b>SMS v15</b> · Loading stored custom prices…</p></section>;
+  if (!d) return <section className="card admin-section-card"><h2>SMS verification</h2><p className="admin-help"><b>SMS v16</b> · Loading stored custom prices…</p></section>;
   return (
-    <div className="space-y-4">
-      <section className="card admin-section-card">
+    <div className="space-y-4" style={{color:"#161924",fontSize:16}}>
+      <div role="tablist" aria-label="SMS admin" className="sticky z-20 flex gap-2 overflow-x-auto rounded-2xl p-2" style={{top:72,background:"#F6F5FA",border:"1px solid #E4E2EC"}}>
+        {(["overview","orders","pricing","providers","users"] as const).map(t=><button key={t} role="tab" aria-selected={tab===t} onClick={()=>setTab(t)} className="min-h-12 shrink-0 rounded-xl px-4 text-base font-bold capitalize" style={tab===t?{background:"#6D24E4",color:"#fff"}:{background:"#fff",color:"#161924",border:"1px solid #E4E2EC"}}>{t==="overview"?"Overview":t==="pricing"?"Pricing":"Orders"}</button>)}
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[["Catalog",`${d.optionsAvailable ?? 0}`],["Countries",d.syncProgress?`${d.syncProgress.cursor}/${d.syncProgress.total}`:"—"],["Provider wallet",d.providerBalanceKobo!=null?formatKobo(d.providerBalanceKobo):"—"],["Profit",`${d.settings?.markupPercent ?? 45}%`]].map(([k,v])=><div key={k} className="rounded-2xl p-4" style={{background:"#fff",border:"1px solid #E4E2EC"}}><p className="text-sm font-bold">{k}</p><p className="mt-1 break-words text-lg font-extrabold" style={{color:"#6D24E4"}}>{v}</p></div>)}
+      </div>
+      {(tab==="overview"||tab==="providers") && <section className="card admin-section-card">
         <h2>SMS verification (AcctGlobe)</h2>
         <p role="status" className="admin-help" style={{border:"2px solid #6D24E4",borderRadius:12,padding:"10px 12px",fontWeight:700}}>SMS v{d.smsVersion ?? "?"} · Stored custom prices: {(d.overrideRows ?? []).length} row(s){(d.overrideRows ?? []).map((r: any) => <span key={r.key}> · {r.key} = {r.sellKobo != null ? formatKobo(r.sellKobo) : "reset"}</span>)}{d.overrideRowsError ? ` · READ ERROR: ${d.overrideRowsError}` : ""}{d.lastPriceAttempt ? ` · Last save attempt: ${d.lastPriceAttempt.serviceName ?? "?"} (${d.lastPriceAttempt.countryName ?? "?"}) ${d.lastPriceAttempt.sellKobo != null ? formatKobo(d.lastPriceAttempt.sellKobo) : "reset"} · ${d.lastPriceAttempt.ok ? "✓ saved" : d.lastPriceAttempt.stage ?? "pending"} · ${d.lastPriceAttempt.at ?? ""}` : " · Last save attempt: none recorded — if you tapped Save and this stays none, the tap never reached the server"}</p>
         <p className="admin-help">
@@ -133,8 +139,8 @@ export default function SmsAdmin() {
             onClick={() => act({ action: "settings", markupPercent: Number(markup) || 0, minPriceKobo: Math.round((Number(minPrice) || 0) * 100), usdRateNgn: Number(fx) || 1700 }, "settings")}>Save pricing</button></div>
         </div>
         <p className="admin-help">Sell price = real provider cost + your profit markup % (45% = cost × 1.45, never below minimum), applied instantly when you save — no re-sync needed. Per-service prices below override the global markup. NGN provider prices are never currency-converted. Customers see final price only. One tap syncs all countries automatically — keep this page open until it finishes.</p>
-      </section>
-      <section className="card admin-section-card">
+      </section>}
+      {tab==="pricing" && <section className="card admin-section-card">
         <h2>Update prices yourself</h2>
         {msg && <p role="status" className="admin-help" style={{fontWeight:700}}>{msg}</p>}
         {err && <p role="alert" className="admin-help" style={{fontWeight:700}}>{err}</p>}
@@ -142,8 +148,10 @@ export default function SmsAdmin() {
         <p className="admin-help"><b>Stored custom prices (read from database just now):</b> {(d.overrideRows ?? []).length} row(s)
           {(d.overrideRows ?? []).map((r: any) => <span key={r.key}> · {r.key} = {r.sellKobo != null ? formatKobo(r.sellKobo) : "reset"}</span>)}
           {d.overrideRowsError ? ` · READ ERROR: ${d.overrideRowsError} — screenshot this to Muse.` : ""}</p>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <label className="block text-sm font-bold">Service (e.g. WhatsApp, Signal)
+        <div className="mt-3 flex gap-2 overflow-x-auto pb-1">{["WhatsApp","Telegram","Signal","Google","Facebook","Instagram"].map(x=><button key={x} type="button" onClick={()=>setPriceQ(x)} className="min-h-11 shrink-0 rounded-full px-4 text-base font-bold" style={priceQ===x?{background:"#6D24E4",color:"#fff"}:{background:"#F6F5FA",color:"#161924",border:"1px solid #E4E2EC"}}>{x}</button>)}</div>
+        <div className="mt-3 flex gap-2 overflow-x-auto pb-1">{["United States","United Kingdom","Canada","Nigeria"].map(x=><button key={x} type="button" onClick={()=>setPriceCountry(x)} className="min-h-11 shrink-0 rounded-full px-4 text-base font-semibold" style={priceCountry===x?{background:"#6D24E4",color:"#fff"}:{background:"#fff",color:"#161924",border:"1px solid #E4E2EC"}}>{x}</button>)}</div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <label className="block text-base font-bold">Service (e.g. WhatsApp, Signal)
             <input value={priceQ} onChange={(e) => setPriceQ(e.target.value)} placeholder="Search service" className="input mt-1 w-full" /></label>
           <label className="block text-sm font-bold">Country (e.g. United States)
             <input value={priceCountry} onChange={(e) => setPriceCountry(e.target.value)} placeholder="Any country" className="input mt-1 w-full" /></label>
@@ -166,8 +174,8 @@ export default function SmsAdmin() {
             </span>
           </li>
         ))}</ul>
-      </section>
-      <section className="card admin-section-card">
+      </section>}
+      {(tab==="orders"||tab==="users") && <section className="card admin-section-card">
         <h2>Recent SMS orders</h2>
         {!(d.orders ?? []).length && <p className="admin-help">No SMS orders yet.</p>}
         <ul className="admin-mini-list">{(d.orders ?? []).map((o: any) => (
@@ -178,7 +186,7 @@ export default function SmsAdmin() {
             {!o.codeReceived && o.refundedKobo < o.amountKobo && <button disabled={busy !== ""} onClick={() => { if (confirm(`Refund ${o.reference} in full?`)) act({ action: "refund", reference: o.reference }, "refund"); }} className="btn-ghost min-h-11">Refund</button>}
             </span></li>
         ))}</ul>
-      </section>
+      </section>}
     </div>
   );
 }
