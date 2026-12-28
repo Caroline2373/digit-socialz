@@ -1238,3 +1238,15 @@ body,button,input,select,textarea{font-family:var(--font-display),"Plus Jakarta 
 .admin-mobile-brand,.admin-brand{flex-wrap:wrap;min-width:0}
 @media(max-width:412px){.admin-topbar{flex-wrap:wrap}.admin-jump{order:3;flex-basis:100%}}
 iframe[src*="challenges.cloudflare.com"]{max-width:100%!important}
+
+/* v35 P0 cascade */
+:root[data-theme="light"]{--c-success:21 128 61;--c-error:185 28 28;--success:#15803D;--error:#B91C1C}
+a.bg-accent,a.btn-primary,a.btn-accent{color:#FFFFFF!important}
+a.bg-inverse{color:#FFFFFF!important}
+.chip.bg-inverse,.chip[aria-pressed="true"]{background:#161924!important;color:#FFFFFF!important;border-color:#161924!important}
+.chip .bg-on-inverse{color:#FFFFFF!important}
+.ds-banner a,.ds-navbar a,.ds-drawer a,footer.pro-footer a{color:#FFFFFF}
+footer.pro-footer a{color:#E4E2EC!important}
+button:disabled,a[aria-disabled="true"]{opacity:1!important;background-color:#F6F5FA!important;color:#161924!important;border-color:#E4E2EC!important}
+input,select,textarea{scroll-margin-top:128px}
+.text-xs{font-size:14px!important}

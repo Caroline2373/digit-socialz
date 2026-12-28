@@ -36,7 +36,7 @@ const THEME_CSS = `
     --ge-muted: #161924;
     --ge-accent: #6D24E4;
     --ge-accent-text: #6D24E4;
-    --ge-on-accent: #161924;
+    --ge-on-accent: #FFFFFF;
   }
 }
 `;
