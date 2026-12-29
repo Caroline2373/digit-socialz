@@ -5,7 +5,7 @@ import { formatKobo } from "@/lib/data";
 import { fetchWithTimeout } from "./fetchWithTimeout";
 import TransactionPinPrompt from "./TransactionPinPrompt";
 
-const PURPLE = "#6D24E4", NAVY = "#161924", ALT = "#F6F5FA", LINE = "#E4E2EC", ORANGE = "#FE6301";
+const PURPLE = "var(--c-accent)", NAVY = "var(--bg)", ALT = "var(--bg)", LINE = "var(--c-line)", ORANGE = "var(--accent)";
 
 /** Flag emoji from a country name (ISO lookup via Intl), globe fallback. */
 function flagFor(name: string): string {
@@ -229,7 +229,7 @@ export default function SmsClient() {
                   <td className="px-4 py-3">{formatKobo(o.amountKobo)}</td>
                   <td className="px-4 py-3">
                     <span className="inline-block rounded-md px-3 py-1 text-sm font-bold"
-                      style={o.status === "completed" ? { background: "#FFFFFF", color: "#15803D", border: "1px solid #15803D" } : { background: ALT, color: NAVY }}>
+                      style={o.status === "completed" ? { background: "white", color: "var(--c-success)", border: "1px solid var(--c-success)" } : { background: ALT, color: NAVY }}>
                       {statusLabel(o.status)}
                     </span>
                   </td>
@@ -237,9 +237,9 @@ export default function SmsClient() {
                     {["pending", "waiting_code"].includes(o.status) ? (
                       <button type="button" disabled={busy} onClick={() => cancel(o.reference)} aria-label={`Cancel order ${o.reference}`}
                         className="flex h-10 w-10 items-center justify-center rounded-md text-lg font-extrabold text-white disabled:opacity-50"
-                        style={{ background: "#B91C1C" }}>✕</button>
+                        style={{ background: "var(--c-error)" }}>✕</button>
                     ) : o.status === "completed" ? (
-                      <span aria-label="Completed" className="flex h-10 w-10 items-center justify-center rounded-md text-lg font-extrabold text-white" style={{ background: "#15803D" }}>✓</span>
+                      <span aria-label="Completed" className="flex h-10 w-10 items-center justify-center rounded-md text-lg font-extrabold text-white" style={{ background: "var(--c-success)" }}>✓</span>
                     ) : "—"}
                   </td>
                 </tr>
@@ -248,7 +248,7 @@ export default function SmsClient() {
           </table>
         </div>
         <p className="mt-4 text-base leading-relaxed" style={{ color: NAVY }}>
-          No need to refresh the page to get the code. Click <span className="inline-flex h-6 w-6 items-center justify-center rounded text-sm font-extrabold text-white" style={{ background: "#B91C1C" }}>✕</span> to cancel order. If your network is bad you may refresh.
+          No need to refresh the page to get the code. Click <span className="inline-flex h-6 w-6 items-center justify-center rounded text-sm font-extrabold text-white" style={{ background: "var(--c-error)" }}>✕</span> to cancel order. If your network is bad you may refresh.
         </p>
       </section>
 
