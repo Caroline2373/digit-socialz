@@ -13,6 +13,7 @@ import { ArrowRightIcon, BoltIcon, GridIcon, HeadsetIcon, PackageIcon, ReceiptIc
 import ProductLogo from "@/components/ProductLogo";
 
 export const dynamic = "force-dynamic";
+export const metadata = { alternates: { canonical: "/" } };
 
 /* Design v28: catalogue-first structure — banner, dashboard stat
    cards (signed in), then one section per category with spacious
@@ -55,7 +56,7 @@ async function HomeContent(){
   const categories=[...new Set(products.map(p=>p.category))];
 
   const jsonLd={"@context":"https://schema.org","@graph":[
-    {"@type":"Organization","@id":`${SITE_URL}/#organization`,name:SITE_NAME,url:SITE_URL,logo:`${SITE_URL}/logo-digit-socialz-v2.svg`,
+    {"@type":"Organization","@id":`${SITE_URL}/#organization`,name:SITE_NAME,url:SITE_URL,logo:`${SITE_URL}/icon-512.png`,
      contactPoint:{"@type":"ContactPoint",contactType:"customer support",url:telegramSupportLink("Hello Digit Socialz, I need some help."),availableLanguage:["en"]}},
     {"@type":"WebSite","@id":`${SITE_URL}/#website`,name:SITE_NAME,url:SITE_URL,inLanguage:"en-GB",publisher:{"@id":`${SITE_URL}/#organization`}},
     {"@type":"FAQPage","@id":`${SITE_URL}/#faq`,mainEntity:FAQS.map(f=>({"@type":"Question",name:f.q,acceptedAnswer:{"@type":"Answer",text:f.a}}))},

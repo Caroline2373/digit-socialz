@@ -14,6 +14,7 @@ export const metadata = pageMetadata({
   description:
     "Create a free Digit Socialz account to view premium AI, editing, design and streaming accounts at naira prices, with delivery automatically after payment and replacement warranty.",
   path: "/signup",
+  index: false,
 });
 
 export default async function SignupPage({

@@ -46,7 +46,7 @@ function unavailable(req: NextRequest, message: string) {
 const SECTION_PATHS: [string, SectionKey][] = [
   ["/shop", "products"], ["/product", "products"], ["/cart", "products"], ["/checkout", "products"],
   ["/services", "vtu"], ["/boost", "boost"],
-  ["/contact", "support"], ["/account/support", "support"], ["/support/ticket", "support"],
+  ["/contact", "support"], ["/account/support", "support"], ["/support/ticket", "support"], ["/sms-verification", "sms"],
 ];
 let sectionsCache: { value: SectionVisibility; at: number } | null = null;
 async function middlewareSections(): Promise<SectionVisibility> {
@@ -90,6 +90,7 @@ const MAIN_HOSTS = new Set(["digitsocialz.com.ng","www.digitsocialz.com.ng","dig
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const host = (req.headers.get("host") ?? "").split(":")[0].toLowerCase();
+  if (host === "www.digitsocialz.com.ng") { const url = req.nextUrl.clone(); url.protocol = "https:"; url.host = "digitsocialz.com.ng"; url.port = ""; return NextResponse.redirect(url, 301); }
   const sectionHit = SECTION_PATHS.find(([p]) => pathname === p || pathname.startsWith(`${p}/`));
   // Seller stores removed completely (v28): old seller paths and any
   // former store subdomain/custom domain go to the main home.

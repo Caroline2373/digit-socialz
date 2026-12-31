@@ -53,9 +53,6 @@ export const metadata: Metadata = {
     "buy data in naira",
     "buy airtime in naira",
   ],
-  alternates: {
-    canonical: "/",
-  },
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },

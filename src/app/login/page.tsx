@@ -14,6 +14,7 @@ export const metadata = pageMetadata({
   description:
     "Log in to Digit Socialz to browse premium accounts, see prices and stock, check out securely and re-open your delivered logins in My purchases.",
   path: "/login",
+  index: false,
 });
 
 export default async function LoginPage({

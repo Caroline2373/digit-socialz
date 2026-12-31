@@ -25,7 +25,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // Home + sell + contact/legal copy changed in the 2026-12-20
     // audit batches (declutter, wallet-refund legal copy, /sell
     // canonical fix).
-    { path: "/", lastModified: "2026-12-26", changeFrequency: "daily", priority: 1 },
+    { path: "/", lastModified: "2026-12-31", changeFrequency: "daily", priority: 1 },
     { path: "/about", lastModified: "2026-12-20", changeFrequency: "monthly", priority: 0.8 },
     { path: "/contact", lastModified: "2026-12-20", changeFrequency: "monthly", priority: 0.8 },
     { path: "/refund-policy", lastModified: "2026-12-20", changeFrequency: "monthly", priority: 0.5 },
@@ -33,8 +33,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { path: "/terms", lastModified: "2026-12-20", changeFrequency: "yearly", priority: 0.4 },
     // Auth pages last materially changed in the 2026-12-18 SEO/UX
     // rounds (incl. /track own canonical via its layout).
-    { path: "/signup", lastModified: "2026-12-18", changeFrequency: "monthly", priority: 0.7 },
-    { path: "/login", lastModified: "2026-12-18", changeFrequency: "monthly", priority: 0.6 },
     { path: "/track", lastModified: "2026-12-18", changeFrequency: "monthly", priority: 0.6 },
   ];
 
