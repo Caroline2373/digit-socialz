@@ -23,6 +23,7 @@ export const metadata = { alternates: { canonical: "/" } };
    Guests see rows with no prices; buying requires sign-in. */
 
 const FAQS = [
+  { q: "What is Digit Socialz?", a: "Digit Socialz (digitsocialz.com.ng) is an online service for data and airtime top-ups and social media Boost, paid from a wallet in naira, with support by ticket and Telegram. Its brand line is Connected to Everything." },
   { q: "How soon will I get my delivery after paying?", a: "Automatically after payment is confirmed. Data and airtime go straight to the phone number; Boost starts on the public link you gave; product logins are sent to your account email and saved on your order page." },
   { q: "Which payment methods do you accept?", a: "Card and bank transfer through Paystack, in naira, or your Digit Socialz wallet balance. Your card details go to Paystack, not to us." },
   { q: "How does the wallet work?", a: "Top up once through Paystack, then pay for data, airtime, Boost and products from your balance. Every top-up and payment stays in your wallet history, and a failed delivery is refunded to the wallet automatically." },
@@ -56,9 +57,9 @@ async function HomeContent(){
   const categories=[...new Set(products.map(p=>p.category))];
 
   const jsonLd={"@context":"https://schema.org","@graph":[
-    {"@type":"Organization","@id":`${SITE_URL}/#organization`,name:SITE_NAME,url:SITE_URL,logo:`${SITE_URL}/icon-512.png`,
+    {"@type":"Organization","@id":`${SITE_URL}/#organization`,name:SITE_NAME,alternateName:["digitsocialz","digitsocialz.com.ng"],slogan:"Connected to Everything.",description:"Digit Socialz is an online service for data and airtime top-ups and social media Boost, paid from a wallet in naira, with support by ticket and Telegram.",url:SITE_URL,logo:`${SITE_URL}/icon-512.png`,image:`${SITE_URL}/icon-512.png`,
      contactPoint:{"@type":"ContactPoint",contactType:"customer support",url:telegramSupportLink("Hello Digit Socialz, I need some help."),availableLanguage:["en"]}},
-    {"@type":"WebSite","@id":`${SITE_URL}/#website`,name:SITE_NAME,url:SITE_URL,inLanguage:"en-GB",publisher:{"@id":`${SITE_URL}/#organization`}},
+    {"@type":"WebSite","@id":`${SITE_URL}/#website`,name:SITE_NAME,alternateName:"digitsocialz",description:"Data, airtime and social media Boost from one wallet, paid in naira.",url:SITE_URL,inLanguage:"en-GB",publisher:{"@id":`${SITE_URL}/#organization`}},
     {"@type":"FAQPage","@id":`${SITE_URL}/#faq`,mainEntity:FAQS.map(f=>({"@type":"Question",name:f.q,acceptedAnswer:{"@type":"Answer",text:f.a}}))},
   ]};
 
@@ -89,9 +90,9 @@ async function HomeContent(){
         <div className="min-w-0 max-w-2xl">
           <p className="ds-banner-eyebrow">{locked ? "Welcome to Digit Socialz" : `Welcome back${firstName?`, ${firstName}`:""}`}</p>
           <h1 className="mt-2 font-display text-2xl font-extrabold leading-tight tracking-tight sm:text-3xl">
-            {sections.products ? "Premium accounts, data, airtime and Boost — one wallet, instant delivery." : "Data, airtime and Boost — one wallet, instant delivery."}
+            Digit Socialz — data, airtime and Boost from one wallet.
           </h1>
-          <p className="mt-2 text-sm leading-relaxed opacity-90 sm:text-base">Fund your wallet once, then buy in seconds. Final prices only, paid in naira, support by ticket whenever you need us.</p>
+          <p className="mt-2 text-sm leading-relaxed opacity-90 sm:text-base">Digit Socialz (digitsocialz.com.ng) is an online service for data and airtime top-ups and social media Boost. Fund your wallet once, then buy in seconds at final prices in naira, with support by ticket and Telegram.</p>
           <div className="mt-5 flex flex-wrap gap-2.5">
             <Link href={locked?"/signup":gate(sections.vtu?"/services":"/boost")} className="btn-primary !px-6">{locked?"Create free account":"Buy now"} <ArrowRightIcon className="h-4 w-4"/></Link>
             <Link href={gate("/account/wallet")} className="ds-banner-ghost"><WalletIcon className="h-4 w-4"/> Add fund</Link>

@@ -1,0 +1,3 @@
+export function GET() {
+  return new Response(`# Digit Socialz\n\n> Digit Socialz (digitsocialz.com.ng) is an online service for data and airtime top-ups and social media Boost, paid from a wallet in naira, with support by ticket and Telegram. Brand line: Connected to Everything.\n\n## Pages\n- [Home](https://digitsocialz.com.ng/)\n- [About](https://digitsocialz.com.ng/about)\n- [Contact and support](https://digitsocialz.com.ng/contact)\n- [Track an order](https://digitsocialz.com.ng/track)\n- [Privacy](https://digitsocialz.com.ng/privacy)\n- [Terms](https://digitsocialz.com.ng/terms)\n- [Refund policy](https://digitsocialz.com.ng/refund-policy)\n`, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
+}

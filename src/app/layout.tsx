@@ -24,9 +24,9 @@ import { SITE_NAME } from "@/lib/data";
 import { SITE_URL } from "@/lib/site";
 import { getSections } from "@/lib/sections";
 
-const TITLE = `${SITE_NAME} — AI, Editing & Streaming Accounts in Naira`;
+const TITLE = `${SITE_NAME} — Data, Airtime & Boost in Naira`;
 const DESCRIPTION =
-  "Digit Socialz sells AI tool, CapCut Pro, design and streaming accounts priced in naira, plus data and airtime from your wallet. Pay with Paystack and your login is delivered automatically to your email and order page, with replacement warranty.";
+  "Digit Socialz (digitsocialz.com.ng) is an online service for data and airtime top-ups and social media Boost, paid from a wallet in naira, with support by ticket and Telegram. Connected to Everything.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

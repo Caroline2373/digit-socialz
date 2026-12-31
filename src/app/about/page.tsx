@@ -7,7 +7,7 @@ import { TELEGRAM_SUPPORT_DISPLAY, telegramSupportLink } from "@/lib/data";
 export const metadata: Metadata = pageMetadata({
   title: "About",
   description:
-    "Digit Socialz sells premium AI, editing, design and streaming accounts at naira prices, with delivery to your email automatically after payment and a replacement warranty.",
+    "Digit Socialz (digitsocialz.com.ng) is an online service for data and airtime top-ups and social media Boost, paid from a wallet in naira, with support by ticket and Telegram.",
   path: "/about",
 });
 
@@ -15,7 +15,7 @@ export default function AboutPage() {
   return (
     <LegalPage
       title="About Digit Socialz"
-      intro="Digit Socialz is a shop for the subscriptions people actually use — AI assistants, video-editing and design software, and streaming. Everything is priced in naira, paid through Paystack, and handed over automatically the moment payment is confirmed."
+      intro="Digit Socialz (digitsocialz.com.ng) is an online service for data and airtime top-ups and social media Boost, paid from a wallet in naira, with support by ticket and Telegram. Connected to Everything."
     >
       <LegalSection heading="What we sell">
         <p>
